@@ -26,6 +26,7 @@ import pytest
 
 import synapse_channel.operations
 import synapse_channel.participants
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import main
 from synapse_channel.cli_models import add_parsers
 from synapse_channel.core.allowance_ledger import import_allowance
@@ -329,7 +330,7 @@ raise SystemExit(main(sys.argv[2:]))
         check=False,
         capture_output=True,
         text=True,
-        timeout=25,
+        timeout=HANG_GUARD_SECONDS,
     )
 
     assert result.returncode == 2

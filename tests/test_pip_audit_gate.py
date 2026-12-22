@@ -33,6 +33,8 @@ from tools.pip_audit_gate import (
     unused_exception_warnings,
 )
 
+from hang_guard import HANG_GUARD_SECONDS
+
 ROOT = Path(__file__).resolve().parents[1]
 COMMITTED = ROOT / ".github" / "pip-audit-exceptions.json"
 ADVISORY = "GHSA-qx49-fqc8-xw99"
@@ -414,6 +416,6 @@ def test_the_committed_exceptions_are_bounded_in_date_and_pinned_by_their_lock()
         check=True,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     ).stdout.split()
     assert {item.lock for item in exceptions} <= set(tracked)

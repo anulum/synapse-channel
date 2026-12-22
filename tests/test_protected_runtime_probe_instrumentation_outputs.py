@@ -33,6 +33,8 @@ from tools.protected_runtime_probe.instrumentation_recording import (
 )
 from tools.protected_runtime_probe.native_closure import require_native_runtime_abi
 
+from hang_guard import HANG_GUARD_SECONDS
+
 _FSYNC_REFUSAL = """import ctypes,errno,json,os,sys
 from pathlib import Path
 source,site,measure,leaf_text,target_text=sys.argv[1:]
@@ -409,7 +411,7 @@ finally:
                 pass_fds=(parent,),
                 capture_output=True,
                 text=True,
-                timeout=10,
+                timeout=HANG_GUARD_SECONDS,
                 env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
                 check=False,
             )
@@ -460,7 +462,7 @@ else: raise AssertionError('partial copy was graded successful')
             pass_fds=(output.descriptor, target),
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
             env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
             check=False,
         )
@@ -516,7 +518,7 @@ def test_actual_fsync_refusal_retains_complete_private_copy_without_sealing_sour
             pass_fds=(output.descriptor, target),
             capture_output=True,
             text=True,
-            timeout=15,
+            timeout=HANG_GUARD_SECONDS,
             env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
             check=False,
         )

@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 
 from fixtures.protected_runtime_image import samsung_backing_or_refusal
+from hang_guard import HANG_GUARD_SECONDS
 
 _SCRIPT = """import ctypes,errno,hashlib,json,os,resource,signal,sys
 from pathlib import Path
@@ -295,7 +296,9 @@ def test_actual_payload_storage_and_readonly_view(tmp_path: Path, case: str) -> 
     assert os.geteuid() != 0
     source = Path(__file__).resolve().parents[1]
     head = subprocess.check_output(
-        ["/usr/bin/git", "-C", str(source), "rev-parse", "HEAD"], text=True, timeout=10
+        ["/usr/bin/git", "-C", str(source), "rev-parse", "HEAD"],
+        text=True,
+        timeout=HANG_GUARD_SECONDS,
     ).strip()
     coverage_dir = os.environ.get("SYNAPSE_TEST_COVERAGE_DIR", "")
     parent_policy = {
@@ -354,7 +357,9 @@ def test_actual_payload_storage_and_readonly_view(tmp_path: Path, case: str) -> 
             head,
         )
     )
-    process = subprocess.run(command, capture_output=True, text=True, timeout=20, check=False)
+    process = subprocess.run(
+        command, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=False
+    )
     assert process.returncode == 0, process.stderr
     assert {
         line.partition(":")[0]: line.partition(":")[2].strip()

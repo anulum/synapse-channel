@@ -42,6 +42,8 @@ from tools.protected_runtime_probe.runtime import (
     spawn_probe_child,
 )
 
+from hang_guard import HANG_GUARD_SECONDS
+
 pytestmark = pytest.mark.skipif(
     os.name != "posix", reason="native POSIX runtime descriptor capture"
 )
@@ -564,7 +566,7 @@ def test_real_host_namespace_reference_is_retired_before_bwrap_and_child_barrier
                 left.sendall(
                     json.dumps({"second": "configuration", "host_namespace": host}).encode() + b"\n"
                 )
-                output, error = process.communicate(timeout=15)
+                output, error = process.communicate(timeout=HANG_GUARD_SECONDS)
                 assert process.returncode == 0, error.decode()
                 assert json.loads(output) == [expected.st_dev, expected.st_ino]
                 with pytest.raises(OSError) as refused:
@@ -573,7 +575,7 @@ def test_real_host_namespace_reference_is_retired_before_bwrap_and_child_barrier
             finally:
                 if process.poll() is None:
                     process.kill()
-                    process.communicate(timeout=5)
+                    process.communicate(timeout=HANG_GUARD_SECONDS)
     finally:
         os.close(reference)
 
@@ -606,13 +608,13 @@ def test_retiring_actual_probe_stdin_closes_wrapper_and_kernel_descriptor() -> N
         )
         right.close()
         try:
-            output, error = process.communicate(timeout=5)
+            output, error = process.communicate(timeout=HANG_GUARD_SECONDS)
             assert process.returncode == 0, error.decode()
             assert json.loads(output) == {"wrapper_closed": True, "descriptor_errno": errno.EBADF}
         finally:
             if process.poll() is None:
                 process.kill()
-                process.communicate(timeout=5)
+                process.communicate(timeout=HANG_GUARD_SECONDS)
 
 
 @pytest.mark.parametrize("case", ["release", "wrong-byte", "eof", "deadline"])

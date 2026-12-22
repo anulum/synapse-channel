@@ -25,6 +25,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import main
 from synapse_channel.cli_claim_parse import build_provider_invoke
 from synapse_channel.participants.api_ollama import OllamaApiParticipant
@@ -123,7 +124,7 @@ def test_real_cli_subprocess_preserves_workspace(
         env=env,
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["submitted"] is False

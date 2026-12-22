@@ -15,6 +15,7 @@ from collections import Counter
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import (
     _ALLOWED_CLI_PLUGINS,
     _REGISTRATION_UNITS,
@@ -146,7 +147,11 @@ registrars = {"synapse_channel.cli_integration_catalog", "synapse_channel.cli_qu
 assert not registrars.intersection(sys.modules), sorted(registrars.intersection(sys.modules))
 """
     result = subprocess.run(
-        [sys.executable, "-c", probe], capture_output=True, text=True, check=False, timeout=30
+        [sys.executable, "-c", probe],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.startswith("synapse-channel ")

@@ -28,6 +28,7 @@ from tools.protected_runtime_probe.roles import drop_enrolled_identity
 
 from fixtures.capable_bwrap import capable_bwrap
 from fixtures.protected_runtime_role_boundary import measured_entry_command
+from hang_guard import HANG_GUARD_SECONDS
 
 
 def _native_profile_or_refusal(tmp_path: Path) -> bool:
@@ -209,7 +210,7 @@ def _boundary(
         command,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
         env={"PATH": "/usr/bin:/bin", "LANG": "C", "HOME": "/nonexistent"},
     )
@@ -344,7 +345,7 @@ def test_failed_collector_start_leaves_no_observation_binding(tmp_path: Path) ->
         env=environment,
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 1 and not result.stdout
@@ -587,7 +588,7 @@ else:
         assert process.stdout is not None and process.stdin is not None
         readiness = process.stdout.readline()
         if not readiness:
-            out, err = process.communicate(timeout=5)
+            out, err = process.communicate(timeout=HANG_GUARD_SECONDS)
             raise AssertionError((process.returncode, out.decode(), err.decode()))
         target = json.loads(readiness)["pid"]
         assert type(target) is int and target > 0
@@ -603,7 +604,7 @@ else:
             observe_probe_writer_credentials(target, expected_uid=uid, expected_gid=gid)
         assert not (tmp_path / "marker").exists()
         release = b"\x00"
-        out, err = process.communicate(input=release, timeout=20)
+        out, err = process.communicate(input=release, timeout=HANG_GUARD_SECONDS)
         assert process.returncode == 0, err.decode()
         assert out.strip() == b"refused"
         assert not (tmp_path / "marker").exists()

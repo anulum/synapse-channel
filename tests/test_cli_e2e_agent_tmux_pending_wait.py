@@ -30,6 +30,7 @@ import pytest
 
 from _platform_caps import requires_proc
 from cli_e2e_helpers import _candidate_environment, _release, _stop, isolated_hub, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.agent_tmux import build_wake_prompt, inject_wake, start_session, status
 from synapse_channel.agent_tmux_types import AgentTmuxConfig
 from synapse_channel.agent_tmux_wait import wait_and_wake
@@ -216,7 +217,7 @@ def test_a_pending_wake_holds_one_wait_and_is_delivered_once_the_pane_is_safe(
             assert json.loads(registry.read_text(encoding="utf-8"))["pending_wake"] is True
 
             ready.touch()
-            output, _ = bridge.communicate(timeout=15)
+            output, _ = bridge.communicate(timeout=HANG_GUARD_SECONDS)
             assert bridge.returncode == 0, output
             assert submissions.read_text(encoding="utf-8").splitlines() == [
                 build_wake_prompt(_IDENTITY)
@@ -265,7 +266,7 @@ def test_an_injection_failure_while_pending_stops_the_wait_and_ends_the_bridge(
         try:
             (child,) = _children_over(bridge, 3 * _INTERVAL)
             ready.touch()
-            output, _ = bridge.communicate(timeout=15)
+            output, _ = bridge.communicate(timeout=HANG_GUARD_SECONDS)
             assert bridge.returncode == 7, output
             assert not Path(f"/proc/{child}").exists() or b"Z" in _state(child)
             assert not submissions.exists()
@@ -352,7 +353,7 @@ def test_silent_tmux_consumes_one_failure_without_submitting(tmp_path: Path, pen
             attempted.append(blocked)
             barrier = [args[0], "wait-for", session, ";", *args[1:]]
             return subprocess.run(barrier, timeout=0.2, **kwargs)
-        return subprocess.run(args, timeout=20, **kwargs)
+        return subprocess.run(args, timeout=HANG_GUARD_SECONDS, **kwargs)
 
     with _session() as session, isolated_hub(tmp_path) as hub:
         config = AgentTmuxConfig(

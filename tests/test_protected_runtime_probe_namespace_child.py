@@ -17,6 +17,8 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
+
 
 def _native_contract_profile() -> bool:
     """Refuse unsupported qualification backends before their platform-specific imports."""
@@ -284,7 +286,7 @@ runpy.run_module('tools.protected_runtime_probe.namespace_child',run_name='__mai
         input=json.dumps(config) + "\n",
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
         env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
         check=False,
     )

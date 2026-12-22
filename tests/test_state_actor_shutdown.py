@@ -22,6 +22,7 @@ from typing import Literal, NoReturn
 import pytest
 
 from fixtures.state_actor_shutdown import ShutdownClaimScenario
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.atomic_operations import (
     OperationDraft,
     OperationRecord,
@@ -65,7 +66,7 @@ def test_runner_shutdown_drains_native_commit_before_publishing_cancellation(
         },
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 0, result.stderr
@@ -351,7 +352,7 @@ def test_shutdown_scenario_refuses_an_unknown_mode_before_creating_storage(
         },
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 1 and result.stdout == ""

@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from cli_e2e_helpers import run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.opencode_adapter_files import (
     OpenCodeAdapterFileError,
     read_text_snapshot,
@@ -57,7 +58,7 @@ else:
         [sys.executable, "-c", program, str(config), str(destination)],
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert (tmp_path / "project").is_symlink()
@@ -199,7 +200,7 @@ else:
         [sys.executable, "-c", program, str(path)],
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert path.read_text() == "original"

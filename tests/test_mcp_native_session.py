@@ -25,6 +25,7 @@ from mcp.types import TextContent
 import synapse_channel.cli_mcp as cli_mcp
 from cli_e2e_helpers import isolated_hub
 from cli_mcp_helpers import mcp_namespace
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.mcp.native_session import (
     _ABANDONED_LOCK_AGE_SECONDS,
     _ABANDONED_LOCK_SWEEP_LIMIT,
@@ -139,7 +140,7 @@ def test_real_cli_duplicate_is_refused_before_connection(native_home: Path) -> N
             env=_child_environment(),
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
         )
         assert result.returncode == 1
         assert "already active" in result.stderr
@@ -222,7 +223,7 @@ def test_one_holder_remains_when_a_session_exits_during_acquisition(native_home:
         for process in processes:
             if process.poll() is None:
                 process.terminate()
-            process.communicate(timeout=5)
+            process.communicate(timeout=HANG_GUARD_SECONDS)
 
 
 def test_a_held_lock_survives_another_sessions_exit_and_sweep(native_home: Path) -> None:
@@ -265,7 +266,7 @@ def test_a_held_lock_survives_another_sessions_exit_and_sweep(native_home: Path)
         assert list(directory.glob("*.lock")) == [held]
     finally:
         process.terminate()
-        stderr = process.communicate(timeout=5)[1]
+        stderr = process.communicate(timeout=HANG_GUARD_SECONDS)[1]
     assert process.returncode is not None
     assert held.is_file(), stderr
     with native_stdio_session("PROJ/grok", (), "grok"):
@@ -348,7 +349,7 @@ def test_child_exit_releases_native_identity(native_home: Path) -> None:
             native_stdio_session("PROJ/grok", (), "grok").__enter__()
     finally:
         process.terminate()
-        process.communicate(timeout=5)
+        process.communicate(timeout=HANG_GUARD_SECONDS)
     with native_stdio_session("PROJ/grok", (), "grok") as (name, _):
         assert name == f"PROJ/grok-{SESSION}"
 
@@ -374,7 +375,7 @@ def test_a_refused_bridges_hard_exit_leaves_a_lock_the_same_session_retakes(
         env=_child_environment(),
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 78, result.stderr
@@ -404,7 +405,7 @@ def test_cli_native_admission_without_network(
         env=environment,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == 2
     assert result.stdout == ""
@@ -579,7 +580,7 @@ def test_the_real_cli_refuses_a_second_bridge_for_one_claude_session(
             env=_child_environment(CLAUDE_CODE_SESSION_ID=CLAUDE_SESSION),
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
         )
         assert result.returncode == 1
         assert "already active" in result.stderr

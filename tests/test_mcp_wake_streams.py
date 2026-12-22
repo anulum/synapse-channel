@@ -21,6 +21,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from invalid_arguments import invalid_arguments
 from synapse_channel.core.activity_streams import StreamActivity
 from synapse_channel.mcp.activity_page import ActivityItem, ActivityPage
@@ -278,7 +279,7 @@ def test_real_process_exit_retains_expiry_and_pending_hint_without_native_ack(
         [sys.executable, "-c", script, str(tmp_path)],
         env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
         capture_output=True,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert done.returncode == 0 and done.stderr == b""

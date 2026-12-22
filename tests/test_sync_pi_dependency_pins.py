@@ -24,6 +24,8 @@ from types import ModuleType
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
+
 SCRIPT = Path(__file__).resolve().parent.parent / "tools/sync_pi_dependency_pins.py"
 RELATIVE = "node_modules/@earendil-works/pi-coding-agent/node_modules/"
 VERSIONS = {
@@ -168,7 +170,7 @@ def _run(
         ],
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
 
@@ -295,7 +297,7 @@ def test_cli_requires_an_explicit_dependency_for_a_single_archive(tmp_path: Path
         [sys.executable, str(SCRIPT), "--root", str(tmp_path), "--archive", str(archive)],
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 2 and "one explicit --dependency" in result.stderr
@@ -438,7 +440,7 @@ print(json.dumps({"changed": changed, "refused": refused}))
         [sys.executable, "-c", worker, str(SCRIPT), str(tmp_path), str(archive), str(collision)],
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 0, result.stderr

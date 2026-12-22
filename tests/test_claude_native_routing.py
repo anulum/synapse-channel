@@ -23,6 +23,7 @@ from mcp.client.stdio import stdio_client
 from mcp.types import TextContent
 
 from cli_e2e_helpers import git_repo, isolated_hub, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.claude_plugin_install import apply_plugin
 
 _FIRST = "37a77347-02f6-4183-8312-79ee6563373b"
@@ -125,7 +126,7 @@ def _hook(
         env=environment,
         text=True,
         capture_output=True,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 0, result.stderr

@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 import synapse_channel
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.parent_binding import bind_to_parent, parent_alive
 
 _PACKAGE_ROOT = str(Path(synapse_channel.__file__).resolve().parents[1])
@@ -55,7 +56,7 @@ def test_binding_to_a_process_that_is_not_the_parent_reports_it() -> None:
         [sys.executable, "-c", code],
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
         env=_environment(),
         check=False,
     )
@@ -96,7 +97,7 @@ def test_a_bound_child_stops_when_its_parent_exits(tmp_path: Path) -> None:
         [sys.executable, "-c", parent, child, str(marker)],
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
         env=_environment(),
         check=False,
     )

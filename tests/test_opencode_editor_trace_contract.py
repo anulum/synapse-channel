@@ -28,6 +28,7 @@ from e2e.opencode_editors.acp_trace_proxy import (
 )
 from e2e.opencode_editors.trace_contract import assert_editor_trace
 from fixtures.opencode.process import OPENCODE_VERSION
+from hang_guard import HANG_GUARD_SECONDS
 
 _PROMPT = "Use secret-token-value only as an opaque acceptance prompt."
 
@@ -274,7 +275,7 @@ def test_proxy_process_failure_wins_clean_child_exit_race(tmp_path: Path) -> Non
             input=b"\xff\n",
             capture_output=True,
             check=False,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
         )
 
         assert completed.returncode == 70

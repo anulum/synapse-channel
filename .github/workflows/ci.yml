@@ -207,6 +207,9 @@ jobs:
       - name: Docstring consistency budget (pydoclint)
         run: python -m tools.check_docstring_budget
 
+      - name: Fixed time limits in tests only fall
+        run: python -m tools.check_test_time_limits
+
   dead-code-report:
     name: Python dead-code report
     runs-on: ubuntu-latest

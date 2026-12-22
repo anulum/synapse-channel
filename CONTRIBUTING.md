@@ -555,6 +555,14 @@ installed authority, migration exclusion or recovery custody.
   and class attributes. A new finding fails. When you fix findings, lower the
   rule's ceiling to the new count in the same commit, and remove the entry at
   zero; the check fails until you do. The commit hook and the lint job run it.
+- **Time limits in tests.** A wait for something that must happen takes
+  `HANG_GUARD_SECONDS` from `tests/hang_guard.py`, which grows with the load of
+  the host. A number of your own passes on an idle machine and fails sound code
+  on a busy one. State one only where the time is what you test, or where the
+  wait has to expire. `python -m tools.check_test_time_limits` counts the fixed
+  limits that are left and compares them with `tools/test_time_limits.toml`; a
+  new one fails, and a repair lowers the ceiling in the same commit. Add
+  `--list wait` to see them.
 - **Test order.** Indexed Linux and Windows runs randomise order within the
   existing shard assignments. CI logs the run-number seed and reuses it on
   retries. To reproduce an order in a dev environment, install

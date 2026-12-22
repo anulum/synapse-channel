@@ -19,6 +19,7 @@ import pytest
 import yaml
 
 from fixtures.capable_bwrap import ENVIRONMENT
+from hang_guard import HANG_GUARD_SECONDS
 
 ROOT = Path(__file__).resolve().parents[1]
 ACTION = ROOT / ".github/actions/native-user-session/action.yml"
@@ -161,7 +162,7 @@ def test_capability_probe_refuses_a_missing_or_unknown_mode_before_any_effect(
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode != 0
     assert "verified by an actual mount" not in result.stdout
@@ -196,7 +197,7 @@ def test_native_probe_executes_checks_even_with_empty_standard_input(tmp_path: P
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode != 0
     assert "Native user/mount/PID/network isolation" not in result.stdout
@@ -227,7 +228,7 @@ def test_admission_refuses_other_hosts_before_any_privileged_operation(
         env=env,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == 1, result.stderr
     assert not list(tmp_path.iterdir())

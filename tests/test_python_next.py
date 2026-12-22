@@ -24,6 +24,8 @@ from typing import Any
 import pytest
 from tools import python_next as lane
 
+from hang_guard import HANG_GUARD_SECONDS
+
 ROOT = Path(__file__).resolve().parents[1]
 LEDGER = ROOT / ".github" / "ci-exception-ledger.json"
 WORKFLOW = ROOT / ".github" / "workflows" / "python-next.yml"
@@ -372,7 +374,7 @@ def test_the_baseline_step_needs_a_green_ci_run(tmp_path: Path, answer: str, sta
         env=env,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == status, result.stderr

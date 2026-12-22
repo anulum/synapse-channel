@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from _platform_caps import requires_proc
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.execution_outcome import OutcomeState
 from synapse_channel.worker_outcome import WorkerObservation
 
@@ -144,7 +145,7 @@ def test_a_refused_report_write_leaks_no_descriptor_or_temporary(
         capture_output=True,
         text=True,
         check=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
     refused, leaked, unchanged = completed.stdout.strip().split("|")
     assert (refused, leaked) == ("True", "[]")

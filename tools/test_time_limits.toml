@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SYNAPSE CHANNEL — recorded ceilings of the fixed time limits in tests
+#
+# The number of waits in tests that state their own number of seconds instead of
+# the shared guard of tests/hang_guard.py (tools/check_test_time_limits.py). A
+# count may only fall, and a fall lowers its ceiling in the same change; a kind
+# reaching zero loses its entry. The aim is an empty table.
+
+[ceilings]
+process = 40
+wait = 587

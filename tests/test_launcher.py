@@ -23,6 +23,7 @@ from typing import Any
 import pytest
 
 from cli_e2e_helpers import _candidate_environment
+from hang_guard import HANG_GUARD_SECONDS
 from http_server_helpers import LocalHttpResponder
 from hub_e2e_helpers import free_port
 from synapse_channel.client.launcher import (
@@ -310,7 +311,7 @@ with patch(
         capture_output=True,
         text=True,
         check=False,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == 4, result.stderr
     assert "x" * 1_000_000 in result.stdout

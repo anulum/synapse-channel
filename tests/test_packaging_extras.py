@@ -35,6 +35,8 @@ import pytest
 from packaging.requirements import Requirement
 from packaging.specifiers import SpecifierSet
 
+from hang_guard import HANG_GUARD_SECONDS
+
 _PYPROJECT = Path(__file__).resolve().parent.parent / "pyproject.toml"
 
 #: Extras that carry a runtime feature library, and the module(s) that consume each.
@@ -210,7 +212,7 @@ def base_package_runtime(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path
         check=True,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
     installed = {item["name"].lower().replace("_", "-") for item in json.loads(listed.stdout)}
     assert {"synapse-channel", "websockets"} <= installed
@@ -222,7 +224,7 @@ def base_package_runtime(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path
         check=True,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
     script = directory / "import_boundary.py"
     script.write_text(
@@ -257,7 +259,7 @@ def test_feature_module_imports_without_its_optional_dependency_at_import_time(
         check=True,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
     origin = Path(result.stdout.strip()).resolve()
     assert origin.is_relative_to(python.parent.parent)

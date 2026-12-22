@@ -16,6 +16,7 @@ import sys
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.handler_context import HandlerContext
 from synapse_channel.core.hub import SynapseHub
 
@@ -80,7 +81,11 @@ def _members(contract: type) -> set[str]:
 def test_loading_the_shared_contract_loads_no_hub_module() -> None:
     """Only the module and its two parent packages load; no hub, state or journal module."""
     result = subprocess.run(
-        [sys.executable, "-c", PROBE], capture_output=True, text=True, timeout=30, check=True
+        [sys.executable, "-c", PROBE],
+        capture_output=True,
+        text=True,
+        timeout=HANG_GUARD_SECONDS,
+        check=True,
     )
     assert json.loads(result.stdout) == [
         "synapse_channel",
@@ -96,7 +101,7 @@ def test_dispatch_loads_no_contract_and_a_contract_loads_no_other_module() -> No
         [sys.executable, "-c", DISPATCH, json.dumps(contracts)],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
         check=True,
     )
     assert json.loads(result.stdout) == {"early": [], "added": sorted(contracts)}

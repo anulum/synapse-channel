@@ -33,6 +33,7 @@ from typing import Any
 import pytest
 
 from cli_e2e_helpers import isolated_hub, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import MessageType, SynapseAgent
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -85,7 +86,7 @@ def test_quickstart_coordinate_from_code_snippet_runs_against_a_hub(
             [sys.executable, "-c", runnable],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=HANG_GUARD_SECONDS,
             check=False,
         )
         assert completed.returncode == 0, completed.stderr

@@ -28,6 +28,7 @@ from fixtures.protected_runtime_image import (
     materialize_instrumentation_view,
     samsung_backing_or_refusal,
 )
+from hang_guard import HANG_GUARD_SECONDS
 
 _SOURCE = Path(__file__).resolve().parents[1]
 _CHILD = """import os,sys,json,stat,hashlib
@@ -245,7 +246,7 @@ def test_actual_interrupted_controller_cannot_seal_or_claim_a_complete_campaign(
         ],
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
         env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
         check=False,
     )

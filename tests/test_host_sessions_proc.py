@@ -21,6 +21,7 @@ import pytest
 
 from _platform_caps import PROC_AVAILABLE, requires_proc
 from _sandbox_coverage import coverage_data_bind
+from hang_guard import HANG_GUARD_SECONDS
 from invalid_arguments import invalid_arguments
 from synapse_channel.host_sessions_proc import (
     KernelClock,
@@ -83,7 +84,7 @@ def test_namespace_kernel_input_limits(source: str, target: str, call: str, expe
         ],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == expected
@@ -640,7 +641,7 @@ def _hidden_proc_names_the_gap(directory: Path) -> None:
         ],
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
         env=_child_env(),
         check=False,
     )
@@ -677,7 +678,7 @@ def test_root_discovery_does_not_scan_the_machine() -> None:
         ],
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
         env=_child_env(),
         check=False,
     )

@@ -32,6 +32,7 @@ import pytest
 from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import collect_available, read_until_type, running_hub, send_json
 from synapse_channel.cli import main
 from synapse_channel.cli_native_hook import hub_sender
@@ -177,7 +178,11 @@ def test_an_unusable_spool_refuses_flush_and_does_not_fail_the_sent_hook(tmp_pat
     options = ["--spool-dir", str(unavailable), "--register-dir", str(tmp_path / "seats")]
     command = [sys.executable, "-B", "-m", "synapse_channel.cli", "native-hook"]
     refused = subprocess.run(  # this interpreter and fixed CLI arguments
-        [*command, "flush", *options], capture_output=True, text=True, timeout=3, check=False
+        [*command, "flush", *options],
+        capture_output=True,
+        text=True,
+        timeout=HANG_GUARD_SECONDS,
+        check=False,
     )
     assert refused.returncode == 1 and refused.stdout == ""
     assert refused.stderr == "synapse native-hook: cannot access the spool directory\n"
@@ -186,7 +191,7 @@ def test_an_unusable_spool_refuses_flush_and_does_not_fail_the_sent_hook(tmp_pat
         input=_hook().decode(),
         capture_output=True,
         text=True,
-        timeout=3,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert (hook.returncode, hook.stdout, hook.stderr) == (0, "", "")
@@ -377,7 +382,7 @@ def _token_access(path: Path, *, owner_only: bool) -> None:
             [str(tool), str(path), *operation],
             check=True,
             capture_output=True,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
         )
         if owner_only:
             apply_owner_only_file(path)

@@ -20,6 +20,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.mcp.wake_database import wake_database
 from synapse_channel.mcp.wake_ledger import WakeLedger
 from synapse_channel.mcp.wake_limits import (
@@ -67,7 +68,7 @@ def child(root: Path, code: str) -> subprocess.CompletedProcess[str]:
         [sys.executable, "-c", code, str(root)],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
         env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
         check=False,
     )

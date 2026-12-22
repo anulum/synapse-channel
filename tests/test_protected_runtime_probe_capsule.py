@@ -35,6 +35,7 @@ from tools.protected_runtime_probe.capsule import (
 from tools.protected_runtime_probe.prepare import prepare_packet
 
 from fixtures.capable_bwrap import capable_bwrap
+from hang_guard import HANG_GUARD_SECONDS
 
 
 def _fixture(root: Path) -> tuple[str, bytes]:
@@ -711,7 +712,9 @@ finally:
             kind,
         )
     )
-    process = subprocess.run(command, capture_output=True, text=True, timeout=10, check=False)
+    process = subprocess.run(
+        command, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=False
+    )
     assert process.returncode == 0, process.stderr
     result = json.loads(process.stdout)
     if kind != "bound":
@@ -855,7 +858,9 @@ finally:
             coverage_dir,
         )
     )
-    child = subprocess.run(command, capture_output=True, text=True, timeout=15, check=False)
+    child = subprocess.run(
+        command, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=False
+    )
     assert child.returncode == 0, child.stderr
     result = json.loads(child.stdout.splitlines()[-1])
     expected = (
@@ -952,7 +957,7 @@ def test_actual_native_prerequisite_cli_before_privileged_effects(
         ),
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     if case == "authority-help":

@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 
 from _platform_caps import requires_proc
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.waker_config import waker_config_path
 from synapse_channel.waker_transition import (
     WakerTransitionError,
@@ -101,7 +102,7 @@ def test_controller_exit_leaves_orphaned_intent_not_readiness(tmp_path: Path) ->
             str(tmp_path),
         ],
         check=False,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == 0
     assert transition_state(IDENTITY, home=tmp_path) == "uncertain"

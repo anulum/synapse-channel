@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import build_parser
 from synapse_channel.participants.claim_parse import (
     MAX_REQUEST_CHARS,
@@ -103,7 +104,9 @@ def test_provider_paths_refuse_unsafe_portable_spellings(path: object) -> None:
 def test_provider_base_refusal_matches_git(base: str) -> None:
     """Cross-check refused branch spellings with the real Git ref parser."""
     result = subprocess.run(
-        ["git", "check-ref-format", "--branch", base], capture_output=True, timeout=10
+        ["git", "check-ref-format", "--branch", base],
+        capture_output=True,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode != 0
     with pytest.raises(ProposalError):

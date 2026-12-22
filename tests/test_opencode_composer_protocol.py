@@ -24,6 +24,7 @@ import pytest
 
 from fixtures.opencode.composer import finished_response, native_composer
 from fixtures.tmux_reap import stop_private_tmux_server
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import opencode_composer
 from synapse_channel.agent_tmux import status
 from synapse_channel.agent_tmux_types import AgentTmuxConfig
@@ -177,7 +178,7 @@ def test_callback_cli_rejects_unbound_requests_without_exporting_input(
         capture_output=True,
         text=True,
         check=False,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert completed.returncode == EDITOR_ABORT
     assert completed.stdout == completed.stderr == ""
@@ -308,7 +309,7 @@ def test_process_stamp_rejects_a_reaped_process(tmp_path: Path) -> None:
     completed = subprocess.Popen(
         [sys.executable, "-c", "pass"], cwd=tmp_path, stdout=subprocess.PIPE, stderr=subprocess.PIPE
     )
-    completed.communicate(timeout=10)
+    completed.communicate(timeout=HANG_GUARD_SECONDS)
     assert completed.returncode == 0
     with pytest.raises(ComposerError, match="identity is unavailable"):
         process_stamp(completed.pid)
@@ -414,7 +415,7 @@ def test_process_stamp_is_stable_across_caller_timezones() -> None:
             capture_output=True,
             text=True,
             check=True,
-            timeout=5,
+            timeout=HANG_GUARD_SECONDS,
         )
         observed.append(json.loads(result.stdout))
     assert observed[0] == observed[1]
@@ -446,7 +447,7 @@ def test_native_readback_preserves_input_across_controller_timezones(tmp_path: P
                 capture_output=True,
                 text=True,
                 check=False,
-                timeout=10,
+                timeout=HANG_GUARD_SECONDS,
             )
             assert result.returncode == 0, result.stderr
         assert native.readback().matches(draft)
@@ -501,7 +502,12 @@ def test_native_readback_rejects_corrupted_receipts_and_preserves_the_draft(
                 """Execute genuine controls, then corrupt their completed private receipt."""
                 assert text
                 result = subprocess.run(
-                    args, capture_output=capture_output, text=True, check=check, env=env, timeout=10
+                    args,
+                    capture_output=capture_output,
+                    text=True,
+                    check=check,
+                    env=env,
+                    timeout=HANG_GUARD_SECONDS,
                 )
                 if args[1] == "send-keys":
                     _corrupt_finished_response(root, fault)
@@ -546,7 +552,7 @@ def test_process_record_rejects_partial_or_foreign_rows_and_invalid_parents() ->
         ["/bin/ps", "-p", str(pid), "-o", "pid=,ppid=,lstart=,comm="],
         env={"LC_ALL": "C", "TZ": "UTC0"},
         text=True,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert parse_process_stamp(pid, record) == process_stamp(pid)
     with pytest.raises(ComposerError, match="identity is unavailable"):
@@ -626,17 +632,17 @@ def test_unreadable_live_callback_identity_refuses_startup_qualification(
             subprocess.run(
                 [str(tmux_wrapper), "new-session", "-d", "-s", target, "/bin/sleep", "30"],
                 check=True,
-                timeout=10,
+                timeout=HANG_GUARD_SECONDS,
             )
             subprocess.run(
                 [str(tmux_wrapper), "set-environment", "-t", target, PROFILE_ENV, str(root)],
                 check=True,
-                timeout=10,
+                timeout=HANG_GUARD_SECONDS,
             )
             subprocess.run(
                 [str(tmux_wrapper), "set-environment", "-t", target, LAUNCH_ENV, launch_nonce],
                 check=True,
-                timeout=10,
+                timeout=HANG_GUARD_SECONDS,
             )
 
             def run(
@@ -653,7 +659,7 @@ def test_unreadable_live_callback_identity_refuses_startup_qualification(
                     text=text,
                     check=check,
                     env=env,
-                    timeout=10,
+                    timeout=HANG_GUARD_SECONDS,
                 )
                 if len(args) > 1 and args[1] == "send-keys":
                     nonce = read_document(root / "request.json")["nonce"]

@@ -23,6 +23,7 @@ from urllib.request import Request, urlopen
 import pytest
 
 from _platform_caps import PROC_AVAILABLE, requires_posix_mode_bits, requires_proc
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.dashboard import DashboardServer, start_dashboard_server
 from synapse_channel.dashboard_access import compatibility_access_policy
@@ -263,7 +264,7 @@ def test_connected_terminal_reads_the_same_http_observation(tmp_path: Path) -> N
             ],
             text=True,
             capture_output=True,
-            timeout=5,
+            timeout=HANG_GUARD_SECONDS,
         )
         assert result.returncode == 0, result.stderr
         terminal = json.loads(result.stdout)
@@ -296,14 +297,14 @@ async def test_real_hub_claim_observations(tmp_path: Path, large: bool) -> None:
             "sleep 120",
         ],
         check=True,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     try:
         pid = int(
             subprocess.check_output(
                 tmux + ["display-message", "-p", "-t", "fixture", "#{pane_pid}"],
                 text=True,
-                timeout=5,
+                timeout=HANG_GUARD_SECONDS,
             )
         )
         pids: tuple[int, ...] = (pid,)
@@ -322,7 +323,7 @@ async def test_real_hub_claim_observations(tmp_path: Path, large: bool) -> None:
                         "sleep 120",
                     ],
                     text=True,
-                    timeout=5,
+                    timeout=HANG_GUARD_SECONDS,
                 )
             )
             pids += (second,)
@@ -379,4 +380,4 @@ async def test_real_hub_claim_observations(tmp_path: Path, large: bool) -> None:
                 await asyncio.to_thread(server.close)
                 await close_agents(agent, waiter)
     finally:
-        subprocess.run(tmux + ["kill-server"], check=False, timeout=5)
+        subprocess.run(tmux + ["kill-server"], check=False, timeout=HANG_GUARD_SECONDS)

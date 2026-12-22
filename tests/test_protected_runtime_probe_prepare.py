@@ -33,6 +33,7 @@ from tools.protected_runtime_probe.native_provenance import load_native_wheel
 from tools.protected_runtime_probe.prepare import capture_websockets_package, prepare_packet
 
 from fixtures.protected_runtime_image import materialize_runtime_image, samsung_backing_or_refusal
+from hang_guard import HANG_GUARD_SECONDS
 
 _DEPENDENCY_LICENCE_CAPTURE = """import hashlib,json,sys
 from pathlib import Path
@@ -105,7 +106,7 @@ def test_dependency_capture_refuses_actual_unsafe_licence_sources(
         ],
         capture_output=True,
         text=True,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     _require_licence_refusal(result, problem)
@@ -152,7 +153,7 @@ def test_application_licence_refusal_prevents_public_cli_packet_creation(
         cwd=original,
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     _require_licence_refusal(result, problem)
@@ -273,7 +274,7 @@ def _runtime_inputs(source: Path, directory: Path) -> tuple[Path, Path, str, Pat
         ["/usr/bin/git", "-C", str(source), "rev-parse", "HEAD"],
         capture_output=True,
         text=True,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
         check=True,
     ).stdout.strip()
     wheel = _dependency_wheel(source, directory)
@@ -481,7 +482,7 @@ def test_preparer_bounds_real_git_metadata_observation(tmp_path: Path, problem: 
     subprocess.run(
         ["/usr/bin/git", "-c", "init.defaultBranch=main", "init", "-q", str(source)],
         check=True,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
         env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
     )
     shutil.copytree(
@@ -534,7 +535,7 @@ def test_public_preparer_cli_refuses_partial_collector_arguments(tmp_path: Path)
         cwd=source,
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 1 and not result.stdout

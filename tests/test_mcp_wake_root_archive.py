@@ -22,6 +22,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.secure_path import read_owner_only_file_bytes
 from synapse_channel.durable_dir import sync_directory
 from synapse_channel.mcp import wake_root_archive
@@ -57,7 +58,11 @@ def archive_access_snapshot(path: Path) -> str:
     """Read the actual POSIX mode or Windows access list without changing it."""
     if os.name == "nt":
         return subprocess.run(
-            ["icacls", str(path)], check=True, capture_output=True, text=True, timeout=10
+            ["icacls", str(path)],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=HANG_GUARD_SECONDS,
         ).stdout
     return oct(stat.S_IMODE(path.stat().st_mode))
 
@@ -131,7 +136,7 @@ def test_stale_or_unsafe_archive_request_has_no_source_removal(tmp_path: Path, c
                 ["icacls", str(parent), "/grant", "*S-1-5-32-545:(OI)(CI)(RX)"],
                 check=True,
                 capture_output=True,
-                timeout=10,
+                timeout=HANG_GUARD_SECONDS,
             )
         else:
             parent.chmod(0o755)
@@ -228,7 +233,7 @@ WakeStorageControl(Path(sys.argv[1])).archive(info['key'],info['fingerprint'],in
         [sys.executable, "-c", code, str(path), str(parent), json.dumps(info), boundary],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
         env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
     )

@@ -30,6 +30,7 @@ from typing import Any
 import pytest
 
 from fixtures.tmux_reap import pane_sessions, processes_in_sessions, stop_private_tmux_server
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.agent_tmux_types import AgentTmuxConfig
 from synapse_channel.opencode_composer import LAUNCH_ENV
 from synapse_channel.opencode_composer_startup import (
@@ -130,7 +131,7 @@ def test_the_callers_own_group_and_init_are_never_signalled() -> None:
         [sys.executable, "-c", probe],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
         start_new_session=True,
         env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
     )

@@ -48,6 +48,7 @@ from fixtures.opencode.process import (
     governed_project_environment,
     isolated_environment,
 )
+from hang_guard import HANG_GUARD_SECONDS
 
 _CLIENT_TIMEOUT_SECONDS = {
     "emacs": 180,
@@ -142,7 +143,7 @@ def _exact_opencode() -> Path:
         capture_output=True,
         text=True,
         check=False,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
     )
     if completed.returncode != 0 or completed.stdout.strip() != OPENCODE_VERSION:
         raise AssertionError(

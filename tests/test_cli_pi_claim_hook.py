@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli_pi_claim_hook
 from synapse_channel.cli_participants_pi import (
     add_pi_connection_arguments,
@@ -60,7 +61,7 @@ def _run_hook(root: Path, payload: bytes) -> subprocess.CompletedProcess[bytes]:
         capture_output=True,
         check=False,
         env=env,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 

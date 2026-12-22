@@ -27,6 +27,7 @@ from typing import Literal
 import pytest
 from pydantic import ValidationError
 
+from hang_guard import HANG_GUARD_SECONDS
 from mcp_http_helpers import tls_files
 from synapse_channel.mcp.wake_dispatch import WakeHttpResult, _owned_attempt, deliver_pointer
 from synapse_channel.mcp.wake_http import (
@@ -390,7 +391,7 @@ def test_worker_invalid_pipe_input_is_fixed_and_bounded(raw: bytes) -> None:
         input=raw,
         capture_output=True,
         check=False,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == 0
     assert result.stdout == b"0\n"

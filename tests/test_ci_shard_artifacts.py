@@ -18,6 +18,8 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
+
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = ROOT / "tools/ci_shard_artifacts.py"
 SOURCE = "a" * 40
@@ -48,7 +50,7 @@ def _run(
         env=env,
         text=True,
         capture_output=True,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
 
@@ -679,7 +681,7 @@ def test_ci_failed_job_rerun_reuses_this_run_and_states_the_matrix_result() -> N
             env=dict(os.environ, SHARD_RESULT=shards, WINDOWS_RESULT=windows),
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=HANG_GUARD_SECONDS,
             check=False,
         )
         assert completed.returncode == code
@@ -711,7 +713,7 @@ def test_ci_keeps_the_shard_coverage_database_outside_the_checkout(tmp_path: Pat
         env=dict(os.environ, RUNNER_TEMP=str(runner_temp), GITHUB_ENV=str(github_env)),
         capture_output=True,
         text=True,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert completed.returncode == 0, completed.stderr

@@ -19,6 +19,8 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
+
 BENCHMARK = Path(__file__).resolve().parents[1] / "benchmarks/hot_path_profile.py"
 RESULT = Path(__file__).resolve().parents[1] / "benchmarks/results/hot_path_profile.json"
 
@@ -89,7 +91,7 @@ def test_zero_work_is_refused_before_any_result_is_written(tmp_path: Path) -> No
         [sys.executable, "-B", str(BENCHMARK), "--runs", "0", "--results", str(output)],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert process.returncode == 2 and "count must be positive" in process.stderr

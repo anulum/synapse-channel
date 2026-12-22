@@ -20,6 +20,8 @@ from typing import Any
 import pytest
 from tools.ci_portable_shards import pack, verify
 
+from hang_guard import HANG_GUARD_SECONDS
+
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = ROOT / "tools/ci_portable_shards.py"
 SOURCE = "b" * 40
@@ -37,7 +39,12 @@ def _run(root: Path, args: list[str], *, attempt: str = "2") -> subprocess.Compl
         GITHUB_RUN_ATTEMPT=attempt,
     )
     return subprocess.run(
-        [sys.executable, *args], cwd=root, env=env, capture_output=True, text=True, timeout=20
+        [sys.executable, *args],
+        cwd=root,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 
@@ -418,7 +425,7 @@ def test_actual_macos_aggregate_shell_requires_every_job(
         env=dict(os.environ, TIMING_RESULT=timing_result, SHARD_RESULT=shard_result),
         capture_output=True,
         text=True,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert (result.returncode == 0) == (timing_result == shard_result == "success")
 

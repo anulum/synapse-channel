@@ -31,6 +31,8 @@ from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
+
 if TYPE_CHECKING:
     from tools import opencode_compatibility_install as install_module
     from tools.opencode_compatibility_contract import (
@@ -798,7 +800,7 @@ def test_real_pinned_opencode_negotiates_the_expected_acp_face() -> None:
         capture_output=True,
         check=False,
         text=True,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
     )
     contract = load_compatibility()
     if version.returncode != 0 or version.stdout.strip() != contract.version:

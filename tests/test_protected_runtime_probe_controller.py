@@ -29,6 +29,7 @@ import pytest
 
 from _platform_caps import requires_packaged_python312
 from fixtures.protected_runtime_image import samsung_backing_or_refusal
+from hang_guard import HANG_GUARD_SECONDS
 
 if TYPE_CHECKING:
     from tools.protected_runtime_probe.controller import _Campaign
@@ -368,7 +369,9 @@ def _observation_campaign(tmp_path: Path) -> Iterator[_Campaign]:
 
     source = Path(__file__).resolve().parents[1]
     head = subprocess.check_output(
-        ["/usr/bin/git", "-C", str(source), "rev-parse", "HEAD"], text=True, timeout=10
+        ["/usr/bin/git", "-C", str(source), "rev-parse", "HEAD"],
+        text=True,
+        timeout=HANG_GUARD_SECONDS,
     ).strip()
     raw = b"pass\n"
     manifest = CapsuleManifest(

@@ -18,6 +18,8 @@ from types import ModuleType
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TOOL = REPO_ROOT / "tools" / "generated_dependency_claims.py"
 
@@ -283,7 +285,7 @@ print("configured, default and semantic companion surfaces preserved")
         env=dict(os.environ, PYTHONPATH=os.pathsep.join([str(REPO_ROOT), str(REPO_ROOT / "src")])),
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr

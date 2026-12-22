@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.at_rest import (
     AtRestCipher,
     decrypt_file,
@@ -53,7 +54,7 @@ def _run_synapse(home: Path, args: list[str]) -> subprocess.CompletedProcess[str
         env=env,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
 

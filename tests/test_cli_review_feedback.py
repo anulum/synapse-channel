@@ -21,6 +21,7 @@ from pathlib import Path
 import pytest
 from websockets.asyncio.server import ServerConnection, serve
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import connect_agent, free_port, running_hub
 from synapse_channel import cli_review_feedback
 from synapse_channel.core.approvals import APPROVAL_NOTE_KIND, format_approval_note
@@ -99,7 +100,7 @@ def _cli(*args: str) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         check=False,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
         env=env,
     )
 
@@ -593,7 +594,7 @@ def _cli_without_app(*args: str) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         check=False,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 

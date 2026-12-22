@@ -19,6 +19,8 @@ from pathlib import Path
 import coverage
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
+
 SCRIPT = Path(__file__).resolve().parents[1] / "tools/combine_native_coverage.sh"
 
 
@@ -32,7 +34,9 @@ def _run(
         COVERAGE_RCFILE=str(root / "coverage.ini"),
         COVERAGE_FILE=str(root / ".coverage" if data_file is None else data_file),
     )
-    return subprocess.run(command, cwd=root, env=env, capture_output=True, text=True, timeout=15)
+    return subprocess.run(
+        command, cwd=root, env=env, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS
+    )
 
 
 def _project(root: Path, native_count: int = 0, *, data_file: Path | None = None) -> list[Path]:

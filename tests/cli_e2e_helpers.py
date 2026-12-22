@@ -33,6 +33,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import synapse_channel
+from hang_guard import HANG_GUARD_SECONDS
 from home_redirect import redirect_home
 
 # ``-u`` forces the child interpreter's stdout/stderr unbuffered. The server
@@ -43,13 +44,6 @@ from home_redirect import redirect_home
 # Unbuffered output makes the captured diagnostic trustworthy (see the macOS e2e
 # server-hang investigation); it changes buffering only, never behaviour.
 _CLI = [sys.executable, "-u", "-m", "synapse_channel.cli"]
-HANG_GUARD_SECONDS = 60.0
-"""Longest wait for a process to answer; a guard against a hang, not a measurement.
-
-A loaded disk alone can keep an interpreter from starting for more than eight
-seconds. Every wait ends as soon as its process answers, so a long guard costs
-time only when something really hangs.
-"""
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 _CANDIDATE_PYTHONPATH = (
     Path(synapse_channel.__file__).resolve().parent.parent.as_posix(),

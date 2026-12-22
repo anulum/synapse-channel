@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from _platform_caps import requires_linux
+from hang_guard import HANG_GUARD_SECONDS
 from home_redirect import redirect_home
 from synapse_channel.waker_config import DESIRED_ARMED, DESIRED_INHIBITED, load_waker_config
 from synapse_channel.waker_transition import transition_state
@@ -39,7 +40,7 @@ def _run_cli(home: Path, fake_bin: Path, *arguments: str) -> subprocess.Complete
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 

@@ -156,6 +156,13 @@ repos:
         stages: [pre-commit]
         pass_filenames: false
         files: ^(?:pyproject\.toml|src/.*\.py|tools/docstring_budget\.toml)$
+      - id: test-time-limits
+        name: fixed time limits in tests equal their recorded ceilings
+        entry: python -m tools.check_test_time_limits
+        language: system
+        stages: [pre-commit]
+        pass_filenames: false
+        files: ^(?:tests/.*\.py|tools/(?:check_)?test_time_limits\.(?:py|toml))$
       - id: json-decode-guard
         name: every JSON decode in src goes through a depth-bounded reader
         entry: python -m pytest -q -p no:cacheprovider --no-cov tests/test_json_decode_guard.py

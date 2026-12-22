@@ -28,6 +28,7 @@ from typing import Any
 import pytest
 
 from cli_e2e_helpers import run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli_ledger, session_ledger_collect
 from synapse_channel.ledger_placement import Placement
 from synapse_channel.ledger_screens import Screens, read_screen
@@ -851,7 +852,12 @@ def private_tmux(tmp_path: Path) -> Iterator[str]:
         try:
             yield str(wrapper)
         finally:
-            subprocess.run([wrapper, "kill-server"], capture_output=True, check=False, timeout=5)
+            subprocess.run(
+                [wrapper, "kill-server"],
+                capture_output=True,
+                check=False,
+                timeout=HANG_GUARD_SECONDS,
+            )
 
 
 def _own_server(tmux: str) -> dict[int, Proc]:

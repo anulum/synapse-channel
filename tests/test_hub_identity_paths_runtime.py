@@ -25,6 +25,7 @@ from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
 
 from cli_e2e_helpers import free_port, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from home_redirect import redirect_home
 
 # A hang guard, not a measurement. A cold CLI start on a loaded runner
@@ -326,7 +327,7 @@ def refused_hub(home: Path, database: Path) -> subprocess.CompletedProcess[str]:
         env=hub_environment(home),
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 
@@ -508,7 +509,7 @@ def test_later_auth_refusal_keeps_the_companion_for_a_subsequent_start(tmp_path:
         env=hub_environment(home),
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert refusal.returncode == 2, refusal.stderr
     assert "Traceback" not in refusal.stderr

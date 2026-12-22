@@ -18,6 +18,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import main
 from synapse_channel.kimi_hook_config_file import (
     MAX_KIMI_CONFIG_BYTES,
@@ -218,7 +219,7 @@ def test_publication_never_replaces_or_cleans_other_files(tmp_path: Path, mode: 
         text=True,
         capture_output=True,
         check=False,
-        timeout=45,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == 0, result.stderr
 

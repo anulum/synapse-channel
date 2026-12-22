@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import free_port, running_hub
 from synapse_channel import cli, cli_tasks
 from synapse_channel.client.agent import SynapseAgent
@@ -101,7 +102,7 @@ def test_parser_does_not_echo_unexpected_causal_parent_fault(
         ],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 2

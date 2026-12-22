@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.persistence import EventStore
 
 _FAMILIES = (
@@ -85,7 +86,7 @@ def test_real_process_death_is_all_or_nothing(
         check=False,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode < 0
 

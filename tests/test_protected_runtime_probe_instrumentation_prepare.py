@@ -27,6 +27,7 @@ from tools.protected_runtime_probe.instrumentation_artifacts import capture_inst
 from tools.protected_runtime_probe.prepare import prepare_packet
 
 from fixtures.protected_runtime_image import materialize_runtime_image
+from hang_guard import HANG_GUARD_SECONDS
 
 _SOURCE = Path(__file__).resolve().parents[1]
 _SUPPORTED = (sys.platform, platform.machine(), sys.version_info[:2]) == (
@@ -85,7 +86,7 @@ def _materialize_inputs(tmp_path: Path) -> tuple[Path, Path, str, Path, Path, Pa
         ["/usr/bin/git", "-C", str(_SOURCE), "rev-parse", "HEAD"],
         capture_output=True,
         text=True,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
         check=True,
     ).stdout.strip()
     image, manifest, digest = materialize_runtime_image(

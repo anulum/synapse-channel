@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.adapter_custody import manage_adapter
 from synapse_channel.adapters import CATALOGUE, FILE_MODE, render_block, resolve_target, tool_for
 from synapse_channel.cli import main
@@ -196,7 +197,7 @@ def test_real_cli_processes_round_trip_adopted_owner_file(tmp_path: Path) -> Non
             ],
             capture_output=True,
             text=True,
-            timeout=20,
+            timeout=HANG_GUARD_SECONDS,
             check=False,
         )
         assert result.returncode == 0, result.stderr

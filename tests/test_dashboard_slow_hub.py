@@ -18,8 +18,8 @@ from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-from cli_e2e_helpers import HANG_GUARD_SECONDS
 from dashboard_helpers import own_origin
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from slow_link_helpers import SlowLink, slow_link
 from synapse_channel.client.agent import SynapseAgent

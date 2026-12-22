@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.secure_path import apply_owner_only_file, assert_owner_only_file_path
 from synapse_channel.opencode_adapter_files import (
     OpenCodeAdapterFileError,
@@ -281,7 +282,7 @@ assert list(path.parent.glob(".config.json.*")) == []
         capture_output=True,
         text=True,
         check=False,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert path.read_text() == "owner edit"
@@ -316,7 +317,7 @@ assert sorted(item.name for item in path.parent.iterdir()) == ["config.json", "o
         capture_output=True,
         text=True,
         check=False,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert read_text_snapshot(path).text == "adapter configuration"

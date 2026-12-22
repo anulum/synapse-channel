@@ -22,6 +22,7 @@ from typing import cast
 import pytest
 
 from _platform_caps import PROC_AVAILABLE, requires_proc
+from hang_guard import HANG_GUARD_SECONDS
 from invalid_arguments import invalid_arguments
 
 _SRC = str(Path(__file__).resolve().parents[1] / "src")
@@ -69,7 +70,7 @@ def _monitor(pid: int) -> tuple[int, dict[str, object], float]:
         capture_output=True,
         text=True,
         check=False,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
         env=env,
     )
     elapsed = time.monotonic() - started
@@ -95,7 +96,7 @@ def _monitor_text(pid: int) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         check=False,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
         env=env,
     )
 
@@ -284,7 +285,7 @@ def _monitor_with_gpu_tool(
     for pid in pids:
         argv += ["--pid", str(pid)]
     completed = subprocess.run(
-        argv, capture_output=True, text=True, check=False, timeout=20, env=env
+        argv, capture_output=True, text=True, check=False, timeout=HANG_GUARD_SECONDS, env=env
     )
     assert completed.returncode == 0, completed.stderr
     document = json.loads(completed.stdout)
@@ -406,7 +407,9 @@ def _account_in_namespace(binds: list[tuple[str, str]]) -> dict[str, object]:
     )
     env = dict(os.environ)
     env["PYTHONPATH"] = _SRC + os.pathsep + env.get("PYTHONPATH", "")
-    result = subprocess.run(argv, capture_output=True, text=True, timeout=15, env=env, check=False)
+    result = subprocess.run(
+        argv, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, env=env, check=False
+    )
     assert result.returncode == 0, result.stderr
     document = json.loads(result.stdout)
     assert isinstance(document, dict)

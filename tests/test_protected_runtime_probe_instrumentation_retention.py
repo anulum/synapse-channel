@@ -21,6 +21,7 @@ import pytest
 from tools.protected_runtime_probe.instrumentation_retention import publish_recording_outputs
 
 from fixtures.capable_bwrap import capable_bwrap
+from hang_guard import HANG_GUARD_SECONDS
 
 _CHILD = """import sys,os,json
 from pathlib import Path
@@ -246,7 +247,7 @@ def _execute_retention(
         command,
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
         env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
         check=False,
     )

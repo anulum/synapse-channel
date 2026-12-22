@@ -11,6 +11,7 @@ import json
 import subprocess
 import sys
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.participants import headless_kernel
 
 
@@ -47,7 +48,7 @@ print(json.dumps([inherited.stdout, inherited.stderr, empty.stdout, empty.stderr
         capture_output=True,
         text=True,
         check=True,
-        timeout=15.0,
+        timeout=HANG_GUARD_SECONDS,
     )
 
     assert json.loads(completed.stdout) == [

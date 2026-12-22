@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 
 from _platform_caps import requires_posix_process_launch
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core import process_launch as launch
 
 PYTHON = sys.executable
@@ -260,7 +261,7 @@ def test_spawn_returns_a_running_child_with_text_pipes() -> None:
         stdout=launch.PIPE,
         text=True,
     ) as child:
-        output, _ = child.communicate("piped", timeout=30)
+        output, _ = child.communicate("piped", timeout=HANG_GUARD_SECONDS)
     assert output.strip() == "PIPED"
     assert child.returncode == 0
     assert repr(launch.INHERIT) == "INHERIT"
@@ -271,10 +272,10 @@ def test_spawn_places_the_child_in_a_new_session_or_group_and_passes_descriptors
     """Session, process group and extra descriptors reach the child."""
     probe = "import os; print(os.getpid(), os.getsid(0), os.getpgid(0))"
     with launch.spawn(_python(probe), stdout=launch.PIPE, text=True, start_new_session=True) as led:
-        pid, sid, _ = map(int, led.communicate(timeout=30)[0].split())
+        pid, sid, _ = map(int, led.communicate(timeout=HANG_GUARD_SECONDS)[0].split())
     assert sid == pid
     with launch.spawn(_python(probe), stdout=launch.PIPE, text=True, process_group=0) as grouped:
-        pid, _, pgid = map(int, grouped.communicate(timeout=30)[0].split())
+        pid, _, pgid = map(int, grouped.communicate(timeout=HANG_GUARD_SECONDS)[0].split())
     assert pgid == pid
     read_end, write_end = os.pipe()
     try:

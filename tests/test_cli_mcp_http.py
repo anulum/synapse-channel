@@ -22,7 +22,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
-from cli_e2e_helpers import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from mcp_http_helpers import access_token, operation_meta, provision, tls_files
 from synapse_channel.core.auth import TokenAuthenticator

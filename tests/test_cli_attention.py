@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.approvals import format_approval_note
 from synapse_channel.core.entitlement_store import append_event
 from synapse_channel.core.journal import EventKind
@@ -135,7 +136,7 @@ def _cli(*args: str, env: dict[str, str] | None = None) -> subprocess.CompletedP
         capture_output=True,
         text=True,
         env=env,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 

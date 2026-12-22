@@ -24,6 +24,8 @@ from tools.pytest_shard_plan import (
     planned_selection,
 )
 
+from hang_guard import HANG_GUARD_SECONDS
+
 _ROOT = Path(__file__).resolve().parents[1]
 _SOURCE = "b" * 40
 _MODULES = tuple(f"tests/test_{name}.py" for name in "abcd")
@@ -60,7 +62,7 @@ def _command(root: Path, args: list[str]) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         check=False,
-        timeout=40,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 

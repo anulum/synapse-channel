@@ -37,6 +37,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import free_port
 from synapse_channel.cli import main as cli_main
 from synapse_channel.cli_service import PROBE_NAME, hub_answers
@@ -143,7 +144,7 @@ def _finish_script(server: subprocess.Popen[str]) -> str:
         _, detail = server.communicate(timeout=10)
     except subprocess.TimeoutExpired:
         server.kill()
-        _, detail = server.communicate(timeout=10)
+        _, detail = server.communicate(timeout=HANG_GUARD_SECONDS)
     return detail or ""
 
 

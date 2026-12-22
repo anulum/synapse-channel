@@ -20,6 +20,7 @@ import pytest
 
 from fixtures.opencode.composer import finished_response, native_composer
 from fixtures.opencode.process import find_opencode
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.agent_tmux import inject_wake, start_session, status
 from synapse_channel.agent_tmux_types import AgentTmuxConfig
 from synapse_channel.opencode_composer import LAUNCH_ENV, PROFILE_ENV
@@ -55,7 +56,12 @@ class _Controls:
         if self.before is not None:
             self.before(args)
         result = subprocess.run(
-            args, capture_output=capture_output, text=True, check=check, env=env, timeout=10
+            args,
+            capture_output=capture_output,
+            text=True,
+            check=check,
+            env=env,
+            timeout=HANG_GUARD_SECONDS,
         )
         if self.after is not None:
             self.after(args)

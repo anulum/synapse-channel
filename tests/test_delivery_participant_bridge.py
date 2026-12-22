@@ -28,6 +28,7 @@ from fixtures.opencode.runtime import (
     isolated_environment,
     running_opencode_server,
 )
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.hub import SynapseHub
@@ -145,7 +146,7 @@ async def test_local_ollama_emulates_next_turn(tmp_path: Path) -> None:
     if shutil.which("ollama") is None:
         pytest.skip("local Ollama binary is unavailable")
     models = subprocess.run(
-        ["ollama", "list"], capture_output=True, text=True, timeout=10, check=False
+        ["ollama", "list"], capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=False
     )
     if models.returncode != 0 or "gemma3:1b" not in models.stdout:
         pytest.skip("local gemma3:1b is unavailable")

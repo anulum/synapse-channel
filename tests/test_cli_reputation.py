@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.state import TaskClaim
@@ -52,7 +53,7 @@ def test_cli_and_fresh_process_rank_real_receipt(
         capture_output=True,
         text=True,
         encoding="utf-8",
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
         env={**os.environ, "PYTHONIOENCODING": "utf-8"},
     )
@@ -137,7 +138,7 @@ def test_malformed_claim_has_fixed_native_refusal(
         capture_output=True,
         text=True,
         encoding="utf-8",
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert child.returncode == 2

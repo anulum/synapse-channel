@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.native_session_identity import (
     NATIVE_CLIENTS,
     native_session_name,
@@ -126,7 +127,7 @@ print(json.dumps({
         env=dict(os.environ),
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 0, result.stderr

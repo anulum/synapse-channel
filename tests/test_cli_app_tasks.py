@@ -15,6 +15,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+from hang_guard import HANG_GUARD_SECONDS
 from test_app_tasks import _bundle, _ledger, _result
 
 
@@ -33,7 +34,7 @@ def _app_task(store: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
         check=False,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 

@@ -33,6 +33,7 @@ from fixtures.tmux_reap import (
     socket_path,
     stop_private_tmux_server,
 )
+from hang_guard import HANG_GUARD_SECONDS
 
 pytestmark = pytest.mark.skipif(
     not sys.platform.startswith("linux") or shutil.which("tmux") is None,
@@ -56,7 +57,7 @@ class Rig:
             [*self.base, "new-session", "-d", "-s", name, "sh", "-c", program],
             capture_output=True,
             check=True,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
         )
         self.sessions.update(pane_sessions(self.base))
         socket = socket_path(self.base)
@@ -75,7 +76,9 @@ def rig() -> Iterator[Rig]:
     assert tmux is not None
     owned = Rig((tmux, "-L", "synapse-reap-" + uuid.uuid4().hex, "-f", "/dev/null"))
     yield owned
-    subprocess.run([*owned.base, "kill-server"], capture_output=True, check=False, timeout=10)
+    subprocess.run(
+        [*owned.base, "kill-server"], capture_output=True, check=False, timeout=HANG_GUARD_SECONDS
+    )
     for pid in processes_in_sessions(owned.sessions):
         os.kill(pid, signal.SIGKILL)
     for socket in owned.sockets:
@@ -106,7 +109,7 @@ def _wait_until_the_server_is_gone(
             [*base, "list-sessions"],
             capture_output=True,
             check=False,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
         )
         found = processes_in_sessions(sessions)
         if listed.returncode != 0 and survivor in found:
@@ -217,7 +220,9 @@ def test_kill_server_alone_leaves_the_sighup_proof_program_running(rig: Rig) -> 
     rig.start("client", HUP_PROOF)
     (survivor,) = _wait_for(rig.sessions, 1)
     _wait_until_the_proof_program_ignores_hangup(survivor)
-    subprocess.run([*rig.base, "kill-server"], capture_output=True, check=False, timeout=10)
+    subprocess.run(
+        [*rig.base, "kill-server"], capture_output=True, check=False, timeout=HANG_GUARD_SECONDS
+    )
     assert _wait_until_the_server_is_gone(rig.base, rig.sessions, survivor) == [survivor]
     assert all(socket.exists() for socket in rig.sockets)
     # pid_max is not a live pid. A process that has exited ends the wait at once.

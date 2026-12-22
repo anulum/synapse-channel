@@ -21,6 +21,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from invalid_arguments import invalid_arguments
 from synapse_channel.core.secure_path import assert_owner_only_file_path
 from synapse_channel.mcp.wake_database import MAX_WAKE_DATABASE_BYTES, MAX_WAKE_RECEIPTS
@@ -185,7 +186,7 @@ def test_process_exit_after_acquire_keeps_original_dispatch(tmp_path: Path) -> N
         capture_output=True,
         text=True,
         check=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     before = json.loads(result.stdout)
     after = _ledger(tmp_path).acquire(110)

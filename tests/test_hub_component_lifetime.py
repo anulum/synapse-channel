@@ -22,6 +22,7 @@ from typing import Literal
 import pytest
 from websockets.asyncio.client import connect
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_until_type, running_hub
 from synapse_channel.core.hub_component_lifetime import build_lifetime
 from synapse_channel.core.hub_config import HubConfig
@@ -63,7 +64,7 @@ def test_unconfigured_checkpoint_refuses_before_io_with_native_optimization(
         env=env,
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert process.returncode == 1, process.stderr
     assert process.stderr.rstrip().endswith(

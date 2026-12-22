@@ -31,6 +31,8 @@ from tools.vendor_watch import (
     parse_release,
 )
 
+from hang_guard import HANG_GUARD_SECONDS
+
 
 def _release(tag: str, body: str = "Routine fix") -> bytes:
     """Build one bounded stable GitHub release response."""
@@ -397,7 +399,7 @@ def test_public_tool_reports_bad_matrix_without_secret_echo(tmp_path: Path) -> N
         ],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 2

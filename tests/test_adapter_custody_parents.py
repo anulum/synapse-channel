@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from native_access_support import expose, still_exposed
 from synapse_channel.adapter_custody import manage_adapter
 from synapse_channel.adapter_custody_files import AdapterCustodyError, validate_target
@@ -89,7 +90,7 @@ else:
         [sys.executable, "-c", program, str(tmp_path)],
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert (tmp_path / "first").is_symlink()
@@ -181,7 +182,7 @@ else:
         [sys.executable, "-c", program, str(tmp_path), edit],
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     if os.name == "nt" and edit == "substitute":
@@ -277,7 +278,7 @@ def test_automatic_selection_writes_only_detected_adapter(tmp_path: Path) -> Non
             env={**os.environ, "PATH": str(tmp_path)},
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=HANG_GUARD_SECONDS,
             check=False,
         )
         assert result.returncode == 0, result.stderr

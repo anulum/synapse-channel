@@ -20,6 +20,8 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
+
 
 def test_public_resource_enrollment_refuses_before_creating_a_host_scope() -> None:
     """The actual host reaches its platform/root refusal before touching a cgroup."""
@@ -274,7 +276,9 @@ finally:
             coverage_dir,
         )
     )
-    child = subprocess.run(command, capture_output=True, text=True, timeout=20, check=False)
+    child = subprocess.run(
+        command, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=False
+    )
     assert child.returncode == 0, child.stderr
     assert json.loads(child.stdout.splitlines()[-1]) == {
         "case": case,

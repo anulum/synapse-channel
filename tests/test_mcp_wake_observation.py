@@ -20,6 +20,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from invalid_arguments import invalid_arguments
 from synapse_channel.mcp.wake_ledger import WakeLedger
 from synapse_channel.mcp.wake_pointer import MAX_WAKE_INTEGER, WakeLedgerError, WakeScope
@@ -122,7 +123,7 @@ def test_actual_process_exit_after_commit_keeps_all_three_pending_sources(tmp_pa
         [sys.executable, "-c", script, str(root)],
         env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
         capture_output=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert completed.returncode == 0 and completed.stdout == b"42\n"

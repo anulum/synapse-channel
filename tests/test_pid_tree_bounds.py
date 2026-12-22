@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 from _platform_caps import PROC_AVAILABLE, requires_proc
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.host_sessions_accounting import account_process
 
 _FAN_OUT = """
@@ -107,7 +108,7 @@ print(json.dumps([parent, os.getpid(), limited, recovered]))
         env=env,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
         check=True,
     )
     parent, child, limited, recovered = json.loads(process.stdout)

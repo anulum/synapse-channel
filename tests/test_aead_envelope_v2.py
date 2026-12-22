@@ -26,6 +26,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from invalid_arguments import invalid_arguments
 from synapse_channel import cli
 from synapse_channel.core.aead_envelope import (
@@ -118,7 +119,7 @@ def test_importing_aead_modules_does_not_eagerly_import_cryptography() -> None:
         check=True,
         env={**os.environ, "PYTHONPATH": str(src_root)},
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.stdout.strip() == "[]"
 

@@ -23,6 +23,8 @@ from typing import Any
 import pytest
 import yaml
 
+from hang_guard import HANG_GUARD_SECONDS
+
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "dependency-review.yml"
 
@@ -112,7 +114,7 @@ def _run_gate(
         env=environment,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
 

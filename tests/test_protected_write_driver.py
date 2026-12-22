@@ -20,6 +20,7 @@ from typing import Any, cast
 import pytest
 
 import test_protected_write_preparation as preparation_fixtures
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.persistence import EventStore, OperationCommitResult
 from synapse_channel.core.protected_write_driver import execute_prepared_protected_write
 from synapse_channel.core.protected_write_evidence_store import ProtectedExecutionEvidenceStore
@@ -102,7 +103,7 @@ raise RuntimeError("crash point was not reached")
         [sys.executable, "-c", script, str(tmp_path), crash_point],
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert completed.returncode == 73, completed.stderr

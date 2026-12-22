@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import main
 from synapse_channel.core.approvals import APPROVAL_NOTE_KIND, format_approval_note
 from synapse_channel.core.compute_credit import approval_subject
@@ -88,7 +89,7 @@ def test_compute_subjects_rejects_invalid_task_documents(
         check=False,
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == 2
     assert reason in result.stderr
@@ -157,7 +158,7 @@ def _run(store: Path, *args: str) -> subprocess.CompletedProcess[str]:
         check=False,
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 
@@ -378,7 +379,7 @@ def test_real_cli_compute_credit_reset_approval_and_suspension(
         check=False,
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert subject_result.returncode == 0, subject_result.stderr
     subject = json.loads(subject_result.stdout)["subjects"]["TASK-1"]

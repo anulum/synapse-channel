@@ -25,6 +25,7 @@ from urllib.request import Request, urlopen
 import pytest
 
 from _allowance_fixtures import create_allowance_account, record_allowance
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.allowance_ledger import import_allowance
 from synapse_channel.dashboard import DashboardServer, start_dashboard_server
 from synapse_channel.dashboard_access import (
@@ -110,7 +111,7 @@ def test_default_owner_ledger_is_served_through_real_http(tmp_path: Path) -> Non
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert json.loads(completed.stdout) == {

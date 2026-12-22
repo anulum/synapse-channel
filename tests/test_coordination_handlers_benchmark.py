@@ -16,6 +16,8 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from hang_guard import HANG_GUARD_SECONDS
+
 BENCHMARK = Path(__file__).resolve().parents[1] / "benchmarks/coordination_handlers_benchmark.py"
 
 
@@ -35,7 +37,7 @@ def test_cli_measures_receipted_chat_and_complete_keyed_leases(tmp_path: Path) -
         ],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert process.returncode == 0, process.stderr
     measured = json.loads(output.read_text())
@@ -55,7 +57,7 @@ def test_cli_refuses_zero_work_before_opening_the_result_path(tmp_path: Path) ->
         [sys.executable, "-B", str(BENCHMARK), "--chats", "0", "--results", str(output)],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert process.returncode == 2 and "count must be positive" in process.stderr
     assert not output.exists()

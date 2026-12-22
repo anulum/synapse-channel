@@ -21,6 +21,7 @@ from tools.protected_runtime_probe.prepare import prepare_packet
 
 from fixtures.capable_bwrap import capable_bwrap
 from fixtures.protected_runtime_image import samsung_backing_or_refusal
+from hang_guard import HANG_GUARD_SECONDS
 
 
 def _native_profile_or_refusal(tmp_path: Path) -> bool:
@@ -64,7 +65,9 @@ def test_failed_native_preflight_retains_report_and_records_code_view_retirement
     if anomalous:
         os.mkfifo(backing / "unexpected-object")
     head = subprocess.check_output(
-        ["/usr/bin/git", "-C", str(source), "rev-parse", "HEAD"], text=True, timeout=10
+        ["/usr/bin/git", "-C", str(source), "rev-parse", "HEAD"],
+        text=True,
+        timeout=HANG_GUARD_SECONDS,
     ).strip()
     script = """import errno,hashlib,json,os,resource,signal,sys
 from pathlib import Path
@@ -197,7 +200,9 @@ finally:
             "retirement-failure" if retirement_failure else "normal",
         )
     )
-    process = subprocess.run(command, capture_output=True, text=True, timeout=20, check=False)
+    process = subprocess.run(
+        command, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=False
+    )
     assert process.returncode == 0, process.stderr
     if write_failure:
         value = json.loads(process.stdout.splitlines()[-1])
@@ -343,7 +348,9 @@ def test_actual_report_size_and_missing_mount_capability(tmp_path: Path, padding
             coverage_dir,
         )
     )
-    process = subprocess.run(command, capture_output=True, text=True, timeout=20, check=False)
+    process = subprocess.run(
+        command, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=False
+    )
     assert process.returncode == 0, process.stderr
     result = json.loads(process.stdout.splitlines()[-1])
     if padding == -1:
@@ -456,7 +463,9 @@ asyncio.run(observe())
             raw.hex(),
         )
     )
-    process = subprocess.run(command, capture_output=True, text=True, timeout=20, check=False)
+    process = subprocess.run(
+        command, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=False
+    )
     assert process.returncode == 0, process.stderr
     actual = json.loads(process.stdout.splitlines()[-1])
     assert actual["published"] and actual["result"]["component_checks_passed"] is False

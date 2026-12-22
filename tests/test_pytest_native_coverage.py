@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
+
 ROOT = Path(__file__).resolve().parents[1]
 NATIVE_NODE = (
     "tests/fixtures/protected_write_mounts_linux.py::test_real_private_namespace_mount_policy"
@@ -71,7 +73,7 @@ def _run(root: Path, native: str | None) -> subprocess.CompletedProcess[str]:
         env=env,
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 

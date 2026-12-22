@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from fixtures.opencode.composer import controller_config_code, native_composer
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.agent_tmux import (
     inject_wake,
     start_session,
@@ -82,7 +83,7 @@ def test_verified_pending_wake_survives_a_temporarily_unbound_editor(tmp_path: P
             capture_output=True,
             text=True,
             check=False,
-            timeout=20,
+            timeout=HANG_GUARD_SECONDS,
         )
         assert crashed.returncode == -signal.SIGKILL, crashed.stderr
         root = profile_directory(config)
@@ -104,7 +105,12 @@ def test_verified_pending_wake_survives_a_temporarily_unbound_editor(tmp_path: P
             assert text
             commands.append(tuple(args))
             return subprocess.run(
-                args, capture_output=capture_output, text=True, check=check, env=env, timeout=10
+                args,
+                capture_output=capture_output,
+                text=True,
+                check=check,
+                env=env,
+                timeout=HANG_GUARD_SECONDS,
             )
 
         deferred = inject_wake(config, runner=run)
@@ -223,7 +229,7 @@ def test_pending_wake_restarts_in_the_new_native_process(
             capture_output=True,
             text=True,
             check=False,
-            timeout=20,
+            timeout=HANG_GUARD_SECONDS,
         )
         assert crashed.returncode == -signal.SIGKILL, crashed.stderr
         pending = json.loads(registry_path(config).read_text())
@@ -256,7 +262,7 @@ def test_pending_wake_restarts_in_the_new_native_process(
                 capture_output=True,
                 text=True,
                 check=False,
-                timeout=30,
+                timeout=HANG_GUARD_SECONDS,
             )
             assert published.returncode == -signal.SIGKILL, published.stderr
             assert json.loads(registry_path(config).read_text()) == pending
@@ -282,7 +288,12 @@ def test_pending_wake_restarts_in_the_new_native_process(
             commands.append(tuple(args))
             assert text
             return subprocess.run(
-                args, capture_output=capture_output, text=True, check=check, env=env, timeout=10
+                args,
+                capture_output=capture_output,
+                text=True,
+                check=check,
+                env=env,
+                timeout=HANG_GUARD_SECONDS,
             )
 
         for unknown in (None, "invalid-launch-marker"):
@@ -324,7 +335,7 @@ def test_verified_wake_does_not_acknowledge_a_replaced_native_pane(tmp_path: Pat
             capture_output=True,
             text=True,
             check=False,
-            timeout=20,
+            timeout=HANG_GUARD_SECONDS,
         )
         assert crashed.returncode == -signal.SIGKILL, crashed.stderr
         root = profile_directory(config)
@@ -346,7 +357,12 @@ def test_verified_wake_does_not_acknowledge_a_replaced_native_pane(tmp_path: Pat
             commands.append(tuple(args))
             assert text
             return subprocess.run(
-                args, capture_output=capture_output, text=True, check=check, env=env, timeout=10
+                args,
+                capture_output=capture_output,
+                text=True,
+                check=check,
+                env=env,
+                timeout=HANG_GUARD_SECONDS,
             )
 
         result = inject_wake(config, runner=run)
@@ -378,7 +394,11 @@ def test_native_crash_after_paste_recovers_without_repaste(
             " return result\ninject_wake(cfg,runner=run)\n"
         )
         crashed = subprocess.run(
-            [sys.executable, "-c", child], capture_output=True, text=True, check=False, timeout=20
+            [sys.executable, "-c", child],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=HANG_GUARD_SECONDS,
         )
         assert crashed.returncode == -signal.SIGKILL, crashed.stderr
         record = json.loads(registry_path(config).read_text())
@@ -402,7 +422,12 @@ def test_native_crash_after_paste_recovers_without_repaste(
             commands.append(list(args))
             assert text
             return subprocess.run(
-                args, capture_output=capture_output, text=True, check=check, env=env, timeout=10
+                args,
+                capture_output=capture_output,
+                text=True,
+                check=check,
+                env=env,
+                timeout=HANG_GUARD_SECONDS,
             )
 
         deadline = time.monotonic() + 12
@@ -457,7 +482,12 @@ def test_unqualified_binding_refuses_before_any_editor_keys(tmp_path: Path, faul
             commands.append(list(args))
             assert text
             return subprocess.run(
-                args, capture_output=capture_output, text=True, check=check, env=env, timeout=10
+                args,
+                capture_output=capture_output,
+                text=True,
+                check=check,
+                env=env,
+                timeout=HANG_GUARD_SECONDS,
             )
 
         result = inject_wake(native.config, runner=run)
@@ -557,7 +587,7 @@ def test_public_cli_starts_and_wakes_the_qualified_native_client(tmp_path: Path)
                 capture_output=True,
                 text=True,
                 check=False,
-                timeout=45,
+                timeout=HANG_GUARD_SECONDS,
             )
 
         started = invoke("start")

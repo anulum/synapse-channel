@@ -22,6 +22,7 @@ import pytest
 from websockets.asyncio.server import ServerConnection, unix_serve
 from websockets.exceptions import ConnectionClosed
 
+from hang_guard import HANG_GUARD_SECONDS
 from protected_write_socket_examples import private_unix_directory as private_unix_directory
 from synapse_channel.core.protected_write_unix_exchange import (
     ProtectedWriteUnixExchange,
@@ -291,4 +292,4 @@ connection.close();listener.close()
     finally:
         if process.poll() is None:
             process.terminate()
-        process.communicate(timeout=5)
+        process.communicate(timeout=HANG_GUARD_SECONDS)

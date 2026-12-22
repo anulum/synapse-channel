@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli_arm import NO_RESTART_EXIT_CODE
 from synapse_channel.ergonomics import Identity
 from synapse_channel.reap import discover_waiters
@@ -99,7 +100,7 @@ def test_this_process_is_live(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
             env={**os.environ, "SYN_PROJECT": "local", "SYN_IDENTITY": "local/worker"},
             capture_output=True,
             text=True,
-            timeout=15,
+            timeout=HANG_GUARD_SECONDS,
             check=False,
         )
         assert result.returncode == NO_RESTART_EXIT_CODE

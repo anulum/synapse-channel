@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from garbage_collector_guard import garbage_collector_unchanged
+from hang_guard import HANG_GUARD_SECONDS
 
 if TYPE_CHECKING:
     from synapse_channel.core.hub import SynapseHub
@@ -222,7 +223,7 @@ def _isolated_tmux_server() -> Iterator[None]:
                 [tmux, "-S", str(server), "kill-server"],
                 capture_output=True,
                 check=False,
-                timeout=10,
+                timeout=HANG_GUARD_SECONDS,
             )
         shutil.rmtree(private, ignore_errors=True)
         for name, value in previous.items():

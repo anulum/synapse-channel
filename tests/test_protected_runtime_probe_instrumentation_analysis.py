@@ -41,6 +41,7 @@ from fixtures.protected_runtime_measurement import (
     run_memory_measured_analysis_cli,
     run_worker_with_capture_change,
 )
+from hang_guard import HANG_GUARD_SECONDS
 
 _SOURCE = Path(__file__).resolve().parents[1]
 Fixture = tuple[Path, str, Path, Path, str]
@@ -664,7 +665,12 @@ def test_actual_worker_refuses_mapped_root_before_opening_configuration(
         "0" * 64,
     ]
     result = subprocess.run(
-        arguments, capture_output=True, text=True, timeout=30, env=ROOT_COMMAND_ENV, check=False
+        arguments,
+        capture_output=True,
+        text=True,
+        timeout=HANG_GUARD_SECONDS,
+        env=ROOT_COMMAND_ENV,
+        check=False,
     )
     assert result.returncode == 1 and not result.stdout
     assert (
@@ -771,7 +777,7 @@ def test_standalone_worker_checks_the_observed_host_before_posix_adapters() -> N
         [sys.executable, "-I", "-B", "-S", str(worker)],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode != 0 and not result.stdout
@@ -854,7 +860,9 @@ finally:
             str(absent),
         )
     )
-    result = subprocess.run(command, capture_output=True, text=True, timeout=15, check=False)
+    result = subprocess.run(
+        command, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=False
+    )
     assert result.returncode == 0, result.stderr
     observed = json.loads(result.stdout)
     assert observed["ordinary_analysis_refused"] is True

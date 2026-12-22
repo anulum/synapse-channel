@@ -22,6 +22,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.adapter_custody import manage_adapter
 from synapse_channel.adapter_custody_files import AdapterCustodyError
 from synapse_channel.adapter_custody_store import CustodyStore, Ownership, PendingUpdate
@@ -133,11 +134,15 @@ def test_two_cli_processes_respect_one_held_target_lock(tmp_path: Path) -> None:
     with locked(directory / "lock", blocking=False) as acquired:
         assert acquired
         for _attempt in range(2):
-            result = subprocess.run(argv, capture_output=True, text=True, timeout=20, check=False)
+            result = subprocess.run(
+                argv, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=False
+            )
             assert result.returncode == 2
             assert "Another installer" in result.stderr
             assert target.read_bytes() == block.encode()
-    result = subprocess.run(argv, capture_output=True, text=True, timeout=20, check=False)
+    result = subprocess.run(
+        argv, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=False
+    )
     assert result.returncode == 0, result.stderr
     assert not target.exists()
 
@@ -286,12 +291,12 @@ with locked(directory / "lock", blocking=False) as acquired:
                 )
                 time.sleep(0.01)
             process.kill()
-            _stdout, stderr = process.communicate(timeout=10)
+            _stdout, stderr = process.communicate(timeout=HANG_GUARD_SECONDS)
             assert not stderr
         finally:
             if process.poll() is None:
                 process.kill()
-                process.communicate(timeout=10)
+                process.communicate(timeout=HANG_GUARD_SECONDS)
     before = (tmp_path / ".codex/synapse.md").read_bytes()
     assert manage_adapter(tool_for("codex"), root=tmp_path, action="recover") == "recovered"
     assert (tmp_path / ".codex/synapse.md").read_bytes() == before

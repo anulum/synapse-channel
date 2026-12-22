@@ -29,6 +29,8 @@ from websockets.asyncio.client import ClientConnection, unix_connect
 from websockets.exceptions import ConnectionClosedError
 from websockets.sync.client import unix_connect as sync_unix_connect
 
+from hang_guard import HANG_GUARD_SECONDS
+
 _FRAME = b"synapse-prerequisite-peer-check-v1"
 _SERVER = """import sys,os,socket,asyncio
 sys.path[:0]=[sys.argv[1],sys.argv[1]+'/src',sys.argv[2]]
@@ -167,7 +169,7 @@ def test_actual_owned_listener_termination_closes_gracefully_only_in_finite_mode
                 assert ready.select(5), "owned listener did not announce readiness"
             announced = process.stdout.readline().strip()
             if announced != '{"event":"authority-listening"}':
-                _output, error = process.communicate(timeout=5)
+                _output, error = process.communicate(timeout=HANG_GUARD_SECONDS)
                 raise AssertionError("owned listener failed before readiness: " + error)
             for name in ("request.sock", "operator.sock"):
                 with sync_unix_connect(
@@ -176,13 +178,13 @@ def test_actual_owned_listener_termination_closes_gracefully_only_in_finite_mode
                     connection.send(_FRAME)
                     assert connection.recv(timeout=2) == _FRAME
             process.send_signal(signal.SIGTERM)
-            output, error = process.communicate(timeout=5)
+            output, error = process.communicate(timeout=HANG_GUARD_SECONDS)
             assert process.returncode == (0 if graceful else -signal.SIGTERM), error
             assert output == ("finite-listeners-closed\n" if graceful else "")
         finally:
             if process.poll() is None:
                 process.kill()
-                process.communicate(timeout=5)
+                process.communicate(timeout=HANG_GUARD_SECONDS)
     # Python 3.13 may already remove the listener path when its server closes.
     for name in ("request.sock", "operator.sock"):
         (tmp_path / name).unlink(missing_ok=True)

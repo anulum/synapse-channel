@@ -38,13 +38,13 @@ import pytest
 
 from _platform_caps import requires_proc
 from cli_e2e_helpers import (
-    HANG_GUARD_SECONDS,
     _candidate_environment,
     _release,
     _stop,
     isolated_hub,
     run_cli,
 )
+from hang_guard import HANG_GUARD_SECONDS
 from home_redirect import redirect_home
 from synapse_channel.agent_tmux import (
     PANE_CAPTURE_MAX_CHARS,
@@ -119,7 +119,10 @@ def _isolated_pane_runtime(
             yield
         finally:
             subprocess.run(
-                [str(client), "kill-server"], capture_output=True, check=False, timeout=5
+                [str(client), "kill-server"],
+                capture_output=True,
+                check=False,
+                timeout=HANG_GUARD_SECONDS,
             )
 
 
@@ -245,7 +248,7 @@ def test_agent_tmux_starts_reports_and_injects_the_fixed_prompt(tmp_path: Path) 
             capture_output=True,
             text=True,
             check=True,
-            timeout=5,
+            timeout=HANG_GUARD_SECONDS,
         ).stdout.strip()
         assert Path(socket_path) == Path(os.environ["XDG_RUNTIME_DIR"]) / "tmux.sock"
 
@@ -406,7 +409,7 @@ def test_pending_modal_wake_stops_after_real_connection_failures(tmp_path: Path)
 
     def run(args: Sequence[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
         """Observe the actual wait child without changing its result."""
-        result = subprocess.run(args, **kwargs, timeout=12)
+        result = subprocess.run(args, **kwargs, timeout=HANG_GUARD_SECONDS)
         if args[1] == "wait":
             waits.append(result.returncode)
         return result
@@ -491,7 +494,7 @@ def test_pending_wake_keeps_its_hint_when_native_paste_loses_the_target(tmp_path
             if args[1] == "paste-buffer":
                 buffers.append(args[args.index("-b") + 1])
                 _kill_session(session)
-            return subprocess.run(args, **kwargs, timeout=10)
+            return subprocess.run(args, **kwargs, timeout=HANG_GUARD_SECONDS)
 
         try:
             result = wait_and_wake(config, runner=run, max_wakes=1)
@@ -506,7 +509,7 @@ def test_pending_wake_keeps_its_hint_when_native_paste_loses_the_target(tmp_path
                     [_TMUX, "delete-buffer", "-b", name],
                     capture_output=True,
                     check=False,
-                    timeout=10,
+                    timeout=HANG_GUARD_SECONDS,
                 )
 
 
@@ -548,7 +551,7 @@ def test_oversized_native_capture_keeps_the_wake_pending_without_input(tmp_path:
             [_TMUX, "resize-window", "-t", session, "-x", "1000", "-y", "100"],
             capture_output=True,
             check=True,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
         )
         deadline = time.monotonic() + 30
         while not _holds_all_oversized_output(before := _capture_pane(session)):
@@ -1168,7 +1171,7 @@ def test_a_lost_pane_ends_the_long_wait_within_the_probe_interval(tmp_path: Path
             # The loss is the event. The bridge is already registered, so this
             # budget does not include the time spent starting the watch.
             event_start = time.monotonic()
-            output, _ = bridge.communicate(timeout=10.0)
+            output, _ = bridge.communicate(timeout=HANG_GUARD_SECONDS)
             assert bridge.returncode != 0, output
             assert time.monotonic() - event_start < 5.0
             assert _receiver_gone(hub.uri)

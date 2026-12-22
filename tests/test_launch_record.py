@@ -22,6 +22,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from invalid_arguments import invalid_arguments
 from synapse_channel.core.private_dir import PrivateDirError
 from synapse_channel.core.secure_path import (
@@ -55,7 +56,7 @@ def sleeper() -> Iterator[subprocess.Popen[bytes]]:
     try:
         yield process
     finally:
-        process.communicate(timeout=30)
+        process.communicate(timeout=HANG_GUARD_SECONDS)
 
 
 def _sha256(path: str | Path) -> str:
@@ -185,7 +186,7 @@ def test_a_launch_record_candidate_can_differ_from_the_file_that_started(tmp_pat
         assert record.process.image.sha256 == _sha256(os.path.realpath(sys.executable))
         assert record.process.image.path != record.executable.path
     finally:
-        output, _ = process.communicate(timeout=30)
+        output, _ = process.communicate(timeout=HANG_GUARD_SECONDS)
     assert output == b"later candidate running\n"
     assert process.returncode == 23
 
@@ -345,7 +346,7 @@ def test_the_image_is_the_program_that_runs_even_after_its_file_was_replaced(
         copy.write_bytes(b"#!/bin/sh\necho replaced\n")
         after = process_identity(process.pid)
     finally:
-        process.communicate(timeout=30)
+        process.communicate(timeout=HANG_GUARD_SECONDS)
 
     assert before.image is not None and after.image is not None
     assert before.image.sha256 == after.image.sha256 == original != _sha256(copy)

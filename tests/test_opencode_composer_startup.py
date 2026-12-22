@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 
 from fixtures.opencode.composer import native_composer
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.agent_tmux import start_session
 from synapse_channel.opencode_composer import LAUNCH_ENV
 from synapse_channel.opencode_composer_files import write_document
@@ -71,7 +72,12 @@ def test_startup_control_races_preserve_other_sessions(tmp_path: Path, race: str
                 native.tmux("new-session", "-d", "-s", native.config.session, "sleep 60")
                 retained.append(native.config.session)
             result = subprocess.run(
-                args, capture_output=capture_output, text=True, check=check, env=env, timeout=10
+                args,
+                capture_output=capture_output,
+                text=True,
+                check=check,
+                env=env,
+                timeout=HANG_GUARD_SECONDS,
             )
             if race == "disappears" and args[1] == "new-session" and result.returncode == 0:
                 native.tmux("kill-session", "-t", args[args.index("-s") + 1])
@@ -123,7 +129,12 @@ def test_nonempty_startup_retires_only_its_unchanged_owner(tmp_path: Path, owner
                 native.tmux("rename-session", "-t", edited[0], "retained-native")
                 edited[0] = "retained-native"
             return subprocess.run(
-                args, capture_output=capture_output, text=True, check=check, env=env, timeout=10
+                args,
+                capture_output=capture_output,
+                text=True,
+                check=check,
+                env=env,
+                timeout=HANG_GUARD_SECONDS,
             )
 
         refused = start_session(native.config, runner=run)
@@ -302,7 +313,12 @@ def test_competing_start_cannot_replace_the_winners_live_profile(tmp_path: Path)
             """Interleave a real winner after the real outer missing-target result."""
             assert text
             result = subprocess.run(
-                args, capture_output=capture_output, text=True, check=check, env=env, timeout=10
+                args,
+                capture_output=capture_output,
+                text=True,
+                check=check,
+                env=env,
+                timeout=HANG_GUARD_SECONDS,
             )
             if args[1] == "has-session" and result.returncode and not winner:
                 root = profile_directory(native.config)
@@ -349,7 +365,7 @@ def test_killed_startup_controller_recovers_only_its_unpublished_client(tmp_path
             capture_output=True,
             text=True,
             check=False,
-            timeout=30,
+            timeout=HANG_GUARD_SECONDS,
         )
         assert crashed.returncode == -signal.SIGKILL, crashed.stderr
         root = profile_directory(config)

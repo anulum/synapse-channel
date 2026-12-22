@@ -16,6 +16,7 @@ from dataclasses import replace
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.acl_enforcement import GATED_MUTATIONS
 from synapse_channel.core.handlers import DISPATCH, VERBS
 from synapse_channel.core.hub_ledger_guard import _MUTATING_TYPES
@@ -265,6 +266,6 @@ def test_cold_consumer_import_does_not_depend_on_a_warm_registry(module: str) ->
         check=False,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert (result.returncode, result.stdout) == (0, "ready\n"), result.stderr

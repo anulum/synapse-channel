@@ -29,6 +29,7 @@ from fixtures.protected_runtime_image import (
     materialize_instrumentation_view,
     samsung_backing_or_refusal,
 )
+from hang_guard import HANG_GUARD_SECONDS
 
 _SOURCE = Path(__file__).resolve().parents[1]
 _READ_DATA = """import sys,json
@@ -305,7 +306,7 @@ def _read_dataset(view: Path, leaf: Path, expected_source: str, role: str) -> No
         ],
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
         env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
         check=False,
     )

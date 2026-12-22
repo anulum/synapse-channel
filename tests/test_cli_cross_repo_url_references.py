@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import main
 from synapse_channel.core.version_constraints import NOT_COMPARABLE, compare_constraints
 
@@ -41,7 +42,7 @@ def _git(root: Path, *args: str) -> str:
         capture_output=True,
         text=True,
         check=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     return result.stdout.strip()
 

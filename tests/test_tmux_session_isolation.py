@@ -16,6 +16,8 @@ import subprocess
 import uuid
 from pathlib import Path
 
+from hang_guard import HANG_GUARD_SECONDS
+
 
 def test_the_session_reaches_only_a_private_tmux_server() -> None:
     """Tmux commands from a test land on a server in an owner-only directory made for this run.
@@ -39,7 +41,7 @@ def test_the_session_reaches_only_a_private_tmux_server() -> None:
         [tmux, "new-session", "-d", "-s", name, "sleep 60"],
         capture_output=True,
         check=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     try:
         server = private / f"tmux-{os.getuid()}" / "default"
@@ -49,10 +51,13 @@ def test_the_session_reaches_only_a_private_tmux_server() -> None:
             capture_output=True,
             check=True,
             text=True,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
         )
         assert name in listed.stdout.split()
     finally:
         subprocess.run(
-            [tmux, "kill-session", "-t", name], capture_output=True, check=False, timeout=10
+            [tmux, "kill-session", "-t", name],
+            capture_output=True,
+            check=False,
+            timeout=HANG_GUARD_SECONDS,
         )

@@ -20,6 +20,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core import hub_connection
 
 
@@ -219,6 +220,6 @@ def test_failed_attempt_closes_all_listeners(failure: str) -> None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=45,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == 0, result.stderr

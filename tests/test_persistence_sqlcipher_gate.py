@@ -18,6 +18,8 @@ import sys
 import textwrap
 from pathlib import Path
 
+from hang_guard import HANG_GUARD_SECONDS
+
 SRC = Path(__file__).resolve().parents[1] / "src"
 
 
@@ -29,7 +31,7 @@ def _run_isolated(code: str) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 

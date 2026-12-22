@@ -34,6 +34,8 @@ from typing import Any
 import pytest
 from tools import install_osv_scanner as installer
 
+from hang_guard import HANG_GUARD_SECONDS
+
 ROOT = Path(__file__).resolve().parent.parent
 BINARY = b"\x7fELF stand-in executable"
 
@@ -290,7 +292,9 @@ def test_the_scan_script_passes_every_committed_lock_file(tmp_path: Path) -> Non
     stub.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > "{record}"\nexit 3\n', encoding="utf-8")
     stub.chmod(0o700)
     done = subprocess.run(  # test-only stub scanner, fixed argument vector
-        [str(ROOT / "tools" / "run_osv_scanner.sh"), str(stub)], check=False, timeout=30
+        [str(ROOT / "tools" / "run_osv_scanner.sh"), str(stub)],
+        check=False,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert done.returncode == 3
     tracked = subprocess.run(  # fixed test-only Git invocation
@@ -306,7 +310,7 @@ def test_the_scan_script_passes_every_committed_lock_file(tmp_path: Path) -> Non
         check=True,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     ).stdout.split()
     assert ".github/requirements/requirements-semgrep.txt" in tracked
     assert "pylock.toml" in tracked

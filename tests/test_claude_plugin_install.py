@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.claude_plugin_install import (
     ClaudePluginInstallError,
     apply_plugin,
@@ -353,7 +354,7 @@ for directory in (installed.path, installed.path / "hooks", installed.path / ".c
         capture_output=True,
         text=True,
         check=False,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == 0, result.stderr
 

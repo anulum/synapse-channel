@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.host_sessions_tmux import observe_tmux
 
 
@@ -92,7 +93,7 @@ def test_real_detached_pane_and_identity(tmp_path: Path, socket_name: str) -> No
             "sleep 120",
         ],
         check=True,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     try:
         panes, status = observe_tmux(socket)
@@ -125,7 +126,7 @@ def test_real_detached_pane_and_identity(tmp_path: Path, socket_name: str) -> No
                     client.communicate("detach-client\n", timeout=5)
                 except subprocess.TimeoutExpired:
                     client.kill()
-                    client.communicate(timeout=5)
+                    client.communicate(timeout=HANG_GUARD_SECONDS)
         detached, status = observe_tmux(socket)
         assert status == "complete" and detached[0].attached is False
         subprocess.run(
@@ -138,26 +139,26 @@ def test_real_detached_pane_and_identity(tmp_path: Path, socket_name: str) -> No
                 "MONITOR-TEST/fixture\ninjected",
             ],
             check=True,
-            timeout=5,
+            timeout=HANG_GUARD_SECONDS,
         )
         assert observe_tmux(socket) == ((), "partial")
         subprocess.run(
             command + ["set-environment", "-t", "fixture", "SYN_IDENTITY", "x" * 4096],
             check=True,
-            timeout=5,
+            timeout=HANG_GUARD_SECONDS,
         )
         for index in range(17):
             session = f"linked-{index}"
             subprocess.run(
                 command + ["new-session", "-d", "-t", "fixture", "-s", session],
                 check=True,
-                timeout=5,
+                timeout=HANG_GUARD_SECONDS,
             )
             subprocess.run(
                 command + ["set-environment", "-t", session, "SYN_IDENTITY", "x" * 4096],
                 check=True,
-                timeout=5,
+                timeout=HANG_GUARD_SECONDS,
             )
         assert observe_tmux(socket) == ((), "partial")
     finally:
-        subprocess.run(command + ["kill-server"], check=False, timeout=5)
+        subprocess.run(command + ["kill-server"], check=False, timeout=HANG_GUARD_SECONDS)

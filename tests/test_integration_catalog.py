@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli
 from synapse_channel.integration_catalog import HOSTS, host_capability
 
@@ -32,7 +33,9 @@ def _exact_pi_host() -> Path | None:
     )
     if not host.is_file():
         return None
-    result = subprocess.run([str(host), "--version"], capture_output=True, text=True, timeout=10)
+    result = subprocess.run(
+        [str(host), "--version"], capture_output=True, text=True, timeout=HANG_GUARD_SECONDS
+    )
     return host if result.returncode == 0 and result.stdout.strip() == "0.87.1" else None
 
 
@@ -378,7 +381,9 @@ def test_public_claude_lifecycle_validates_and_removes_an_isolated_plugin(
     if selected is None:
         pytest.skip("exact Claude Code host unavailable")
     host = Path(selected)
-    version = subprocess.run([str(host), "--version"], capture_output=True, text=True, timeout=10)
+    version = subprocess.run(
+        [str(host), "--version"], capture_output=True, text=True, timeout=HANG_GUARD_SECONDS
+    )
     if version.returncode or version.stdout.strip() != "2.1.311 (Claude Code)":
         pytest.skip("exact Claude Code 2.1.311 host unavailable")
     synapse = Path(sysconfig.get_path("scripts")) / "synapse"

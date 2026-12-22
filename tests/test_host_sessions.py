@@ -27,6 +27,7 @@ import pytest
 
 from _platform_caps import PROC_AVAILABLE, requires_proc
 from _portable_exec import install_posix_script
+from hang_guard import HANG_GUARD_SECONDS
 from invalid_arguments import invalid_arguments
 from synapse_channel.host_sessions import MAXIMUM_BUDGET_SECONDS, HostSessionMonitor
 from synapse_channel.host_sessions_proc import kernel_clock, observe_process
@@ -206,14 +207,14 @@ def test_budget_exhausted_during_ancestor_validation_withholds_the_row(tmp_path:
             shlex.join(_chain_argv(tmp_path, depth=40)),
         ],
         check=True,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     try:
         root = int(
             subprocess.check_output(
                 argv + ["display-message", "-p", "-t", "fixture", "#{pane_pid}"],
                 text=True,
-                timeout=5,
+                timeout=HANG_GUARD_SECONDS,
             )
         )
         chain = _descend_to_leaf(root, tmp_path / "codex.ready")
@@ -231,7 +232,7 @@ def test_budget_exhausted_during_ancestor_validation_withholds_the_row(tmp_path:
         assert all(row.pid != chain[-1] for row in starved.rows)
         _terminate_chain(chain)
     finally:
-        subprocess.run(argv + ["kill-server"], check=False, timeout=5)
+        subprocess.run(argv + ["kill-server"], check=False, timeout=HANG_GUARD_SECONDS)
 
 
 @requires_proc
@@ -382,13 +383,13 @@ def test_process_change_during_tmux_query_withholds_discovered_process(
     subprocess.run(
         argv + ["new-session", "-d", "-s", "fixture", "sleep 60"],
         check=True,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     server = int(
         subprocess.check_output(
             argv + ["display-message", "-p", "-t", "fixture", "#{pid}"],
             text=True,
-            timeout=5,
+            timeout=HANG_GUARD_SECONDS,
         )
     )
     try:
@@ -443,7 +444,7 @@ def test_process_change_during_tmux_query_withholds_discovered_process(
                 child.wait(timeout=5)
     finally:
         os.kill(server, signal.SIGCONT)
-        subprocess.run(argv + ["kill-server"], check=False, timeout=5)
+        subprocess.run(argv + ["kill-server"], check=False, timeout=HANG_GUARD_SECONDS)
 
 
 @requires_proc
@@ -469,14 +470,14 @@ def test_exact_tmux_join_and_conflicting_assertion(tmp_path: Path) -> None:
             "sleep 120",
         ],
         check=True,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     try:
         pid = int(
             subprocess.check_output(
                 argv + ["display-message", "-p", "-t", "fixture", "#{pane_pid}"],
                 text=True,
-                timeout=5,
+                timeout=HANG_GUARD_SECONDS,
             )
         )
         # The pane shell execs sleep; observe it only after that exec, or the
@@ -493,7 +494,7 @@ def test_exact_tmux_join_and_conflicting_assertion(tmp_path: Path) -> None:
         subprocess.run(
             argv + ["set-environment", "-t", "fixture", "SYN_PROJECT", "OTHER"],
             check=True,
-            timeout=5,
+            timeout=HANG_GUARD_SECONDS,
         )
         conflict = HostSessionMonitor(pids=(pid,), tmux_socket=socket).snapshot().rows[0]
         assert (
@@ -503,7 +504,7 @@ def test_exact_tmux_join_and_conflicting_assertion(tmp_path: Path) -> None:
         subprocess.run(
             argv + ["set-environment", "-t", "fixture", "SYN_PROJECT", "MONITOR-TEST"],
             check=True,
-            timeout=5,
+            timeout=HANG_GUARD_SECONDS,
         )
         subprocess.run(
             argv
@@ -520,7 +521,7 @@ def test_exact_tmux_join_and_conflicting_assertion(tmp_path: Path) -> None:
                 "SYN_IDENTITY=MONITOR-TEST/other",
             ],
             check=True,
-            timeout=5,
+            timeout=HANG_GUARD_SECONDS,
         )
         ambiguous = HostSessionMonitor(pids=(pid,), tmux_socket=socket).snapshot()
         assert ambiguous.tmux_status == "partial"
@@ -529,12 +530,14 @@ def test_exact_tmux_join_and_conflicting_assertion(tmp_path: Path) -> None:
         assert ambiguous.rows[0].identity_source == "conflicting-tmux-assertion"
         assert ambiguous.rows[0].reference == row.reference
         assert ambiguous.rows[0].session is None and ambiguous.rows[0].pane is None
-        subprocess.run(argv + ["kill-session", "-t", "linked"], check=True, timeout=5)
+        subprocess.run(
+            argv + ["kill-session", "-t", "linked"], check=True, timeout=HANG_GUARD_SECONDS
+        )
         recovered = HostSessionMonitor(pids=(pid,), tmux_socket=socket).snapshot()
         assert recovered.tmux_status == "complete"
         assert recovered.rows[0].identity == row.identity
     finally:
-        subprocess.run(argv + ["kill-server"], check=False, timeout=5)
+        subprocess.run(argv + ["kill-server"], check=False, timeout=HANG_GUARD_SECONDS)
 
 
 @requires_proc
@@ -580,7 +583,7 @@ def test_unscoped_discovery_stops_after_256_provider_rows(tmp_path: Path) -> Non
         ],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
         env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")},
     )
@@ -632,7 +635,7 @@ else:
             shlex.join([sys.executable, str(program), str(ready), "parent"]),
         ],
         check=True,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     try:
         deadline = time.monotonic() + 5
@@ -645,7 +648,7 @@ else:
             subprocess.check_output(
                 argv + ["display-message", "-p", "-t", "fixture", "#{pane_pid}"],
                 text=True,
-                timeout=5,
+                timeout=HANG_GUARD_SECONDS,
             )
         )
         scope = set(children)
@@ -681,7 +684,7 @@ else:
             assert time.monotonic() < deadline, "disposable children were not reaped"
             time.sleep(0.01)
     finally:
-        subprocess.run(argv + ["kill-server"], check=False, timeout=5)
+        subprocess.run(argv + ["kill-server"], check=False, timeout=HANG_GUARD_SECONDS)
 
 
 @requires_proc

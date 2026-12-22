@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli
 from synapse_channel.codex_mcp_package import (
     MARKER_NAME,
@@ -93,7 +94,9 @@ def _exact_host() -> Path | None:
     if not candidate:
         return None
     host = Path(candidate)
-    result = subprocess.run([str(host), "--version"], capture_output=True, text=True, timeout=10)
+    result = subprocess.run(
+        [str(host), "--version"], capture_output=True, text=True, timeout=HANG_GUARD_SECONDS
+    )
     return host if result.returncode == 0 and result.stdout.strip() == "codex-cli 0.156.0" else None
 
 
@@ -242,7 +245,7 @@ assert config.read_text() == '[mcp_servers.other]\ncommand = "true"\n'
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert race.returncode == 0, race.stdout + race.stderr
 
@@ -1052,7 +1055,7 @@ assert config.read_text() == original
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
         env=env,
     )
     assert race.returncode == 0, race.stdout + race.stderr

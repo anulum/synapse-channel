@@ -21,6 +21,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_until_type, running_hub
 from synapse_channel.core.handlers.delivery_modes import deliver_pending_delivery_notifications
 from synapse_channel.core.hub import SynapseHub
@@ -168,7 +169,7 @@ def test_elapsed_storage_deadline_never_offers_or_acknowledges_work(tmp_path: Pa
         capture_output=True,
         text=True,
         check=False,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == 0, result.stdout + result.stderr
 
@@ -256,7 +257,7 @@ def test_deadline_crossed_during_native_replay_read_prevents_another_offer(tmp_p
         capture_output=True,
         text=True,
         check=False,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == 0, result.stdout + result.stderr
 

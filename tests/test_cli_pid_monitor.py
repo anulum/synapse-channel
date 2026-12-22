@@ -26,6 +26,7 @@ import pytest
 from _platform_caps import PROC_AVAILABLE, requires_proc
 from _sandbox_coverage import coverage_data_bind
 from cli_e2e_helpers import start_cli
+from hang_guard import HANG_GUARD_SECONDS
 from invalid_arguments import invalid_arguments
 from synapse_channel import cli
 from synapse_channel.cli_pid_monitor import format_runtime, render_host_observation
@@ -94,7 +95,7 @@ def test_packaged_monitor_reports_missing_kernel_metadata(hidden: str, tmp_path:
     ]
     references = []
     for _ in range(2):
-        result = subprocess.run(argv, capture_output=True, text=True, timeout=10)
+        result = subprocess.run(argv, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS)
         assert result.returncode == 0, result.stderr
         document = json.loads(result.stdout)
         assert document["tmux_status"] == "unavailable"
@@ -131,14 +132,18 @@ def test_packaged_json_and_text(tmp_path: Path) -> None:
         "--tmux-socket",
         str(tmp_path / "absent"),
     ]
-    result = subprocess.run(argv + ["--json"], capture_output=True, text=True, timeout=10)
+    result = subprocess.run(
+        argv + ["--json"], capture_output=True, text=True, timeout=HANG_GUARD_SECONDS
+    )
     assert result.returncode == 0, result.stderr
     document = json.loads(result.stdout)
     rows = [(row["pid"], row["cwd"]) for row in document["rows"]]
     native = PROC_AVAILABLE or sys.platform == "win32"
     expected = ("complete", [(os.getpid(), None)]) if native else ("unavailable", [])
     assert (document["process_status"], rows) == expected
-    result = subprocess.run(argv + ["--paths"], capture_output=True, text=True, timeout=10)
+    result = subprocess.run(
+        argv + ["--paths"], capture_output=True, text=True, timeout=HANG_GUARD_SECONDS
+    )
     assert result.returncode == 0 and "OS STATE" in result.stdout
     runtime = re.search(r"^  runtime: (\d+d )?\d\d:\d\d:\d\d \(observed\)$", result.stdout, re.M)
     shown = (os.getcwd() in result.stdout, runtime is not None)
@@ -167,7 +172,7 @@ def test_invalid_cli_inputs_are_reported_without_traceback(args: list[str]) -> N
         [sys.executable, "-m", "synapse_channel.cli", "pid-monitor", *args],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == 2
     assert "Traceback" not in result.stderr
@@ -204,7 +209,9 @@ def test_custom_context_root_requires_local_consent(tmp_path: Path) -> None:
                 "--json",
             ]
             for consent in ([], ["--context"]):
-                result = subprocess.run(argv + consent, capture_output=True, text=True, timeout=5)
+                result = subprocess.run(
+                    argv + consent, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS
+                )
                 assert result.returncode == 0, result.stderr
                 row = json.loads(result.stdout)["rows"][0]
                 assert row["context_id"] == (context if consent else None)
@@ -248,7 +255,7 @@ def test_real_process_metadata_cannot_emit_terminal_control_sequences(tmp_path: 
                 ],
                 capture_output=True,
                 text=True,
-                timeout=5,
+                timeout=HANG_GUARD_SECONDS,
             )
             assert result.returncode == 0, result.stderr
             assert "\\u001b[31m" in result.stdout and "\\u000a" in result.stdout

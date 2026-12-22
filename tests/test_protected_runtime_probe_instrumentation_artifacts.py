@@ -29,6 +29,8 @@ from tools.protected_runtime_probe.instrumentation_artifacts import (
     instrumentation_runtime_content,
 )
 
+from hang_guard import HANG_GUARD_SECONDS
+
 _SOURCE = Path(__file__).resolve().parents[1]
 _LOCK = _SOURCE / "tools/protected_runtime_probe/native-dependencies.lock.json"
 _DIST = "coverage-7.17.0.dist-info/"
@@ -149,7 +151,7 @@ print(json.dumps({'before':before,'after':'coverage' in sys.modules,
         ],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
         check=True,
         env={"PATH": "/usr/bin:/bin", "LANG": "C", "HOME": "/nonexistent"},
     )

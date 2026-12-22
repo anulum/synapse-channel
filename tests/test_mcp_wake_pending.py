@@ -20,6 +20,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.pending_work import PendingItem
 from synapse_channel.mcp.pending_work import PendingSnapshot
 from synapse_channel.mcp.wake_ledger import WakeLedger
@@ -131,7 +132,7 @@ def test_actual_process_exit_keeps_seen_fingerprints_and_pending_recovery(tmp_pa
         [sys.executable, "-c", script, str(tmp_path)],
         env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
         capture_output=True,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 0 and result.stderr == b""

@@ -29,6 +29,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import wake_marks
 from synapse_channel.agent_tmux import (
     build_wake_prompt,
@@ -120,7 +121,7 @@ class Pane:
             capture_output=True,
             text=True,
             check=False,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
         )
         reported = shown.stdout.strip()
         if shown.returncode == 0 and reported:
@@ -141,7 +142,7 @@ class Pane:
             [str(self.tmux), "kill-server"],
             capture_output=True,
             check=False,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
         )
         socket.unlink(missing_ok=True)
         return socket
@@ -158,7 +159,7 @@ def server_answers(socket: Path) -> bool:
         capture_output=True,
         text=True,
         check=False,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     return done.returncode == 0
 
@@ -291,7 +292,7 @@ def test_the_pane_fixture_unlinks_the_socket_it_created(tmp_path: Path) -> None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert started.returncode == 0, started.stderr
     socket = Path(pane.run("display-message", "-p", "#{socket_path}").strip())
@@ -305,7 +306,7 @@ def test_the_pane_fixture_unlinks_the_socket_it_created(tmp_path: Path) -> None:
             [str(pane.tmux), "kill-server"],
             capture_output=True,
             check=False,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
         )
         socket.unlink(missing_ok=True)
 
@@ -324,7 +325,7 @@ def test_only_an_unanswered_test_socket_is_removed() -> None:
             capture_output=True,
             text=True,
             check=False,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
         )
         assert started.returncode == 0, started.stderr
         assert server_answers(live)
@@ -338,7 +339,7 @@ def test_only_an_unanswered_test_socket_is_removed() -> None:
             ["tmux", "-S", str(live), "kill-server"],
             capture_output=True,
             check=False,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
         )
         live.unlink(missing_ok=True)
         dead.unlink(missing_ok=True)

@@ -27,6 +27,7 @@ from tools.protected_runtime_probe.capsule import require_posix_descriptors
 from tools.protected_runtime_probe.prepare import prepare_packet
 
 from fixtures.protected_runtime_image import samsung_backing_or_refusal
+from hang_guard import HANG_GUARD_SECONDS
 
 _BOOTSTRAP_WORKFLOW = """import json,os,runpy,sys
 from pathlib import Path
@@ -107,7 +108,9 @@ def test_complete_loader_refuses_mapped_root_before_guest_setup(tmp_path: Path) 
             coverage_dir,
         )
     )
-    process = subprocess.run(command, capture_output=True, text=True, timeout=40, check=False)
+    process = subprocess.run(
+        command, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=False
+    )
     assert process.returncode == 0, process.stderr
     result = json.loads(process.stdout.splitlines()[-1])
     assert result["refused_before_setup"] is True
@@ -262,7 +265,9 @@ def test_public_bootstrap_refuses_actual_context_and_packet_defects(
             expected,
         )
     )
-    result = subprocess.run(command, capture_output=True, text=True, timeout=20, check=False)
+    result = subprocess.run(
+        command, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=False
+    )
     assert result.returncode == 0, result.stderr
     observed = json.loads(result.stdout)
     assert observed["mode"] == mode and expected in observed["message"]

@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli
 from synapse_channel.core.event_row_mac import load_or_create_row_mac_key, row_mac_key_path
 from synapse_channel.core.persistence import EventStore
@@ -51,7 +52,7 @@ def test_real_cli_verbs_and_subprocess_output(
         text=True,
         encoding="utf-8",
         env={**os.environ, "PYTHONIOENCODING": "utf-8"},
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert child.returncode == 0 and child.stderr == ""
@@ -153,7 +154,7 @@ def test_authenticated_cli_refuses_nonascii_mac_and_oversized_deep_json_without_
         text=True,
         encoding="utf-8",
         env={**os.environ, "PYTHONIOENCODING": "utf-8"},
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert child.returncode == 2 and child.stdout == ""

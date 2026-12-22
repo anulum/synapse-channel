@@ -33,6 +33,7 @@ import pytest
 import yaml
 
 import synapse_channel
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import build_parser
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -218,7 +219,7 @@ def _run_check_step(
         env=env,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     return completed, _parse_github_output(output_file.read_text(encoding="utf-8"))

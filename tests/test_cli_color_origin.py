@@ -18,12 +18,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.dashboard_access_http import is_own_origin
 from test_cross_repo_graph import _org
 
 _SOURCE = str(Path(__file__).resolve().parents[1] / "src")
-_HANG_GUARD_SECONDS = 20.0
-"""Stop a watch that never exits. This is a hang guard, not a latency budget."""
 
 
 def _environment(**overrides: str) -> dict[str, str]:
@@ -100,7 +99,7 @@ def _run(args: list[str], env: dict[str, str], *, tty: bool) -> tuple[int, str]:
         stdin=subprocess.DEVNULL,
         capture_output=True,
         check=False,
-        timeout=_HANG_GUARD_SECONDS,
+        timeout=HANG_GUARD_SECONDS,
     )
     if completed.returncode not in (0, 1):
         raise AssertionError(completed.stderr.decode("utf-8", errors="replace"))
@@ -132,7 +131,7 @@ def _run_on_terminal(args: list[str], env: dict[str, str]) -> tuple[int, str]:
     chunks: list[bytes] = []
     try:
         while process.poll() is None:
-            ready, _, _ = select.select([master], [], [], _HANG_GUARD_SECONDS)
+            ready, _, _ = select.select([master], [], [], HANG_GUARD_SECONDS)
             if not ready:
                 process.kill()
                 raise AssertionError("the CLI did not finish before the hang guard")

@@ -37,6 +37,8 @@ from tools.protected_runtime_probe.instrumentation_artifacts import (
 )
 from tools.protected_runtime_probe.native_provenance import NativeWheelArtifact
 
+from hang_guard import HANG_GUARD_SECONDS
+
 _SOURCE = Path(__file__).resolve().parents[1]
 _LOCK = _SOURCE / "tools/protected_runtime_probe/native-dependencies.lock.json"
 _SITE = "runtime/python/lib/python3.12/dist-packages/"
@@ -357,7 +359,7 @@ print('PROFILE_ADMITTED_WITHOUT_COLLECTOR_STARTUP')
         ],
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 0, result.stderr
@@ -467,7 +469,7 @@ def test_real_finite_file_failures_are_instrumentation_errors(tmp_path: Path, ca
             cwd=_SOURCE,
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
             check=False,
         )
         assert result.returncode != 0 and "native Linux" in result.stderr
@@ -490,7 +492,7 @@ except OSError as error:
         cwd=_SOURCE,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
         env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
         check=False,
     )

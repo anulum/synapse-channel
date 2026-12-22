@@ -21,6 +21,7 @@ import pytest
 
 import synapse_channel
 from _platform_caps import create_link_or_skip
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import main
 from synapse_channel.core.secure_path import apply_owner_only_file, assert_owner_only_file_path
 
@@ -41,7 +42,7 @@ def _call(*args: str, text: str = "") -> subprocess.CompletedProcess[bytes]:
         input=text.encode(),
         capture_output=True,
         check=False,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 
@@ -265,7 +266,7 @@ def test_regex_from_a_script_does_not_reexecute_its_main_module(tmp_path: Path) 
         capture_output=True,
         check=False,
         env={**os.environ, "PYTHONPATH": str(package_root)},
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == 0
     assert result.stdout.splitlines() == [b"fail"]

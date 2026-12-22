@@ -21,6 +21,7 @@ from pathlib import Path
 import pytest
 
 from cli_e2e_helpers import CliResult, _candidate_environment, git_repo, git_run, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli
 from synapse_channel.mutation_governance import _READ_LIMIT, inspect_mutation_governance
 
@@ -359,7 +360,7 @@ def test_real_generated_provider_configs_and_precommit_gate_are_detected(
         capture_output=True,
         text=True,
         check=False,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert installed.returncode == 0, installed.stdout + installed.stderr
 
@@ -772,7 +773,7 @@ def test_real_cli_refuses_a_precommit_file_that_changes_before_open(
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
 
     assert result.returncode == 0, result.stdout + result.stderr
@@ -819,7 +820,7 @@ def test_an_append_at_open_is_refused_before_the_read_loop(tmp_path: Path) -> No
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
         env=env,
     )
     assert result.returncode == 0, result.stdout + result.stderr

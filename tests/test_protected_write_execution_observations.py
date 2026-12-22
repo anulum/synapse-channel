@@ -21,6 +21,7 @@ from typing import cast
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from invalid_arguments import invalid_arguments
 from synapse_channel.core.persistence import EventStore, StoredOperation
 from synapse_channel.core.protected_write_evidence_store import ProtectedExecutionEvidenceStore
@@ -54,7 +55,7 @@ def test_successful_child_exit_does_not_fence_an_inherited_writable_descriptor(
             [sys.executable, "-I", "-c", "import os,sys; os.fsync(int(sys.argv[1]))", str(writer)],
             pass_fds=(writer,),
             capture_output=True,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
             check=True,
         )
         assert child.returncode == 0

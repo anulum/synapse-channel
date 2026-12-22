@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SYNAPSE_CHANNEL — how long a test waits for something that must happen
+"""One guard against a hang for every test, taken from the host that runs it.
+
+A wait for a process or an event ends as soon as it happens, so a long guard
+costs time only when something really hangs. A short one fails sound code on a
+busy host: a loaded disk alone has kept an interpreter from starting for more
+than eight seconds.
+
+A test that proves how fast something is, or that something does *not* happen,
+states its own limit and does not use this guard.
+"""
+
+from __future__ import annotations
+
+import os
+
+_IDLE_HOST_SECONDS = 60.0
+
+
+def hang_guard_seconds(load: float, processors: int) -> float:
+    """Return the guard for a host with ``load`` runnable tasks on ``processors``.
+
+    Parameters
+    ----------
+    load : float
+        The host's load average.
+    processors : int
+        The number of processors that share the load.
+
+    Returns
+    -------
+    float
+        Sixty seconds, times the tasks per processor when there is more than one.
+    """
+    return _IDLE_HOST_SECONDS * max(1.0, load / max(1, processors))
+
+
+def _load() -> float:
+    """Return the load of the last minute; zero where the system does not report one."""
+    return os.getloadavg()[0] if hasattr(os, "getloadavg") else 0.0
+
+
+HANG_GUARD_SECONDS = hang_guard_seconds(_load(), os.cpu_count() or 1)
+"""The guard for this host at the start of the test run."""

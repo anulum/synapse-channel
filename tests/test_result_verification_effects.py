@@ -25,6 +25,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import main
 from synapse_channel.core.generation_chain import (
     MAX_GENERATION,
@@ -1421,7 +1422,7 @@ def test_fifo_at_start_record_or_report_refuses_without_blocking(
         env=env,
         capture_output=True,
         text=True,
-        timeout=2.0,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert chained_sub.returncode == 3, chained_sub.stderr
@@ -1450,7 +1451,7 @@ def test_fifo_at_start_record_or_report_refuses_without_blocking(
         env=env,
         capture_output=True,
         text=True,
-        timeout=2.0,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert report_sub.returncode == 3, report_sub.stderr

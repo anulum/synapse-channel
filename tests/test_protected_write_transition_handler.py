@@ -19,6 +19,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from invalid_arguments import invalid_arguments
 from synapse_channel.core.event_row_recovery import CorruptEventRow
 from synapse_channel.core.hub import SynapseHub
@@ -567,7 +568,7 @@ async def test_no_write_settlement_requires_exited_process_and_unchanged_file(
         ],
         capture_output=True,
         check=False,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
 
     def verify_quiescence(_admission: object, _request: bytes, _result: bytes) -> bool:

@@ -20,6 +20,7 @@ from zipfile import ZipFile
 import pytest
 
 from cli_e2e_helpers import git_repo, git_run, isolated_hub, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli
 from synapse_channel.claude_plugin_install import render_plugin
 
@@ -169,7 +170,11 @@ def _refuse_incomplete_package(
     with monkeypatch.context() as env:
         env.setenv("PYTHONPATH", str(incomplete), prepend=os.pathsep)
         version = subprocess.run(
-            [binary, "--version"], capture_output=True, text=True, check=True, timeout=10
+            [binary, "--version"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=HANG_GUARD_SECONDS,
         )
         assert version.stdout.startswith("synapse-channel ")
         for mode in ((), ("--native-session",)):
@@ -204,7 +209,7 @@ def test_real_host_validates_install_upgrade_and_removal(
         env=host_environment,
         text=True,
         capture_output=True,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert loaded.returncode == 0, loaded.stderr
@@ -217,7 +222,7 @@ def test_real_host_validates_install_upgrade_and_removal(
         env=host_environment,
         text=True,
         capture_output=True,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert details.returncode == 0, details.stderr
@@ -306,7 +311,7 @@ async def test_installed_plugin_reads_real_hub_and_enforces_live_claim(
                 capture_output=True,
                 cwd=repo,
                 env=environment,
-                timeout=15,
+                timeout=HANG_GUARD_SECONDS,
                 check=False,
             )
             assert result.returncode == 0, result.stderr

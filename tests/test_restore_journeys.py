@@ -28,6 +28,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.cli_ledger_restore import build_plan, dry_view, tmux_taken
 from synapse_channel.client.agent import SynapseAgent
@@ -75,7 +76,12 @@ def private_tmux(tmp_path: Path) -> Iterator[str]:
         try:
             yield str(wrapper)
         finally:
-            subprocess.run([wrapper, "kill-server"], capture_output=True, check=False, timeout=5)
+            subprocess.run(
+                [wrapper, "kill-server"],
+                capture_output=True,
+                check=False,
+                timeout=HANG_GUARD_SECONDS,
+            )
 
 
 def _synapse(tmp_path: Path) -> str:

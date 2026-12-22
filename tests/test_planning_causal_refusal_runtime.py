@@ -17,6 +17,7 @@ from typing import Literal
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
 from synapse_channel.core.handlers import planning
 from synapse_channel.core.hub import SynapseHub
@@ -256,7 +257,7 @@ def test_real_cli_refuses_parent_without_interpreter_text(operation: str, raw_se
         ],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 2

@@ -24,6 +24,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import main
 from synapse_channel.cli_model_routing import routing_decision_inputs
 from synapse_channel.core.allowance_fingerprint import account_fingerprint
@@ -678,7 +679,7 @@ async def test_refusal_window_is_shared_and_retains_immutable_history(lab: Lab) 
         env={**os.environ, "SYN_IDENTITY": _SUBJECT},
         capture_output=True,
         check=False,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert external.returncode == 2 and json.loads(external.stdout)["reason"] == "no_transport"
     assert await apply_to_seat(_REQUEST, lab.context) == first
