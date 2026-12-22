@@ -9,6 +9,7 @@ name: opencode-integration
 
 on:
   push:
+    branches: [main]
     paths:
       - "src/synapse_channel/apply_patch_paths.py"
       - "src/synapse_channel/codex_claim_guard.py"

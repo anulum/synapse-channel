@@ -9,6 +9,7 @@ name: github-app
 
 on:
   push:
+    branches: [main]
     paths:
       - "integrations/github-app/**"
       - ".github/workflows/github-app.yml"

@@ -9,6 +9,7 @@ name: opencode-compatibility
 
 on:
   push:
+    branches: [main]
     paths:
       - ".github/actionlint.yaml"
       - ".github/workflows/opencode-compatibility.yml"

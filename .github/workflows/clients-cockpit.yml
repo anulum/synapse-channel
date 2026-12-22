@@ -9,6 +9,7 @@ name: clients-cockpit
 
 on:
   push:
+    branches: [main]
     paths:
       - "clients/cockpit/**"
       - "clients/cockpit/package-lock.json"

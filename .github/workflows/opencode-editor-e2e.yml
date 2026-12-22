@@ -9,6 +9,7 @@ name: opencode-editor-e2e
 
 on:
   push:
+    branches: [main]
     paths:
       - ".github/workflows/opencode-editor-e2e.yml"
       - ".github/requirements/requirements-dev.txt"

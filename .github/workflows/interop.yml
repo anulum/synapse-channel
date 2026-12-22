@@ -9,6 +9,7 @@ name: interop
 
 on:
   push:
+    branches: [main]
     paths:
       - ".github/workflows/interop.yml"
       - ".github/interop.coveragerc"
