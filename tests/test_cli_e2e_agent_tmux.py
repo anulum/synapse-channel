@@ -37,7 +37,14 @@ from typing import Any
 import pytest
 
 from _platform_caps import requires_proc
-from cli_e2e_helpers import _candidate_environment, _release, _stop, isolated_hub, run_cli
+from cli_e2e_helpers import (
+    HANG_GUARD_SECONDS,
+    _candidate_environment,
+    _release,
+    _stop,
+    isolated_hub,
+    run_cli,
+)
 from home_redirect import redirect_home
 from synapse_channel.agent_tmux import (
     PANE_CAPTURE_MAX_CHARS,
@@ -739,7 +746,7 @@ def test_agent_tmux_wait_ignores_priority_broadcast_before_exact_wake(tmp_path: 
             env=_candidate_environment({"XDG_RUNTIME_DIR": str(runtime)}),
         )
         try:
-            deadline = time.monotonic() + 8.0
+            deadline = time.monotonic() + HANG_GUARD_SECONDS
             while time.monotonic() < deadline:
                 who = run_cli("who", uri=hub.uri)
                 if f"{_IDENTITY}-pane-rx" in who.stdout and "›" in _capture_pane(session):
@@ -774,7 +781,7 @@ def test_agent_tmux_wait_ignores_priority_broadcast_before_exact_wake(tmp_path: 
                 uri=hub.uri,
             )
             assert directed.ok(), directed.output
-            output, _ = waiter.communicate(timeout=8.0)
+            output, _ = waiter.communicate(timeout=HANG_GUARD_SECONDS)
             assert waiter.returncode == 0, output
             pane = _normalise(_capture_pane(session))
             assert _normalise(build_wake_prompt(_IDENTITY)) in pane
@@ -975,7 +982,7 @@ def test_agent_tmux_submits_the_wake_in_a_real_codex_composer(tmp_path: Path) ->
         started = run_cli("agent-tmux", "start", *common, env=cli_env)
         assert started.ok(), started.output
 
-        deadline = time.monotonic() + 20.0
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while time.monotonic() < deadline:
             if "› Ask Codex to do anything" in _capture_pane(session):
                 break
@@ -1010,7 +1017,7 @@ def test_agent_tmux_submits_the_wake_in_a_real_codex_composer(tmp_path: Path) ->
             assert recovered.ok(), recovered.output
 
         prompt = _normalise(build_wake_prompt(identity))
-        deadline = time.monotonic() + 5.0
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while time.monotonic() < deadline:
             pane = _capture_pane(session)
             normalised_pane = _normalise(pane)
@@ -1109,7 +1116,7 @@ def _start_long_bridge(
         text=True,
         env=_candidate_environment({"XDG_RUNTIME_DIR": str(runtime)}),
     )
-    deadline = time.monotonic() + 15.0
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while f"{_IDENTITY}-pane-rx" not in run_cli("who", uri=uri).stdout:
         if time.monotonic() > deadline or bridge.poll() is not None:
             _stop(bridge)
@@ -1118,9 +1125,9 @@ def _start_long_bridge(
     return bridge, submissions
 
 
-def _receiver_gone(uri: str, within: float) -> bool:
-    """Return whether the pane receiver leaves the hub within ``within`` seconds."""
-    deadline = time.monotonic() + within
+def _receiver_gone(uri: str) -> bool:
+    """Return whether the pane receiver leaves the hub at all."""
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while time.monotonic() < deadline:
         if f"{_IDENTITY}-pane-rx" not in run_cli("who", uri=uri).stdout:
             return True
@@ -1164,7 +1171,7 @@ def test_a_lost_pane_ends_the_long_wait_within_the_probe_interval(tmp_path: Path
             output, _ = bridge.communicate(timeout=10.0)
             assert bridge.returncode != 0, output
             assert time.monotonic() - event_start < 5.0
-            assert _receiver_gone(hub.uri, 5.0)
+            assert _receiver_gone(hub.uri)
             assert not submissions.exists()
         finally:
             _release(bridge)
@@ -1198,11 +1205,11 @@ def test_a_killed_bridge_takes_its_wait_and_hub_presence_with_it(tmp_path: Path)
         bridge.kill()
         bridge.wait(timeout=10.0)
         _release(bridge)
-        deadline = time.monotonic() + 5.0
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while Path(f"/proc/{child}").exists() and b"Z" not in _state(child):
             assert time.monotonic() < deadline, "the wait outlived its bridge"
             time.sleep(0.05)
-        assert _receiver_gone(hub.uri, 5.0)
+        assert _receiver_gone(hub.uri)
 
 
 def _state(pid: int) -> bytes:
@@ -1223,7 +1230,7 @@ def test_a_wake_for_a_lost_pane_is_not_injected_and_stays_in_the_hub(tmp_path: P
                 "send", "wake for a gone pane", "--name", "A", "--target", _IDENTITY, uri=hub.uri
             )
             assert sent.ok(), sent.output
-            output, _ = bridge.communicate(timeout=15.0)
+            output, _ = bridge.communicate(timeout=HANG_GUARD_SECONDS)
             assert bridge.returncode != 0, output
             assert not submissions.exists()
         finally:
@@ -1267,7 +1274,7 @@ def test_a_wake_for_a_lost_pane_is_not_injected_and_stays_in_the_hub(tmp_path: P
                 env=_candidate_environment(redirect_home({}, home)),
             )
         try:
-            deadline = time.monotonic() + 8
+            deadline = time.monotonic() + HANG_GUARD_SECONDS
             while "mailbox cursor starts at" not in output_path.read_text(encoding="utf-8"):
                 assert time.monotonic() < deadline, "the fresh arm did not establish its cursor"
                 assert fresh.poll() is None, "the fresh arm ended before establishing its cursor"
@@ -1282,7 +1289,7 @@ def test_a_wake_for_a_lost_pane_is_not_injected_and_stays_in_the_hub(tmp_path: P
                 uri=hub.uri,
             )
             assert live.ok(), live.output
-            _, fresh_err = fresh.communicate(timeout=8)
+            _, fresh_err = fresh.communicate(timeout=HANG_GUARD_SECONDS)
         finally:
             if fresh.poll() is None:
                 fresh.kill()

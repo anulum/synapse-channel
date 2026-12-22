@@ -43,6 +43,13 @@ from home_redirect import redirect_home
 # Unbuffered output makes the captured diagnostic trustworthy (see the macOS e2e
 # server-hang investigation); it changes buffering only, never behaviour.
 _CLI = [sys.executable, "-u", "-m", "synapse_channel.cli"]
+HANG_GUARD_SECONDS = 60.0
+"""Longest wait for a process to answer; a guard against a hang, not a measurement.
+
+A loaded disk alone can keep an interpreter from starting for more than eight
+seconds. Every wait ends as soon as its process answers, so a long guard costs
+time only when something really hangs.
+"""
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 _CANDIDATE_PYTHONPATH = (
     Path(synapse_channel.__file__).resolve().parent.parent.as_posix(),
@@ -128,7 +135,7 @@ def git_repo(root: Path) -> Path:
     return root
 
 
-def _await_listening(port: int, timeout: float = 8.0) -> None:
+def _await_listening(port: int, timeout: float = HANG_GUARD_SECONDS) -> None:
     """Block until ``port`` accepts a connection, or raise ``TimeoutError``."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -162,7 +169,7 @@ class CliResult:
 def run_cli(
     *args: str,
     uri: str | None = None,
-    timeout: float = 20.0,
+    timeout: float = HANG_GUARD_SECONDS,
     stdin: str | None = None,
     cwd: Path | None = None,
     env: Mapping[str, str] | None = None,
@@ -251,7 +258,7 @@ def isolated_hub(
     tmp_path: Path,
     *,
     extra_args: Sequence[str] = (),
-    ready_timeout: float = 8.0,
+    ready_timeout: float = HANG_GUARD_SECONDS,
 ) -> Iterator[IsolatedHub]:
     """Start a subprocess hub on a kernel-assigned loopback port and a temporary DB.
 
@@ -367,7 +374,7 @@ def isolated_a2a_serve(
     hub_uri: str,
     *,
     allowed_origins: tuple[str, ...] = (),
-    ready_timeout: float = 8.0,
+    ready_timeout: float = HANG_GUARD_SECONDS,
 ) -> Iterator[str]:
     """Serve ``synapse a2a-serve`` against ``hub_uri``; yield its base HTTP URL.
 
@@ -407,13 +414,24 @@ def isolated_a2a_serve(
         _release(proc)
 
 
+def _await_registered(proc: subprocess.Popen[str], hub_uri: str, name: str, timeout: float) -> None:
+    """Block until ``name`` is on the hub, or raise when it ends or never comes."""
+    deadline = time.monotonic() + timeout
+    while name not in run_cli("who", uri=hub_uri).stdout:
+        if proc.poll() is not None:
+            raise RuntimeError(f"{name} exited with code {proc.returncode} before it registered")
+        if time.monotonic() > deadline:
+            raise TimeoutError(f"{name} did not register within {timeout:g} seconds")
+        time.sleep(0.1)
+
+
 @contextmanager
 def isolated_worker(
     hub_uri: str,
     *,
     name: str = "BOT",
     provider: str = "rule",
-    ready_timeout: float = 12.0,
+    ready_timeout: float = HANG_GUARD_SECONDS,
 ) -> Iterator[str]:
     """Run ``synapse worker`` against ``hub_uri``; yield the worker's identity.
 
@@ -429,12 +447,7 @@ def isolated_worker(
         text=True,
     )
     try:
-        deadline = time.monotonic() + ready_timeout
-        while time.monotonic() < deadline:
-            who = run_cli("who", uri=hub_uri, timeout=5.0)
-            if name in who.stdout:
-                break
-            time.sleep(0.1)
+        _await_registered(proc, hub_uri, name, ready_timeout)
         yield name
     finally:
         _release(proc)
@@ -447,7 +460,7 @@ def isolated_supervisor(
     name: str = "SUPERVISOR",
     idle_seconds: float = 1.0,
     interval: float = 0.5,
-    ready_timeout: float = 12.0,
+    ready_timeout: float = HANG_GUARD_SECONDS,
 ) -> Iterator[str]:
     """Run ``synapse supervisor`` against ``hub_uri``; yield its identity.
 
@@ -474,19 +487,16 @@ def isolated_supervisor(
         text=True,
     )
     try:
-        deadline = time.monotonic() + ready_timeout
-        while time.monotonic() < deadline:
-            who = run_cli("who", uri=hub_uri, timeout=5.0)
-            if name in who.stdout:
-                break
-            time.sleep(0.1)
+        _await_registered(proc, hub_uri, name, ready_timeout)
         yield name
     finally:
         _release(proc)
 
 
 @contextmanager
-def isolated_team(*, no_workers: bool = True, ready_timeout: float = 10.0) -> Iterator[str]:
+def isolated_team(
+    *, no_workers: bool = True, ready_timeout: float = HANG_GUARD_SECONDS
+) -> Iterator[str]:
     """Launch ``synapse team`` on a free port; yield the hub URI it stands up.
 
     ``team`` is a one-command launcher that starts its own hub (and, without
@@ -555,7 +565,9 @@ def _await_http_ready(
 
 
 @contextmanager
-def isolated_dashboard(hub_uri: str, *, ready_timeout: float = 8.0) -> Iterator[tuple[str, str]]:
+def isolated_dashboard(
+    hub_uri: str, *, ready_timeout: float = HANG_GUARD_SECONDS
+) -> Iterator[tuple[str, str]]:
     """Serve ``synapse dashboard`` against ``hub_uri``; yield ``(base_url, bearer)``.
 
     Live/page reads are gated by a bearer, so the dashboard is launched with a known
