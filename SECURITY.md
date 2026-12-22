@@ -1287,7 +1287,7 @@ exceptions.
 The register is empty. Until 2026-12-22 it held six entries for Semgrep's own
 lock, because Semgrep 1.189.0 pins `mcp==1.29.0` and requires `wcmatch~=8.3`,
 both with published advisories. The lock now carries mcp 1.30.0 and wcmatch
-11.2 through `.github/requirements/semgrep-overrides.in`. CI installs it with
+13.0.1 through `.github/requirements/semgrep-overrides.in`. CI installs it with
 `--no-deps` into Semgrep's own environment and runs every rule case there
 before the scan. CI never starts Semgrep's MCP server, the only part that uses
 mcp, so that part is not tested with the raised version.
