@@ -22,7 +22,8 @@ import shutil
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -265,6 +266,8 @@ def _command(
 def pytest_runner(work: Path, tests: Sequence[str], *, timeout: float = 60.0) -> int:
     """Run pytest in ``work`` and return its status, or -1 on timeout.
 
+    The run stops at the first failure, because one failed test decides it.
+
     Parameters
     ----------
     work:
@@ -288,6 +291,7 @@ def pytest_runner(work: Path, tests: Sequence[str], *, timeout: float = 60.0) ->
             "addopts=",
             "--no-cov",
             "-q",
+            "-x",
             *tests,
         ],
         cwd=work,
@@ -364,6 +368,32 @@ def _drop_worktree(checkout: Path, path: Path) -> None:
     _command(["git", "-C", str(checkout), "worktree", "remove", "--force", str(path)])
     if path.exists():
         shutil.rmtree(path, ignore_errors=True)
+
+
+@contextmanager
+def disposable_worktree(checkout: Path) -> Iterator[Path]:
+    """Yield a detached worktree of ``HEAD`` and remove it afterwards.
+
+    Parameters
+    ----------
+    checkout:
+        Git checkout whose ``HEAD`` the worktree holds.
+
+    Yields
+    ------
+    Path
+        Root of the worktree.
+
+    Raises
+    ------
+    RuntimeError
+        If git cannot create the worktree.
+    """
+    path = _add_worktree(checkout)
+    try:
+        yield path
+    finally:
+        _drop_worktree(checkout, path)
 
 
 def _run(

@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from synapse_channel.core.auth import TokenAuthenticator
 
 
@@ -73,3 +75,19 @@ def test_refused_authentication_has_no_quota_principal() -> None:
     auth = TokenAuthenticator({"secret": ["A"]})
     assert auth.authenticate_with_principal("wrong", "A")[2] is None
     assert auth.authenticate_with_principal("secret", "B")[2] is None
+
+
+@pytest.mark.parametrize(
+    ("token", "agent", "bound"),
+    [
+        ("named", "FAST", True),
+        ("named", "INTRUDER", False),
+        ("shared", "FAST", False),
+        ("unknown", "FAST", False),
+        ("", "FAST", False),
+    ],
+)
+def test_a_token_binds_only_the_agent_it_names(token: str, agent: str, bound: bool) -> None:
+    """A shared token admits every agent and names none of them."""
+    auth = TokenAuthenticator({"shared": (), "named": ["FAST"]})
+    assert auth.binds_agent(token, agent) is bound

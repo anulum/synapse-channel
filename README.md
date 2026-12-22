@@ -2056,10 +2056,10 @@ an installed protected runtime or revocation fencing.
 | Classes | 1871 |
 | Wire message types | 149 |
 | CLI subcommands | 385 |
-| Test functions | 18188 |
+| Test functions | 18216 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 109 |
-| GitHub Actions workflows | 34 |
+| GitHub Actions workflows | 35 |
 | Optional-dependency groups | 14 |
 
 This snapshot is a static inventory generated from the source tree. Performance and coverage claims have their own committed evidence — see `VALIDATION.md` and `benchmarks/`.

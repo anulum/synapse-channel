@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import FrozenInstanceError, replace
 from pathlib import Path
 from typing import cast
 
@@ -182,6 +182,29 @@ def test_verify_rejects_out_of_range_index() -> None:
     assert proof is not None
     assert verify_inclusion(replace(proof, index=-1)) is False
     assert verify_inclusion(replace(proof, index=6)) is False
+
+
+@pytest.mark.parametrize("index", [-1, 1])
+def test_a_position_outside_a_log_of_one_event_is_refused(index: int) -> None:
+    """The path of such a log is empty, so its length cannot give the position away."""
+    proof = build_proof(_events(1), 1)
+    assert proof is not None
+    assert verify_inclusion(replace(proof, index=index)) is False
+
+
+def test_an_event_is_hashed_as_sorted_ascii_json() -> None:
+    """Every machine must hash the same bytes, whatever the order of the fields."""
+    event = StoredEvent(seq=7, ts=1.5, kind="claim", payload={"task_id": "T", "note": "é"})
+    encoded = b'{"kind":"claim","payload":{"note":"\\u00e9","task_id":"T"},"seq":7,"ts":1.5}'
+    assert leaf_hash(event) == hashlib.sha256(b"\x00" + encoded).digest()
+
+
+@pytest.mark.parametrize("field", ["root", "tree_size"])
+def test_a_root_and_a_proof_cannot_be_changed(field: str) -> None:
+    """A holder can pass them on without a copy."""
+    for record in (build_root(_events(2)), build_proof(_events(2), 1)):
+        with pytest.raises(FrozenInstanceError):
+            setattr(record, field, "changed")
 
 
 def test_verify_rejects_wrong_length_path() -> None:

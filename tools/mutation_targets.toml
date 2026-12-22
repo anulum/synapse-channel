@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SYNAPSE_CHANNEL — mutation gate targets: module, guarding tests, kill-rate floor
+
+# Each floor is the measured share of noticed changes; a comment explains every change that
+# may survive because the program behaves the same with it. Line numbers move, names do not.
+
+[[target]]
+name = "auth"
+module = "src/synapse_channel/core/auth.py"
+tests = ["tests/test_auth.py"]
+floor = "14/14"
+timeout = 300
+
+[[target]]
+name = "acl"
+module = "src/synapse_channel/core/acl.py"
+tests = ["tests/test_acl.py", "tests/test_acl_enforcement.py"]
+floor = "35/35"
+timeout = 300
+
+# Five changes of the number format may survive. Zero returns before its sign is read. A double
+# has at most 17 digits, so a number with 21 places before the point never reaches the second
+# branch, and one with a single place never reaches the third branch or the exponent form.
+[[target]]
+name = "frame-canonical"
+module = "src/synapse_channel/core/frame_canonical.py"
+tests = ["tests/test_frame_canonical.py"]
+floor = "51/56"
+timeout = 300
+
+# Three changes of the peak sizes may survive: 1 as the size of a leaf and 2 as the factor of a
+# join only label equal subtrees, which are compared and never counted.
+[[target]]
+name = "merkle"
+module = "src/synapse_channel/core/merkle.py"
+tests = ["tests/test_merkle.py", "tests/test_merkle_viewed_root.py"]
+floor = "105/108"
+timeout = 300
+
+# Four changes may survive. Three alter the size of the block in which a file is read, which
+# leaves its digest as it is; one lets the two lists of names and digests differ in length,
+# and the second is made from the first.
+[[target]]
+name = "backup-manifest"
+module = "src/synapse_channel/core/backup_manifest.py"
+tests = [
+  "tests/test_backup_checkpoint.py",
+  "tests/test_backup_and_witness.py",
+  "tests/test_backup_read_only.py",
+]
+floor = "50/54"
+timeout = 300

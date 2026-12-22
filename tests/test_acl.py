@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import FrozenInstanceError
 from pathlib import Path
 
 import pytest
@@ -23,12 +24,15 @@ from synapse_channel.core.acl import (
     ROLE_CLAIM,
     WOULD_ALLOW,
     WOULD_DENY,
+    AclDecision,
     AclError,
     AclPolicy,
     AclRule,
     Target,
     evaluate_access,
     load_acl_policy,
+    scope_grant,
+    task_grant,
 )
 
 
@@ -200,3 +204,70 @@ def test_load_acl_policy_rejects_bad_files(tmp_path: Path, content: str, match: 
 def test_load_acl_policy_missing_file(tmp_path: Path) -> None:
     with pytest.raises(AclError, match="does not exist"):
         load_acl_policy(tmp_path / "absent.json")
+
+
+@pytest.mark.parametrize(
+    ("pattern", "value", "granted"),
+    [
+        ("P/*", "P/*", True),
+        ("P/a?", "P/a?", True),
+        ("P/*", "P/a*", True),
+        ("P/a*", "P/*", False),
+        ("P/a", "P/*", False),
+        ("P/?", "P/*", False),
+        ("P/?x*", "P/?xy*", False),
+        ("*", "?", True),
+        ("P/*", "P/name", True),
+        ("P/n*", "P/name", True),
+        ("P/x*", "P/name", False),
+    ],
+)
+def test_a_glob_target_is_granted_only_by_containment(
+    pattern: str, value: str, granted: bool
+) -> None:
+    """A rule must reach every address that the requested pattern can reach."""
+    rule = AclRule(MESSAGE, "agent", pattern)
+    target = Target("agent", value, glob=True)
+    assert rule.matches(project="P", permission=MESSAGE, target=target) is granted
+
+
+def test_a_literal_target_is_compared_with_the_pattern_of_the_rule() -> None:
+    """A value that is not a glob is matched as text, also when it holds an asterisk."""
+    rule = AclRule(MESSAGE, "agent", "P/?")
+    assert rule.matches(project="P", permission=MESSAGE, target=Target("agent", "P/*"))
+    glob = Target("agent", "P/*", glob=True)
+    assert not rule.matches(project="P", permission=MESSAGE, target=glob)
+
+
+@pytest.mark.parametrize("subject", ["P/agent", "Q/agent"])
+def test_a_claim_grant_follows_the_project_of_the_subject(subject: str) -> None:
+    """The grant names one project and one task, and no policy grants nothing."""
+    policy = AclPolicy([AclRule(CLAIM, "claim", "task-1", namespace="P")])
+    assert task_grant(policy, subject, "task-1", CLAIM) is (subject == "P/agent")
+    assert not task_grant(policy, subject, "task-2", CLAIM)
+    assert task_grant(None, subject, "task-1", CLAIM) is False
+
+
+@pytest.mark.parametrize("subject", ["P/agent", "Q/agent"])
+def test_a_scope_grant_follows_the_project_and_the_kind_of_scope(subject: str) -> None:
+    """A grant for one kind of scope does not reach another kind."""
+    policy = AclPolicy([AclRule(CLAIM, "stop-scope", "P/*", namespace="P")])
+    assert scope_grant(policy, subject, "P/deploy", CLAIM) is (subject == "P/agent")
+    assert not scope_grant(policy, subject, "R/deploy", CLAIM)
+    assert not scope_grant(policy, subject, "P/deploy", CLAIM, target_kind="level-scope")
+    assert scope_grant(None, subject, "P/deploy", CLAIM) is False
+
+
+@pytest.mark.parametrize(
+    ("record", "field"),
+    [
+        (Target("agent", "P/a"), "value"),
+        (AclRule(CLAIM, "claim", "task-1"), "permission"),
+        (AclPolicy(), "rules"),
+        (AclDecision(WOULD_DENY, "P/a", CLAIM, Target("claim", "t"), "no rule"), "decision"),
+    ],
+)
+def test_a_policy_and_its_decisions_cannot_be_changed(record: object, field: str) -> None:
+    """Every session of a hub reads the same rules, so none may alter them."""
+    with pytest.raises(FrozenInstanceError):
+        setattr(record, field, "changed")

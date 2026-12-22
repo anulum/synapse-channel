@@ -293,6 +293,27 @@ expires at the prerelease's first release candidate: from then on the census ste
 fails until the row is renewed by a new decision or the lane moves into `ci`. A red
 `python-next` run is a real interpreter difference and is fixed like any red run.
 
+### Mutation testing (`mutation`)
+
+Coverage shows that a test ran a line, not that it would notice a wrong one.
+`.github/workflows/mutation.yml` therefore changes chosen modules once a week, and
+on demand, one operator or constant at a time, and runs the tests that guard them.
+A change that no test notices has survived.
+
+`tools/mutation_targets.toml` names each module, its tests and a floor: the smallest
+accepted share of noticed changes. A run fails below the floor. The floors are
+measured values and only rise. A survivor that no test can notice, because the
+program behaves the same, is explained in a comment beside its target. To measure
+one module before a push:
+
+```bash
+python -m tools.mutation_gate --config tools/mutation_targets.toml --target auth
+```
+
+The gate measures the committed `HEAD` in a disposable worktree, so commit first.
+A module joins the list when a silent error in it would admit, lose or falsify
+something, and when its own tests run in seconds.
+
 ## Standards a change must meet
 
 A test must close every file, socket and child process it opens. The pytest

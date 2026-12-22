@@ -10,7 +10,9 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
+import stat
 import threading
 import time
 from collections.abc import Iterator
@@ -277,3 +279,26 @@ def test_verify_covers_the_checkpoint_copy(database: Path, tmp_path: Path) -> No
     copy.write_bytes(copy.read_bytes()[:-1] + b"x")
     with pytest.raises(BackupError, match="hash does not match"):
         verify_backup(manifest)
+
+
+@pytest.mark.parametrize("name", ["./hub.sqlite3", "x/../hub.sqlite3", "..", ""])
+def test_a_file_entry_that_is_a_path_is_refused(database: Path, tmp_path: Path, name: str) -> None:
+    """Also a path that ends at the right file is not the name of a file."""
+    manifest = create_backup(database, tmp_path / "backup")
+    log, checkpoint = _document(tmp_path / "backup")["files"]
+    _rewrite(manifest, files=[{**log, "name": name}, checkpoint])
+    with pytest.raises(BackupError, match="escapes the manifest directory"):
+        verify_backup(manifest)
+
+
+def test_a_new_destination_is_private_and_its_manifest_is_sorted(
+    database: Path, tmp_path: Path
+) -> None:
+    """Missing parents are created, and the manifest is readable and always in one order."""
+    reference = tmp_path / "reference"
+    reference.mkdir(mode=0o700)
+    destination = tmp_path / "missing" / "backup"
+    manifest = create_backup(database, destination)
+    assert stat.S_IMODE(os.stat(destination).st_mode) == stat.S_IMODE(os.stat(reference).st_mode)
+    expected = json.dumps(_document(destination), indent=2, sort_keys=True) + "\n"
+    assert manifest.read_text(encoding="utf-8") == expected

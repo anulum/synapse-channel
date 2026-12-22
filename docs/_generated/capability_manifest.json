@@ -153,10 +153,10 @@
     "optional_dependency_groups": 14,
     "package_modules": 1278,
     "public_api_exports": 70,
-    "tests": 18188,
+    "tests": 18216,
     "version": "0.99.81",
     "wire_message_types": 149,
-    "workflows": 34
+    "workflows": 35
   },
   "project": "SYNAPSE CHANNEL",
   "schema_version": "capability-manifest.v1"
