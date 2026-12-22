@@ -1314,6 +1314,12 @@ bounded and in memory by default; `hub --capability-card-history-db FILE` adds a
 owner-only SQLite replay/downgrade floor across hub restarts and fails visibly as
 `history_unavailable` when it cannot commit lifecycle state.
 
+### Explicit advisory agent ranking
+
+`synapse reputation ./hub.db --json` provides an opt-in human triage order
+from retained evidence and source event sequences. Default trust-graph and
+execution guards are unchanged. See [advisory agent ranking](docs/reputation.md).
+
 ### Official Go client
 
 `clients/go/synapse` provides the official Go client for read-only ops and CI
@@ -1403,6 +1409,11 @@ synapse conflicts --check-diff                   # predict cross-branch merge co
 To [preview paths](docs/git-claims.md#preview-claim-paths) without reserving
 them, run `synapse git-claim suggest --intent "delivery receipts" --json`.
 Each result shows the words that matched that file's path or module.
+
+A Git claim timeout is an **unknown outcome** (exit `3`), not proof of denial.
+Use `--confirm-only` with the original identity and scope to verify an exact
+live lease without replaying a mutation. [Claim
+recovery](docs/git-claims.md#claim-outcomes-and-recovery).
 
 Around those claims sits a family of **security and governance profiles**. Each
 one is documented with an honest status — what runs today, and what each layer
@@ -2331,12 +2342,6 @@ If you use SYNAPSE CHANNEL in your work, please cite it. Metadata is in
 }
 ```
 
-### Explicit advisory agent ranking
-
-`synapse reputation ./hub.db --json` provides an opt-in human triage order
-from retained evidence and source event sequences. Default trust-graph and
-execution guards are unchanged. See [advisory agent ranking](docs/reputation.md).
-
 ## Licence
 
 Dual-licensed: **AGPL-3.0-or-later**, with a commercial licence available — see
@@ -2345,6 +2350,8 @@ Dual-licensed: **AGPL-3.0-or-later**, with a commercial licence available — se
 AGPL text, [`COMMERCIAL-LICENSE.md`](COMMERCIAL-LICENSE.md) the commercial terms, and
 [`NOTICE.md`](NOTICE.md) the licensing boundary. The repository is
 [REUSE](https://reuse.software/) 3.x compliant.
+
+<!-- logo-block:start -->
 
 ---
 
@@ -2368,7 +2375,7 @@ AGPL text, [`COMMERCIAL-LICENSE.md`](COMMERCIAL-LICENSE.md) the commercial terms
   &copy; 1998–2026 Miroslav Šotek &middot; <a href="https://www.anulum.li">anulum.li</a> &middot; <code>protoscience@anulum.li</code>
 </p>
 
-A Git claim timeout is an **unknown outcome** (exit `3`), not proof of denial. Use `--confirm-only` with the original identity and scope to verify an exact live lease without replaying a mutation. [Claim recovery](docs/git-claims.md#claim-outcomes-and-recovery).
+<!-- logo-block:end -->
 
 ## Text and data mining reservation
 
