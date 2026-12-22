@@ -174,6 +174,37 @@ def test_the_template_leaves_the_header_out_of_the_changelog() -> None:
     assert "- **A summary.** One line,\n  then a --> second.\n" in rendered
 
 
+@pytest.mark.parametrize(
+    ("text", "target"),
+    [
+        ("See [the guide](docs/guide.md).\n", "docs/guide.md"),
+        ("See [the guide](<docs/guide.md> 'Guide').\n", "docs/guide.md"),
+        ("See [the guide](../docs/guide.md#start).\n", "../docs/guide.md#start"),
+        ("See [above](#start).\n", "#start"),
+        ("See [the guide][1].\n\n[1]: docs/guide.md\n", "docs/guide.md"),
+    ],
+    ids=["inline", "with-title", "parent", "anchor", "reference"],
+)
+def test_a_relative_link_is_refused(tmp_path: Path, text: str, target: str) -> None:
+    """The text moves into the changelog, so its links must not depend on its place."""
+    root = _layout(tmp_path)
+    _fragment(root, "+entry.added.md", text)
+    problems = fragment_problems(root / "changelog.d", read_config(root / "pyproject.toml"))
+    assert problems == [f"changelog.d/+entry.added.md: write the full address instead of {target}"]
+
+
+def test_full_addresses_and_brackets_in_code_are_no_relative_links(tmp_path: Path) -> None:
+    """A web or mail address passes, and so does a list access or a call in the text."""
+    root = _layout(tmp_path)
+    _fragment(
+        root,
+        "+entry.added.md",
+        "See [the guide](https://example.org/guide.md), [mail](mailto:a@example.org) or\n"
+        "[the site][1]; `rows[0]` and `read(path)` changed.\n\n[1]: http://example.org\n",
+    )
+    assert fragment_problems(root / "changelog.d", read_config(root / "pyproject.toml")) == []
+
+
 def test_a_missing_fragment_directory_is_refused(tmp_path: Path) -> None:
     """The fragment folder must exist, even when it holds no fragment."""
     root = _layout(tmp_path)

@@ -46,6 +46,11 @@ summary, then say what changed for the reader and why, as the existing
 changelog does. Wrap lines at 80 characters; towncrier indents continuation
 lines under the bullet.
 
+Write a link with its full address, for a document of this repository as
+`https://github.com/anulum/synapse-channel/blob/main/docs/<page>.md`. A
+release moves the text into another directory, where a relative link would lead
+elsewhere.
+
 A change that breaks the public Python API names the broken object's dotted path
 in a `changed` or `removed` fragment, with what a caller must change;
 `tools/check_api_breaks.py` reads those fragments.
