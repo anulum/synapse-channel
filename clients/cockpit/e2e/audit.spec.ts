@@ -37,7 +37,7 @@ test("the built cockpit renders store-backed receipts and operator audit", async
 
   await page.getByRole("tab", { name: "audit" }).click();
   const receiptPanel = page.getByLabel("Universal receipts");
-  await expect(receiptPanel).toContainText(target, { timeout: 8_000 });
+  await expect(receiptPanel).toContainText(target);
   await expect(receiptPanel).toContainText("undelivered");
   await expect(receiptPanel).toContainText("operator:cockpit-e2e");
 

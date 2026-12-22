@@ -13,7 +13,6 @@ const bearer = process.env["SYNAPSE_COCKPIT_E2E_TOKEN"];
 if (!bearer) throw new Error("SYNAPSE_COCKPIT_E2E_TOKEN is required");
 
 test("return to the original task or its region when the first blocker changes", async ({ page, request }) => {
-  test.setTimeout(90_000);
   const { harness, url } = await startHarness();
   try {
     const origin = new URL(url).origin;
@@ -47,7 +46,7 @@ test("return to the original task or its region when the first blocker changes",
       await page.keyboard.press("Enter");
       await expect(page.getByRole("dialog", { name: "Task " + id })).toBeVisible();
       await update(id, "done");
-      await expect(overview.locator("strong").last()).toHaveText(String(1 - index), { timeout: 15_000 });
+      await expect(overview.locator("strong").last()).toHaveText(String(1 - index));
       await page.keyboard.press("Escape");
       await expect.soft(overview).toBeFocused();
     }

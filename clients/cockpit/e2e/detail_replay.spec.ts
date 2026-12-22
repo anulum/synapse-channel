@@ -14,7 +14,6 @@ const bearer = process.env["SYNAPSE_COCKPIT_E2E_TOKEN"];
 if (!bearer) throw new Error("SYNAPSE_COCKPIT_E2E_TOKEN is required");
 
 test("task events stop at B while the roster and its claims stay live", async ({ page }) => {
-  test.setTimeout(90_000);
   const { harness, url } = await startHarness();
   let fleet: Fleet | undefined;
   try {
@@ -36,7 +35,7 @@ test("task events stop at B while the roster and its claims stay live", async ({
     expect(before).toEqual(["task LIGHT-204 (open)"]);
     await page.keyboard.press("Escape");
     await fleet.secondAct();
-    await expect(page.locator("table.log")).toContainText("claimed LIGHT-204", { timeout: 20_000 });
+    await expect(page.locator("table.log")).toContainText("claimed LIGHT-204");
     for (const mode of ["history", "compare"] as const) {
       if (mode === "compare") {
         await modes.getByRole("button", { name: mode, exact: true }).click();

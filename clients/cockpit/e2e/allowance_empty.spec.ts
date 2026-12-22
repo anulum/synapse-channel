@@ -34,7 +34,6 @@ else:
 }
 
 test("an operator can distinguish missing accounts, missing readings and an empty window", async ({ page }) => {
-  test.setTimeout(90_000);
   const dashboard = await startAllowanceDashboard(resolve(process.env["SYNAPSE_COCKPIT_E2E_DIST"] ?? "dist"));
   try {
     dashboard.emptyLedger();

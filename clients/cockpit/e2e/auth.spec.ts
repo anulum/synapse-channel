@@ -132,9 +132,7 @@ test("the production cockpit unlocks, governs writes, and locks on 401", async (
     await route.fulfill({ status: 401, contentType: "text/plain", body: "revoked\n" });
   });
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Unlock cockpit" })).toBeVisible({
-    timeout: 8_000,
-  });
+  await expect(page.getByRole("heading", { name: "Unlock cockpit" })).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.getItem("synapse-cockpit-bearer"))).toBeNull();
   await expect(page.getByText("agents online", { exact: true })).toHaveCount(0);
 });

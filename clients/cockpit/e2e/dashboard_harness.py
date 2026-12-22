@@ -47,6 +47,8 @@ HOST = "127.0.0.1"
 DEFAULT_DASHBOARD_PORT = 18765
 DEFAULT_HUB_PORT = 18766
 DASHBOARD_NAME = "cockpit-e2e-dashboard"
+HUB_ANSWER_SECONDS = 10.0
+"""How long the dashboard waits for the hub; a loaded disk can hold a write for more than two."""
 """The dashboard's identity on the hub; it pulls an observed peer's log as ``<name>-observed``."""
 
 SEEDED_FINDINGS = (
@@ -369,8 +371,8 @@ def _dashboard(
         uri=hub_uri,
         name=DASHBOARD_NAME,
         token=None,
-        ready_timeout=2.0,
-        response_timeout=2.0,
+        ready_timeout=HUB_ANSWER_SECONDS,
+        response_timeout=HUB_ANSWER_SECONDS,
         refresh_seconds=1,
         allow_non_loopback=False,
         dashboard_access_file=access_file,

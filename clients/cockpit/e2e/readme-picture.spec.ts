@@ -20,7 +20,6 @@ if (!bearer) throw new Error("SYNAPSE_COCKPIT_E2E_TOKEN is required");
 const WIDTH = 1280;
 const HEIGHT = 900;
 test("the README picture shows a working fleet in the built cockpit", async ({ page }) => {
-  test.setTimeout(90_000);
   let harness: Started | undefined;
   let fleet: Fleet | undefined;
   try {
@@ -52,7 +51,7 @@ test("the README picture shows a working fleet in the built cockpit", async ({ p
     // A poll between its claim and work update would correctly flag an
     // orphan, then retain that intermediate observation for two minutes.
     await expect(page.getByRole("region", { name: "Risk rail", exact: true }))
-      .toContainText("hub health anomalies · 1", { timeout: 20_000 });
+      .toContainText("hub health anomalies · 1");
     const { participants, tasks, claims, closed, finding } = await fleet.secondAct();
     expect(claims.length).toBe(fleet.claims.length + 1);
     expect(closed.length).toBeGreaterThan(0);
@@ -82,7 +81,7 @@ test("the README picture shows a working fleet in the built cockpit", async ({ p
       .toBeVisible();
     // The finding the second act records arrives through /findings.json.
     const findings = region("Findings stream");
-    await expect(findings).toContainText(finding, { timeout: 20_000 });
+    await expect(findings).toContainText(finding);
     await expect(findings.getByText("decision", { exact: true })).toBeVisible();
     await expect(findings.getByText("untraceable", { exact: true })).toBeVisible();
     for (const claim of claims) {
@@ -136,7 +135,7 @@ test("the README picture shows a working fleet in the built cockpit", async ({ p
     // shown once, under the pending gates; the hub's anomalies keep only the
     // name its log does not know, and say how many rows the gates show.
     const rail = region("Risk rail");
-    await expect(rail).toContainText("hub health anomalies · 1", { timeout: 20_000 });
+    await expect(rail).toContainText("hub health anomalies · 1");
     await expect(rail.getByText("4 under pending gates", { exact: true })).toHaveCount(1);
     await expect(rail.getByText("depends on HARBOUR-110, not in the log", { exact: true })).toHaveCount(1);
     await expect(rail.getByText(/^waits on unfinished /u)).toHaveCount(0);

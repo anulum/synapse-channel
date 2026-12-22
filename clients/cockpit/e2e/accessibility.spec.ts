@@ -120,7 +120,7 @@ test.beforeEach(async ({ page }) => {
 test("the live deck and focus lens meet WCAG 2.2 AA in both themes and viewports", async ({ page }) => {
   // These seeded states cover every marking that the findings panel draws.
   const findings = page.getByRole("region", { name: "Findings stream", exact: true });
-  await expect(findings.getByText("verified-at-source", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(findings.getByText("verified-at-source", { exact: true })).toBeVisible();
   await expect(findings.getByText("retracted", { exact: true })).toBeVisible();
   await auditThemesAndViewports(page, "deck");
 

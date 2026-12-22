@@ -227,7 +227,7 @@ test("the command centre keeps its instruments in the first screen and bounds a 
   await page.keyboard.press("Enter");
   await expect(tasksPanel.locator("details.cc-more")).toHaveAttribute("open", "");
   const servedBefore = served;
-  await expect.poll(() => served, { timeout: 12_000 }).toBeGreaterThan(servedBefore);
+  await expect.poll(() => served).toBeGreaterThan(servedBefore);
   await expect(tasksPanel.locator("details.cc-more")).toHaveAttribute("open", "");
   await expect(tasksPanel.locator(".syn-row").last()).toBeVisible();
 
@@ -241,7 +241,6 @@ test("the command centre keeps its instruments in the first screen and bounds a 
 });
 
 test("Studio keeps leases visible without duplicating closed tasks", async ({ page, request }) => {
-  test.setTimeout(90_000);
   const { harness, url } = await startHarness();
   let fleet: Fleet | undefined;
   try {
@@ -270,7 +269,6 @@ test("Studio keeps leases visible without duplicating closed tasks", async ({ pa
 });
 
 test("a capped Studio board cannot verify ad-hoc status for unseen tasks", async ({ page }) => {
-  test.setTimeout(90_000);
   const { harness, url } = await startHarness({ taskCap: 1 });
   let fleet: Fleet | undefined;
   try {

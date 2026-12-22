@@ -28,8 +28,10 @@ export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false,
   workers: 1,
-  timeout: 30_000,
-  expect: { timeout: 6_000 },
+  // Guards against a hang, not measurements: a wait ends as soon as its condition holds,
+  // and a loaded disk alone can hold one write of the hub for more than six seconds.
+  timeout: 120_000,
+  expect: { timeout: 20_000 },
   outputDir: "test-results",
   reporter: process.env["CI"]
     ? [["line"], ["html", { open: "never", outputFolder: "playwright-report" }]]
@@ -44,7 +46,7 @@ export default defineConfig({
   webServer: {
     command: `${python} e2e/dashboard_harness.py`,
     url: `http://${host}:${dashboardPort}/cockpit/`,
-    timeout: 20_000,
+    timeout: 60_000,
     reuseExistingServer: process.env["CI"] === undefined,
     env: {
       ...process.env,

@@ -29,7 +29,6 @@ async function kpi(page: Page, label: string): Promise<number> {
 }
 
 test("the HUD, the board, Studio and the snapshot show one number per counter", async ({ page }) => {
-  test.setTimeout(120_000);
   let harness: Started | undefined;
   let fleet: Fleet | undefined;
   let holder: Started | undefined;
@@ -66,7 +65,7 @@ test("the HUD, the board, Studio and the snapshot show one number per counter", 
     await page.getByLabel("Dashboard bearer token").fill(bearer);
     await page.getByRole("button", { name: "unlock cockpit" }).click();
     await expect(page.getByRole("banner").getByText("live", { exact: true })).toBeVisible();
-    await expect.poll(() => kpi(page, "agents online"), { timeout: 20_000 }).toBe(snapshot["agents_live"]);
+    await expect.poll(() => kpi(page, "agents online")).toBe(snapshot["agents_live"]);
     expect(await kpi(page, "claims held")).toBe(snapshot["claims_active"]);
     expect(await kpi(page, "red risk signals")).toBe(snapshot["risk_signals_red"]);
     const roster = page.getByRole("region", { name: "Fleet roster", exact: true });
@@ -77,7 +76,7 @@ test("the HUD, the board, Studio and the snapshot show one number per counter", 
 
     await page.setExtraHTTPHeaders({ Authorization: `Bearer ${bearer}` });
     await page.goto(`${origin}/studio/command`);
-    await expect(page.locator("#cc-agents")).toHaveText(String(snapshot["agents_live"]), { timeout: 20_000 });
+    await expect(page.locator("#cc-agents")).toHaveText(String(snapshot["agents_live"]));
     await expect(page.locator("#cc-claims")).toHaveText(`${snapshot["claims_active"]} / ${snapshot["claims_stale"]}`);
     await expect(page.locator("#cc-tasks")).toHaveText(`${snapshot["tasks_ready"]} / ${snapshot["tasks_blocked"]}`);
     await expect(page.locator("#cc-signals")).toHaveText(

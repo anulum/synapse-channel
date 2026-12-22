@@ -23,7 +23,6 @@ async function report(page: Page): Promise<string> {
 }
 
 test("board exports follow the snapshot, filters, whole-hub history and observed peer", async ({ page }) => {
-  test.setTimeout(120_000);
   const { harness, url } = await startHarness({ observedPeer: true, scopeGroups: true });
   let fleet: Fleet | undefined;
   try {
@@ -93,10 +92,10 @@ test("board exports follow the snapshot, filters, whole-hub history and observed
 
     const modes = page.getByRole("group", { name: "Fleet evidence time mode" });
     await modes.getByRole("button", { name: "history", exact: true }).click();
-    await expect(working(3)).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 });
+    await expect(working(3)).toHaveAttribute("aria-pressed", "true");
     await expect(board.locator(".board-row__status")).toHaveText(Array(3).fill("in_progress"));
     await working(3).click();
-    await expect(board).toContainText("LIGHT-203", { timeout: 20_000 });
+    await expect(board).toContainText("LIGHT-203");
     const historical = await report(page);
     expect(historical).toMatch(/- scope: whole hub replay at sequence [1-9][0-9]*/u);
     expect(historical).toContain("- tasks: 9");
@@ -117,7 +116,6 @@ test("board exports follow the snapshot, filters, whole-hub history and observed
 });
 
 test("a capped board keeps the hub's ready verdict and marks unseen prerequisites", async ({ page, request }) => {
-  test.setTimeout(90_000);
   const { harness, url } = await startHarness({ taskCap: 2 });
   try {
     const origin = new URL(url).origin;

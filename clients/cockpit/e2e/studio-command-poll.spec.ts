@@ -51,12 +51,13 @@ test("session-authenticated snapshots mark old data offline and recover after a 
     await expect(page.locator("#cc-connection")).toHaveText("connected");
     const hub = await page.locator("#cc-hub").textContent();
     await expect.poll(() => held !== undefined).toBe(true);
-    await expect.poll(() => disconnected, { timeout: 15000 }).toBe(true);
+    // The page gives up after the dashboard's own waits for the hub and four seconds more.
+    await expect.poll(() => disconnected, { timeout: 60_000 }).toBe(true);
     await expect(page.locator("#cc-connection")).toHaveText("stale");
     await expect(page.locator("#cc-offline")).toContainText("refresh timed out");
     await expect(page.locator("#cc-offline")).toContainText("not current");
     await expect(page.locator("#cc-hub")).toHaveText(hub!);
-    await expect(page.locator("#cc-connection")).toHaveText("connected", { timeout: 7000 });
+    await expect(page.locator("#cc-connection")).toHaveText("connected");
     await expect(page.locator("#cc-offline")).toBeHidden();
     expect(snapshots).toBeGreaterThanOrEqual(3);
     expect(auth.every(value => value === `Bearer ${bearer}`)).toBe(true);

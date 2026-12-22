@@ -101,7 +101,7 @@ test("the Fleet mirror is a scope for its observers alone: advisory, read only, 
     await unlock(page, started.url, operator);
     expect(await writeCount(page)).toBeGreaterThan(0);
     const select = page.getByRole("banner").getByRole("combobox", { name: SCOPE_LABEL });
-    await expect(select.locator('option[value="fleet"]')).toHaveText("Fleet mirror (advisory)", { timeout: 20_000 });
+    await expect(select.locator('option[value="fleet"]')).toHaveText("Fleet mirror (advisory)");
     const asked = new Set<string>();
     let recording = false;
     page.on("request", request => {
@@ -112,7 +112,7 @@ test("the Fleet mirror is a scope for its observers alone: advisory, read only, 
     await expect(page).toHaveURL(/[?&]scope=fleet(?:&|$)/u);
 
     const band = page.locator(".fleet-band");
-    await expect(band).toContainText(BAND, { timeout: 20_000 });
+    await expect(band).toContainText(BAND);
     // The switch has committed: from here the cockpit reads the mirror, its grant and the login's
     // access check, and nothing else of this hub, neither a feed's first read nor one more poll. A
     // read the whole-hub scope began before the switch committed is not this scope's, so it is not

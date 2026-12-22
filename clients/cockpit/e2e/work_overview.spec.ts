@@ -14,7 +14,6 @@ const bearer = process.env["SYNAPSE_COCKPIT_E2E_TOKEN"];
 if (!bearer) throw new Error("SYNAPSE_COCKPIT_E2E_TOKEN is required");
 
 test("the opening view leads from real work and blockers to the matching details", async ({ page }, info) => {
-  test.setTimeout(90_000);
   const { harness, url } = await startHarness();
   let fleet: Fleet | undefined;
   try {

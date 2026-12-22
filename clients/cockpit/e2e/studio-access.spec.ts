@@ -59,13 +59,13 @@ for (const mode of ["superseded", "deadline"]) {
             .SynapseStudioAccess.refresh();
         });
       }
-      await expect.poll(() => disconnected, { timeout: 7000 }).toBe(true);
+      await expect.poll(() => disconnected).toBe(true);
       const pill = page.locator("#cc-access");
       if (mode === "deadline") {
         await expect(pill).toHaveText("access unavailable");
         releaseRetry();
       }
-      await expect(pill).toHaveText("viewer · viewer", { timeout: 7000 });
+      await expect(pill).toHaveText("viewer · viewer");
       expect(count).toBeGreaterThanOrEqual(2);
     } finally {
       releaseRetry();

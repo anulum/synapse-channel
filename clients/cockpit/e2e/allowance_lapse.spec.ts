@@ -33,7 +33,6 @@ record_allowance(store, "short-plan", now, now, used=10,
 }
 
 test("a plan lapse withdraws the meter before the next poll and keeps its history", async ({ page }) => {
-  test.setTimeout(90_000);
   const dashboard = await startAllowanceDashboard(resolve(process.env["SYNAPSE_COCKPIT_E2E_DIST"] ?? "dist"));
   try {
     await page.goto(new URL("/cockpit/", dashboard.base).href);
@@ -51,7 +50,7 @@ test("a plan lapse withdraws the meter before the next poll and keeps its histor
     await expect(meter).toHaveAttribute("value", "90");
     const bar = page.locator(".allowances__bars li").filter({ hasText: "short-plan" });
     const card = page.getByRole("article").filter({ hasText: "short-plan" });
-    await expect(bar).toContainText("Account unavailable", { timeout: 15_000 });
+    await expect(bar).toContainText("Account unavailable");
     await expect(meter).toHaveCount(0);
     await expect(card.getByText("Account unavailable")).toBeVisible();
     await expect(card.getByRole("img")).toBeVisible();

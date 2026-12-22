@@ -62,7 +62,7 @@ for (const replacement of [200, 403, "deadline"] as const) {
         predicate: (failed) => new URL(failed.url()).pathname === "/fleet-observed.json",
       });
       if (replacement === "deadline") {
-        await expect(panel).toContainText("mirror unavailable", { timeout: 7000 });
+        await expect(panel).toContainText("mirror unavailable");
       } else {
         await page.evaluate(async () => {
           await (window as typeof window & { SynapseStudioFleet: { refresh(): Promise<void> } })
@@ -71,9 +71,7 @@ for (const replacement of [200, 403, "deadline"] as const) {
       }
       await oldRequestFailed;
       await expect.poll(() => disconnected).toBe(true);
-      await expect(panel).toContainText(replacement === 403 ? "locked" : "exported at 20", {
-        timeout: 7000,
-      });
+      await expect(panel).toContainText(replacement === 403 ? "locked" : "exported at 20");
       expect(mirrorRequests).toBeGreaterThanOrEqual(2);
       status = 200;
       await page.evaluate(async () => {

@@ -13,7 +13,6 @@ const bearer = process.env["SYNAPSE_COCKPIT_E2E_TOKEN"];
 if (!bearer) throw new Error("SYNAPSE_COCKPIT_E2E_TOKEN is required");
 
 test("history keeps manual blocks, started work and cancelled prerequisites in their live buckets", async ({ page, request }) => {
-  test.setTimeout(90_000);
   const { harness, url } = await startHarness();
   try {
     const origin = new URL(url).origin;
@@ -48,7 +47,7 @@ test("history keeps manual blocks, started work and cancelled prerequisites in t
     for (const mode of ["live", "history"] as const) {
       if (mode === "history") {
         await modes.getByRole("button", { name: "history", exact: true }).click();
-        await expect(summary).toHaveCount(0, { timeout: 20_000 });
+        await expect(summary).toHaveCount(0);
         const closed = board.locator(".board-row--done");
         await expect(closed).toContainText("dropped");
         await closed.locator(".board-row__task").click();
@@ -82,7 +81,7 @@ test("history keeps manual blocks, started work and cancelled prerequisites in t
     for (const [id, status, remaining] of [["manual", "cancelled", 1], ["running", "done", 0]] as const) {
       const update = await request.post(origin + "/task/update", { headers, data: { id, status } });
       expect(update.status()).toBe(200);
-      await expect(detail).toContainText("Unmet prerequisites: " + remaining + " of 3", { timeout: 15_000 });
+      await expect(detail).toContainText("Unmet prerequisites: " + remaining + " of 3");
     }
     await expect(detail).toContainText("ready");
     await page.keyboard.press("Escape");

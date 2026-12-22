@@ -55,7 +55,7 @@ async function enterPeer(page: Page, origin: string): Promise<void> {
   await expect(band).toContainText(`Advisory: observed from ${PEER}.`);
   // The peer's snapshot is polled by design; the head-up display does not call it a fallback.
   await expect(page.getByRole("banner").getByLabel("Live transport: observed · polled")).toBeVisible();
-  await expect(band).toContainText(/reached · cursor \d+ · lag 0/u, { timeout: 20_000 });
+  await expect(band).toContainText(/reached · cursor \d+ · lag 0/u);
 }
 
 /** The peer's plan and claim are shown, the local fleet's are not, and every panel says which. */

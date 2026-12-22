@@ -171,7 +171,7 @@ async function expectReplayShowsWholeHub(page: Page): Promise<void> {
   const board = page.getByRole("region", { name: "Task board", exact: true });
   const modes = page.getByRole("group", { name: "Fleet evidence time mode" });
   await modes.getByRole("button", { name: "history", exact: true }).click();
-  await expect(board.getByText("scope: whole hub", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(board.getByText("scope: whole hub", { exact: true })).toBeVisible();
   const workbench = page.getByRole("region", { name: "Fleet replay workbench", exact: true });
   await expect(workbench.getByText("scope: whole hub", { exact: true })).toBeVisible();
   await modes.getByRole("button", { name: "live", exact: true }).click();
