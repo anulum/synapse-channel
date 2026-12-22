@@ -19,6 +19,7 @@ import sqlite3
 import stat
 import subprocess
 import sys
+import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import cast
@@ -44,6 +45,9 @@ from synapse_channel.setup_verifier import (
 )
 from synapse_channel.shell_integration import pid_is_live_process
 from test_setup_verification import inspection, setup_documents
+
+HUB_START_LIMIT = 60.0
+"""Seconds a real hub process may take to serve; every wait ends as soon as it does."""
 
 
 class RecordingAdapter:
@@ -390,8 +394,12 @@ def free_port() -> int:
         return cast(int, sock.getsockname()[1])
 
 
-async def _await_listening(port: int) -> None:
-    for _ in range(150):
+async def _await_listening(port: int, process: subprocess.Popen[bytes]) -> None:
+    """Wait until the hub listens or exits; a loaded host needs many times an idle one's time."""
+    deadline = time.monotonic() + HUB_START_LIMIT
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise ChildProcessError(f"disposable hub exited with {process.returncode}")
         try:
             _reader, writer = await asyncio.open_connection("127.0.0.1", port)
         except OSError:
@@ -400,7 +408,7 @@ async def _await_listening(port: int) -> None:
         writer.close()
         await writer.wait_closed()
         return
-    raise TimeoutError("disposable hub did not listen")
+    raise TimeoutError(f"disposable hub did not listen within {HUB_START_LIMIT:g} s")
 
 
 async def _close_agent(agent: SynapseAgent, task: asyncio.Task[None]) -> None:
@@ -455,13 +463,13 @@ async def _start_ready_disposable_hub(
         port = free_port()
         process = _start_disposable_hub(port=port, database=database)
         try:
-            await _await_listening(port)
-        except TimeoutError:
+            await _await_listening(port, process)
+        except ChildProcessError:
+            continue  # another process took the port between the probe and the bind
+        except BaseException:
             _stop_process(process)
-            continue
-        if process.poll() is None:
-            return port, process
-        _stop_process(process)
+            raise
+        return port, process
     raise RuntimeError("could not allocate an isolated disposable hub port")
 
 
@@ -504,7 +512,7 @@ async def test_systemd_adapter_real_canary_consumption_and_restart_replay(
             machine_identity=False,
         )
         waiter_task = asyncio.create_task(waiter.connect())
-        assert await waiter.wait_until_ready(3.0)
+        assert await waiter.wait_until_ready(HUB_START_LIMIT)
         pid_file = tmp_path / "main-pid"
         pid_file.write_text(str(first_hub.pid), encoding="ascii")
         restart_marker = tmp_path / "restart-requested"
@@ -531,7 +539,7 @@ async def test_systemd_adapter_real_canary_consumption_and_restart_replay(
             target=target,
             canary_id="0123456789abcdef0123456789abcdef",
             database=database,
-            timeout=3.0,
+            timeout=HUB_START_LIMIT,
         )
         assert evidence.message_seq > 0
         writer = await connect_agent("DEMO/history-writer", uri)
@@ -547,7 +555,7 @@ async def test_systemd_adapter_real_canary_consumption_and_restart_replay(
                 history_target="DEMO/unrelated",
             )
             await writer.recorder.wait_for(
-                lambda m: m.get("type") == MessageType.HISTORY_SNAPSHOT, timeout=15.0
+                lambda m: m.get("type") == MessageType.HISTORY_SNAPSHOT, timeout=HUB_START_LIMIT
             )
             with contextlib.closing(sqlite3.connect(database)) as connection, connection:
                 size = connection.execute(
@@ -574,7 +582,7 @@ async def test_systemd_adapter_real_canary_consumption_and_restart_replay(
                 evidence=evidence,
                 old_pid=old_pid,
                 systemctl=str(systemctl),
-                timeout=3.0,
+                timeout=HUB_START_LIMIT,
             )
             assert new_pid == replay_hub.pid
             assert new_pid != old_pid
