@@ -15,7 +15,6 @@ import pytest
 
 from cli_mcp_helpers import mcp_namespace
 from synapse_channel import cli, cli_mcp
-from synapse_channel.mcp.server import DEFAULT_REQUEST_TIMEOUT
 
 
 def test_parser_mcp() -> None:
@@ -28,7 +27,8 @@ def test_parser_mcp() -> None:
 def test_parser_mcp_timeouts() -> None:
     args = cli.build_parser().parse_args(["mcp"])
     assert args.name is None
-    assert args.request_timeout == DEFAULT_REQUEST_TIMEOUT
+    # Stdio and HTTP have different defaults, so the parser must not choose one for both.
+    assert args.request_timeout is None
     assert args.ready_timeout == 5.0
 
     custom = cli.build_parser().parse_args(

@@ -30,11 +30,12 @@ from synapse_channel.mcp.bridge import SynapseHubBridge
 from synapse_channel.mcp.connection import maintain_connection
 from synapse_channel.mcp.http_agent import HttpHubAgent
 from synapse_channel.mcp.http_auth import HttpTokenVerifier
-from synapse_channel.mcp.http_config import load_http_auth_config
+from synapse_channel.mcp.http_config import RemoteSeat, load_http_auth_config
 from synapse_channel.mcp.http_policy import HttpOperationPolicy
 from synapse_channel.mcp.http_server import HttpMcpServer
 from synapse_channel.mcp.http_views import ProjectMcpViews
 from synapse_channel.mcp.registration import build_mcp_server
+from synapse_channel.mcp.reply_exchange import DEFAULT_OPERATION_TIMEOUT
 
 SERVED_PROTOCOL_VERSIONS: tuple[str, ...] = (*HANDSHAKE_PROTOCOL_VERSIONS, "2026-07-28")
 """MCP versions this profile serves.
@@ -153,6 +154,42 @@ class HttpPrincipalRouter:
             self.active -= 1
 
 
+def _subject_bridge(
+    grant: RemoteSeat, hub_uri: str, hub_token: str | None, operation_timeout: float
+) -> SynapseHubBridge:
+    """Return the hub client of one granted seat.
+
+    Parameters
+    ----------
+    grant : RemoteSeat
+        The seat's name and its private identity key.
+    hub_uri : str
+        Address of the private hub.
+    hub_token : str | None
+        Token of the hub, if it asks for one.
+    operation_timeout : float
+        Upper bound on one operation. The client awaits a reply of the hub for as
+        long; a shorter wait of its own would refuse an operation before its limit.
+
+    Returns
+    -------
+    SynapseHubBridge
+        A client that is not connected yet.
+    """
+    return SynapseHubBridge(
+        uri=hub_uri,
+        name=grant.seat,
+        token=hub_token,
+        request_timeout=operation_timeout,
+        agent_factory=partial(
+            HttpHubAgent,
+            identity_key_path=grant.identity_key_file,
+            identity_key_id=grant.identity_key_id,
+            machine_identity=False,
+        ),
+    )
+
+
 def _subject_server(
     bridge: SynapseHubBridge,
     policy: HttpOperationPolicy,
@@ -209,7 +246,7 @@ def build_http_mcp_app(
     max_sessions: int = 8,
     request_bytes: int = 65536,
     reply_bytes: int = 262144,
-    operation_timeout: float = 15.0,
+    operation_timeout: float = DEFAULT_OPERATION_TIMEOUT,
     ready_timeout: float = 5.0,
 ) -> Starlette:
     """Build a private HTTPS profile using pre-enrolled subject-specific hub keys.
@@ -237,8 +274,9 @@ def build_http_mcp_app(
         Largest HTTP request body, from 1,024 to 1,048,576 bytes.
     reply_bytes : int, default=262144
         Largest returned action content, in bytes.
-    operation_timeout : float, default=15.0
-        Finite bridge dispatch bound, in seconds.
+    operation_timeout : float, default=DEFAULT_OPERATION_TIMEOUT
+        Finite bridge dispatch bound, in seconds; a reply of the hub is awaited
+        for as long.
     ready_timeout : float, default=5.0
         Native admission startup bound, above 0 and at most 30 seconds.
 
@@ -275,17 +313,7 @@ def build_http_mcp_app(
         grant = authority.projects.get(project)
         if grant is None or not authority.enabled:
             continue
-        bridge = SynapseHubBridge(
-            uri=hub_uri,
-            name=grant.seat,
-            token=hub_token,
-            agent_factory=partial(
-                HttpHubAgent,
-                identity_key_path=grant.identity_key_file,
-                identity_key_id=grant.identity_key_id,
-                machine_identity=False,
-            ),
-        )
+        bridge = _subject_bridge(grant, hub_uri, hub_token, operation_timeout)
         server = _subject_server(
             bridge,
             HttpOperationPolicy(verifier, subject, project, grant),

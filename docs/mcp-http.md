@@ -276,7 +276,7 @@ acknowledges nothing.
 | SDK sessions per provisioned subject | 8 | 1–32 |
 | Request body | 65,536 bytes | 1,024–1,048,576 |
 | Serialised action/resource content | 262,144 bytes | 1,024–1,048,576 |
-| Operation timeout, including dispatcher wait | 15 seconds | Positive, at most 60 |
+| Operation timeout, including dispatcher wait and the hub's reply | 15 seconds | Positive, at most 60 |
 | Native startup admission timeout | 5 seconds | Positive, at most 30 |
 
 The flags are `--http-max-requests`, `--http-max-sessions`,

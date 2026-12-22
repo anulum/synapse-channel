@@ -69,7 +69,11 @@ def _run_stdio(args: argparse.Namespace, identity: McpIdentityResolution) -> int
                     uri=args.uri,
                     name=name,
                     token=token,
-                    request_timeout=args.request_timeout,
+                    request_timeout=(
+                        DEFAULT_REQUEST_TIMEOUT
+                        if args.request_timeout is None
+                        else args.request_timeout
+                    ),
                     ready_timeout=args.ready_timeout,
                     roles=roles,
                     inbox_feed=getattr(args, "inbox_feed", None),
@@ -226,8 +230,9 @@ def add_parsers(subparsers: _SubParsers) -> None:
     mcp.add_argument(
         "--request-timeout",
         type=float,
-        default=DEFAULT_REQUEST_TIMEOUT,
-        help="Seconds to await a hub reply before reporting no response.",
+        default=None,
+        help="Seconds to await a hub reply before reporting no response "
+        "(default: 5 on stdio, 15 over HTTP).",
     )
     mcp.add_argument(
         "--ready-timeout",

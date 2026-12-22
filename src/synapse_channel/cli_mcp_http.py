@@ -16,6 +16,7 @@ import sys
 from typing import Literal
 
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
+from synapse_channel.mcp.reply_exchange import DEFAULT_OPERATION_TIMEOUT
 
 
 def add_http_arguments(parser: argparse.ArgumentParser) -> None:
@@ -39,6 +40,12 @@ def add_http_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--http-max-sessions", type=int, default=8)
     parser.add_argument("--http-request-bytes", type=int, default=65536)
     parser.add_argument("--http-reply-bytes", type=int, default=262144)
+
+
+def _operation_timeout(args: argparse.Namespace) -> float:
+    """Return the time limit of one operation: the one given, or the HTTP default."""
+    given: float | None = args.request_timeout
+    return DEFAULT_OPERATION_TIMEOUT if given is None else given
 
 
 def run_http(args: argparse.Namespace) -> int:
@@ -109,7 +116,7 @@ def run_http(args: argparse.Namespace) -> int:
             max_sessions=args.http_max_sessions,
             request_bytes=args.http_request_bytes,
             reply_bytes=args.http_reply_bytes,
-            operation_timeout=args.request_timeout,
+            operation_timeout=_operation_timeout(args),
             ready_timeout=args.ready_timeout,
         )
         config = uvicorn.Config(

@@ -23,6 +23,9 @@ Sender = Callable[[], Awaitable[None]]
 DEFAULT_REQUEST_TIMEOUT = 5.0
 """Seconds a tool waits for the hub's reply before reporting no response."""
 
+DEFAULT_OPERATION_TIMEOUT = 15.0
+"""Seconds one HTTP operation may take, its wait for the hub included."""
+
 
 class McpReplyExchange:
     """Own waiter registration, reply correlation and bounded send/reply cleanup.

@@ -39,6 +39,7 @@ from synapse_channel.mcp.http_operation_arguments import http_tool_schema, mutat
 from synapse_channel.mcp.http_policy import HttpOperationPolicy
 from synapse_channel.mcp.http_views import ProjectMcpViews
 from synapse_channel.mcp.outcome import MCP_OUTCOME_ID
+from synapse_channel.mcp.reply_exchange import DEFAULT_OPERATION_TIMEOUT
 
 # The SDK constructs Context directly. Pydantic gives Context[None, Any] a
 # distinct subclass, so keep the specialization for static checks only.
@@ -117,7 +118,7 @@ class HttpMcpServer(MCPServer[None]):
         Current issuer and operator admission for the bound seat.
     views : ProjectMcpViews
         Project-filtered public reads.
-    operation_timeout : float, default=15.0
+    operation_timeout : float, default=DEFAULT_OPERATION_TIMEOUT
         Upper bound including waiting for the single bridge dispatcher.
     reply_bytes : int, default=262144
         Maximum serialized content returned by an action or resource.
@@ -142,7 +143,7 @@ class HttpMcpServer(MCPServer[None]):
         policy: HttpOperationPolicy,
         views: ProjectMcpViews,
         *,
-        operation_timeout: float = 15.0,
+        operation_timeout: float = DEFAULT_OPERATION_TIMEOUT,
         reply_bytes: int = 262144,
         **settings: Any,
     ) -> None:

@@ -337,4 +337,7 @@ def http_mcp_command(provisioned: Provisioned, hub_uri: str, port: int) -> list[
         str(port),
         "--http-allowed-host",
         f"127.0.0.1:{port}",
+        # The lane checks the journey, not how fast this machine's disk is.
+        "--request-timeout",
+        "60",
     )
