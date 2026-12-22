@@ -1039,10 +1039,13 @@ Cutting a release is owner-gated and runs the mandatory release gate:
    release workflow prints them in the GitHub Release notes), and the tag
    dereferences to the exact release commit.
 
-### Signed tags (recommended)
+### Signed tags
 
-Signing a release tag lets a consumer verify it came from a maintainer. The
-lowest-burden option is **SSH signing** with the key you already push with:
+Every release tag since `v0.99.51` carries an SSH signature, and the release build
+refuses a tag without one. Its first job verifies the tag with the signers that
+`main` lists in `.github/allowed_signers`, before anything is built or published.
+
+Sign with the key you already push with:
 
 ```bash
 git config --global gpg.format ssh
@@ -1050,22 +1053,15 @@ git config --global user.signingkey ~/.ssh/id_ed25519.pub
 ```
 
 Register that public key on GitHub as a **Signing Key** (Settings → SSH and GPG
-keys → New SSH key → key type *Signing Key*), then cut the tag with `-s`:
+keys → New SSH key → key type *Signing Key*), and add it to
+`.github/allowed_signers` on `main` before the first tag it signs. Then cut the tag
+with `-s` and verify it with the repository's own signers:
 
 ```bash
 git tag -s vX.Y.Z <commit>
-git verify-tag vX.Y.Z
+git -c gpg.ssh.allowedSignersFile=.github/allowed_signers verify-tag vX.Y.Z
 ```
 
-Once maintainers sign tags, `.github/workflows/release.yml` can enforce it by
-running `git verify-tag "$tag"` in its tag-validation step before any asset is
-published. That local (and CI) `git verify-tag` additionally needs an *allowed
-signers* file mapping the signer to its key: GitHub's server-side "Verified"
-badge works from the registered Signing Key alone, but the local check does not,
-and without it `git verify-tag` fails with `no principal matched`. Configure it
-before wiring the CI enforcement:
-
-```bash
-git config --global gpg.ssh.allowedSignersFile ~/.config/git/allowed_signers
-# each allowed_signers line: <signer-email-or-principal> <key-type> <public-key>
-```
+The file gives each key the time window in which it signed. When a key is replaced,
+end its window and keep its line, so the older tags still verify. When a key is
+compromised, remove its line.

@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SYNAPSE CHANNEL — signers of commits and release tags
+#
+# Verify the history:
+#   git -c gpg.ssh.allowedSignersFile=.github/allowed_signers log --show-signature
+# Verify a release tag:
+#   git -c gpg.ssh.allowedSignersFile=.github/allowed_signers verify-tag v0.99.81
+#
+# The release key signed the tags v0.99.51 to v0.99.77. The workstation key signs
+# commits since 2026-12-13 and tags since v0.99.78. Release tags before v0.99.51
+# and most commits before 2026-12-15 carry no signature.
+ANULUM-RELEASE namespaces="git",valid-after="20261111000000Z",valid-before="20261215000000Z" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPfmsW+NWDjJGDFlMUAnp3AF7bAvxcPkYxxT/2r2LIoL
+ANULUM-WORKSTATION namespaces="git",valid-after="20261213000000Z" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOGzBO1DKv6cgH7CghRBXx1S4RE6tBVfY08fdC18Gpr3
