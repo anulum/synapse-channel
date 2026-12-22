@@ -18,6 +18,7 @@ from unittest.mock import patch
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.mcp.wake_ledger import WakeLedger
 from synapse_channel.mcp.wake_limits import ROOT_CATALOGUE
 from synapse_channel.mcp.wake_pointer import WakeLedgerError, WakeScope
@@ -39,7 +40,7 @@ def test_two_readers_share_the_wake_root(tmp_path: Path) -> None:
     errors: list[BaseException] = []
 
     def slow(connection: sqlite3.Connection, scope: WakeScope) -> dict[str, int]:
-        barrier.wait(timeout=5)
+        barrier.wait(timeout=HANG_GUARD_SECONDS)
         return delivery_summary(connection, scope)
 
     def read() -> None:
@@ -53,7 +54,7 @@ def test_two_readers_share_the_wake_root(tmp_path: Path) -> None:
         for thread in threads:
             thread.start()
         for thread in threads:
-            thread.join(timeout=5)
+            thread.join(timeout=HANG_GUARD_SECONDS)
             assert not thread.is_alive()
     assert errors == []
 
@@ -68,7 +69,7 @@ def test_a_reader_is_busy_while_a_write_holds_the_root(tmp_path: Path) -> None:
 
     def wait() -> uuid.UUID:
         held.set()
-        assert release.wait(timeout=5)
+        assert release.wait(timeout=HANG_GUARD_SECONDS)
         return minted()
 
     def writer() -> None:
@@ -77,11 +78,11 @@ def test_a_reader_is_busy_while_a_write_holds_the_root(tmp_path: Path) -> None:
 
     thread = threading.Thread(target=writer)
     thread.start()
-    assert held.wait(timeout=5)
+    assert held.wait(timeout=HANG_GUARD_SECONDS)
     with pytest.raises(WakeLedgerError, match="wake state root is busy"):
         ledger.summary()
     release.set()
-    thread.join(timeout=5)
+    thread.join(timeout=HANG_GUARD_SECONDS)
     assert not thread.is_alive()
 
 

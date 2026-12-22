@@ -27,6 +27,7 @@ from typing import cast
 import pytest
 
 import synapse_channel.setup_verifier as setup_verifier
+from hang_guard import HANG_GUARD_SECONDS
 from home_redirect import redirect_home
 from hub_e2e_helpers import close_agents, connect_agent
 from synapse_channel.client.agent import SynapseAgent
@@ -481,7 +482,7 @@ def _stop_process(process: subprocess.Popen[bytes]) -> None:
         process.wait(timeout=5.0)
     except subprocess.TimeoutExpired:
         process.kill()
-        process.wait(timeout=5.0)
+        process.wait(timeout=HANG_GUARD_SECONDS)
 
 
 @pytest.mark.skipif(platform.system() != "Linux", reason="Requires Linux /proc process identity")

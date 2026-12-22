@@ -19,6 +19,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel import commit as commit_command
 from synapse_channel.ergonomics import Identity
@@ -179,8 +180,8 @@ async def test_cancelled_syn_commit_stops_child_before_releasing_lease(
             )
             task = asyncio.create_task(commit_command.run_request(request))
             try:
-                reader, _ = await asyncio.wait_for(connection, 10)
-                assert await asyncio.wait_for(reader.readexactly(5), 2) == b"ready"
+                reader, _ = await asyncio.wait_for(connection, HANG_GUARD_SECONDS)
+                assert await asyncio.wait_for(reader.readexactly(5), HANG_GUARD_SECONDS) == b"ready"
                 assert hub.state.claims[request.lock_id].owner == request.name
 
                 task.cancel()

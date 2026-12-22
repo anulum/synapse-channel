@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.participants.envelope import TurnRequest
 from synapse_channel.participants.opencode_api import (
     MAX_RESPONSE_BYTES,
@@ -150,7 +151,7 @@ class BlockingRequester(FakeRequester):
     ) -> tuple[int, bytes]:
         if "/message?" in url:
             self.prompt_started.set()
-            self.release_prompt.wait(timeout=2)
+            self.release_prompt.wait(timeout=HANG_GUARD_SECONDS)
         elif "/abort?" in url:
             self.abort_seen.set()
             self.release_prompt.set()

@@ -18,6 +18,7 @@ from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
 from websockets.exceptions import ConnectionClosed
 
+from hang_guard import HANG_GUARD_SECONDS
 from invalid_arguments import invalid_arguments
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.message_auth import (
@@ -146,7 +147,7 @@ async def test_real_socket_signature_and_durable_replay(tmp_path: Path, restart:
             port = server.sockets[0].getsockname()[1]
             async with connect(f"ws://127.0.0.1:{port}") as client:
                 await client.send(request())
-                reply = json.loads(await asyncio.wait_for(client.recv(), 2))
+                reply = json.loads(await asyncio.wait_for(client.recv(), HANG_GUARD_SECONDS))
                 assert (
                     verify_frame(
                         reply,
@@ -202,7 +203,7 @@ async def test_socket_refusals_are_private(tmp_path: Path, case: str) -> None:
             async with connect(f"ws://127.0.0.1:{port}") as client:
                 if case in {"switch", "revoked"}:
                     await client.send(request())
-                    await asyncio.wait_for(client.recv(), 2)
+                    await asyncio.wait_for(client.recv(), HANG_GUARD_SECONDS)
                 raw = request(2)
                 if case == "missing":
                     raw = request(session_id="unknown")
@@ -219,7 +220,7 @@ async def test_socket_refusals_are_private(tmp_path: Path, case: str) -> None:
                     responses.failure = case
                 await client.send(raw)
                 if case == "response-revoked":
-                    await asyncio.wait_for(responses.entered.wait(), 2)
+                    await asyncio.wait_for(responses.entered.wait(), HANG_GUARD_SECONDS)
                     registry["session"] = replace(enrollment(), revoked=True)
                     responses.release.set()
                 with pytest.raises(ConnectionClosed):
@@ -291,7 +292,7 @@ async def test_client_disconnect_during_response_leaves_no_handler(tmp_path: Pat
                 port = server.sockets[0].getsockname()[1]
                 async with connect(f"ws://127.0.0.1:{port}") as client:
                     await client.send(request())
-                    await asyncio.wait_for(responses.entered.wait(), 2)
+                    await asyncio.wait_for(responses.entered.wait(), HANG_GUARD_SECONDS)
                     await client.close()
             finally:
                 responses.release.set()

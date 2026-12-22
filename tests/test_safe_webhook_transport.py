@@ -21,6 +21,7 @@ from urllib.request import Request
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from http_server_helpers import keep_failure, unclosed_resources
 from synapse_channel import safe_webhook_transport as transport
 
@@ -695,7 +696,7 @@ class _Receiver:
     def __exit__(self, *_exc: object) -> None:
         self._server.shutdown()
         self._server.server_close()
-        self._thread.join(timeout=2.0)
+        self._thread.join(timeout=HANG_GUARD_SECONDS)
 
     @property
     def url(self) -> str:
@@ -755,7 +756,7 @@ class _Redirect:
                 )
                 self.end_headers()
                 if should_redirect and owner.block_body_until_followed:
-                    owner.followed.wait(timeout=2.0)
+                    owner.followed.wait(timeout=HANG_GUARD_SECONDS)
                 else:
                     owner.followed.set()
 
@@ -786,7 +787,7 @@ class _Redirect:
         self.followed.set()
         self._server.shutdown()
         self._server.server_close()
-        self._thread.join(timeout=2.0)
+        self._thread.join(timeout=HANG_GUARD_SECONDS)
 
 
 def free_port() -> int:

@@ -18,6 +18,7 @@ from typing import Any
 import pytest
 from websockets.asyncio.server import ServerConnection, serve
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.delivery_modes import DeliveryRefusal
@@ -29,7 +30,7 @@ from synapse_channel.core.protocol import MessageType
 async def _next_type(queue: asyncio.Queue[dict[str, Any]], kind: str) -> dict[str, Any]:
     """Read callback frames until the requested response arrives."""
     while True:
-        frame = await asyncio.wait_for(queue.get(), 3)
+        frame = await asyncio.wait_for(queue.get(), HANG_GUARD_SECONDS)
         if frame.get("type") == kind:
             return frame
 
@@ -60,7 +61,7 @@ async def test_public_agent_delivery_methods_use_negotiated_session(tmp_path: Pa
         sender_task = asyncio.create_task(sender.connect())
         receiver_task = asyncio.create_task(receiver.connect())
         try:
-            await asyncio.wait_for(receiver.delivery_ready_event.wait(), 3)
+            await asyncio.wait_for(receiver.delivery_ready_event.wait(), HANG_GUARD_SECONDS)
             assert await sender.wait_until_ready()
             await sender.request_who()
             roster = await _next_type(sender_frames, MessageType.WHO_SNAPSHOT)

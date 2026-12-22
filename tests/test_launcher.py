@@ -235,7 +235,7 @@ def test_shutdown_terminates_running_kills_stubborn_and_skips_exited(tmp_path: P
     already_done = subprocess.Popen(_python_command(""), text=True)
 
     try:
-        already_done.wait(timeout=2)
+        already_done.wait(timeout=HANG_GUARD_SECONDS)
         deadline = time.monotonic() + 5.0
         while not ready.exists() and stubborn.poll() is None and time.monotonic() < deadline:
             time.sleep(0.01)
@@ -250,7 +250,7 @@ def test_shutdown_terminates_running_kills_stubborn_and_skips_exited(tmp_path: P
         for proc in (running, stubborn, already_done):
             if proc.poll() is None:
                 proc.kill()
-                proc.wait(timeout=2)
+                proc.wait(timeout=HANG_GUARD_SECONDS)
 
 
 # --- run_team ----------------------------------------------------------------
@@ -472,4 +472,4 @@ def test_run_team_kills_and_reaps_a_child_after_an_unexpected_terminate_error() 
     finally:
         for child in launched:
             child.kill()
-            child.wait(timeout=5)
+            child.wait(timeout=HANG_GUARD_SECONDS)

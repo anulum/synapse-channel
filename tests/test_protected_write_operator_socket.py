@@ -20,6 +20,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from protected_write_socket_examples import requires_linux_peer_credentials
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.persistence import EventStore
@@ -166,7 +167,7 @@ async def test_nested_operator_json_refuses_without_an_unhandled_parser_error(
         server = await asyncio.start_unix_server(accepted, path=private_socket_path)
         async with server:
             assert await _exchange(private_socket_path, command) == b'{"ok":false}\n'
-            await asyncio.wait_for(asyncio.gather(*tasks), 2)
+            await asyncio.wait_for(asyncio.gather(*tasks), HANG_GUARD_SECONDS)
         assert list(store.iter_events()) == []
 
 
@@ -209,7 +210,7 @@ async def test_mutation_stage_errors_close_without_a_refusal(
         server = await asyncio.start_unix_server(accepted, path=private_socket_path)
         async with server:
             assert await _exchange(private_socket_path, command) == b""
-            await asyncio.wait_for(finished.wait(), 2)
+            await asyncio.wait_for(finished.wait(), HANG_GUARD_SECONDS)
         assert errors == [error_message]
         assert list(store.iter_events()) == []
 
@@ -233,7 +234,7 @@ async def test_tcp_peer_cannot_use_operator_handler(tmp_path: Path) -> None:
         async with server:
             address = server.sockets[0].getsockname()
             reader, writer = await asyncio.open_connection(address[0], address[1])
-            response = await asyncio.wait_for(reader.readline(), 2)
+            response = await asyncio.wait_for(reader.readline(), HANG_GUARD_SECONDS)
             if sys.platform == "linux" and hasattr(socket, "SO_PEERCRED"):
                 assert response == b'{"ok":false}\n'
                 assert failures == []

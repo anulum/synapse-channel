@@ -19,6 +19,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from websockets.asyncio.client import connect
 from websockets.asyncio.server import ServerConnection, serve
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.hub import SynapseHub
@@ -58,7 +59,7 @@ async def _heartbeat(agent: SynapseAgent, *, registration: bool = True) -> dict[
                     await agent.send_message(
                         MessageType.HEARTBEAT, target="System", payload="online"
                     )
-                frame = json.loads(await asyncio.wait_for(received, timeout=5))
+                frame = json.loads(await asyncio.wait_for(received, timeout=HANG_GUARD_SECONDS))
             finally:
                 agent.transport.connection = None
     assert isinstance(frame, dict)
@@ -196,7 +197,7 @@ async def test_unsigned_agent_is_refused_by_a_binding_hub_end_to_end(tmp_path: P
     private_key = generate_signing_key()
     async with running_hub(_binding_hub(private_key)) as (hub, uri):
         agent = SynapseAgent(_SENDER, uri=uri, verbose=False, machine_identity=False)
-        await asyncio.wait_for(agent.connect(), timeout=3.0)
+        await asyncio.wait_for(agent.connect(), timeout=HANG_GUARD_SECONDS)
 
         assert agent.last_close_code == IDENTITY_BINDING_CLOSE_CODE
         assert _SENDER not in hub.online_agents()

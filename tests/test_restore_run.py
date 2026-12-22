@@ -23,6 +23,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.restore_grace import HubGraceError
 from synapse_channel.restore_pacing import GIB, Limits, Reading
 from synapse_channel.restore_plan import START, Entry
@@ -608,9 +609,9 @@ async def test_real_signals_reach_the_interrupt_only_while_it_is_installed() -> 
     interrupt = Interrupt()
     with interrupt.installed(asyncio.get_running_loop(), signals=(signal.SIGUSR1,)):
         os.kill(os.getpid(), signal.SIGUSR1)
-        await asyncio.wait_for(interrupt.requested.wait(), 5.0)
+        await asyncio.wait_for(interrupt.requested.wait(), HANG_GUARD_SECONDS)
         os.kill(os.getpid(), signal.SIGUSR1)
-        await asyncio.wait_for(interrupt.forced.wait(), 5.0)
+        await asyncio.wait_for(interrupt.forced.wait(), HANG_GUARD_SECONDS)
     assert signal.getsignal(signal.SIGUSR1) == signal.SIG_DFL
 
 

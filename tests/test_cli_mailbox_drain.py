@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import connect_agent, running_hub
 from synapse_channel import cli_mailbox_drain as drain
 from synapse_channel.cli import build_parser, main
@@ -203,7 +204,7 @@ async def test_a_lost_close_verdict_preserves_only_confirmed_progress(
                 "--timeout",
                 "5",
             ]
-            code = await asyncio.wait_for(asyncio.to_thread(main, args), timeout=30)
+            code = await asyncio.wait_for(asyncio.to_thread(main, args), timeout=HANG_GUARD_SECONDS)
         records = store.read_since(0, kinds=(EventKind.MAILBOX_HANDOVER,))
         marks = store.read_since(0, kinds=(EventKind.MAILBOX_WATERMARK,))
 

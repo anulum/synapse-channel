@@ -27,6 +27,7 @@ import pytest
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.asyncio.server import ServerConnection, serve
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import _await_listening, free_port, read_until_type, running_hub
 from message_forward_peer_helpers import error_frame, result_frame, scripted_peer
 from synapse_channel.core.handlers.messaging import ChatRouting
@@ -346,7 +347,7 @@ async def test_sigterm_stops_the_hub_and_its_retry_loop_cleanly() -> None:
 async def _next_delivery_answer(websocket: ClientConnection) -> dict[str, Any]:
     """Return the next ``delivery_status`` or ``delivery_refused`` frame."""
     for _ in range(_READ_LIMIT):
-        frame = json.loads(await asyncio.wait_for(websocket.recv(), 3.0))
+        frame = json.loads(await asyncio.wait_for(websocket.recv(), HANG_GUARD_SECONDS))
         if frame.get("type") in (MessageType.DELIVERY_STATUS, MessageType.DELIVERY_REFUSED):
             return dict(frame)
     raise AssertionError("no delivery answer")
@@ -461,7 +462,7 @@ async def test_peer_diagnostics_reach_only_the_hub_log_not_chat_roster_or_delive
     diagnostic = "private-peer-diagnostic-CRR10"
 
     async def peer(socket: ServerConnection) -> None:
-        await asyncio.wait_for(socket.recv(), 3)
+        await asyncio.wait_for(socket.recv(), HANG_GUARD_SECONDS)
         if failure == "closed":
             await socket.close(code=1011, reason=diagnostic)
         else:
@@ -537,7 +538,7 @@ async def test_a_hostile_peer_cannot_forge_log_lines_or_surface_the_connect_toke
     hostile = f"echo {token}\nFORGED log line"
 
     async def peer(socket: ServerConnection) -> None:
-        await asyncio.wait_for(socket.recv(), 3)
+        await asyncio.wait_for(socket.recv(), HANG_GUARD_SECONDS)
         if failure == "closed":
             await socket.close(code=1011, reason=hostile)
         else:
@@ -572,7 +573,7 @@ async def test_a_control_character_flood_is_logged_within_the_bound(
     """Escaping cannot stretch the logged cause: the literal itself is cut, with a count."""
 
     async def peer(socket: ServerConnection) -> None:
-        await asyncio.wait_for(socket.recv(), 3)
+        await asyncio.wait_for(socket.recv(), HANG_GUARD_SECONDS)
         await socket.send(json.dumps({"type": "error", "payload": "\x00" * 5000}))
 
     async with serve(peer, "127.0.0.1", 0) as server:
@@ -601,7 +602,7 @@ async def test_the_logged_peer_uri_drops_userinfo_and_query(
     password, query_value = "w" * 16, "z" * 16
 
     async def peer(socket: ServerConnection) -> None:
-        await asyncio.wait_for(socket.recv(), 3)
+        await asyncio.wait_for(socket.recv(), HANG_GUARD_SECONDS)
         await socket.close(code=1011, reason="no")
 
     async with serve(peer, "127.0.0.1", 0) as server:
@@ -632,7 +633,7 @@ async def test_an_escaped_peer_uri_is_rewritten_too(caplog: pytest.LogCaptureFix
     password = "v" * 12
 
     async def peer(socket: ServerConnection) -> None:
-        await asyncio.wait_for(socket.recv(), 3)
+        await asyncio.wait_for(socket.recv(), HANG_GUARD_SECONDS)
         await socket.close(code=1011, reason="no")
 
     async with serve(peer, "127.0.0.1", 0) as server:

@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.message_auth_durable import (
     DurableAdmitResult,
     DurableMessageAuthReplayStore,
@@ -48,7 +49,7 @@ def _peer_commits(path: Path, now: float = PEER_NOW) -> None:
     context = multiprocessing.get_context("spawn")
     process = context.Process(target=_commit_peer_mark, args=(str(path), now))
     process.start()
-    process.join(30)
+    process.join(HANG_GUARD_SECONDS)
     assert process.exitcode == 0
 
 

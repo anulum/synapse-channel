@@ -312,7 +312,7 @@ def _stop(proc: subprocess.Popen[str]) -> None:
         proc.wait(timeout=5)
     except subprocess.TimeoutExpired:
         proc.kill()
-        proc.wait(timeout=5)
+        proc.wait(timeout=HANG_GUARD_SECONDS)
 
 
 def _stop_group(proc: subprocess.Popen[str]) -> None:

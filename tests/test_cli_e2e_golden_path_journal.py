@@ -27,6 +27,7 @@ from typing import Any
 import pytest
 
 from cli_e2e_helpers import git_repo, git_run, isolated_hub, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import MessageType, SynapseAgent
 from synapse_channel.git.ordinary_claim import resolve_ordinary_claim_scope
 
@@ -52,7 +53,7 @@ def _rows(db_path: Path, kind: str) -> list[dict[str, Any]]:
 async def _wait(frames: asyncio.Queue[dict[str, Any]], predicate: Any) -> dict[str, Any]:
     """Return the next frame that satisfies ``predicate``."""
     while True:
-        frame = await asyncio.wait_for(frames.get(), 8.0)
+        frame = await asyncio.wait_for(frames.get(), HANG_GUARD_SECONDS)
         if predicate(frame):
             return frame
 

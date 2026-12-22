@@ -27,6 +27,7 @@ import pytest
 from websockets.asyncio.client import connect
 from websockets.asyncio.server import ServerConnection, serve
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.identity_binding import load_identity_trust_bundle
@@ -282,7 +283,9 @@ async def test_a_malformed_request_and_bytes_frames(tmp_path: Path) -> None:
             await socket.send(json.dumps(frame))
             replies: list[dict[str, Any]] = []
             while not any(r.get("type") == "error" for r in replies):
-                replies.append(json.loads(await asyncio.wait_for(socket.recv(), 3)))
+                replies.append(
+                    json.loads(await asyncio.wait_for(socket.recv(), HANG_GUARD_SECONDS))
+                )
     assert any("Malformed spend request" in str(r.get("payload")) for r in replies)
     binary = b'{"type": "spend_result", "spend_action": "reserve", "spend_result": {}}'
     async with _server([binary]) as uri:

@@ -37,6 +37,7 @@ from e2e.opencode_editors.jetbrains_evidence import (
     wait_for_trace as _wait_for_trace,
 )
 from e2e.opencode_editors.jetbrains_readiness import all_then_completion
+from hang_guard import HANG_GUARD_SECONDS
 
 
 def test_idea_log_wait_requires_all_ordered_markers(tmp_path: Path) -> None:
@@ -168,7 +169,7 @@ def test_trace_wait_checks_the_lifecycle_guard_before_success(tmp_path: Path) ->
         )
     finally:
         process.terminate()
-        process.wait(timeout=5)
+        process.wait(timeout=HANG_GUARD_SECONDS)
 
     assert guarded == [True]
 
@@ -198,7 +199,7 @@ def test_trace_wait_rejects_duplicate_lifecycle_before_matching_marker(
             )
     finally:
         process.terminate()
-        process.wait(timeout=5)
+        process.wait(timeout=HANG_GUARD_SECONDS)
 
 
 def test_project_readiness_uses_stable_project_events(tmp_path: Path) -> None:
@@ -319,7 +320,7 @@ def test_trace_reader_rejects_symlink_and_wait_reports_exit_or_timeout(
         text=True,
         start_new_session=True,
     )
-    process.wait(timeout=5)
+    process.wait(timeout=HANG_GUARD_SECONDS)
     with pytest.raises(RuntimeError, match="exited before ACP evidence"):
         _wait_for_trace(tmp_path / "missing", "marker", float("inf"), process)
     with pytest.raises(RuntimeError, match="trace never contained"):
@@ -347,7 +348,7 @@ def test_trace_wait_polls_once_before_evidence_arrives(
         _wait_for_trace(trace, "marker", float("inf"), process)
     finally:
         process.terminate()
-        process.wait(timeout=5)
+        process.wait(timeout=HANG_GUARD_SECONDS)
     assert sleeps == [True]
 
 

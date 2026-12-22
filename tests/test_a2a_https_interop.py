@@ -21,6 +21,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 
 from a2a_server_helpers import RecordingAgent, _default_bridge, free_port
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli
 from synapse_channel.a2a_client import A2AOutboundClient
 from synapse_channel.a2a_http import A2AHTTPServer, make_a2a_http_server
@@ -200,7 +201,7 @@ def test_outbound_client_accepts_explicit_ca_and_local_tls_drill(tmp_path: Path)
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(timeout=5)
+        thread.join(timeout=HANG_GUARD_SECONDS)
     assert not thread.is_alive()
     assert any("trusted-ca" in body for _target, body in bridge.agent.messages)
     assert any("local-drill" in body for _target, body in bridge.agent.messages)
@@ -272,6 +273,6 @@ def test_cli_a2a_client_enforces_and_honours_default_https_trust(
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(timeout=5)
+        thread.join(timeout=HANG_GUARD_SECONDS)
     assert not thread.is_alive()
     assert any("system-trust-https" in body for _target, body in bridge.agent.messages)

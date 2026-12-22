@@ -25,6 +25,7 @@ from typing import Any
 import pytest
 
 from a2a_server_helpers import RecordingAgent
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.a2a_http import (
     DEFAULT_A2A_REQUEST_READ_TIMEOUT_SECONDS,
     DEFAULT_MAX_CONCURRENT_A2A_REQUESTS,
@@ -198,7 +199,7 @@ class _HoldOpenAgent(RecordingAgent):
         metadata: dict[str, Any] | None = None,
     ) -> None:
         self.entered.set()
-        assert self.release.wait(timeout=5.0), "hold-open agent was not released"
+        assert self.release.wait(timeout=HANG_GUARD_SECONDS), "hold-open agent was not released"
         await super().chat(payload, target=target, metadata=metadata)
 
 
@@ -265,7 +266,9 @@ def test_concurrent_capacity_refuses_with_503_and_releases() -> None:
 
         holder = threading.Thread(target=hold_request, daemon=True)
         holder.start()
-        assert agent.entered.wait(timeout=2.0), "first request never entered the agent"
+        assert agent.entered.wait(timeout=HANG_GUARD_SECONDS), (
+            "first request never entered the agent"
+        )
 
         refused_status, refused_body = _get_agent_card(port, timeout=2.0)
         assert refused_status == int(HTTPStatus.SERVICE_UNAVAILABLE)
@@ -276,7 +279,7 @@ def test_concurrent_capacity_refuses_with_503_and_releases() -> None:
         assert "A2A_HTTP_CAPACITY_EXHAUSTED" in reasons
 
         agent.release.set()
-        holder.join(timeout=5.0)
+        holder.join(timeout=HANG_GUARD_SECONDS)
         assert not holder_error
         assert holder_status.get("status") == int(HTTPStatus.OK)
 
@@ -347,12 +350,14 @@ def test_a_capacity_refusal_reaches_the_client_whole_and_ends_without_a_reset() 
             target=lambda: outcome.append(_post_message_send(port, timeout=5.0)), daemon=True
         )
         holder.start()
-        assert agent.entered.wait(timeout=2.0), "first request never entered the agent"
+        assert agent.entered.wait(timeout=HANG_GUARD_SECONDS), (
+            "first request never entered the agent"
+        )
 
         answer, pending_error = _refused_with_a_late_body(port, "example.test")
 
         agent.release.set()
-        holder.join(timeout=5.0)
+        holder.join(timeout=HANG_GUARD_SECONDS)
         status, body = _framed(answer)
         assert status == int(HTTPStatus.SERVICE_UNAVAILABLE)
         assert "A2A_HTTP_CAPACITY_EXHAUSTED" in _reasons(body)
@@ -422,7 +427,7 @@ def test_a_failing_handler_is_reported_and_gives_its_slot_back(
             served = _plain_get(port, "/served")
     finally:
         server.shutdown()
-        thread.join(timeout=5.0)
+        thread.join(timeout=HANG_GUARD_SECONDS)
         server.server_close()
 
     assert failed == b""
@@ -441,7 +446,9 @@ def test_a_capacity_refusal_to_a_client_that_already_reset_closes_the_connection
             target=lambda: outcome.append(_post_message_send(port, timeout=5.0)), daemon=True
         )
         holder.start()
-        assert agent.entered.wait(timeout=2.0), "first request never entered the agent"
+        assert agent.entered.wait(timeout=HANG_GUARD_SECONDS), (
+            "first request never entered the agent"
+        )
         listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         listener.bind(("127.0.0.1", 0))
         listener.listen(1)
@@ -467,7 +474,7 @@ def test_a_capacity_refusal_to_a_client_that_already_reset_closes_the_connection
         closed = accepted.fileno() == -1
         waiting = server.lingering_closer.pending
         agent.release.set()
-        holder.join(timeout=5.0)
+        holder.join(timeout=HANG_GUARD_SECONDS)
         free_status, _ = _await_capacity_free(port, timeout=5.0)
 
     assert closed

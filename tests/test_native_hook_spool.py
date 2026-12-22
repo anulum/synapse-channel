@@ -30,6 +30,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.native_message import (
     MAX_NATIVE_TEXT_BYTES,
     native_idempotency_key,
@@ -782,10 +783,10 @@ def test_a_creator_and_a_move_wait_while_another_process_holds_the_creation_lock
     finally:
         holder.stdin.write("\n")
         holder.stdin.close()
-        holder.wait(timeout=20)
+        holder.wait(timeout=HANG_GUARD_SECONDS)
         holder.stdout.close()
-    creator.join(timeout=20)
-    flusher.join(timeout=20)
+    creator.join(timeout=HANG_GUARD_SECONDS)
+    flusher.join(timeout=HANG_GUARD_SECONDS)
     assert created.is_set() and len(flushed) == 1
     assert counts(directory)["pending"] + counts(directory)["recorded"] == 2
 
@@ -800,7 +801,7 @@ class SlowHub(Hub):
 
     def __call__(self, record: dict[str, Any]) -> SendResult:
         self.asked.set()
-        assert self.answer.wait(timeout=20)
+        assert self.answer.wait(timeout=HANG_GUARD_SECONDS)
         return super().__call__(record)
 
 
@@ -813,7 +814,7 @@ def test_one_flush_runs_at_a_time_and_the_second_touches_nothing(tmp_path: Path)
     reports: list[Any] = []
     running = threading.Thread(target=lambda: reports.append(flush(directory, slow)))
     running.start()
-    assert slow.asked.wait(timeout=20)
+    assert slow.asked.wait(timeout=HANG_GUARD_SECONDS)
 
     before = {path.name: path.read_bytes() for path in pending_entries(directory)}
     skipped = flush(directory, second)

@@ -36,6 +36,7 @@ from pathlib import Path
 import pytest
 
 from cli_e2e_helpers import run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import main as cli_main
 from synapse_channel.core.protocol import MAX_DOCUMENT_DEPTH
 from synapse_channel.terminal_label import NOT_DECLARED, TerminalDetails
@@ -169,7 +170,7 @@ class Server:
     def close(self) -> None:
         subprocess.run([self.tmux_bin, "kill-server"], capture_output=True, check=False)
         for client, master in self.clients:
-            client.wait(timeout=10)
+            client.wait(timeout=HANG_GUARD_SECONDS)
             os.close(master)
         socket_dir = Path(os.environ.get("TMUX_TMPDIR", "/tmp")) / f"tmux-{os.getuid()}"
         (socket_dir / self.socket).unlink(missing_ok=True)

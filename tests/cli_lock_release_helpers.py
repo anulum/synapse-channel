@@ -18,6 +18,7 @@ from websockets.asyncio.client import connect
 from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.protocol import MessageType
 
 
@@ -113,7 +114,7 @@ async def release_reply_proxy(
                     task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
             if claimed and retire_on_conflict:
-                await asyncio.wait_for(conflict.wait(), timeout=10)
+                await asyncio.wait_for(conflict.wait(), timeout=HANG_GUARD_SECONDS)
 
     async def handler(client: ServerConnection) -> None:
         with contextlib.suppress(ConnectionClosed):

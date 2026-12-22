@@ -18,6 +18,7 @@ from threading import Thread
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.allowance_ledger import import_allowance, routing_allowances
 from synapse_channel.core.entitlement_store import append_event, default_entitlement_store
 from synapse_channel.participants.allowance import AllowanceIdentity, AllowanceWindow, snapshot
@@ -154,7 +155,7 @@ async def test_exhausted_exact_model_never_reaches_loopback_participant(store: P
             )
         finally:
             server.shutdown()
-            thread.join(timeout=5)
+            thread.join(timeout=HANG_GUARD_SECONDS)
     assert calls == ["different"]
     assert output.route_decisions[0].rejected[0].code == "allowance_exhausted"
     assert output.rounds[0].result["answer"] == "ok"

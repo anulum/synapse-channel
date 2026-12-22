@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 from websockets.asyncio.client import connect
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_until_type, running_hub
 from hub_service_lifetime_examples import until
 from synapse_channel.core.hub import SynapseHub
@@ -51,7 +52,7 @@ async def test_checkpoint_outlives_actual_anchor_task_cancellation(
 
         monkeypatch.setattr(hub._checkpoint, "anchor_loop", observed_anchor)
         async with running_hub(hub) as (_, uri):
-            await asyncio.wait_for(entered.wait(), 5)
+            await asyncio.wait_for(entered.wait(), HANG_GUARD_SECONDS)
             async with connect(uri) as websocket:
                 await read_until_type(websocket, "welcome")
                 await websocket.send(json.dumps({"type": "heartbeat", "sender": "P/observer"}))

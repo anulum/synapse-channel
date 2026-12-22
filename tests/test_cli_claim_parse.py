@@ -67,7 +67,7 @@ def provider_server() -> Iterator[tuple[str, dict[str, Any], list[dict[str, Any]
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(timeout=5)
+        thread.join(timeout=HANG_GUARD_SECONDS)
         assert not thread.is_alive()
 
 

@@ -130,7 +130,7 @@ async def test_quickstart_conflict_aborts_before_checkpoint(tmp_path: Path, guid
             assert await holder.wait_until_ready(5.0)
             await holder.claim("held-parser", paths=["src/parser"], ttl_seconds=60.0)
             while True:
-                grant = await asyncio.wait_for(frames.get(), 5.0)
+                grant = await asyncio.wait_for(frames.get(), HANG_GUARD_SECONDS)
                 if grant.get("type") == MessageType.CLAIM_GRANTED:
                     break
             assert grant.get("owner") == "holder"
@@ -143,7 +143,7 @@ async def test_quickstart_conflict_aborts_before_checkpoint(tmp_path: Path, guid
                 stderr=asyncio.subprocess.PIPE,
             )
             try:
-                _, stderr = await asyncio.wait_for(process.communicate(), 15.0)
+                _, stderr = await asyncio.wait_for(process.communicate(), HANG_GUARD_SECONDS)
             finally:
                 if process.returncode is None:
                     process.kill()

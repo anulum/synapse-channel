@@ -22,6 +22,7 @@ from websockets.asyncio.server import ServerConnection, serve
 
 from _platform_caps import requires_proc
 from cli_e2e_helpers import run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from home_redirect import redirect_home
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, free_port, running_hub
 from synapse_channel import cli_messaging, cli_messaging_wait
@@ -881,7 +882,7 @@ async def test_takeover_refused_at_handshake_yields(tmp_path: Path, wait_seconds
             name, uri, takeover=True, wait_presence=False, wake_capability=WAKE_PASSIVE
         )
         clients.push_async_callback(close_agents, current)
-        await asyncio.wait_for(initial_socket.wait_closed(), timeout=10.0)
+        await asyncio.wait_for(initial_socket.wait_closed(), timeout=HANG_GUARD_SECONDS)
         assert initial_socket.close_code == 4010
 
         result = await asyncio.to_thread(

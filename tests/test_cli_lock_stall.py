@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.core.hub import SynapseHub
 from test_cli_lock_supervision import renewal_proxy
@@ -83,7 +84,7 @@ async def test_paused_supervisor_refuses_exhausted_confirmed_lifetime(
                 await asyncio.sleep(26)
                 os.kill(command.pid, signal.SIGCONT)
                 paused = False
-                stdout, stderr = await asyncio.wait_for(command.communicate(), 10)
+                stdout, stderr = await asyncio.wait_for(command.communicate(), HANG_GUARD_SECONDS)
                 assert command.returncode == 3, (stdout + stderr).decode()
                 assert b"CHILD_FINISHED" not in stdout
                 assert started.exists() == (phase == "running")

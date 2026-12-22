@@ -38,6 +38,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import main
 from synapse_channel.cli_ops_run import _status, default_journal
 from synapse_channel.operations.catalogue import Catalogue, LegacyInventory
@@ -395,7 +396,7 @@ def test_a_crash_after_the_effect_is_unknown_never_rerun_and_verifiable(
     while not world.config.exists() and time.monotonic() < deadline:
         time.sleep(0.05)
     os.killpg(runner.pid, signal.SIGKILL)
-    runner.wait(10)
+    runner.wait(HANG_GUARD_SECONDS)
 
     report = inquire(world.journal, "crashed")
     assert (report.state, report.observation) == ("unknown", "start_without_outcome")
@@ -1014,7 +1015,7 @@ def test_a_run_racing_another_runners_journal_creation_syncs_the_shared_path(
         name = threading.current_thread().name
         if name == "runner-a" and not held.is_set():
             held.set()
-            release.wait(30)
+            release.wait(HANG_GUARD_SECONDS)
         elif name != "runner-a" and "session list --json" not in world.invocations():
             info = os.fstat(descriptor)
             by_b_before_effect.add((info.st_dev, info.st_ino))
@@ -1029,10 +1030,10 @@ def test_a_run_racing_another_runners_journal_creation_syncs_the_shared_path(
         name="runner-a",
     )
     runner_a.start()
-    assert held.wait(30) and not (shared / "a" / "start.json").exists()
+    assert held.wait(HANG_GUARD_SECONDS) and not (shared / "a" / "start.json").exists()
     report_b = world.run("session.list", operation_id="b", journal=shared)
     release.set()
-    runner_a.join(30)
+    runner_a.join(HANG_GUARD_SECONDS)
 
     def inode(path: Path) -> tuple[int, int]:
         """Return the device and inode of ``path``."""

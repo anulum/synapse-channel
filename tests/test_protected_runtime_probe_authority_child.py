@@ -91,7 +91,7 @@ async def test_actual_listener_peer_and_frame_contract(
         server = asyncio.create_task(serve_prerequisite_listeners(request, operator, config))
         try:
             client = await asyncio.wait_for(
-                _connect_listener(endpoint + ".sock", server), timeout=3
+                _connect_listener(endpoint + ".sock", server), timeout=HANG_GUARD_SECONDS
             )
             async with client:
                 if case == "principal":
@@ -109,7 +109,10 @@ async def test_actual_listener_peer_and_frame_contract(
                         assert closed.value.rcvd.code == 1008
                         assert closed.value.rcvd.reason == "unexpected prerequisite frame"
                     else:
-                        assert await asyncio.wait_for(client.recv(), timeout=2) == _FRAME
+                        assert (
+                            await asyncio.wait_for(client.recv(), timeout=HANG_GUARD_SECONDS)
+                            == _FRAME
+                        )
         finally:
             server.cancel()
             with suppress(asyncio.CancelledError):

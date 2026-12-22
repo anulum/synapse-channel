@@ -679,5 +679,5 @@ def test_unreadable_live_callback_identity_refuses_startup_qualification(
             assert not (root / "binding.json").exists()
         finally:
             unnamed.kill()
-            unnamed.wait(timeout=5)
+            unnamed.wait(timeout=HANG_GUARD_SECONDS)
             stop_private_tmux_server(base)

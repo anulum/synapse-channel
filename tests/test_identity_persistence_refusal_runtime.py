@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, Recorder, close_agents, http_get, running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.acl import IDENTITY_ENROLL, PIN_RECLAIM, AclPolicy, AclRule
@@ -67,7 +68,7 @@ async def _refused(root: Path, label: str, uri: str) -> None:
     )
     handle = AgentHandle(agent, Recorder(), asyncio.create_task(agent.connect()))
     try:
-        await asyncio.wait_for(_wait_close(agent), timeout=3.0)
+        await asyncio.wait_for(_wait_close(agent), timeout=HANG_GUARD_SECONDS)
         assert "identity" in agent.last_close_reason
     finally:
         await handle.close()
@@ -303,7 +304,7 @@ async def test_identity_storage_refusal_preserves_authority_and_recovers(
                 == len(audits_before) // 2 + 1
             )
             if operation in {"break_glass", "rotate", "revoke"}:
-                await asyncio.wait_for(_wait_close(target.agent), timeout=3.0)
+                await asyncio.wait_for(_wait_close(target.agent), timeout=HANG_GUARD_SECONDS)
                 assert target.agent.last_close_code == (4017 if reclaim else 4018)
             await close_agents(*handles)
         store.close()

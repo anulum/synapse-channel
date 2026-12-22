@@ -20,6 +20,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from protected_write_control_examples import (
     authority_control,
     control_authority,
@@ -226,7 +227,7 @@ async def test_control_shutdown_drains_an_actually_blocked_sqlite_mutation_befor
                         )
                     finally:
                         blocker.close()
-                        await asyncio.wait_for(closing, 3)
+                        await asyncio.wait_for(closing, HANG_GUARD_SECONDS)
                 finally:
                     blocker.close()
                     await asyncio.gather(request, return_exceptions=True)

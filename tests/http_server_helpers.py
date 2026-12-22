@@ -19,6 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.error import HTTPError
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import free_port
 
 
@@ -153,7 +154,7 @@ class LocalHttpResponder:
         """Stop the server and close its socket."""
         self._server.shutdown()
         self._server.server_close()
-        self._thread.join(timeout=2.0)
+        self._thread.join(timeout=HANG_GUARD_SECONDS)
 
     def _handle(self, handler: BaseHTTPRequestHandler) -> None:
         length = int(handler.headers.get("Content-Length") or "0")

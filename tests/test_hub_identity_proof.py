@@ -22,6 +22,7 @@ import pytest
 from websockets.asyncio.client import connect
 
 from cli_processes_helpers import _hub_ns
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import Recorder, running_hub
 from synapse_channel import cli_processes
 from synapse_channel.cli import build_parser
@@ -126,7 +127,7 @@ async def test_a_signature_without_its_public_key_is_no_proof(tmp_path: Path) ->
     hub = _proof_hub(tmp_path)
     frame = _signed_registration(tmp_path, with_public_key=False, nonce="proof-no-key")
     async with running_hub(hub) as (_, uri):
-        received = await asyncio.wait_for(_register_raw(uri, frame), timeout=5.0)
+        received = await asyncio.wait_for(_register_raw(uri, frame), timeout=HANG_GUARD_SECONDS)
     errors = [m for m in received if m.get("type") == "error"]
     assert [m["verification_result"] for m in errors] == [IDENTITY_PROOF_REQUIRED]
     assert hub.identity_pins.pinned(NAME) is None
@@ -153,7 +154,7 @@ async def test_a_proof_that_cannot_be_verified_is_refused(
             if name == "cryptography" or name.startswith("cryptography."):
                 monkeypatch.delitem(sys.modules, name)
         monkeypatch.setitem(sys.modules, "cryptography", None)
-        received = await asyncio.wait_for(_register_raw(uri, frame), timeout=5.0)
+        received = await asyncio.wait_for(_register_raw(uri, frame), timeout=HANG_GUARD_SECONDS)
     errors = [m for m in received if m.get("type") == "error"]
     assert [m["verification_result"] for m in errors] == [IDENTITY_PROOF_REQUIRED]
     assert NAME not in hub.clients.agent_sockets

@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 
 from cli_e2e_helpers import git_repo
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.persistence import EventStore
@@ -120,7 +121,7 @@ async def test_probe_returns_existing_exact_receipt_without_replaying(
             creator = asyncio.create_task(
                 command(repo, uri, *_release_arguments(receipt_json, "2"))
             )
-            await asyncio.wait_for(hub.committed.wait(), timeout=8)
+            await asyncio.wait_for(hub.committed.wait(), timeout=HANG_GUARD_SECONDS)
             await creator
             before = tuple(journal.iter_events())
             recovered = await command(repo, uri, *_release_arguments(receipt_json, "5"))

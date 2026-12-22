@@ -79,7 +79,7 @@ class _Receiver:
                 owner.seen_at = time.monotonic()
                 owner.seen.set()
                 if owner.stall:
-                    owner.release.wait(5)
+                    owner.release.wait(HANG_GUARD_SECONDS)
                     self.close_connection = True
                     return
                 status = owner.status if valid else 401
@@ -126,7 +126,7 @@ class _Receiver:
         self.release.set()
         self.server.shutdown()
         self.server.server_close()
-        self.thread.join(3)
+        self.thread.join(HANG_GUARD_SECONDS)
 
     def endpoint(self, path: Path) -> WakeEndpoint:
         path.write_text("whsec_" + base64.b64encode(self.key).decode())
@@ -368,9 +368,9 @@ def test_worker_owner_pipe_loss_exits_during_blocked_http(tmp_path: Path) -> Non
             assert process.stdin is not None
             process.stdin.write(request.model_dump_json().encode() + b"\n")
             process.stdin.flush()
-            assert receiver.seen.wait(4)
+            assert receiver.seen.wait(HANG_GUARD_SECONDS)
             process.stdin.close()
-            assert process.wait(2) == 1
+            assert process.wait(HANG_GUARD_SECONDS) == 1
             # The start mark is written when the request opens. Closing the
             # owner pipe still produces no status line.
             assert process.stdout is not None and process.stdout.read() == b".\n"

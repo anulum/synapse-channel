@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.hub_relay import RelayMirror
 from synapse_channel.core.relay import append_jsonl as relay_append_jsonl
 from synapse_channel.relay import decode_lite, read_jsonl_since
@@ -95,7 +96,7 @@ async def test_async_mirror_keeps_file_io_off_the_event_loop(
 
     def delayed_append(path: Path, data: dict[str, object]) -> None:
         append_started.set()
-        assert allow_append.wait(timeout=2.0)
+        assert allow_append.wait(timeout=HANG_GUARD_SECONDS)
         original_append(path, data)
 
     monkeypatch.setattr("synapse_channel.core.hub_relay.append_jsonl", delayed_append)
@@ -123,7 +124,7 @@ async def test_async_mirror_finishes_append_before_propagating_cancellation(
 
     def delayed_append(path: Path, data: dict[str, object]) -> None:
         append_started.set()
-        assert allow_append.wait(timeout=2.0)
+        assert allow_append.wait(timeout=HANG_GUARD_SECONDS)
         original_append(path, data)
 
     monkeypatch.setattr("synapse_channel.core.hub_relay.append_jsonl", delayed_append)

@@ -21,6 +21,7 @@ from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2 import (
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 
 from cli_e2e_helpers import isolated_hub, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 
 
 def test_packaged_command_pushes_real_trace_and_metric_batches(tmp_path: Path) -> None:
@@ -79,7 +80,7 @@ def test_packaged_command_pushes_real_trace_and_metric_batches(tmp_path: Path) -
     finally:
         collector.shutdown()
         collector.server_close()
-        thread.join(timeout=2.0)
+        thread.join(timeout=HANG_GUARD_SECONDS)
 
     assert set(received) == {"/v1/traces", "/v1/metrics"}
     for content_type, body in received.values():

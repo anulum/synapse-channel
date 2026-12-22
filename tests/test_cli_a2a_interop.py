@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from a2a_server_helpers import _default_bridge, free_port
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli, cli_a2a_interop
 from synapse_channel.a2a_http import make_a2a_http_server
 from synapse_channel.a2a_interop_trace import RECEIPT_SCHEMA
@@ -38,7 +39,7 @@ def live_bridge() -> Iterator[tuple[A2ABridge, int]]:
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(timeout=2.0)
+        thread.join(timeout=HANG_GUARD_SECONDS)
 
 
 def test_add_parsers_registers_defaults_and_operator_overrides() -> None:

@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.causality_otel import (
     SERVICE_NAME,
     build_otel_projection,
@@ -191,7 +192,7 @@ class TestPushProjection:
         finally:
             server.shutdown()
             server.server_close()
-            thread.join(timeout=2.0)
+            thread.join(timeout=HANG_GUARD_SECONDS)
 
         assert count == 5
         assert len(received) == 1

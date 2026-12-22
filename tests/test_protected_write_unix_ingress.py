@@ -26,6 +26,7 @@ from websockets.asyncio.client import connect, unix_connect
 from websockets.asyncio.server import serve, unix_serve
 from websockets.exceptions import ConnectionClosed
 
+from hang_guard import HANG_GUARD_SECONDS
 from invalid_arguments import invalid_arguments
 from protected_write_socket_examples import private_unix_directory as private_unix_directory
 from protected_write_socket_examples import requires_linux_peer_credentials
@@ -270,7 +271,7 @@ async def test_allowed_peer_requires_current_session_and_fresh_signed_request(
             raw = json.dumps(value).encode("ascii")
             writer.write(struct.pack("!I", len(raw)) + raw)
             await writer.drain()
-            assert await asyncio.wait_for(reader.readline(), 2) == b'{"ok":true}\n'
+            assert await asyncio.wait_for(reader.readline(), HANG_GUARD_SECONDS) == b'{"ok":true}\n'
         finally:
             writer.close()
             await writer.wait_closed()
@@ -318,7 +319,7 @@ async def test_allowed_peer_requires_current_session_and_fresh_signed_request(
             )
             async with unix_connect(request_path) as client:
                 await client.send(signed)
-                response = json.loads(await asyncio.wait_for(client.recv(), 2))
+                response = json.loads(await asyncio.wait_for(client.recv(), HANG_GUARD_SECONDS))
                 assert (
                     verify_frame(
                         response,
@@ -371,7 +372,7 @@ async def test_native_peer_gate_refuses_before_http_handshake(
     async with unix_serve(adapter, path=path, create_connection=adapter.connection_type()):
         reader, writer = await asyncio.open_unix_connection(path)
         try:
-            assert await asyncio.wait_for(reader.read(1), 2) == b""
+            assert await asyncio.wait_for(reader.read(1), HANG_GUARD_SECONDS) == b""
         finally:
             writer.close()
             await writer.wait_closed()
@@ -382,7 +383,7 @@ async def test_native_peer_gate_refuses_before_http_handshake(
             "127.0.0.1", server.sockets[0].getsockname()[1]
         )
         try:
-            assert await asyncio.wait_for(reader.read(1), 2) == b""
+            assert await asyncio.wait_for(reader.read(1), HANG_GUARD_SECONDS) == b""
         finally:
             writer.close()
             await writer.wait_closed()
@@ -408,7 +409,7 @@ async def test_unfinished_handshakes_consume_capacity_and_release_on_disconnect(
                 await asyncio.wait_for(first_reader.read(1), 0.05)
             excess_reader, excess = await asyncio.open_unix_connection(path)
             try:
-                assert await asyncio.wait_for(excess_reader.read(1), 2) == b""
+                assert await asyncio.wait_for(excess_reader.read(1), HANG_GUARD_SECONDS) == b""
             finally:
                 excess.close()
                 await excess.wait_closed()
@@ -416,14 +417,14 @@ async def test_unfinished_handshakes_consume_capacity_and_release_on_disconnect(
             first.close()
             await first.wait_closed()
         # Socket EOF must be processed before this separate successful opening handshake.
-        await asyncio.wait_for(first_reader.read(1), 2)
+        await asyncio.wait_for(first_reader.read(1), HANG_GUARD_SECONDS)
         async with unix_connect(path) as client:
             await adapter.aclose()
             with pytest.raises(ConnectionClosed):
                 await client.recv()
         late_reader, late = await asyncio.open_unix_connection(path)
         try:
-            assert await asyncio.wait_for(late_reader.read(1), 2) == b""
+            assert await asyncio.wait_for(late_reader.read(1), HANG_GUARD_SECONDS) == b""
         finally:
             late.close()
             await late.wait_closed()

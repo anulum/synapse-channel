@@ -24,6 +24,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from websockets.asyncio.client import connect
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import _await_listening, free_port, read_until_type, send_json
 from multihub_tls_helpers import TLSIdentity as _Identity
 from multihub_tls_helpers import certificate_authority as _certificate_authority
@@ -184,7 +185,7 @@ async def _wait_for_event_count(store: EventStore, kind: str, count: int) -> Non
         while sum(event.kind == kind for event in store.read_all()) < count:
             await asyncio.sleep(0.01)
 
-    await asyncio.wait_for(_wait(), timeout=2.0)
+    await asyncio.wait_for(_wait(), timeout=HANG_GUARD_SECONDS)
 
 
 async def test_follower_and_watch_share_the_live_mtls_allow_deny_boundary(

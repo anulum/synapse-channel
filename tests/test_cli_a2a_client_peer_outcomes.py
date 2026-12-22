@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli
 
 
@@ -54,7 +55,7 @@ def _peer(card_status: int) -> Iterator[tuple[str, list[str]]]:
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(timeout=5)
+        thread.join(timeout=HANG_GUARD_SECONDS)
 
 
 def test_failed_discovery_exits_1_without_echoing_the_peer_body(

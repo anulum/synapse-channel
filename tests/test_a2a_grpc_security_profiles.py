@@ -24,6 +24,7 @@ from typing import Any
 import pytest
 
 from a2a_server_helpers import RecordingAgent, free_port
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import connect_agent, running_hub
 from synapse_channel.a2a_grpc import (
     METHOD_SEND,
@@ -509,7 +510,7 @@ def test_grpc_admission_recovers_and_internal_errors_are_value_free() -> None:
             self.admitted.append(message_id)
             if message_id == "first":
                 self.entered.set()
-                assert self.release.wait(timeout=20.0), "first RPC was never released"
+                assert self.release.wait(timeout=HANG_GUARD_SECONDS), "first RPC was never released"
             return {"task": {"id": message_id}}
 
         def get_task(
@@ -534,7 +535,9 @@ def test_grpc_admission_recovers_and_internal_errors_are_value_free() -> None:
         with ThreadPoolExecutor(max_workers=1) as executor:
             first = executor.submit(_send_with_client, address, _send_payload("first"))
             try:
-                assert bridge.entered.wait(timeout=10.0), f"first RPC never entered: {first}"
+                assert bridge.entered.wait(timeout=HANG_GUARD_SECONDS), (
+                    f"first RPC never entered: {first}"
+                )
                 exhausted = _rpc_error(
                     lambda: _send_with_client(address, _send_payload("second"), timeout_seconds=5.0)
                 )
@@ -542,7 +545,7 @@ def test_grpc_admission_recovers_and_internal_errors_are_value_free() -> None:
                 assert not first.done(), "the competing call must overlap the first RPC"
             finally:
                 bridge.release.set()
-            assert first.result(timeout=5.0)["task"]["id"] == "first"
+            assert first.result(timeout=HANG_GUARD_SECONDS)["task"]["id"] == "first"
 
         with A2AGrpcClient(address) as client:
             recovered = client.send_message(_send_payload("recovered"))
@@ -554,8 +557,8 @@ def test_grpc_admission_recovers_and_internal_errors_are_value_free() -> None:
         assert "/private/path" not in internal.details()
         assert "bearer-value" not in internal.details()
     finally:
-        assert server.stop(grace=0).wait(timeout=5.0)
-        thread.join(timeout=5.0)
+        assert server.stop(grace=0).wait(timeout=HANG_GUARD_SECONDS)
+        thread.join(timeout=HANG_GUARD_SECONDS)
         assert not thread.is_alive()
 
 

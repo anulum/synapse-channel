@@ -18,6 +18,7 @@ import pytest
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosedError
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import build_parser
 from synapse_channel.cli_processes_hub import _cmd_hub
 from synapse_channel.core.hub import SynapseHub
@@ -62,7 +63,7 @@ def test_resolved_cli_host_cap_controls_actual_second_connection(raw_cap: int | 
 
     def runner(server: Coroutine[object, object, None]) -> None:
         """Drive the actual command server and reap it after the admission probe."""
-        asyncio.run(asyncio.wait_for(exercise(server), timeout=20.0))
+        asyncio.run(asyncio.wait_for(exercise(server), timeout=HANG_GUARD_SECONDS))
 
     args = build_parser().parse_args(["hub", "--port", "0", "--identity-pins", ""])
     # Library callers may pass the omitted sentinel after parsing profiles.

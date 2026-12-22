@@ -32,6 +32,7 @@ from typing import Any
 import pytest
 from websockets.asyncio.client import ClientConnection
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel import agent_tmux_wait, cli_messaging_wait, seat_waiter
 from synapse_channel.agent_tmux_registry import record_waiter_stop, registry_path
@@ -259,7 +260,7 @@ async def test_both_executors_wake_on_a_directed_message(
         sender = await connect_agent("SENDER", uri)
         try:
             await sender.agent.chat("wake up", target=IDENTITY)
-            result, refusal = await asyncio.wait_for(waiting, timeout=20)
+            result, refusal = await asyncio.wait_for(waiting, timeout=HANG_GUARD_SECONDS)
         finally:
             await close_agents(sender)
     assert (result.returncode, refusal) == (0, 0), result.stderr
@@ -290,7 +291,9 @@ async def test_both_executors_report_a_dropped_connection_alike(
         command = _wait_command(_config(tmp_path, uri), timeout=30, parent_pid=os.getpid())
         waiting = asyncio.create_task(asyncio.to_thread(execute, command))
         await _registered(hub, pane_waiter_name(IDENTITY))
-    result, refusal = await asyncio.wait_for(waiting, timeout=20)  # the hub has stopped
+    result, refusal = await asyncio.wait_for(
+        waiting, timeout=HANG_GUARD_SECONDS
+    )  # the hub has stopped
     assert (result.returncode, refusal) == (3, 0), result.stderr
 
 
@@ -366,7 +369,7 @@ async def test_a_refused_probe_ends_the_in_process_wait_and_its_connection(
         )
         await _registered(hub, pane_waiter_name(IDENTITY))
         lost.set()
-        result, refusal = await asyncio.wait_for(waiting, timeout=10)
+        result, refusal = await asyncio.wait_for(waiting, timeout=HANG_GUARD_SECONDS)
         await _registered(hub, pane_waiter_name(IDENTITY), present=False)
     assert (result.returncode, result.stdout, refusal) == (2, "", 7)
     assert beats  # the supervisor's heartbeat ran at each probe, as with the child
@@ -388,7 +391,7 @@ async def test_a_stop_cancels_the_wait_in_flight_at_once(
         started = time.monotonic()
         stop.set()
         run.cancel()
-        result, refusal = await asyncio.wait_for(waiting, timeout=10)
+        result, refusal = await asyncio.wait_for(waiting, timeout=HANG_GUARD_SECONDS)
         assert time.monotonic() - started < 5
         await _registered(hub, pane_waiter_name(IDENTITY), present=False)
     assert (result.returncode, refusal) == (2, WAITER_STOPPED_REFUSAL)
@@ -415,7 +418,7 @@ async def test_a_stop_noticed_at_a_probe_ends_the_wait(
         )
         await _registered(hub, pane_waiter_name(IDENTITY))
         stop.set()  # no cancel: the next probe sees it
-        result, refusal = await asyncio.wait_for(waiting, timeout=10)
+        result, refusal = await asyncio.wait_for(waiting, timeout=HANG_GUARD_SECONDS)
     assert (result.returncode, refusal) == (2, WAITER_STOPPED_REFUSAL)
 
 
@@ -514,7 +517,7 @@ def _waiter(
 
 def _finish(waiter: PaneWaiter) -> None:
     waiter.start()
-    waiter._thread.join(10)
+    waiter._thread.join(HANG_GUARD_SECONDS)
     assert not waiter._thread.is_alive()
 
 

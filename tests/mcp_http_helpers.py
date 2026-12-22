@@ -32,6 +32,7 @@ from cryptography.x509.oid import NameOID
 from mcp.types import RequestParamsMeta
 from starlette.applications import Starlette
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.identity_keys import write_signing_key
 from synapse_channel.core.message_auth import (
     EventSignatureKey,
@@ -180,13 +181,13 @@ async def https_server(
                         raise RuntimeError("HTTPS server stopped before startup")
                     await asyncio.sleep(0.01)
 
-            await asyncio.wait_for(wait_started(), 5)
+            await asyncio.wait_for(wait_started(), HANG_GUARD_SECONDS)
             scheme = "http" if plaintext else "https"
             yield f"{scheme}://127.0.0.1:{port}", context
         finally:
             server.should_exit = True
             try:
-                await asyncio.wait_for(serving, 5)
+                await asyncio.wait_for(serving, HANG_GUARD_SECONDS)
             finally:
                 if not serving.done():
                     serving.cancel()

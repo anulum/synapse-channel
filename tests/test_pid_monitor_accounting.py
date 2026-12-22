@@ -181,7 +181,7 @@ def test_pid_monitor_binds_the_working_interpreter_and_stops_within_a_bound() ->
             child.wait(timeout=5)
         except subprocess.TimeoutExpired:
             child.kill()
-            child.wait(timeout=5)
+            child.wait(timeout=HANG_GUARD_SECONDS)
     _stop(child.pid)
     code, document, elapsed = _monitor(child.pid)
     assert code == 0 and elapsed < 5
@@ -220,7 +220,7 @@ def test_accounting_refuses_a_bad_pid_and_states_discovery_bounds() -> None:
         assert tree.count(gone_pid) == 1
     finally:
         gone.kill()
-        gone.wait(timeout=5)
+        gone.wait(timeout=HANG_GUARD_SECONDS)
     missing = account_process(gone_pid)
     assert missing["status"] == "unavailable"
     assert missing["memory_guarantee"] == "none"
@@ -250,7 +250,7 @@ def test_accounting_refuses_a_bad_pid_and_states_discovery_bounds() -> None:
         assert counted["binding"] == "requested-process"
     finally:
         other.kill()
-        other.wait(timeout=5)
+        other.wait(timeout=HANG_GUARD_SECONDS)
     own = account_process(os.getpid())
     assert own["binding"] == "requested-process"
     assert own["memory_guarantee"] == "none"
@@ -319,7 +319,7 @@ def test_one_gpu_query_counts_every_requested_process(tmp_path: Path) -> None:
         for child in children:
             child.kill()
         for child in children:
-            child.wait(timeout=5)
+            child.wait(timeout=HANG_GUARD_SECONDS)
 
 
 @requires_proc
@@ -364,7 +364,7 @@ def test_a_broken_gpu_tool_leaves_the_other_counters(
         for child in children:
             child.kill()
         for child in children:
-            child.wait(timeout=5)
+            child.wait(timeout=HANG_GUARD_SECONDS)
 
 
 def test_a_monitor_counts_processes_only_when_asked(pytestconfig: pytest.Config) -> None:
@@ -607,7 +607,7 @@ def test_windows_query_failures_and_a_launcher_child_are_explicit(tmp_path: Path
         plain = account_process(alone.pid)
     finally:
         alone.kill()
-        alone.wait(timeout=5)
+        alone.wait(timeout=HANG_GUARD_SECONDS)
     scripts = tmp_path / "Scripts"
     scripts.mkdir()
     (tmp_path / "pyvenv.cfg").write_text(f"home = {sys.base_prefix}\n", encoding="utf-8")
@@ -618,7 +618,7 @@ def test_windows_query_failures_and_a_launcher_child_are_explicit(tmp_path: Path
         requested = account_process(idle.pid)
     finally:
         idle.kill()
-        idle.wait(timeout=5)
+        idle.wait(timeout=HANG_GUARD_SECONDS)
     assert requested["binding"] == "requested-process"
     assert plain["status"] == "observed"
     parent = (
@@ -632,6 +632,6 @@ def test_windows_query_failures_and_a_launcher_child_are_explicit(tmp_path: Path
         bound = account_process(child.pid)
     finally:
         child.kill()
-        child.wait(timeout=5)
+        child.wait(timeout=HANG_GUARD_SECONDS)
     assert bound["binding"] == "venv-launcher-child"
     assert bound["status"] == "observed"

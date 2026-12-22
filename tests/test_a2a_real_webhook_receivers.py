@@ -21,6 +21,7 @@ from urllib.error import URLError
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import a2a_push
 from synapse_channel.a2a_http_protocol import HTTP_JSON_MEDIA_TYPE
 
@@ -196,7 +197,7 @@ class _WebhookReceiver:
     def __exit__(self, *_exc: object) -> None:
         self._server.shutdown()
         self._server.server_close()
-        self._thread.join(timeout=2.0)
+        self._thread.join(timeout=HANG_GUARD_SECONDS)
 
     def _record(self, handler: BaseHTTPRequestHandler) -> None:
         length = int(handler.headers.get("Content-Length") or "0")
@@ -263,7 +264,7 @@ class _RedirectProxy:
     def __exit__(self, *_exc: object) -> None:
         self._server.shutdown()
         self._server.server_close()
-        self._thread.join(timeout=2.0)
+        self._thread.join(timeout=HANG_GUARD_SECONDS)
 
 
 def free_port() -> int:

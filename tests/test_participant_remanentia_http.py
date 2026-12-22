@@ -20,6 +20,7 @@ from typing import Any, cast
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from http_server_helpers import keep_async_failure, unclosed_resources
 from invalid_arguments import invalid_arguments
 from synapse_channel.participants.remanentia_http import (
@@ -88,7 +89,7 @@ def live_server() -> Iterator[_LiveServer]:
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(timeout=2.0)
+        thread.join(timeout=HANG_GUARD_SECONDS)
 
 
 def _response(query: str = "q", results: list[object] | None = None) -> bytes:

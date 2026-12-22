@@ -15,6 +15,7 @@ from typing import Any, cast
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_until_type, running_hub, send_json
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.client.agent_delivery_session import AgentDeliverySession
@@ -214,7 +215,7 @@ async def test_live_agent_sync_callback_survives_multiple_inbound_chats() -> Non
         )
         task = asyncio.create_task(agent.connect())
         try:
-            await asyncio.wait_for(agent.ready_event.wait(), timeout=5.0)
+            await asyncio.wait_for(agent.ready_event.wait(), timeout=HANG_GUARD_SECONDS)
             from websockets.asyncio.client import connect
 
             async with connect(uri) as peer:

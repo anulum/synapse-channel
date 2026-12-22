@@ -23,6 +23,7 @@ from typing import Any
 import pytest
 
 from cli_e2e_helpers import isolated_hub, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import MessageType, SynapseAgent
 
 _TASK = "HANDOFF"
@@ -33,7 +34,7 @@ _BRANCH = "feature"
 async def _wait(frames: asyncio.Queue[dict[str, Any]], predicate: Any) -> dict[str, Any]:
     """Return the next frame that satisfies ``predicate``."""
     while True:
-        frame = await asyncio.wait_for(frames.get(), 8.0)
+        frame = await asyncio.wait_for(frames.get(), HANG_GUARD_SECONDS)
         if predicate(frame):
             return frame
 

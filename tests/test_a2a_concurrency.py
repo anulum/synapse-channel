@@ -12,6 +12,7 @@ import threading
 from typing import Any
 
 from a2a_server_helpers import RecordingAgent
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.a2a_server import A2ABridge
 from synapse_channel.a2a_store import A2ATaskStore
 
@@ -44,7 +45,7 @@ def test_concurrent_fallback_replies_complete_same_target_tasks_once() -> None:
     for thread in threads:
         thread.start()
     for thread in threads:
-        thread.join(timeout=2.0)
+        thread.join(timeout=HANG_GUARD_SECONDS)
 
     first_updated = bridge.store.get(str(first["id"]))
     second_updated = bridge.store.get(str(second["id"]))
@@ -70,7 +71,7 @@ def test_wrong_sender_pressure_does_not_consume_fifo_fallback_slot() -> None:
     for thread in threads:
         thread.start()
     for thread in threads:
-        thread.join(timeout=2.0)
+        thread.join(timeout=HANG_GUARD_SECONDS)
 
     bridge.handle_synapse_frame({"type": "chat", "sender": "WORKER", "payload": "real reply"})
 
@@ -89,7 +90,7 @@ def test_concurrent_subscribers_receive_terminal_fanout() -> None:
     ready = threading.Barrier(9)
 
     def subscribe() -> None:
-        ready.wait(timeout=2.0)
+        ready.wait(timeout=HANG_GUARD_SECONDS)
         events = bridge.subscribe_task_events(str(task["id"]), wait_seconds=1.0) or []
         with received_lock:
             received.append(events)
@@ -97,7 +98,7 @@ def test_concurrent_subscribers_receive_terminal_fanout() -> None:
     threads = [threading.Thread(target=subscribe) for _ in range(8)]
     for thread in threads:
         thread.start()
-    ready.wait(timeout=2.0)
+    ready.wait(timeout=HANG_GUARD_SECONDS)
     bridge.handle_synapse_frame(
         {
             "type": "chat",
@@ -107,7 +108,7 @@ def test_concurrent_subscribers_receive_terminal_fanout() -> None:
         }
     )
     for thread in threads:
-        thread.join(timeout=2.0)
+        thread.join(timeout=HANG_GUARD_SECONDS)
 
     assert len(received) == 8
     assert all(

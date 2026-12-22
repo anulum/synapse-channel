@@ -19,6 +19,7 @@ import pytest
 from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.atomic_operations import canonical_request_digest
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import UnsupportedProtectedWriteHistoryError
@@ -102,7 +103,7 @@ async def test_status_from_reopened_authority_over_socket(
             port = server.sockets[0].getsockname()[1]
             async with connect(f"ws://127.0.0.1:{port}") as client:
                 await client.send(json.dumps(signed))
-                response = json.loads(await asyncio.wait_for(client.recv(), 2))
+                response = json.loads(await asyncio.wait_for(client.recv(), HANG_GUARD_SECONDS))
         assert (
             verify_frame(
                 response,

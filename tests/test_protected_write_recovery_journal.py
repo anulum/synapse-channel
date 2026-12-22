@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.atomic_operations import (
     OperationDraft,
     OperationRecord,
@@ -281,7 +282,7 @@ async def test_actor_cancellation_keeps_recovery_commit_and_publication_consiste
         )
     )
     try:
-        await asyncio.wait_for(entered.wait(), 5)
+        await asyncio.wait_for(entered.wait(), HANG_GUARD_SECONDS)
         for _ in range(cancel_count):
             task.cancel()
             await asyncio.sleep(0)

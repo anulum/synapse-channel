@@ -30,6 +30,7 @@ from typing import Any
 import pytest
 
 import synapse_channel
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel import cli_services, seat_restore, worker_session
 from synapse_channel.agent_tmux_provider import (
@@ -534,7 +535,7 @@ async def test_a_free_seat_comes_back_behind_a_real_holder(
             assert _has_session(private_tmux, "synapse-T_seat")
             # The holder in the pane keeps the name: a second holder finds it live.
             second = SeatHolder("T/seat", uri=uri, token=None, factory=SynapseAgent)
-            assert await second.acquire(timeout=5.0) == "live"
+            assert await second.acquire(timeout=HANG_GUARD_SECONDS) == "live"
             markers = list(tmp_path.glob("synapse-seat-hold/T_seat.*"))
             assert [m.read_text(encoding="utf-8").split()[0] for m in markers] == ["ready"]
         finally:

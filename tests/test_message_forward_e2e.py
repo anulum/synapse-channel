@@ -31,6 +31,7 @@ import pytest
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import free_port, read_until_type
 from multihub_tls_helpers import TLSIdentity, certificate_authority, issue_identity
 from synapse_channel.core.federation import FederationBundle, FederationPeer
@@ -187,7 +188,7 @@ async def _serve(hub: SynapseHub, material: _Material, port: int) -> asyncio.Tas
         await hub.wait_until_serving()
     except RuntimeError:
         # serve() signals readiness without an address before it re-raises a failed bind.
-        await asyncio.wait({task}, timeout=5.0)
+        await asyncio.wait({task}, timeout=HANG_GUARD_SECONDS)
         if task.done():
             task.result()
         await _stop(task)

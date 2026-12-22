@@ -14,6 +14,7 @@ from http import HTTPStatus
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.dashboard_feed_cache import DashboardFeedCache
 from synapse_channel.dashboard_feed_serving import FeedResponse
 
@@ -32,16 +33,16 @@ def test_duplicate_requests_share_one_build_and_cached_value() -> None:
         nonlocal calls
         calls += 1
         started.set()
-        assert release.wait(timeout=2)
+        assert release.wait(timeout=HANG_GUARD_SECONDS)
         return _response()
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         first = pool.submit(cache.get_or_build, "reliability", build)
-        assert started.wait(timeout=2)
+        assert started.wait(timeout=HANG_GUARD_SECONDS)
         second = pool.submit(cache.get_or_build, "reliability", build)
         release.set()
-        assert first.result(timeout=2) == _response()
-        assert second.result(timeout=2) == _response()
+        assert first.result(timeout=HANG_GUARD_SECONDS) == _response()
+        assert second.result(timeout=HANG_GUARD_SECONDS) == _response()
 
     assert cache.get_or_build("reliability", build) == _response()
     assert calls == 1
@@ -59,7 +60,7 @@ def test_distinct_heavy_reports_use_one_build_slot() -> None:
         with lock:
             active += 1
             peak = max(peak, active)
-        assert release.wait(timeout=2)
+        assert release.wait(timeout=HANG_GUARD_SECONDS)
         with lock:
             active -= 1
         return _response(body)
@@ -68,7 +69,10 @@ def test_distinct_heavy_reports_use_one_build_slot() -> None:
         first = pool.submit(cache.get_or_build, "reliability", lambda: build(b"r"))
         second = pool.submit(cache.get_or_build, "health", lambda: build(b"h"))
         release.set()
-        assert {first.result(timeout=2).body, second.result(timeout=2).body} == {b"r", b"h"}
+        assert {
+            first.result(timeout=HANG_GUARD_SECONDS).body,
+            second.result(timeout=HANG_GUARD_SECONDS).body,
+        } == {b"r", b"h"}
 
     assert peak == 1
 

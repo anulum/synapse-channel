@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 from websockets.asyncio.client import connect
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.service_templates import render_hub_unit
 
@@ -37,7 +38,9 @@ def notify_endpoint(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator
 
 
 async def _receive(receiver: socket.socket) -> bytes:
-    return await asyncio.wait_for(asyncio.get_running_loop().sock_recv(receiver, 128), timeout=3)
+    return await asyncio.wait_for(
+        asyncio.get_running_loop().sock_recv(receiver, 128), timeout=HANG_GUARD_SECONDS
+    )
 
 
 async def test_hub_notifies_only_while_its_serving_loop_runs(
@@ -116,7 +119,7 @@ async def test_watchdog_returns_when_service_stop_is_set(
     try:
         assert await _receive(notify_endpoint) == b"READY=1"
         stop.set()
-        await asyncio.wait_for(task, timeout=1)
+        await asyncio.wait_for(task, timeout=HANG_GUARD_SECONDS)
     finally:
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):

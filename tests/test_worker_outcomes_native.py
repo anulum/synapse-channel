@@ -21,6 +21,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.execution_outcome import OutcomeState
 from synapse_channel.worker_outcome import WorkerExit, WorkerObservation, read_worker_outcome
 from synapse_channel.worker_session import run_worker_session
@@ -431,7 +432,7 @@ def test_read_only_inquiry_observes_real_inflight_launcher_then_exit(tmp_path: P
         finally:
             if child.poll() is None:
                 child.kill()
-                child.wait(timeout=3)
+                child.wait(timeout=HANG_GUARD_SECONDS)
     ended = inquire(report, env)
     assert ended["state"] == "confirmed_done"
     assert ended["operation_id"] == inflight["operation_id"]
@@ -588,7 +589,7 @@ def test_real_interrupted_wait_confirms_only_the_direct_child_stop(tmp_path: Pat
                 outcome_file=report,
             )
     finally:
-        timer.join(timeout=5)
+        timer.join(timeout=HANG_GUARD_SECONDS)
         assert not timer.is_alive()
     assert ready.is_set() and effect.read_text() == "effect"
     assert not finished.exists()

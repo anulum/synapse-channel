@@ -21,6 +21,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.a2a_http import MAX_A2A_JSON_BODY_BYTES, build_a2a_handler
 from synapse_channel.a2a_http_routes import A2ARouteHandler
 from synapse_channel.a2a_server import A2ABridge
@@ -118,7 +119,7 @@ def edge(
     finally:
         server.shutdown()
         server.server_close()
-        worker.join(timeout=2.0)
+        worker.join(timeout=HANG_GUARD_SECONDS)
         assert not worker.is_alive()
 
 

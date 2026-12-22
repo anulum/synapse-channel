@@ -22,6 +22,7 @@ from websockets.asyncio.client import connect
 from websockets.asyncio.server import ServerConnection, serve
 
 from cli_e2e_helpers import CliResult, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.cli_locking import _lock
 from synapse_channel.client.agent import SynapseAgent
@@ -109,7 +110,7 @@ async def test_long_command_excludes_successor_past_original_expiry(tmp_path: Pa
                 assert "BAD_OVERLAP" not in contender.output
             finally:
                 (tmp_path / "finish").touch()
-                result = await asyncio.wait_for(command, 10)
+                result = await asyncio.wait_for(command, HANG_GUARD_SECONDS)
             assert result.returncode == 0, result.output
             assert "supervised" not in hub.state.claims
             claims = [event.payload for event in journal.iter_events() if event.kind == "claim"]
@@ -187,7 +188,7 @@ async def test_transport_loss_stops_owned_command_with_unknown_outcome(tmp_path:
         assert hub.state.claims["supervised"].owner == "lock-owner"
     finally:
         (tmp_path / "finish").touch()
-        await asyncio.wait_for(command, 10)
+        await asyncio.wait_for(command, HANG_GUARD_SECONDS)
         if not closed:
             await context.__aexit__(None, None, None)
 
@@ -274,7 +275,7 @@ async def test_lost_ownership_stops_command_and_preserves_successor(
                 assert retained.owner == ("successor" if loss == "handoff" else "lock-owner")
         finally:
             (tmp_path / "finish").touch()
-            await asyncio.wait_for(command, 10)
+            await asyncio.wait_for(command, HANG_GUARD_SECONDS)
             await close_agents(*(agent for agent in (owner, successor) if agent is not None))
 
 
@@ -444,7 +445,7 @@ async def test_real_wire_loss_and_legacy_admission(tmp_path: Path, fault: str) -
                 if fault in ("foreign", "malformed-state"):
                     assert not command.done()
                     (tmp_path / "finish").touch()
-                result = await asyncio.wait_for(command, 10)
+                result = await asyncio.wait_for(command, HANG_GUARD_SECONDS)
                 assert result.returncode == (
                     1 if fault == "legacy" else 0 if fault == "foreign" else 3
                 ), result.output
@@ -467,7 +468,7 @@ async def test_real_wire_loss_and_legacy_admission(tmp_path: Path, fault: str) -
                     assert "CHILD_FINISHED" not in result.stdout
             finally:
                 (tmp_path / "finish").touch()
-                await asyncio.wait_for(command, 10)
+                await asyncio.wait_for(command, HANG_GUARD_SECONDS)
 
 
 @pytest.mark.parametrize("epoch", [None, True, -1, "1", 999999])

@@ -18,6 +18,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from mcp_http_helpers import access_token, https_server, operation_meta, provision
 from synapse_channel.core.hub import SynapseHub
@@ -88,7 +89,7 @@ async def test_operation_keys_remain_bound_to_native_principals(tmp_path: Path) 
                     } != {"ALPHA/alice", "ALPHA/bob"}:
                         await asyncio.sleep(0.01)
 
-                await asyncio.wait_for(recorded_senders(), 3)
+                await asyncio.wait_for(recorded_senders(), HANG_GUARD_SECONDS)
                 chats = list(store.iter_events(kinds=["chat"]))
                 assert chats
                 for event in chats:

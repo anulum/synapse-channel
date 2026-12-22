@@ -29,6 +29,7 @@ from typing import Any
 import pytest
 
 from a2a_server_helpers import HandlerHarness, RecordingAgent
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.a2a_conformance_backend import ConformanceA2ABridge
 from synapse_channel.a2a_http import make_a2a_http_server
 from synapse_channel.a2a_scenario_responses import (
@@ -216,7 +217,7 @@ def test_unrecognised_conformance_selectors_fall_through_over_http() -> None:
         finally:
             client.close()
             server.shutdown()
-            thread.join(timeout=5)
+            thread.join(timeout=HANG_GUARD_SECONDS)
             assert not thread.is_alive()
 
 

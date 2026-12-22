@@ -20,6 +20,7 @@ from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
 from websockets.exceptions import ConnectionClosed
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.event_row_recovery import CorruptEventRow
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import record_claim
@@ -182,7 +183,7 @@ async def test_prepare_over_real_socket_reads_claim_without_reserving(
                     with pytest.raises(ConnectionClosed):
                         await asyncio.wait_for(client.recv(), 2)
                 else:
-                    response = json.loads(await asyncio.wait_for(client.recv(), 2))
+                    response = json.loads(await asyncio.wait_for(client.recv(), HANG_GUARD_SECONDS))
                     assert (
                         verify_frame(
                             response,

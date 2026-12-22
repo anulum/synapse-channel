@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.persistence import EventStore
@@ -156,11 +157,11 @@ def test_killed_real_effect_writer_stays_unknown_without_fallback(tmp_path: Path
             assert time.monotonic() < deadline
             time.sleep(0.01)
         child.kill()
-        child.wait(timeout=3)
+        child.wait(timeout=HANG_GUARD_SECONDS)
     finally:
         if child.poll() is None:
             child.kill()
-            child.wait(timeout=3)
+            child.wait(timeout=HANG_GUARD_SECONDS)
     assert len(effects.read_text().splitlines()) == 1
     adapter = HarnessWaiterAdapter(journal_receipts(tmp_path / "absent.db"))
     first = relay(marks, WakeTarget("OUTCOME/worker"), 20, [adapter], deadline_seconds=0)

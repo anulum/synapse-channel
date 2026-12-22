@@ -20,6 +20,7 @@ from websockets.frames import Close
 
 from cli_e2e_helpers import run_cli
 from dashboard_helpers import _authorized_get
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.client.agent_lifecycle import MAX_HUB_MESSAGE_BYTES, _received_close
@@ -144,7 +145,7 @@ async def test_oversize_hub_response_closes_the_native_client() -> None:
         client = SynapseAgent("size-bound-reader", uri=f"ws://127.0.0.1:{port}", verbose=False)
         listener = asyncio.create_task(client.connect())
         try:
-            await asyncio.wait_for(listener, 5)
+            await asyncio.wait_for(listener, HANG_GUARD_SECONDS)
             assert not client.running
             assert not client.ready_event.is_set()
             assert client.last_close_code == 1009

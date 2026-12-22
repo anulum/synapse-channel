@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from a2a_server_helpers import RecordingAgent, _default_bridge, free_port
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import a2a_client as a2a_client_module
 from synapse_channel import cli, cli_a2a_client
 from synapse_channel.a2a_client import (
@@ -270,7 +271,7 @@ def test_real_peer_direct_message_and_step_failures_do_not_leak_peer_body() -> N
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(timeout=5)
+        thread.join(timeout=HANG_GUARD_SECONDS)
     assert not thread.is_alive()
 
 

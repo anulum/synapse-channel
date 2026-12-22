@@ -19,6 +19,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from websockets.asyncio.server import ServerConnection, serve
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.client.frame_signing_client import ClientFrameSession
 from synapse_channel.core.identity_keys import write_signing_key
@@ -90,7 +91,7 @@ async def test_signed_frames_stay_byte_identical(
 
     async with serve(capture, "127.0.0.1", 0) as server:
         agent = _agent(tmp_path, f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}")
-        await asyncio.wait_for(agent.connect(), timeout=10)
+        await asyncio.wait_for(agent.connect(), timeout=HANG_GUARD_SECONDS)
     assert [frame["type"] for frame in frames] == [
         MessageType.HEARTBEAT,
         MessageType.CLAIM,

@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.a2a import JsonMap
 from synapse_channel.a2a_errors import A2AStoreError
 from synapse_channel.a2a_events import A2ATaskEvents
@@ -131,7 +132,7 @@ def test_refused_publish_never_enters_replay_or_the_live_queue(tmp_path: Path) -
         unchanged = stream.history_for("a")
         assert path.read_bytes() == before
         stream.publish("a", done)
-        received = pending.result(timeout=10.0)
+        received = pending.result(timeout=HANG_GUARD_SECONDS)
     assert len(unchanged) == 1
     assert unchanged == [{"task": working}]
     assert received == [{"task": working}, {"task": done}]
@@ -237,5 +238,5 @@ def test_recovered_history_is_readable_but_http_rejects_a_terminal_subscription(
         finally:
             client.close()
             server.shutdown()
-            worker.join(timeout=5.0)
+            worker.join(timeout=HANG_GUARD_SECONDS)
         assert not worker.is_alive()

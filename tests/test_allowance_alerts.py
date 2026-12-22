@@ -21,6 +21,7 @@ from typing import Any
 import pytest
 from websockets.asyncio.server import ServerConnection
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
 from synapse_channel import allowance_alert_delivery
 from synapse_channel.cli import main
@@ -479,7 +480,7 @@ async def test_concurrent_commands_share_default_receipts(
                 arrivals.append(websocket)
                 if len(arrivals) == 2:
                     both_arrived.set()
-                await asyncio.wait_for(both_arrived.wait(), timeout=4)
+                await asyncio.wait_for(both_arrived.wait(), timeout=HANG_GUARD_SECONDS)
             await super().send_json(websocket, data)
 
     both_arrived = asyncio.Event()

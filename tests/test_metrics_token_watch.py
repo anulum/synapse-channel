@@ -21,6 +21,7 @@ import pytest
 from websockets.datastructures import Headers
 from websockets.http11 import Request
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import http_get, running_hub
 from synapse_channel.core import hub_http
 from synapse_channel.core.auth import TokenAuthenticator
@@ -409,7 +410,7 @@ async def test_a_failed_check_is_logged_and_the_loop_goes_on(tmp_path: Path) -> 
     watch_logger.addHandler(counter)
     loop = asyncio.create_task(watch.run(interval=0.01))
     try:
-        await asyncio.wait_for(counter.second.wait(), timeout=10)
+        await asyncio.wait_for(counter.second.wait(), timeout=HANG_GUARD_SECONDS)
         assert not loop.done()
     finally:
         watch_logger.removeHandler(counter)

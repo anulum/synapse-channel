@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.prompt_bind_http import PromptBindThreadingHTTPServer
 
 
@@ -69,5 +70,5 @@ def test_prompt_bound_server_serves_requests() -> None:
             assert response.read() == b"ok"
     finally:
         server.shutdown()
-        thread.join(timeout=5.0)
+        thread.join(timeout=HANG_GUARD_SECONDS)
         server.server_close()

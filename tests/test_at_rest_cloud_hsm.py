@@ -19,6 +19,7 @@ from typing import Any, cast
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from invalid_arguments import invalid_arguments
 from synapse_channel.core.at_rest_cloud_hsm import (
     CLOUD_HSM_BACKEND,
@@ -86,7 +87,7 @@ def _kms_endpoint(mode: str, requests: list[str]) -> Iterator[str]:
     finally:
         server.shutdown()
         server.server_close()
-        worker.join(timeout=5)
+        worker.join(timeout=HANG_GUARD_SECONDS)
         assert not worker.is_alive()
 
 

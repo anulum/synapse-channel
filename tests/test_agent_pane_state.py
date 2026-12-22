@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.agent_pane_state import (
     bound_pane_state,
     bound_screen_safety,
@@ -370,7 +371,7 @@ def _rename_sleeper() -> subprocess.Popen[bytes]:
             return child
         time.sleep(0.02)
     child.kill()
-    child.wait(timeout=5)
+    child.wait(timeout=HANG_GUARD_SECONDS)
     raise AssertionError("kernel name did not become opencode")
 
 
@@ -585,7 +586,7 @@ def test_native_readback_classifies_the_live_composer(tmp_path: Path) -> None:
         assert bound_pane_state(config, "opencode", "session banner\n", runner=empty) == "blocked"
     finally:
         child.kill()
-        child.wait(timeout=5)
+        child.wait(timeout=HANG_GUARD_SECONDS)
 
 
 class _FailRunner:

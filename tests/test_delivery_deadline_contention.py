@@ -89,7 +89,7 @@ class _WriterContention:
         self.stop.set()
         self.entered.set()
         if self.thread.ident is not None:
-            self.thread.join(timeout=5)
+            self.thread.join(timeout=HANG_GUARD_SECONDS)
             assert not self.thread.is_alive(), "the fixture writer did not stop"
 
 

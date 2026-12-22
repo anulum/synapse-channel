@@ -19,6 +19,7 @@ from websockets.datastructures import Headers
 from websockets.exceptions import InvalidStatus
 from websockets.http11 import Request
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import http_get, read_until_type, running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.hub_handshake import (
@@ -246,7 +247,7 @@ async def _raw_upgrade(uri: str, header_lines: list[str]) -> tuple[bytes, bytes]
         request = "\r\n".join(["GET / HTTP/1.1", *header_lines, *_upgrade_lines()])
         writer.write(f"{request}\r\n\r\n".encode("ascii"))
         await writer.drain()
-        raw = await asyncio.wait_for(reader.read(4096), timeout=3.0)
+        raw = await asyncio.wait_for(reader.read(4096), timeout=HANG_GUARD_SECONDS)
     finally:
         writer.close()
         with contextlib.suppress(OSError):

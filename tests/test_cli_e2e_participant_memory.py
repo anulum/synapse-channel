@@ -21,6 +21,7 @@ from typing import cast
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli
 from synapse_channel.cli_participants import PROVIDERS
 from synapse_channel.participants.envelope import TurnRequest, TurnResult
@@ -122,7 +123,7 @@ def memory_service() -> Iterator[_MemoryService]:
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(timeout=2.0)
+        thread.join(timeout=HANG_GUARD_SECONDS)
 
 
 @dataclass

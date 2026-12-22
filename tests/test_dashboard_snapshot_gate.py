@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.dashboard_snapshot_gate import DashboardSnapshotGate
 
 
@@ -36,7 +37,7 @@ def test_snapshot_gate_serializes_overlapping_callers() -> None:
             peak_active = max(peak_active, active)
         if call == 1:
             first_entered.set()
-            assert release_first.wait(timeout=1.0)
+            assert release_first.wait(timeout=HANG_GUARD_SECONDS)
         with state_lock:
             active -= 1
         return call
@@ -49,14 +50,14 @@ def test_snapshot_gate_serializes_overlapping_callers() -> None:
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         first = pool.submit(gate.fetch)
-        assert first_entered.wait(timeout=1.0)
+        assert first_entered.wait(timeout=HANG_GUARD_SECONDS)
         second = pool.submit(second_fetch)
-        assert second_attempted.wait(timeout=1.0)
+        assert second_attempted.wait(timeout=HANG_GUARD_SECONDS)
         with state_lock:
             assert calls == 1
         release_first.set()
-        assert first.result(timeout=1.0) == 1
-        assert second.result(timeout=1.0) == 2
+        assert first.result(timeout=HANG_GUARD_SECONDS) == 1
+        assert second.result(timeout=HANG_GUARD_SECONDS) == 2
 
     assert peak_active == 1
 
@@ -86,17 +87,17 @@ def test_bounded_observer_refuses_busy_identity_and_recovers() -> None:
 
     def read() -> str:
         entered.set()
-        assert release.wait(timeout=2)
+        assert release.wait(timeout=HANG_GUARD_SECONDS)
         return "normal"
 
     gate = DashboardSnapshotGate(read)
     with ThreadPoolExecutor(max_workers=1) as pool:
         pending = pool.submit(gate.fetch)
-        assert entered.wait(timeout=1)
+        assert entered.wait(timeout=HANG_GUARD_SECONDS)
         try:
             with pytest.raises(TimeoutError):
                 gate.fetch(wait_timeout=0.01, fetcher=lambda: "bounded")
         finally:
             release.set()
-        assert pending.result(timeout=1) == "normal"
+        assert pending.result(timeout=HANG_GUARD_SECONDS) == "normal"
     assert gate.fetch(wait_timeout=0.01, fetcher=lambda: "bounded") == "bounded"

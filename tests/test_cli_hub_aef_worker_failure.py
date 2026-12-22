@@ -17,6 +17,7 @@ import threading
 from collections.abc import Coroutine
 from pathlib import Path
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import build_parser
 from synapse_channel.cli_processes_hub import _cmd_hub
 from synapse_channel.core.hub import SynapseHub
@@ -83,7 +84,7 @@ def test_live_aef_worker_reports_contention_and_retains_pending_evidence(tmp_pat
 
     def runner(server: Coroutine[object, object, None]) -> None:
         """Drive and reap the actual command server and its AEF thread."""
-        asyncio.run(asyncio.wait_for(exercise(server), timeout=25.0))
+        asyncio.run(asyncio.wait_for(exercise(server), timeout=HANG_GUARD_SECONDS))
 
     args = build_parser().parse_args(
         [

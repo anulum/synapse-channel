@@ -68,7 +68,7 @@ def test_rows_carry_kernel_start_time_distinct_from_observation_time(tmp_path: P
         finally:
             assert child.stdin is not None
             child.stdin.close()
-            child.wait(timeout=5)
+            child.wait(timeout=HANG_GUARD_SECONDS)
     rows = {row.pid: row for row in observation.rows}
     fresh, own = rows[child.pid], rows[os.getpid()]
     assert fresh.started_at is not None and own.started_at is not None
@@ -185,7 +185,7 @@ def test_sixty_four_ancestors_without_a_pane_root_keep_the_provider_row(tmp_path
         assert leaf.pane is None and leaf.started_at_status == "observed"
         assert observation.process_status == "complete"
     finally:
-        _terminate_chain(chain or (top.pid,), reap=lambda: top.wait(timeout=5))
+        _terminate_chain(chain or (top.pid,), reap=lambda: top.wait(timeout=HANG_GUARD_SECONDS))
 
 
 @requires_proc
@@ -267,7 +267,7 @@ def test_candidate_capacity_is_partial_and_bounded(
             if child.poll() is None:
                 child.terminate()
         for child in children:
-            child.wait(timeout=5)
+            child.wait(timeout=HANG_GUARD_SECONDS)
     assert all(child.poll() is not None for child in children)
 
 
@@ -278,7 +278,7 @@ def test_cold_snapshot_has_bounded_contention_and_recovers(tmp_path: Path) -> No
 
     def coordination() -> tuple[tuple[str, ...], tuple[tuple[str, str], ...]]:
         entered.set()
-        assert release.wait(timeout=2)
+        assert release.wait(timeout=HANG_GUARD_SECONDS)
         return (), ()
 
     monitor = HostSessionMonitor(
@@ -287,7 +287,7 @@ def test_cold_snapshot_has_bounded_contention_and_recovers(tmp_path: Path) -> No
     with ThreadPoolExecutor(max_workers=1) as pool:
         pending = pool.submit(monitor.snapshot)
         try:
-            assert entered.wait(timeout=1)
+            assert entered.wait(timeout=HANG_GUARD_SECONDS)
             with pytest.raises(TimeoutError, match="already in progress"):
                 monitor.snapshot()
         finally:
@@ -366,7 +366,7 @@ def test_exit_does_not_reappear_after_cache_expiry(tmp_path: Path) -> None:
         alive = monitor.snapshot()
         assert alive.rows[0].pid == child.pid
         child.terminate()
-        child.wait(timeout=5)
+        child.wait(timeout=HANG_GUARD_SECONDS)
     time.sleep(1.05)
     after = monitor.snapshot()
     assert after.observation_id != alive.observation_id
@@ -428,7 +428,7 @@ def test_process_change_during_tmux_query_withholds_discovered_process(
                         time.sleep(0.001)
                     if change == "exit":
                         child.terminate()
-                        child.wait(timeout=5)
+                        child.wait(timeout=HANG_GUARD_SECONDS)
                     else:
                         assert child.stdin is not None
                         child.stdin.write("rename\n")
@@ -441,7 +441,7 @@ def test_process_change_during_tmux_query_withholds_discovered_process(
             finally:
                 if child.poll() is None:
                     child.terminate()
-                child.wait(timeout=5)
+                child.wait(timeout=HANG_GUARD_SECONDS)
     finally:
         os.kill(server, signal.SIGCONT)
         subprocess.run(argv + ["kill-server"], check=False, timeout=HANG_GUARD_SECONDS)
@@ -702,7 +702,7 @@ def test_an_antigravity_agy_process_is_reported_as_a_provider_session(tmp_path: 
         ).snapshot()
     finally:
         child.terminate()
-        child.wait(timeout=10)
+        child.wait(timeout=HANG_GUARD_SECONDS)
     (row,) = [row for row in observation.rows if row.pid == child.pid]
     assert row.provider == "agy"
 
@@ -751,6 +751,6 @@ def test_provider_readiness_waits_for_the_real_leaf_exec(tmp_path: Path) -> None
         assert row.command_name == row.provider == "codex"
     finally:
         os.killpg(top.pid, signal.SIGTERM)
-        top.wait(timeout=5)
+        top.wait(timeout=HANG_GUARD_SECONDS)
         os.close(descriptor)
         os.close(arrival)

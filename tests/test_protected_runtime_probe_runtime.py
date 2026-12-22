@@ -249,8 +249,8 @@ async def test_real_prepared_child_refuses_privilege_and_missing_capture_never_f
         assert launches == [True]
     try:
         assert process.stdout is not None
-        output = await asyncio.wait_for(process.stdout.read(1), 10)
-        await asyncio.wait_for(process.wait(), 5)
+        output = await asyncio.wait_for(process.stdout.read(1), HANG_GUARD_SECONDS)
+        await asyncio.wait_for(process.wait(), HANG_GUARD_SECONDS)
         observation = await read_probe_child_error(process)
         error = observation["stderr"]
         assert process.returncode != 0 and isinstance(error, str)
@@ -290,15 +290,17 @@ async def test_terminal_child_error_observation_is_bounded(size: int, reader_lim
     )
     try:
         assert process.stdout is not None and process.stdin is not None
-        assert await asyncio.wait_for(process.stdout.readexactly(6), 5) == b"ready\n"
+        assert (
+            await asyncio.wait_for(process.stdout.readexactly(6), HANG_GUARD_SECONDS) == b"ready\n"
+        )
         process.stdin.write(b"!")
-        await asyncio.wait_for(process.stdin.drain(), 3)
+        await asyncio.wait_for(process.stdin.drain(), HANG_GUARD_SECONDS)
 
         async def terminated() -> None:
             while process.returncode is None:
                 await asyncio.sleep(0.001)
 
-        await asyncio.wait_for(terminated(), 5)
+        await asyncio.wait_for(terminated(), HANG_GUARD_SECONDS)
         observed = await read_probe_child_error(process)
         assert observed == {
             "returncode": 17,
@@ -311,8 +313,8 @@ async def test_terminal_child_error_observation_is_bounded(size: int, reader_lim
         if process.returncode is None:
             process.kill()
         if process.stderr is not None:
-            await asyncio.wait_for(process.stderr.read(8193), 3)
-        await asyncio.wait_for(process.wait(), 5)
+            await asyncio.wait_for(process.stderr.read(8193), HANG_GUARD_SECONDS)
+        await asyncio.wait_for(process.wait(), HANG_GUARD_SECONDS)
 
 
 @pytest.mark.asyncio
@@ -331,7 +333,7 @@ async def test_error_observation_requires_a_terminated_child_with_a_pipe(live: b
     )
     try:
         if not live:
-            await asyncio.wait_for(process.wait(), 5)
+            await asyncio.wait_for(process.wait(), HANG_GUARD_SECONDS)
         with pytest.raises(ValueError, match="terminated child and error pipe"):
             await read_probe_child_error(process)
     finally:

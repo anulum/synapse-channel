@@ -25,6 +25,7 @@ from typing import cast
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli_arm import pid_alive
 from synapse_channel.setup_authorization import build_setup_authorization
 from synapse_channel.setup_contract import setup_schema
@@ -306,7 +307,7 @@ def _process() -> Iterator[subprocess.Popen[bytes]]:
     finally:
         if process.poll() is None:
             process.terminate()
-            process.wait(timeout=5)
+            process.wait(timeout=HANG_GUARD_SECONDS)
 
 
 def _manager(tmp_path: Path) -> Path:
@@ -547,7 +548,7 @@ def test_apply_restart_requires_the_exact_fresh_pid_and_preserves_other_processe
             )
             assert receipt["outcome"] == "applied"
             assert protected.poll() is None
-            hub.wait(timeout=5)
+            hub.wait(timeout=HANG_GUARD_SECONDS)
             new_pid = cast(dict[str, dict[str, int]], _manager_state(systemctl)["units"])[
                 "synapse-hub.service"
             ]["pid"]
@@ -1317,7 +1318,7 @@ def test_apply_records_failed_recovery_when_a_real_protected_process_dies(
                 ledger=tmp_path / "ledger",
                 protected_pids=(protected.pid,),
             )
-            protected.wait(timeout=5)
+            protected.wait(timeout=HANG_GUARD_SECONDS)
         assert receipt["outcome"] == "recovery_failed"
         protected_rows = receipt["protected_processes"]
         assert isinstance(protected_rows, list)

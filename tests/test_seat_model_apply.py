@@ -388,7 +388,7 @@ async def test_concurrent_repetition_returns_inflight_then_committed_result(lab:
     assert adapter.started is not None and adapter.finish is not None
     context = replace(lab.context, transport=adapter)
     pending = asyncio.create_task(apply_to_seat(_REQUEST, context))
-    await asyncio.wait_for(adapter.started.wait(), timeout=5)
+    await asyncio.wait_for(adapter.started.wait(), timeout=HANG_GUARD_SECONDS)
     replay = await apply_to_seat(_REQUEST, context)
     assert replay.state == "in_flight"
     adapter.finish.set()
@@ -413,7 +413,7 @@ async def test_crash_recovery_records_unknown_and_never_resubmits(lab: Lab) -> N
     assert adapter.started is not None
     context = replace(lab.context, transport=adapter)
     pending = asyncio.create_task(apply_to_seat(_REQUEST, context))
-    await asyncio.wait_for(adapter.started.wait(), timeout=5)
+    await asyncio.wait_for(adapter.started.wait(), timeout=HANG_GUARD_SECONDS)
     pending.cancel()
     with pytest.raises(asyncio.CancelledError):
         await pending
@@ -989,7 +989,7 @@ async def _interrupted_apply(lab: Lab) -> Adapter:
     adapter = Adapter(started=asyncio.Event(), finish=asyncio.Event())
     assert adapter.started is not None
     task = asyncio.create_task(apply_to_seat(_REQUEST, replace(lab.context, transport=adapter)))
-    await asyncio.wait_for(adapter.started.wait(), 5)
+    await asyncio.wait_for(adapter.started.wait(), HANG_GUARD_SECONDS)
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task

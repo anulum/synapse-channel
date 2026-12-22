@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 import pytest
 
 from cli_e2e_helpers import run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from http_server_helpers import LocalHttpResponder
 from synapse_channel.participants.envelope import TurnRequest
 from synapse_channel.participants.opencode_api import OpenCodeApiParticipant
@@ -78,7 +79,7 @@ class _Server:
                 if path in owner.gates:
                     seen, release = owner.gates[path]
                     seen.set()
-                    release.wait(10)
+                    release.wait(HANG_GUARD_SECONDS)
                 if path in owner.wire:
                     self.wfile.write(owner.wire[path])
                     return

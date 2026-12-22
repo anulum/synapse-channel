@@ -462,7 +462,7 @@ def test_batched_sqlite_lease_counter_never_exceeds_hard_limit_under_concurrency
     def _worker() -> int:
         succeeded = 0
         with SqliteAeadUsageCounter(db, batch_size=4) as counter:
-            barrier.wait(timeout=30.0)
+            barrier.wait(timeout=HANG_GUARD_SECONDS)
             while True:
                 try:
                     seal(

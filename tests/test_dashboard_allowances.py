@@ -395,5 +395,5 @@ def test_actual_cli_passes_the_explicit_owner_ledger_to_http(tmp_path: Path) -> 
                 child.wait(timeout=20)
             except subprocess.TimeoutExpired:
                 child.kill()
-                child.wait(timeout=5)
+                child.wait(timeout=HANG_GUARD_SECONDS)
         assert child.returncode == 0

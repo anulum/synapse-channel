@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from a2a_server_helpers import RecordingAgent
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.a2a_http import make_a2a_http_server
 from synapse_channel.a2a_server import A2ABridge
 from synapse_channel.a2a_store import A2ATaskStore
@@ -153,7 +154,7 @@ def test_subscriber_fanout_pressure_delivers_terminal_update_and_cleans_up() -> 
     ready = threading.Barrier(13)
 
     def subscribe() -> None:
-        ready.wait(timeout=2.0)
+        ready.wait(timeout=HANG_GUARD_SECONDS)
         events = bridge.subscribe_task_events(str(task["id"]), wait_seconds=1.0) or []
         with received_lock:
             received.append(events)
@@ -161,7 +162,7 @@ def test_subscriber_fanout_pressure_delivers_terminal_update_and_cleans_up() -> 
     threads = [threading.Thread(target=subscribe) for _ in range(12)]
     for thread in threads:
         thread.start()
-    ready.wait(timeout=2.0)
+    ready.wait(timeout=HANG_GUARD_SECONDS)
     bridge.handle_synapse_frame(
         {
             "type": "chat",
@@ -171,7 +172,7 @@ def test_subscriber_fanout_pressure_delivers_terminal_update_and_cleans_up() -> 
         }
     )
     for thread in threads:
-        thread.join(timeout=2.0)
+        thread.join(timeout=HANG_GUARD_SECONDS)
 
     assert len(received) == 12
     assert all(

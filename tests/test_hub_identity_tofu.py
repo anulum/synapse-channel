@@ -26,6 +26,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.hub import SynapseHub
@@ -278,7 +279,7 @@ async def test_a_broken_proof_is_refused_and_never_pins(tmp_path: Path) -> None:
             closed_code: int | None = None
             try:
                 while True:
-                    await asyncio.wait_for(websocket.recv(), timeout=3.0)
+                    await asyncio.wait_for(websocket.recv(), timeout=HANG_GUARD_SECONDS)
             except ConnectionClosed as exc:
                 closed_code = getattr(exc.rcvd, "code", None)
             assert closed_code == IDENTITY_CLOSE

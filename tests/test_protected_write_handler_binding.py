@@ -21,6 +21,7 @@ import pytest
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed
 
+from hang_guard import HANG_GUARD_SECONDS
 from protected_write_authority_examples import (
     AUTHOR_KEY,
     AUTHORITY_KEY,
@@ -226,7 +227,9 @@ async def test_seven_verbs_share_real_transport_actor_and_enrollment(
                         with pytest.raises(ConnectionClosed):
                             await asyncio.wait_for(client.recv(), 2)
                         return None
-                    result: dict[str, Any] = json.loads(await asyncio.wait_for(client.recv(), 2))
+                    result: dict[str, Any] = json.loads(
+                        await asyncio.wait_for(client.recv(), HANG_GUARD_SECONDS)
+                    )
                     assert (
                         verify_frame(
                             result,

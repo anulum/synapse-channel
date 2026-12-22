@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from cli_e2e_helpers import run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.core.auth import TokenAuthenticator
 from synapse_channel.core.hub import SynapseHub
@@ -91,7 +92,7 @@ async def test_second_command_with_same_identity_cannot_enter_or_release_the_fir
             assert hub.state.claims["same-owner"].as_persisted_dict() == original
         finally:
             finish.touch()
-            result = await asyncio.wait_for(first, 10)
+            result = await asyncio.wait_for(first, HANG_GUARD_SECONDS)
         assert result.returncode == 0, result.output
         assert "same-owner" not in hub.state.claims
 
@@ -164,8 +165,12 @@ async def test_waiting_same_identity_yields_the_name_for_renewal_and_release(
             assert hub.state.claims["same-owner"].lease_expires_at > original_expiry
         finally:
             finish.touch()
-            first_result = await asyncio.wait_for(first, 10)
-            second_result = await asyncio.wait_for(contender, 10) if contender is not None else None
+            first_result = await asyncio.wait_for(first, HANG_GUARD_SECONDS)
+            second_result = (
+                await asyncio.wait_for(contender, HANG_GUARD_SECONDS)
+                if contender is not None
+                else None
+            )
         assert first_result.returncode == 0, first_result.output
         assert second_result is not None and second_result.returncode == 0
         assert second.exists()

@@ -130,7 +130,7 @@ def test_zombie_controller_cannot_authorise_start(tmp_path: Path) -> None:
     finally:
         if process.poll() is None:
             process.kill()
-        process.wait(timeout=5)
+        process.wait(timeout=HANG_GUARD_SECONDS)
 
 
 @pytest.mark.parametrize(

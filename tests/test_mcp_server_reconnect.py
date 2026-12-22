@@ -19,6 +19,7 @@ import pytest
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from mcp_reconnect_helpers import stop_hub, wait_for_identity
 from synapse_channel import cli as cli_module
@@ -149,7 +150,7 @@ async def test_stdio_exits_when_its_configured_name_is_already_held(
             )
             try:
                 assert process.stderr is not None
-                code = await asyncio.wait_for(process.wait(), timeout=6.0)
+                code = await asyncio.wait_for(process.wait(), timeout=HANG_GUARD_SECONDS)
                 error = (await process.stderr.read()).decode()
                 assert code == 78
                 assert "name already online" in error

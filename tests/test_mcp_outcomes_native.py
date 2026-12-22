@@ -33,6 +33,7 @@ from websockets.asyncio.client import connect
 from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from mcp_http_helpers import access_token, https_server, operation_meta, provision
 from synapse_channel.a2a_server import A2ABridge
@@ -171,7 +172,7 @@ async def test_actual_closed_socket_keeps_mcp_and_a2a_mutations_unknown(tmp_path
             await bridge.agent.send_message(
                 MessageType.STATE_REQUEST, target="System", request_id="native-close-barrier"
             )
-            await asyncio.wait_for(entered.wait(), 3)
+            await asyncio.wait_for(entered.wait(), HANG_GUARD_SECONDS)
             connection = bridge.agent.connection
             assert connection is not None
             await connection.close()
@@ -187,7 +188,9 @@ async def test_actual_closed_socket_keeps_mcp_and_a2a_mutations_unknown(tmp_path
 
             def submit(coro: Coroutine[Any, Any, Any]) -> Any:
                 """Run the real closed client's send on its owning event loop."""
-                return asyncio.run_coroutine_threadsafe(coro, loop).result(timeout=3)
+                return asyncio.run_coroutine_threadsafe(coro, loop).result(
+                    timeout=HANG_GUARD_SECONDS
+                )
 
             a2a = A2ABridge(
                 agent=bridge.agent,

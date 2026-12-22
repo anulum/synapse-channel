@@ -210,7 +210,7 @@ def test_busy_observation_returns_retryable_response_and_recovers(tmp_path: Path
 
     def coordination() -> tuple[tuple[str, ...], tuple[tuple[str, str], ...]]:
         entered.set()
-        assert release.wait(timeout=2)
+        assert release.wait(timeout=HANG_GUARD_SECONDS)
         return (), ()
 
     monitor = HostSessionMonitor(
@@ -225,7 +225,7 @@ def test_busy_observation_returns_retryable_response_and_recovers(tmp_path: Path
     with ThreadPoolExecutor(max_workers=1) as pool:
         pending = pool.submit(monitor.snapshot)
         try:
-            assert entered.wait(timeout=1)
+            assert entered.wait(timeout=HANG_GUARD_SECONDS)
             busy = host_session_response(
                 "/host-sessions.json", f"Bearer {TOKEN}", access, path, monitor
             )
@@ -233,7 +233,7 @@ def test_busy_observation_returns_retryable_response_and_recovers(tmp_path: Path
             assert b'"rows"' not in busy.body
         finally:
             release.set()
-        observation = pending.result(timeout=2)
+        observation = pending.result(timeout=HANG_GUARD_SECONDS)
     recovered = host_session_response(
         "/host-sessions.json", f"Bearer {TOKEN}", access, path, monitor
     )

@@ -21,6 +21,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli, cli_a2a
 from synapse_channel.a2a_bind_exposure import a2a_bind_problems
 from synapse_channel.a2a_http import make_a2a_http_server, wrap_a2a_server_socket
@@ -309,4 +310,4 @@ def test_https_agent_card_reachable_through_native_tls(tmp_path: Path) -> None:
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(timeout=2.0)
+        thread.join(timeout=HANG_GUARD_SECONDS)

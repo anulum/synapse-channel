@@ -18,6 +18,7 @@ from types import ModuleType
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.git.gitclaim import GitError
@@ -165,7 +166,9 @@ async def test_semantic_prediction_preserves_uncertain_and_nested_overlaps(
                     stderr=asyncio.subprocess.PIPE,
                 )
                 try:
-                    stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=10)
+                    stdout, stderr = await asyncio.wait_for(
+                        process.communicate(), timeout=HANG_GUARD_SECONDS
+                    )
                     assert process.returncode == expected, (stdout, stderr)
                 finally:
                     if process.returncode is None:

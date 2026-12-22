@@ -20,6 +20,7 @@ from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
 from websockets.exceptions import ConnectionClosed
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.atomic_operations import canonical_request_digest
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.message_auth import (
@@ -171,7 +172,9 @@ async def test_signed_recover_refuses_key_conflict_or_missing_custody_proof(
                         )
                     )
                     if reuse_admission_key:
-                        response = json.loads(await asyncio.wait_for(client.recv(), 2))
+                        response = json.loads(
+                            await asyncio.wait_for(client.recv(), HANG_GUARD_SECONDS)
+                        )
                     else:
                         with pytest.raises(ConnectionClosed) as refused:
                             await asyncio.wait_for(client.recv(), 2)

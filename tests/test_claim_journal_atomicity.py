@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.handlers import leasing
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import EventKind, record_claim
@@ -204,7 +205,7 @@ async def test_async_claim_keeps_provisional_state_private_and_event_loop_live(
 
     def delayed_record_claim(target: EventStore, claim: TaskClaim) -> None:
         append_started.set()
-        assert allow_commit.wait(timeout=2.0)
+        assert allow_commit.wait(timeout=HANG_GUARD_SECONDS)
         record_claim(target, claim)
 
     monkeypatch.setattr(leasing, "record_claim", delayed_record_claim)
@@ -283,7 +284,7 @@ async def test_concurrent_heartbeat_cannot_be_lost_behind_candidate_publish(
 
     def delayed_record_claim(target: EventStore, claim: TaskClaim) -> None:
         append_started.set()
-        assert allow_commit.wait(timeout=2.0)
+        assert allow_commit.wait(timeout=HANG_GUARD_SECONDS)
         record_claim(target, claim)
 
     monkeypatch.setattr(leasing, "record_claim", delayed_record_claim)
@@ -317,7 +318,7 @@ async def test_cancellation_waits_for_authoritative_append_before_propagating(
 
     def delayed_record_claim(target: EventStore, claim: TaskClaim) -> None:
         append_started.set()
-        assert allow_commit.wait(timeout=2.0)
+        assert allow_commit.wait(timeout=HANG_GUARD_SECONDS)
         record_claim(target, claim)
 
     monkeypatch.setattr(leasing, "record_claim", delayed_record_claim)

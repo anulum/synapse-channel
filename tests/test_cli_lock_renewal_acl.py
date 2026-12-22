@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from cli_e2e_helpers import CliResult, git_repo, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.core.acl import CLAIM, RELEASE, AclPolicy, AclRule
 from synapse_channel.core.hub import SynapseHub
@@ -167,7 +168,7 @@ async def test_scoped_command_repeats_its_authorized_paths_on_renewal(
                 )
             finally:
                 finish.touch()
-                result = await asyncio.wait_for(command, 20.0)
+                result = await asyncio.wait_for(command, HANG_GUARD_SECONDS)
             assert result.returncode == 0, result.output
             claims = [row for row in journal.iter_events() if row.kind == "claim"]
             assert len(claims) >= 2

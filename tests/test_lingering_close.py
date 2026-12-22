@@ -18,6 +18,7 @@ from http.server import BaseHTTPRequestHandler
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.lingering_close import (
     LINGER_BYTES,
     LINGER_CONNECTIONS,
@@ -236,7 +237,7 @@ def test_a_real_server_ends_a_refused_request_in_order_whenever_its_body_arrives
         assert _until(lambda: server.lingering_closer.pending == 0)
     finally:
         server.shutdown()
-        thread.join(timeout=5.0)
+        thread.join(timeout=HANG_GUARD_SECONDS)
         server.server_close()
     # A closed server's closer declines even a healthy connection.
     served, late_client = _pair()
@@ -296,5 +297,5 @@ def test_a_server_whose_closer_declines_closes_the_connection_at_once() -> None:
         assert answer.startswith(b"HTTP/1.0 403") and server.lingering_closer.pending == 0
     finally:
         server.shutdown()
-        thread.join(timeout=5.0)
+        thread.join(timeout=HANG_GUARD_SECONDS)
         server.server_close()

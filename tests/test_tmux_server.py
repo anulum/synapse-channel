@@ -28,6 +28,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import main as cli_main
 from synapse_channel.tmux_server import (
     KEEP_ENVIRONMENT_SETTING,
@@ -383,7 +384,7 @@ def test_the_command_fails_when_the_move_is_refused(
         assert rig.where().unit == unit
     finally:
         holder.terminate()
-        holder.wait(timeout=10)
+        holder.wait(timeout=HANG_GUARD_SECONDS)
 
 
 def test_nothing_is_moved_when_no_server_answers(rig: Rig) -> None:

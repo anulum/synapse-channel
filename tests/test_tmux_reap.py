@@ -204,7 +204,7 @@ def test_a_pane_program_that_ignores_sighup_is_stopped_with_the_server(rig: Rig)
         assert bystander.poll() is None
     finally:
         bystander.kill()
-        bystander.wait(timeout=5)
+        bystander.wait(timeout=HANG_GUARD_SECONDS)
 
 
 def test_kill_server_alone_leaves_the_sighup_proof_program_running(rig: Rig) -> None:

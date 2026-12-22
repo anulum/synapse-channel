@@ -35,6 +35,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
 from synapse_channel import cli_seat_hold, seat_fence, seat_hold, seat_waiter, session_ledger
 from synapse_channel.client.agent_dispatch import MessageCallback
@@ -500,8 +501,8 @@ async def test_a_busy_grpc_client_in_the_holder_never_reaches_the_agent_child(
     finally:
         stop.set()
         for caller in callers:
-            caller.join(5.0)
-        server.stop(grace=0).wait(5.0)
+            caller.join(HANG_GUARD_SECONDS)
+        server.stop(grace=0).wait(HANG_GUARD_SECONDS)
     assert codes == [0] * 10
     assert "fork" not in capfd.readouterr().err.casefold()
 
@@ -751,7 +752,7 @@ async def test_seat_hold_passes_the_controlling_terminal_to_the_agent(tmp_path: 
                 start_new_session=True,
             )
             os.write(master, b"seat input\n")
-            assert await asyncio.wait_for(holder.wait(), timeout=15.0) == 23
+            assert await asyncio.wait_for(holder.wait(), timeout=HANG_GUARD_SECONDS) == 23
             assert _marker(tmp_path) == f"ready T/seat-seat {NONCE}"
         finally:
             if holder is not None and holder.returncode is None:
@@ -976,7 +977,9 @@ async def test_a_stop_during_a_reconnect_does_not_wait_for_the_registration() ->
     slow = dataclasses.replace(FAST, ready_timeout=60.0)
     asyncio.get_running_loop().call_later(0.3, stop.set)
     started = time.monotonic()
-    status = await asyncio.wait_for(supervise(holder, child, stop=stop, timing=slow), timeout=20.0)
+    status = await asyncio.wait_for(
+        supervise(holder, child, stop=stop, timing=slow), timeout=HANG_GUARD_SECONDS
+    )
     assert time.monotonic() - started < 10.0
     assert status == 128 + signal.SIGTERM
     assert _HangingAgent.closed == ["T/seat-seat"]
@@ -1287,7 +1290,7 @@ async def test_a_hub_restart_leaves_the_token_file_until_the_holder_ends(tmp_pat
             assert own.is_file()
             assert not task.done()
             os.kill(int(pid_file.read_text(encoding="utf-8")), signal.SIGTERM)
-            code = await asyncio.wait_for(task, timeout=15.0)
+            code = await asyncio.wait_for(task, timeout=HANG_GUARD_SECONDS)
     finally:
         if not task.done():
             if pid_file.is_file():

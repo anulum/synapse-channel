@@ -1206,7 +1206,7 @@ def test_a_killed_bridge_takes_its_wait_and_hub_presence_with_it(tmp_path: Path)
         bridge, _ = _start_long_bridge(tmp_path, session, hub.uri, interval=5.0)
         (child,) = _wait_children(bridge.pid)
         bridge.kill()
-        bridge.wait(timeout=10.0)
+        bridge.wait(timeout=HANG_GUARD_SECONDS)
         _release(bridge)
         deadline = time.monotonic() + HANG_GUARD_SECONDS
         while Path(f"/proc/{child}").exists() and b"Z" not in _state(child):

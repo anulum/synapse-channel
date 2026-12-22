@@ -27,6 +27,7 @@ from typing import Any
 import pytest
 
 from cli_e2e_helpers import run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.spend_epoch import SpendEpochError, usable_grant
 from synapse_channel.core.spend_ledger import (
     NOT_ADMITTED,
@@ -550,10 +551,10 @@ def test_wal_switch_retries_while_a_writer_holds_a_real_lock(rollback_mode_ledge
         holder.execute("BEGIN IMMEDIATE")
         result = pool.submit(switch)
         try:
-            assert ready.wait(timeout=6)
+            assert ready.wait(timeout=HANG_GUARD_SECONDS)
         finally:
             holder.rollback()
-        assert result.result(timeout=6) == ("wal", 2, 3000)
+        assert result.result(timeout=HANG_GUARD_SECONDS) == ("wal", 2, 3000)
     assert attempts >= 2
 
 

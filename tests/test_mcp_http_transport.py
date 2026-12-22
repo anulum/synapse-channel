@@ -20,6 +20,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from websockets.asyncio.client import connect
 from websockets.exceptions import InvalidStatus
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from mcp_http_helpers import access_token, https_server, provision
 from synapse_channel.core.hub import SynapseHub
@@ -110,7 +111,7 @@ async def test_sse_connection_counts_toward_global_capacity(tmp_path: Path) -> N
             env=environment,
         )
         try:
-            stdout, stderr = await asyncio.wait_for(process.communicate(), 20)
+            stdout, stderr = await asyncio.wait_for(process.communicate(), HANG_GUARD_SECONDS)
         finally:
             if process.returncode is None:
                 process.kill()

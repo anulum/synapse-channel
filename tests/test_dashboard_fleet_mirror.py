@@ -18,6 +18,7 @@ from urllib.request import Request, urlopen
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import dashboard_fleet_mirror
 from synapse_channel.dashboard import DashboardServer, start_dashboard_server
 from synapse_channel.dashboard_fleet_mirror import load_mirror_grants
@@ -239,7 +240,7 @@ def test_atomic_replacement_with_concurrent_http_readers(tmp_path: Path) -> None
             writer = pool.submit(publish)
             readers = [pool.submit(read) for _ in range(4)]
             assert all(future.result(timeout=30) > 0 for future in readers)
-            writer.result(timeout=5)
+            writer.result(timeout=HANG_GUARD_SECONDS)
         code, raw = request(server)
         assert code == 200
         assert json.loads(raw) == second

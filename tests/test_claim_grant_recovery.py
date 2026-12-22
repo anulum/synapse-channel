@@ -37,6 +37,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, connect_agent, running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import EventKind
@@ -152,8 +153,8 @@ async def _cancel_before_fanout(hub: _RecoveryHub, store: EventStore, owner: Age
     hub.allow_grant.clear()
     try:
         await owner.agent.claim("T1", paths=["src/a.py"])
-        await asyncio.wait_for(hub.before_grant.wait(), 3.0)
-        handler = await asyncio.wait_for(hub.claim_handler, 3.0)
+        await asyncio.wait_for(hub.before_grant.wait(), HANG_GUARD_SECONDS)
+        handler = await asyncio.wait_for(hub.claim_handler, HANG_GUARD_SECONDS)
         assert hub.state.claims["T1"].owner == "A"
         assert _journal_claims(store) == [("T1", "A")]
         owner.agent.running = False
@@ -193,8 +194,8 @@ async def test_actor_cancel_during_append_commits_without_announcing(tmp_path: P
     ):
         with _hold_claim_append(store) as append_started:
             await owner.agent.claim("T1", paths=["src/a.py"])
-            await asyncio.wait_for(append_started.wait(), 3.0)
-            handler = await asyncio.wait_for(hub.claim_handler, 3.0)
+            await asyncio.wait_for(append_started.wait(), HANG_GUARD_SECONDS)
+            handler = await asyncio.wait_for(hub.claim_handler, HANG_GUARD_SECONDS)
             owner.agent.running = False
             assert handler.cancel()
             await asyncio.sleep(0)
@@ -269,10 +270,10 @@ async def test_advisory_wait_needs_no_actor_gate_and_survives_in_flight_commit(
         hub.allow_wait.clear()
         try:
             await waiter.agent.request_wait("T1")
-            await asyncio.wait_for(hub.before_wait.wait(), 3.0)
+            await asyncio.wait_for(hub.before_wait.wait(), HANG_GUARD_SECONDS)
             with _hold_claim_append(store) as append_started:
                 await author.agent.claim("T2", paths=["src/t2.py"])
-                await asyncio.wait_for(append_started.wait(), 3.0)
+                await asyncio.wait_for(append_started.wait(), HANG_GUARD_SECONDS)
                 assert list(hub.state.claims) == ["T1"]
                 hub.allow_wait.set()
                 notice = await waiter.recorder.wait_for(

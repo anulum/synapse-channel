@@ -27,6 +27,7 @@ from hypothesis import strategies as st
 
 import synapse_channel.guardrail_regex as bounded_regex
 import synapse_channel.guardrail_scan as guardrail_scan
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.guardrail_policy import Policy
 from synapse_channel.guardrail_text import GuardrailError
 from synapse_channel.guardrails import evaluate, read_policy, sanitize
@@ -412,7 +413,7 @@ def test_regex_supports_daemon_callers() -> None:
             assert receiver.poll(10)
             assert receiver.recv() == "fail"
         finally:
-            process.join(timeout=2)
+            process.join(timeout=HANG_GUARD_SECONDS)
             if process.is_alive():
                 process.kill()
                 process.join()

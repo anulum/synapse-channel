@@ -23,6 +23,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli_ledger_restore
 from synapse_channel.cli import main as cli_main
 from synapse_channel.core.protocol import MAX_DOCUMENT_DEPTH
@@ -368,7 +369,7 @@ def test_execute_notes_a_real_signal_and_exits_130(
         # The run's interrupt holds SIGTERM while it runs; only then is one sent.
         assert signal.getsignal(signal.SIGTERM) not in (signal.SIG_DFL, signal.SIG_IGN, None)
         os.kill(os.getpid(), signal.SIGTERM)
-        await asyncio.wait_for(run.interrupt.requested.wait(), 5.0)
+        await asyncio.wait_for(run.interrupt.requested.wait(), HANG_GUARD_SECONDS)
         return 130, []
 
     monkeypatch.setattr(cli_ledger_restore, "execute", fake_execute)

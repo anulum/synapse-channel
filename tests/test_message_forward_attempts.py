@@ -22,6 +22,7 @@ import pytest
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.asyncio.server import ServerConnection, serve
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_until_type, running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.message_forward_attempts import own_forward_work
@@ -75,7 +76,7 @@ async def test_cancellation_releases_owned_forward_without_waiting_for_another_j
             await release.wait()
 
     task = asyncio.create_task(owner())
-    await asyncio.wait_for(entered.wait(), 3)
+    await asyncio.wait_for(entered.wait(), HANG_GUARD_SECONDS)
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
@@ -92,13 +93,13 @@ async def test_overlapping_real_sweeps_share_one_exchange_and_one_terminal_recei
     answer = asyncio.Event()
 
     async def peer(socket: ServerConnection) -> None:
-        frame = json.loads(await asyncio.wait_for(socket.recv(), 3))
+        frame = json.loads(await asyncio.wait_for(socket.recv(), HANG_GUARD_SECONDS))
         received.append(frame)
         if len(received) == 1:
             await socket.close(code=1011, reason="private-peer-diagnostic-CRR10")
             return
         retry_received.set()
-        await asyncio.wait_for(answer.wait(), 3)
+        await asyncio.wait_for(answer.wait(), HANG_GUARD_SECONDS)
         await socket.send(
             json.dumps(
                 {
@@ -152,19 +153,19 @@ async def test_overlapping_real_sweeps_share_one_exchange_and_one_terminal_recei
                 assert "private-peer-diagnostic-CRR10" not in initial["payload"]
                 key = initial["forward_id"]
                 tasks.append(asyncio.create_task(run_forward_retries(hub, now=time.time() + 2)))
-                await asyncio.wait_for(retry_received.wait(), 3)
+                await asyncio.wait_for(retry_received.wait(), HANG_GUARD_SECONDS)
                 tasks.append(asyncio.create_task(run_forward_retries(hub, now=time.time() + 2)))
                 assert await asyncio.wait_for(tasks[1], 3) == 0
                 assert len(received) == 2
                 answer.set()
-                assert await asyncio.wait_for(tasks[0], 3) == 1
+                assert await asyncio.wait_for(tasks[0], HANG_GUARD_SECONDS) == 1
                 final = await read_until_type(sender, "delivery_receipt")
                 assert final["forward_state"] == "accepted"
                 assert final["forward_id"] == key
                 assert final["recipients"] == ["PROJ/recipient@peer"]
                 await sender.send(json.dumps({"sender": "PROJ/sender", "type": "who_request"}))
                 for _ in range(20):
-                    frame = json.loads(await asyncio.wait_for(sender.recv(), 3))
+                    frame = json.loads(await asyncio.wait_for(sender.recv(), HANG_GUARD_SECONDS))
                     assert frame.get("type") != "delivery_receipt"
                     if frame.get("type") == "who_snapshot":
                         break
@@ -207,11 +208,11 @@ async def held_peer() -> AsyncIterator[HeldPeer]:
     release = asyncio.Event()
 
     async def handler(socket: ServerConnection) -> None:
-        frame = json.loads(await asyncio.wait_for(socket.recv(), 3))
+        frame = json.loads(await asyncio.wait_for(socket.recv(), HANG_GUARD_SECONDS))
         received.append(frame)
         if len(received) == 1:
             entered.set()
-            await asyncio.wait_for(release.wait(), 3)
+            await asyncio.wait_for(release.wait(), HANG_GUARD_SECONDS)
         if socket.close_code is None:
             await socket.send(
                 json.dumps(
@@ -309,7 +310,7 @@ async def test_cancelled_peer_exchange_can_be_retried_with_the_same_durable_id()
         assert not hub.message_forward_ledger.sender_notification_pending(entry.forward_id)
         task = asyncio.create_task(attempt_forward(hub, entry))
         try:
-            await asyncio.wait_for(peer.entered.wait(), 3)
+            await asyncio.wait_for(peer.entered.wait(), HANG_GUARD_SECONDS)
             coalesced = await attempt_forward(hub, entry)
             assert coalesced.state == "pending" and len(peer.received) == 1
             task.cancel()
@@ -335,14 +336,14 @@ async def test_overlapping_sweeps_skip_entries_settled_from_their_old_snapshot()
         second = enqueue_forward(hub, expires_at=time.time() + 60, forward_id="independent-forward")
         task = asyncio.create_task(run_forward_retries(hub, now=time.time()))
         try:
-            await asyncio.wait_for(peer.entered.wait(), 3)
+            await asyncio.wait_for(peer.entered.wait(), HANG_GUARD_SECONDS)
             assert await run_forward_retries(hub, now=time.time()) == 1
             assert [frame["forward_id"] for frame in peer.received] == [
                 first.forward_id,
                 second.forward_id,
             ]
             peer.release.set()
-            assert await asyncio.wait_for(task, 3) == 1
+            assert await asyncio.wait_for(task, HANG_GUARD_SECONDS) == 1
             assert len(peer.received) == 2
             for entry in [first, second]:
                 stored = hub.message_forward_ledger.outbox_entry(entry.forward_id)
@@ -368,7 +369,7 @@ async def test_initial_chat_expiry_before_peer_reply_has_only_one_terminal_recei
                     }
                 )
             )
-            await asyncio.wait_for(peer.entered.wait(), 3)
+            await asyncio.wait_for(peer.entered.wait(), HANG_GUARD_SECONDS)
             entry = hub.message_forward_ledger.outbox_entry(peer.received[0]["forward_id"])
             assert entry is not None
             assert await run_forward_retries(hub, now=entry.expires_at + 1) == 1
@@ -377,7 +378,7 @@ async def test_initial_chat_expiry_before_peer_reply_has_only_one_terminal_recei
             peer.release.set()
             await sender.send(json.dumps({"sender": "PROJ/sender", "type": "who_request"}))
             for _ in range(20):
-                frame = json.loads(await asyncio.wait_for(sender.recv(), 3))
+                frame = json.loads(await asyncio.wait_for(sender.recv(), HANG_GUARD_SECONDS))
                 assert frame.get("type") != "delivery_receipt"
                 if frame.get("type") == "who_snapshot":
                     break
@@ -395,7 +396,7 @@ async def test_expiry_during_peer_exchange_survives_a_late_answer_and_notifies_o
         async with running_hub(hub) as (_, uri), registered_sender(uri) as sender:
             task = asyncio.create_task(run_forward_retries(hub, now=time.time()))
             try:
-                await asyncio.wait_for(peer.entered.wait(), 3)
+                await asyncio.wait_for(peer.entered.wait(), HANG_GUARD_SECONDS)
                 assert await run_forward_retries(hub, now=entry.expires_at + 1) == 1
                 receipt = await read_until_type(sender, "delivery_receipt")
                 assert receipt["forward_state"] == "expired" and not receipt["delivered"]
@@ -406,7 +407,7 @@ async def test_expiry_during_peer_exchange_survives_a_late_answer_and_notifies_o
                 await deliver_pending_forward_receipts(hub, sender=entry.sender)
                 await sender.send(json.dumps({"sender": entry.sender, "type": "who_request"}))
                 for _ in range(20):
-                    frame = json.loads(await asyncio.wait_for(sender.recv(), 3))
+                    frame = json.loads(await asyncio.wait_for(sender.recv(), HANG_GUARD_SECONDS))
                     assert frame.get("type") != "delivery_receipt"
                     if frame.get("type") == "who_snapshot":
                         break
@@ -449,7 +450,7 @@ async def test_initial_exchange_coalesces_retry_while_another_chat_remains_indep
                         }
                     )
                 )
-                await asyncio.wait_for(peer.entered.wait(), 3)
+                await asyncio.wait_for(peer.entered.wait(), HANG_GUARD_SECONDS)
                 assert await run_forward_retries(hub, now=time.time()) == 0
                 await other.send(
                     json.dumps(
@@ -473,7 +474,7 @@ async def test_initial_exchange_coalesces_retry_while_another_chat_remains_indep
                     assert isinstance(receipt["message_seq"], int)
                 await sender.send(json.dumps({"sender": "PROJ/sender", "type": "who_request"}))
                 for _ in range(20):
-                    frame = json.loads(await asyncio.wait_for(sender.recv(), 3))
+                    frame = json.loads(await asyncio.wait_for(sender.recv(), HANG_GUARD_SECONDS))
                     assert frame.get("type") != "delivery_receipt"
                     if frame.get("type") == "who_snapshot":
                         break
@@ -530,7 +531,7 @@ async def test_offline_settlement_survives_restart_and_is_reported_once_on_regis
                 )
                 await sender.send(json.dumps({"sender": entry.sender, "type": "who_request"}))
                 for _ in range(20):
-                    frame = json.loads(await asyncio.wait_for(sender.recv(), 3))
+                    frame = json.loads(await asyncio.wait_for(sender.recv(), HANG_GUARD_SECONDS))
                     assert frame.get("type") != "delivery_receipt"
                     if frame.get("type") == "who_snapshot":
                         break

@@ -21,6 +21,7 @@ import pytest
 import synapse_channel.dashboard as dashboard_module
 import synapse_channel.dashboard_hub_snapshot as hub_snapshot_module
 from dashboard_helpers import _authorized_get, _http_get
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.hub_config import HubConfig, config_fingerprint
@@ -63,16 +64,16 @@ async def test_snapshot_http_refuses_busy_identity_without_unbounded_queue() -> 
         )
         first = asyncio.create_task(asyncio.to_thread(_authorized_get, server, "/studio.json"))
         try:
-            await asyncio.wait_for(entered.wait(), timeout=2.0)
+            await asyncio.wait_for(entered.wait(), timeout=HANG_GUARD_SECONDS)
             status, _, body = await asyncio.wait_for(
                 asyncio.to_thread(_authorized_get, server, "/studio.json"), timeout=2.0
             )
             assert status == 503
             assert "snapshot busy" in body
             assert not first.done()
-            first_status, _, _ = await asyncio.wait_for(first, timeout=5.0)
+            first_status, _, _ = await asyncio.wait_for(first, timeout=HANG_GUARD_SECONDS)
             assert first_status == 503
-            await asyncio.wait_for(disconnected.wait(), timeout=2.0)
+            await asyncio.wait_for(disconnected.wait(), timeout=HANG_GUARD_SECONDS)
         finally:
             await asyncio.gather(first, return_exceptions=True)
             server.close()

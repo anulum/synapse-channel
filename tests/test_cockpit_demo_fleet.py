@@ -29,6 +29,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 
 pytestmark = pytest.mark.real_hub
@@ -113,7 +114,7 @@ async def test_the_script_seeds_a_real_hub_and_leaves_on_a_signal(long_names: bo
             }
             _assert_seeded(hub, rename)
             child.send_signal(signal.SIGTERM)
-            _out, errors = await asyncio.wait_for(child.communicate(), timeout=30)
+            _out, errors = await asyncio.wait_for(child.communicate(), timeout=HANG_GUARD_SECONDS)
         finally:
             with contextlib.suppress(ProcessLookupError):
                 child.kill()
@@ -177,7 +178,7 @@ async def _leave(child: asyncio.subprocess.Process) -> tuple[bytes, bytes]:
     assert child.stdout is not None and child.stderr is not None
     try:
         child.send_signal(signal.SIGTERM)
-        await asyncio.wait_for(child.wait(), timeout=30)
+        await asyncio.wait_for(child.wait(), timeout=HANG_GUARD_SECONDS)
         return await child.stdout.read(), await child.stderr.read()
     finally:
         with contextlib.suppress(ProcessLookupError):
@@ -317,4 +318,4 @@ async def test_a_confirmation_that_arrives_later_ends_the_wait() -> None:
     assert not waiting.done()
 
     await inbox({"type": "ledger_task_posted", "task": {"task_id": "HARBOUR-101"}})
-    await asyncio.wait_for(waiting, timeout=5)
+    await asyncio.wait_for(waiting, timeout=HANG_GUARD_SECONDS)

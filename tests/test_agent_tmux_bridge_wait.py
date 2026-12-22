@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from cli_e2e_helpers import _candidate_environment, isolated_hub, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import agent_tmux_wait
 from synapse_channel.agent_tmux_types import AgentTmuxConfig, run_tmux_command
 from synapse_channel.agent_tmux_wait import (
@@ -188,6 +189,6 @@ def test_a_parent_bound_wait_leaves_the_hub_when_its_parent_exits(tmp_path: Path
         finally:
             if bridge.poll() is None:
                 bridge.kill()
-                bridge.wait(timeout=10)
+                bridge.wait(timeout=HANG_GUARD_SECONDS)
             if bridge.stdin is not None:
                 bridge.stdin.close()

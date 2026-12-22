@@ -18,6 +18,7 @@ from websockets.asyncio.server import ServerConnection, serve
 from websockets.datastructures import Headers
 from websockets.http11 import Request, Response
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import http_get, running_hub
 from synapse_channel.core import hub_http
 from synapse_channel.core.hub import SynapseHub
@@ -233,7 +234,7 @@ async def test_live_repeated_authorization_on_metrics_is_401_not_500() -> None:
         reader, writer = await asyncio.open_connection("localhost", port)
         writer.write(("\r\n".join(lines) + "\r\n\r\n").encode("ascii"))
         await writer.drain()
-        raw = await asyncio.wait_for(reader.read(), timeout=3.0)
+        raw = await asyncio.wait_for(reader.read(), timeout=HANG_GUARD_SECONDS)
         writer.close()
         with contextlib.suppress(OSError):
             await writer.wait_closed()

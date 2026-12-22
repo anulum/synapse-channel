@@ -23,6 +23,7 @@ from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosedError
 
 from _platform_caps import requires_attachment_store
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_json, read_until_type, running_hub, send_json
 from synapse_channel.core.agent_liveness import RecipientLiveness
 from synapse_channel.core.attachment_store import AttachmentStore
@@ -128,7 +129,7 @@ async def test_departure_clears_live_resources_even_with_a_busy_listener(
             async with connect(uri) as visitor:
                 assert (await read_json(visitor))["online_agents"] == []
             # Leave the first notification queued while the next socket departs.
-            departed = await asyncio.wait_for(departures.get(), timeout=3)
+            departed = await asyncio.wait_for(departures.get(), timeout=HANG_GUARD_SECONDS)
             assert notifications.full() and not hub.connected_clients
             async with connect(uri) as observer:
                 await read_until_type(observer, "welcome")

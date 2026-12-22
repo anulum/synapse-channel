@@ -101,7 +101,7 @@ async def _journey(
         sender_task = asyncio.create_task(sender.connect())
         receiver_task = asyncio.create_task(receiver.connect())
         try:
-            await asyncio.wait_for(receiver.delivery_ready_event.wait(), 5)
+            await asyncio.wait_for(receiver.delivery_ready_event.wait(), HANG_GUARD_SECONDS)
             assert await sender.wait_until_ready()
             await sender.request_who()
             roster = await _until(sender_frames, MessageType.WHO_SNAPSHOT)
@@ -496,7 +496,7 @@ async def test_cancelled_queued_offer_never_invokes_provider(tmp_path: Path) -> 
         sender_task = asyncio.create_task(sender.connect())
         receiver_task = asyncio.create_task(receiver.connect())
         try:
-            await asyncio.wait_for(receiver.delivery_ready_event.wait(), 5)
+            await asyncio.wait_for(receiver.delivery_ready_event.wait(), HANG_GUARD_SECONDS)
             assert await sender.wait_until_ready()
             first = await sender.request_delivery(
                 target=participant.identity,
@@ -507,7 +507,7 @@ async def test_cancelled_queued_offer_never_invokes_provider(tmp_path: Path) -> 
                 request_id="first-req",
                 idempotency_key="first-idem",
             )
-            await asyncio.wait_for(participant.started.wait(), 5)
+            await asyncio.wait_for(participant.started.wait(), HANG_GUARD_SECONDS)
             second = await sender.request_delivery(
                 target=participant.identity,
                 target_incarnation=receiver.delivery_incarnation,
@@ -521,7 +521,7 @@ async def test_cancelled_queued_offer_never_invokes_provider(tmp_path: Path) -> 
                 sender_frames, MessageType.DELIVERY_STATUS, stage="queued", operation_key=second
             )
             await sender.cancel_delivery(second, mutation_id="cancel-second")
-            await asyncio.wait_for(cancellation_applied.wait(), 5)
+            await asyncio.wait_for(cancellation_applied.wait(), HANG_GUARD_SECONDS)
             participant.release.set()
             await _until(
                 sender_frames, MessageType.DELIVERY_STATUS, stage="completed", operation_key=first
@@ -590,7 +590,7 @@ async def test_bridge_refuses_malformed_or_replayed_offer_before_provider_turn(
         sender_task = asyncio.create_task(sender.connect())
         receiver_task = asyncio.create_task(receiver.connect())
         try:
-            await asyncio.wait_for(receiver.delivery_ready_event.wait(), 5)
+            await asyncio.wait_for(receiver.delivery_ready_event.wait(), HANG_GUARD_SECONDS)
             assert await sender.wait_until_ready()
             key = await sender.request_delivery(
                 target=participant.identity,
@@ -602,7 +602,7 @@ async def test_bridge_refuses_malformed_or_replayed_offer_before_provider_turn(
                 idempotency_key="guard-idem",
             )
             await _until(sender_frames, MessageType.DELIVERY_STATUS, stage="queued")
-            offer = await asyncio.wait_for(offers.get(), 5)
+            offer = await asyncio.wait_for(offers.get(), HANG_GUARD_SECONDS)
             assert offer["operation_key"] == key
             for change in (
                 {"target": "P/other"},
@@ -712,7 +712,7 @@ async def test_expired_offer_never_starts_provider_turn(tmp_path: Path) -> None:
         sender_task = asyncio.create_task(sender.connect())
         receiver_task = asyncio.create_task(receiver.connect())
         try:
-            await asyncio.wait_for(receiver.delivery_ready_event.wait(), 5)
+            await asyncio.wait_for(receiver.delivery_ready_event.wait(), HANG_GUARD_SECONDS)
             assert await sender.wait_until_ready()
             await sender.request_delivery(
                 target="P/receiver",
@@ -724,7 +724,7 @@ async def test_expired_offer_never_starts_provider_turn(tmp_path: Path) -> None:
                 idempotency_key="expiry-idem",
             )
             queued = await _until(sender_frames, MessageType.DELIVERY_STATUS, stage="queued")
-            await asyncio.wait_for(delayed_offer.wait(), 3)
+            await asyncio.wait_for(delayed_offer.wait(), HANG_GUARD_SECONDS)
             await sender.request_delivery_status(queued["operation_key"])
             status = await _until(sender_frames, MessageType.DELIVERY_STATUS, stage="expired")
             assert status["stage"] == "expired"

@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.cli_query_transport import _query_attempt
 from synapse_channel.client.agent import SynapseAgent
@@ -54,7 +55,7 @@ async def test_a_request_after_the_hub_closed_reports_the_close_not_a_traceback(
         # writing the request on the agent's own socket once the hub has closed it.
         connection = agent.connection
         assert connection is not None
-        await asyncio.wait_for(connection.wait_closed(), timeout=5.0)
+        await asyncio.wait_for(connection.wait_closed(), timeout=HANG_GUARD_SECONDS)
         frame = {"sender": "P/query", "type": MessageType.WHO_REQUEST, "target": "System"}
         await connection.send(json.dumps(frame))
 

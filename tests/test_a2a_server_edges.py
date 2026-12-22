@@ -19,6 +19,7 @@ import pytest
 from websockets.protocol import State
 
 from a2a_server_helpers import RecordingAgent
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import connect_agent, free_port, running_hub
 from synapse_channel.a2a_http import make_a2a_http_server, parse_push_config_path
 from synapse_channel.a2a_push import http_push_deliverer
@@ -76,7 +77,7 @@ def test_make_a2a_http_server_serves_agent_card_over_real_http() -> None:
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(timeout=2.0)
+        thread.join(timeout=HANG_GUARD_SECONDS)
 
     assert response.status == 200
     assert body["name"] == "SYNAPSE CHANNEL"
@@ -331,7 +332,7 @@ async def test_stop_closes_unattached_opening_handshake_socket_after_drain_timeo
         runtime = SynapseAgentRuntime(agent)
         try:
             assert not await asyncio.to_thread(runtime.start, ready_timeout=0.1)
-            await asyncio.wait_for(accepted.wait(), timeout=3.0)
+            await asyncio.wait_for(accepted.wait(), timeout=HANG_GUARD_SECONDS)
             assert agent.connection is None
 
             drain = asyncio.run_coroutine_threadsafe(
@@ -340,7 +341,7 @@ async def test_stop_closes_unattached_opening_handshake_socket_after_drain_timeo
             assert await asyncio.to_thread(entered.wait, 3.0)
 
             await asyncio.wait_for(asyncio.to_thread(runtime.stop), timeout=8.0)
-            await asyncio.wait_for(peer_closed.wait(), timeout=3.0)
+            await asyncio.wait_for(peer_closed.wait(), timeout=HANG_GUARD_SECONDS)
             assert cancelling.is_set()
             assert drain.cancelled()
             assert runtime.loop.is_closed()

@@ -30,6 +30,7 @@ import pytest
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_json, read_until_type, running_hub, send_json
 from synapse_channel.core.hub import SynapseHub
 
@@ -348,7 +349,7 @@ async def test_stale_handler_cannot_rebind_after_second_takeover(
 
         monkeypatch.setattr(hub.state_mutations, "run", controlled_run)
         await send_json(first, sender=NAME, type="heartbeat", takeover=True)
-        await asyncio.wait_for(first_entered.wait(), timeout=3.0)
+        await asyncio.wait_for(first_entered.wait(), timeout=HANG_GUARD_SECONDS)
         first_server_socket = hub.clients.agent_sockets[NAME]
 
         await send_json(second, sender=NAME, type="heartbeat", takeover=True)
@@ -425,7 +426,7 @@ async def test_two_os_processes_racing_one_name_leave_one_live_owner(tmp_path: P
             done.touch()
             completed = await asyncio.wait_for(
                 asyncio.gather(*(process.communicate() for process in processes)),
-                timeout=8.0,
+                timeout=HANG_GUARD_SECONDS,
             )
             outcomes = [process.returncode for process in processes]
             diagnostics = [

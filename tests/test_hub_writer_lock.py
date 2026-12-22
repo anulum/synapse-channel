@@ -23,6 +23,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.advisory_lock import locked
 from synapse_channel.cli import build_parser
 from synapse_channel.cli_processes_hub import _cmd_hub
@@ -77,11 +78,11 @@ def _run_refused_hub(home: Path, database: Path, label: str) -> tuple[int, str]:
                         process.wait(timeout=10)
                     except subprocess.TimeoutExpired:
                         process.kill()
-                        process.wait(timeout=10)
+                        process.wait(timeout=HANG_GUARD_SECONDS)
                     return 0, log_path.read_text(encoding="utf-8")
                 time.sleep(0.05)
             process.kill()
-            process.wait(timeout=10)
+            process.wait(timeout=HANG_GUARD_SECONDS)
             raise AssertionError(
                 f"hub did not refuse or serve in {HUB_START_SECONDS:g} s:\n"
                 f"{log_path.read_text(encoding='utf-8')}"
@@ -89,7 +90,7 @@ def _run_refused_hub(home: Path, database: Path, label: str) -> tuple[int, str]:
         finally:
             if process.poll() is None:
                 process.kill()
-                process.wait(timeout=10)
+                process.wait(timeout=HANG_GUARD_SECONDS)
 
 
 def test_second_hub_on_same_db_is_refused_while_first_serves(tmp_path: Path) -> None:
@@ -192,11 +193,11 @@ def test_abrupt_kill_releases_writer_lock_with_no_stale_lock(tmp_path: Path) -> 
                 with hold_hub_writer_lock(database):
                     pass
             process.kill()
-            process.wait(timeout=10)
+            process.wait(timeout=HANG_GUARD_SECONDS)
         finally:
             if process.poll() is None:
                 process.kill()
-                process.wait(timeout=10)
+                process.wait(timeout=HANG_GUARD_SECONDS)
 
     # No manual cleanup required: the kernel dropped the advisory lock on process death.
     with hold_hub_writer_lock(database) as lock_path:
@@ -440,7 +441,7 @@ def _start_killable_hub(
     except BaseException:
         if process.poll() is None:
             process.kill()
-            process.wait(timeout=10)
+            process.wait(timeout=HANG_GUARD_SECONDS)
         raise
     return process, uri
 
@@ -561,11 +562,11 @@ def test_encrypt_key_migrate_rekey_and_restore_refuse_while_hub_serves_then_succ
         assert not is_envelope(database.read_bytes())
         registered_pin(uri, home, "P/restore-still-live")
         process.kill()
-        process.wait(timeout=10)
+        process.wait(timeout=HANG_GUARD_SECONDS)
     finally:
         if process.poll() is None:
             process.kill()
-            process.wait(timeout=10)
+            process.wait(timeout=HANG_GUARD_SECONDS)
 
     restored = _run_synapse_cmd(
         home,
@@ -662,11 +663,11 @@ def test_sqlcipher_migrate_commands_refuse_while_hub_serves_then_succeed(
     try:
         registered_pin(uri, home, "P/mig-before-kill")
         process.kill()
-        process.wait(timeout=10)
+        process.wait(timeout=HANG_GUARD_SECONDS)
     finally:
         if process.poll() is None:
             process.kill()
-            process.wait(timeout=10)
+            process.wait(timeout=HANG_GUARD_SECONDS)
 
     ok_kill = _run_synapse_cmd(
         home,
@@ -769,11 +770,11 @@ def test_sqlcipher_rekey_commands_refuse_while_hub_serves_then_succeed(
     try:
         registered_pin(uri, home, "P/rekey-before-kill")
         process.kill()
-        process.wait(timeout=10)
+        process.wait(timeout=HANG_GUARD_SECONDS)
     finally:
         if process.poll() is None:
             process.kill()
-            process.wait(timeout=10)
+            process.wait(timeout=HANG_GUARD_SECONDS)
 
     ok_kill = _run_synapse_cmd(
         home,

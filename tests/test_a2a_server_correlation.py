@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from a2a_server_helpers import RecordingAgent, SlowRecordingAgent
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.a2a_server import A2ABridge
 from synapse_channel.a2a_store import A2ATaskStore
@@ -269,7 +270,7 @@ def test_concurrent_duplicate_task_id_creates_only_one_task() -> None:
     for thread in threads:
         thread.start()
     for thread in threads:
-        thread.join(timeout=2.0)
+        thread.join(timeout=HANG_GUARD_SECONDS)
 
     assert len(results) == 1
     assert [str(error) for error in errors] == ["message.taskId already exists"]
@@ -295,7 +296,7 @@ def test_concurrent_direct_task_creation_serializes_same_target_submission() -> 
     for thread in threads:
         thread.start()
     for thread in threads:
-        thread.join(timeout=2.0)
+        thread.join(timeout=HANG_GUARD_SECONDS)
 
     assert agent.max_active_chats == 1
     assert bridge.list_tasks()["totalSize"] == 2
@@ -374,7 +375,7 @@ async def test_concurrent_duplicate_correlated_reply_completes_once(tmp_path: Pa
             """Pause the completion while preserving the ordinary storage path."""
             if task["status"]["state"] == "TASK_STATE_COMPLETED":
                 writing.set()
-                assert allow_write.wait(timeout=5)
+                assert allow_write.wait(timeout=HANG_GUARD_SECONDS)
             return super().put(task)
 
     async with running_hub() as (_, uri):

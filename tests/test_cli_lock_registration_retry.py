@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from cli_e2e_helpers import run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.auth import TokenAuthenticator
@@ -86,7 +87,7 @@ async def test_cleanup_respects_a_live_authenticated_name_holder(
                     holder.running = False
                     listener.cancel()
                     await asyncio.gather(listener, return_exceptions=True)
-                result = await asyncio.wait_for(operation, 15)
+                result = await asyncio.wait_for(operation, HANG_GUARD_SECONDS)
                 assert result.returncode == (0 if retire_holder else 3), result.output
                 releases = [row for row in journal.iter_events() if row.kind == "release"]
                 assert len(releases) == (1 if retire_holder else 0)
@@ -102,6 +103,6 @@ async def test_cleanup_respects_a_live_authenticated_name_holder(
                 holder.running = False
                 listener.cancel()
                 await asyncio.gather(listener, return_exceptions=True)
-                await asyncio.wait_for(operation, 15)
+                await asyncio.wait_for(operation, HANG_GUARD_SECONDS)
     finally:
         journal.close()

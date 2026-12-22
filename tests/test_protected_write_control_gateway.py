@@ -18,6 +18,7 @@ import pytest
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed
 
+from hang_guard import HANG_GUARD_SECONDS
 from protected_write_control_examples import control_authority, frontend_entry
 from protected_write_socket_examples import private_unix_directory as private_unix_directory
 from protected_write_socket_examples import requires_linux_peer_credentials
@@ -214,8 +215,8 @@ async def test_committed_operation_then_enrollment_revocation_reports_unknown_on
                     revoke = asyncio.create_task(authority.control.revoke("control-operator"))
                     revocations.append(revoke)
                     blocker.close()
-                    await asyncio.wait_for(returned.wait(), 2)
-                    await asyncio.wait_for(revoke, 2)
+                    await asyncio.wait_for(returned.wait(), HANG_GUARD_SECONDS)
+                    await asyncio.wait_for(revoke, HANG_GUARD_SECONDS)
                     assert len(authority.store.read_operations()) == before + 1
                     assert "control-operator" not in authority.control.current()
                     revoked.set()

@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.fleet_scorecard_metrics import MetricPoint
 from synapse_channel.otel_metrics_export import (
     METER_NAME,
@@ -142,7 +143,7 @@ def test_default_factory_exports_to_a_real_local_collector() -> None:
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(timeout=2.0)
+        thread.join(timeout=HANG_GUARD_SECONDS)
 
     assert count == 3
     assert received == [("/v1/metrics", "application/x-protobuf", received[0][2])]

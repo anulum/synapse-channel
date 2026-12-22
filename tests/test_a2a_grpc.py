@@ -23,6 +23,7 @@ from typing import Any, cast
 import pytest
 
 from a2a_server_helpers import RecordingAgent, free_port
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.a2a_conformance import conformance_rows
 from synapse_channel.a2a_grpc import (
     SERVICE_NAME,
@@ -78,8 +79,8 @@ async def test_native_grpc_exchange_preserves_operation_observation(tmp_path: Pa
                 assert result["external_effect"] == "unknown"
                 assert not result["stop_confirmed"] and not result["effects_undone"]
         finally:
-            server.stop(grace=0).wait(timeout=3)
-            thread.join(timeout=3)
+            server.stop(grace=0).wait(timeout=HANG_GUARD_SECONDS)
+            thread.join(timeout=HANG_GUARD_SECONDS)
             assert not thread.is_alive()
 
 
@@ -267,7 +268,7 @@ def test_grpc_success_requires_a_nonempty_result(method: str, body: bytes) -> No
             assert len(requests) == 1
             assert b"pending" in requests[0]
         finally:
-            assert server.stop(grace=0).wait(timeout=5)
+            assert server.stop(grace=0).wait(timeout=HANG_GUARD_SECONDS)
 
 
 def _loopback_bridge() -> A2ABridge:
@@ -314,7 +315,7 @@ def test_grpc_bind_refusal_reported_as_port_zero(monkeypatch: pytest.MonkeyPatch
                 client.get_task("absent")
             assert caught.value.code() == grpc.StatusCode.NOT_FOUND
     finally:
-        assert server.stop(grace=0).wait(timeout=5)
+        assert server.stop(grace=0).wait(timeout=HANG_GUARD_SECONDS)
 
 
 def test_grpc_foreground_interrupt_releases_listener(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -377,7 +378,7 @@ def test_grpc_deadline_expires_between_admission_and_dispatch(
                 seconds = float(remaining())
                 samples.append(seconds)
                 if len(samples) == 1:
-                    assert expired.wait(timeout=10)
+                    assert expired.wait(timeout=HANG_GUARD_SECONDS)
                     # The server may round the wire deadline beyond the client deadline.
                     time.sleep(float(remaining()))
                 return seconds
@@ -402,10 +403,10 @@ def test_grpc_deadline_expires_between_admission_and_dispatch(
                 client.send_message({"message": message})
             assert caught.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
             expired.set()
-            assert finished.wait(timeout=5)
+            assert finished.wait(timeout=HANG_GUARD_SECONDS)
         assert samples[0] > 0 and samples[-1] == 0
         assert bridge.store.list_tasks() == []
         assert bridge.agent.messages == []
     finally:
         expired.set()
-        assert server.stop(grace=0).wait(timeout=5)
+        assert server.stop(grace=0).wait(timeout=HANG_GUARD_SECONDS)

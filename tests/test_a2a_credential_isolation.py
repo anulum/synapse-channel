@@ -26,6 +26,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from hub_wire_recorder import WireRecordingHub
 from synapse_channel.a2a_http import make_a2a_http_server
@@ -58,7 +59,7 @@ def _serving(bridge: A2ABridge) -> Iterator[int]:
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(5.0)
+        thread.join(HANG_GUARD_SECONDS)
 
 
 def _post(port: int, path: str, body: dict[str, Any]) -> tuple[int, bytes]:

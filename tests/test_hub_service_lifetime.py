@@ -19,6 +19,7 @@ import pytest
 from websockets.asyncio.client import connect
 from websockets.asyncio.server import ServerConnection, serve
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_until_type, running_hub
 from hub_service_lifetime_examples import until
 from synapse_channel.core.hub import SynapseHub
@@ -114,8 +115,8 @@ async def test_direct_stop_joins_actual_peer_io_before_final_store_release(tmp_p
             _enqueue(hub, "b" * 32, "peer")
             try:
                 async with running_hub(hub):
-                    await asyncio.wait_for(started.wait(), 5)
-                    await asyncio.wait_for(received.wait(), 5)
+                    await asyncio.wait_for(started.wait(), HANG_GUARD_SECONDS)
+                    await asyncio.wait_for(received.wait(), HANG_GUARD_SECONDS)
             finally:
                 release.set()
             assert drained.is_set()

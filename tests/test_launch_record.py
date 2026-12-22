@@ -218,7 +218,7 @@ def test_a_running_process_has_a_start_identity_and_an_image(
 
 def test_a_process_that_has_gone_is_recorded_as_unavailable() -> None:
     process = subprocess.Popen([sys.executable, "-c", "pass"])
-    process.wait(timeout=30)
+    process.wait(timeout=HANG_GUARD_SECONDS)
 
     gone = process_identity(process.pid)
 
@@ -365,7 +365,7 @@ def test_a_process_that_exited_and_was_not_collected_is_not_given_an_identity() 
             state = text.rsplit(")", 1)[1].split()[0]
         found = process_identity(process.pid)
     finally:
-        process.wait(timeout=30)
+        process.wait(timeout=HANG_GUARD_SECONDS)
 
     assert state == "Z"
     assert (found.started, found.image, found.unavailable) == ("", None, "the process has exited")

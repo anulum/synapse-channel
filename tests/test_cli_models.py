@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import main
 from synapse_channel.participants.model_catalogue import MODEL_CATALOGUE_SCHEMA
 from synapse_channel.participants.model_catalogue_store import load_configured_catalogue
@@ -183,7 +184,7 @@ async def test_installed_catalogue_reaches_the_live_participant_transport(
             )
         finally:
             server.shutdown()
-            thread.join(timeout=5)
+            thread.join(timeout=HANG_GUARD_SECONDS)
     assert len(requests) == 1
     assert len(result.rounds) == 1
     assert result.rounds[0].choice.candidate.price_source == row["source_url"]

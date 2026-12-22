@@ -26,6 +26,7 @@ from typing import Any
 import pytest
 
 from cli_e2e_helpers import _CLI, _await_listening, free_port
+from hang_guard import HANG_GUARD_SECONDS
 from http_server_helpers import LocalHttpResponder
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.client.agent import SynapseAgent
@@ -400,7 +401,7 @@ def _hub_process(tmp_path: Path) -> Iterator[tuple[subprocess.Popen[bytes], str]
             proc.wait(timeout=10)
         except subprocess.TimeoutExpired:
             proc.kill()
-            proc.wait(timeout=10)
+            proc.wait(timeout=HANG_GUARD_SECONDS)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="SIGSTOP is POSIX")

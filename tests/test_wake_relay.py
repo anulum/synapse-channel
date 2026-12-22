@@ -26,6 +26,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from invalid_arguments import invalid_arguments
 from synapse_channel import wake_marks
 from synapse_channel.advisory_lock import locked
@@ -89,7 +90,7 @@ class FileAdapter:
             handle.write(json.dumps(line) + "\n")
         self.entered.set()
         if self.gate is not None:
-            assert self.gate.wait(timeout=20)
+            assert self.gate.wait(timeout=HANG_GUARD_SECONDS)
         if isinstance(self.answer, Exception):
             raise self.answer
         answer: WakeOutcome = self.answer
@@ -349,9 +350,9 @@ def test_a_relay_waits_while_another_process_is_at_work_for_the_seat(tmp_path: P
     finally:
         holder.stdin.write("\n")
         holder.stdin.close()
-        holder.wait(timeout=20)
+        holder.wait(timeout=HANG_GUARD_SECONDS)
         holder.stdout.close()
-    assert done.wait(timeout=20)
+    assert done.wait(timeout=HANG_GUARD_SECONDS)
     waiting.join()
     assert [e["kind"] for e in _effects(effects)] == ["pane_bridge", "native_queue"]
 

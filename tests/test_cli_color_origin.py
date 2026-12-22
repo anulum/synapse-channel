@@ -147,12 +147,12 @@ def _run_on_terminal(args: list[str], env: dict[str, str]) -> tuple[int, str]:
             if not chunk:
                 break
             chunks.append(chunk)
-        code = process.wait(timeout=5)
+        code = process.wait(timeout=HANG_GUARD_SECONDS)
         error = b"" if process.stderr is None else process.stderr.read()
     finally:
         if process.poll() is None:
             process.kill()
-            process.wait(timeout=5)
+            process.wait(timeout=HANG_GUARD_SECONDS)
         if process.stderr is not None:
             process.stderr.close()
         os.close(master)

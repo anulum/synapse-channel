@@ -15,6 +15,7 @@ from collections.abc import Callable
 from typing import TypeVar
 
 from a2a_server_helpers import RecordingAgent
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.a2a import JsonMap
 from synapse_channel.a2a_correlation import (
     A2A_METADATA_CONTEXT_ID,
@@ -83,7 +84,7 @@ def _blocking_bridge(
         delivered.append(task_id)
         if block_task_id_holder and task_id == block_task_id_holder[0]:
             entered.set()
-            assert release.wait(timeout=5.0)
+            assert release.wait(timeout=HANG_GUARD_SECONDS)
 
     bridge = A2ABridge(
         agent=RecordingAgent(),
@@ -125,15 +126,15 @@ def test_handle_synapse_frame_releases_correlation_lock_before_push_delivery() -
     )
     worker.start()
     try:
-        assert entered.wait(timeout=5.0), "blocking webhook did not start"
+        assert entered.wait(timeout=HANG_GUARD_SECONDS), "blocking webhook did not start"
         cancelled = _run_while_blocked(lambda: bridge.cancel_task(str(task_b["id"])), peers)
         assert cancelled is not None
         assert cancelled["status"]["state"] == "TASK_STATE_CANCELED"
     finally:
         release.set()
-        worker.join(timeout=5.0)
+        worker.join(timeout=HANG_GUARD_SECONDS)
         for peer in peers:
-            peer.join(timeout=5.0)
+            peer.join(timeout=HANG_GUARD_SECONDS)
     assert not worker.is_alive()
     assert str(task_a["id"]) in delivered
     assert str(task_b["id"]) in delivered
@@ -155,7 +156,7 @@ def test_cancel_task_releases_correlation_lock_before_push_delivery() -> None:
     worker = threading.Thread(target=bridge.cancel_task, args=(str(task_a["id"]),))
     worker.start()
     try:
-        assert entered.wait(timeout=5.0), "blocking webhook did not start"
+        assert entered.wait(timeout=HANG_GUARD_SECONDS), "blocking webhook did not start"
         _run_while_blocked(
             lambda: bridge.handle_synapse_frame(
                 {
@@ -175,9 +176,9 @@ def test_cancel_task_releases_correlation_lock_before_push_delivery() -> None:
         assert completed["status"]["state"] == "TASK_STATE_COMPLETED"
     finally:
         release.set()
-        worker.join(timeout=5.0)
+        worker.join(timeout=HANG_GUARD_SECONDS)
         for peer in peers:
-            peer.join(timeout=5.0)
+            peer.join(timeout=HANG_GUARD_SECONDS)
     assert not worker.is_alive()
     assert str(task_a["id"]) in delivered
     assert str(task_b["id"]) in delivered
@@ -203,15 +204,15 @@ def test_expire_timed_out_tasks_releases_correlation_lock_before_push_delivery()
     worker = threading.Thread(target=bridge.expire_timed_out_tasks)
     worker.start()
     try:
-        assert entered.wait(timeout=5.0), "blocking webhook did not start"
+        assert entered.wait(timeout=HANG_GUARD_SECONDS), "blocking webhook did not start"
         cancelled = _run_while_blocked(lambda: bridge.cancel_task(str(task_b["id"])), peers)
         assert cancelled is not None
         assert cancelled["status"]["state"] == "TASK_STATE_CANCELED"
     finally:
         release.set()
-        worker.join(timeout=5.0)
+        worker.join(timeout=HANG_GUARD_SECONDS)
         for peer in peers:
-            peer.join(timeout=5.0)
+            peer.join(timeout=HANG_GUARD_SECONDS)
     assert not worker.is_alive()
     assert str(task_a["id"]) in delivered
     assert str(task_b["id"]) in delivered

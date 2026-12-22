@@ -21,6 +21,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from protected_write_control_examples import (
     authority_control,
     control_authority,
@@ -177,7 +178,8 @@ async def test_misdirected_native_reply_after_real_commit_is_unknown_not_refused
                 try:
                     committed = binding.decode(
                         await asyncio.wait_for(
-                            read_protected_write_control_frame(first_reader, policy), 2
+                            read_protected_write_control_frame(first_reader, policy),
+                            HANG_GUARD_SECONDS,
                         ),
                         kind="result",
                         sequence=1,

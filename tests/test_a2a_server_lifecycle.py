@@ -18,6 +18,7 @@ from typing import Any
 import pytest
 
 from a2a_server_helpers import RecordingAgent
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import a2a_errors
 from synapse_channel.a2a_conformance_backend import ConformanceA2ABridge
 from synapse_channel.a2a_server import A2ABridge, SynapseAgentRuntime
@@ -183,7 +184,9 @@ def test_subscription_queue_receives_terminal_update() -> None:
     worker.start()
     # completing the task before the subscription registers would answer from
     # replay only; publish once the live queue is registered
-    assert registry.registered.wait(2.0), "the subscriber never registered its live queue"
+    assert registry.registered.wait(HANG_GUARD_SECONDS), (
+        "the subscriber never registered its live queue"
+    )
     assert bridge._events.has_subscribers(task["id"])
     bridge.handle_synapse_frame(
         {
@@ -193,7 +196,7 @@ def test_subscription_queue_receives_terminal_update() -> None:
             "metadata": {"a2aTaskId": task["id"], "a2aContextId": task["contextId"]},
         }
     )
-    worker.join(timeout=2.0)
+    worker.join(timeout=HANG_GUARD_SECONDS)
 
     assert [event["task"]["status"]["state"] for event in events] == [
         "TASK_STATE_WORKING",

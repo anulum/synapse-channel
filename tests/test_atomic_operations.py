@@ -18,6 +18,7 @@ from typing import Literal, NoReturn, cast
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.atomic_operations import (
     OperationDraft,
     OperationRecord,
@@ -448,7 +449,7 @@ def test_competing_store_connections_converge_on_one_winner(tmp_path: Path) -> N
     barrier = threading.Barrier(2)
 
     def commit(store: EventStore, task_id: str) -> str:
-        barrier.wait(timeout=2)
+        barrier.wait(timeout=HANG_GUARD_SECONDS)
         result = store.commit_operation(
             operation_key="seat\x00claim\x00race",
             request_digest=canonical_request_digest({**_request(), "task_id": task_id}),
@@ -605,7 +606,7 @@ async def test_actor_cancellation_publishes_uncommitted_persisted_candidate(
 
     def persist_uncommitted(_result: tuple[bool, str]) -> None:
         started.set()
-        assert finish.wait(timeout=2)
+        assert finish.wait(timeout=HANG_GUARD_SECONDS)
 
     task = asyncio.create_task(
         actor.run_atomic(

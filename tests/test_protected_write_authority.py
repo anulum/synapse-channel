@@ -23,6 +23,7 @@ from websockets.asyncio.client import unix_connect
 from websockets.asyncio.server import unix_serve
 from websockets.exceptions import ConnectionClosed
 
+from hang_guard import HANG_GUARD_SECONDS
 from protected_write_socket_examples import private_unix_directory as private_unix_directory
 from protected_write_socket_examples import requires_linux_peer_credentials
 from synapse_channel.core.hub import SynapseHub
@@ -54,7 +55,7 @@ async def _operator(path: Path, command: dict[str, object]) -> bytes:
         raw = json.dumps(command).encode()
         writer.write(struct.pack("!I", len(raw)) + raw)
         await writer.drain()
-        return await asyncio.wait_for(reader.readline(), 2)
+        return await asyncio.wait_for(reader.readline(), HANG_GUARD_SECONDS)
     finally:
         writer.close()
         await writer.wait_closed()
@@ -188,7 +189,7 @@ async def test_operator_issue_revoke_controls_same_signed_ingress(
                             )
                         )
                     )
-                    response = json.loads(await asyncio.wait_for(client.recv(), 2))
+                    response = json.loads(await asyncio.wait_for(client.recv(), HANG_GUARD_SECONDS))
                     assert (
                         verify_frame(
                             response,

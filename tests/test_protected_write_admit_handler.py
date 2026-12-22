@@ -19,6 +19,7 @@ from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
 from websockets.exceptions import ConnectionClosed
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.event_row_recovery import CorruptEventRow
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import record_claim
@@ -158,7 +159,7 @@ async def test_real_admission_over_socket_and_status_after_restart(
                     with pytest.raises(ConnectionClosed):
                         await asyncio.wait_for(client.recv(), 2)
                 else:
-                    response = json.loads(await asyncio.wait_for(client.recv(), 2))
+                    response = json.loads(await asyncio.wait_for(client.recv(), HANG_GUARD_SECONDS))
                     assert (
                         verify_frame(
                             response,
@@ -176,7 +177,10 @@ async def test_real_admission_over_socket_and_status_after_restart(
                             sign_frame(request, key=KEY, nonce="n2", sequence=2, timestamp=now)
                         )
                     )
-                    assert json.loads(await asyncio.wait_for(client.recv(), 2)) == response
+                    assert (
+                        json.loads(await asyncio.wait_for(client.recv(), HANG_GUARD_SECONDS))
+                        == response
+                    )
                     changed = dict(request, session_id="replacement-session")
                     registry["replacement-session"] = replace(
                         registry["session"], session_id="replacement-session"
@@ -188,7 +192,7 @@ async def test_real_admission_over_socket_and_status_after_restart(
                             sign_frame(changed, key=KEY, nonce="changed", sequence=3, timestamp=now)
                         )
                     )
-                    conflict = json.loads(await asyncio.wait_for(client.recv(), 2))
+                    conflict = json.loads(await asyncio.wait_for(client.recv(), HANG_GUARD_SECONDS))
                     assert conflict["body"]["disposition"] == "conflict"
                     assert conflict["body"]["reservation_id"] is None
                 async with connect(f"ws://127.0.0.1:{port}") as client:
@@ -246,7 +250,7 @@ async def test_real_admission_over_socket_and_status_after_restart(
                             )
                         )
                     )
-                    known = json.loads(await asyncio.wait_for(client.recv(), 2))
+                    known = json.loads(await asyncio.wait_for(client.recv(), HANG_GUARD_SECONDS))
                     assert known["body"]["reservation_id"] == reservation_id
                     assert known["body"]["admission_sequence"] == 2
                     assert known["body"]["operation_phase"] == "admitted"

@@ -16,6 +16,7 @@ import sys
 import time
 from pathlib import Path
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.core.auth import TokenAuthenticator
 from synapse_channel.core.hub import SynapseHub
@@ -71,7 +72,7 @@ async def test_lease_deadline_overrides_a_long_owner_readiness_timeout(tmp_path:
         try:
             assert command.stdout is not None and command.stderr is not None
             error_stream = command.stderr
-            assert await asyncio.wait_for(command.stdout.readline(), 10) in (
+            assert await asyncio.wait_for(command.stdout.readline(), HANG_GUARD_SECONDS) in (
                 b"STARTED\n",
                 b"STARTED\r\n",
             )
@@ -93,7 +94,7 @@ async def test_lease_deadline_overrides_a_long_owner_readiness_timeout(tmp_path:
             assert time.time() < original_expiry
             await close_agents(holder)
             holder = None
-            stdout, stderr = await asyncio.wait_for(command.communicate(), 10)
+            stdout, stderr = await asyncio.wait_for(command.communicate(), HANG_GUARD_SECONDS)
             assert command.returncode == 3, (status + stdout + stderr).decode()
             assert b"CHILD_FINISHED" not in stdout
             assert "deadline" not in hub.state.claims

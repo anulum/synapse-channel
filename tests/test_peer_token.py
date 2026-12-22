@@ -19,6 +19,7 @@ import pytest
 from websockets.asyncio.client import connect
 from websockets.asyncio.server import ServerConnection, serve
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_until_type, running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.message_forward_transport import (
@@ -137,7 +138,9 @@ async def test_each_transport_sends_the_file_token_current_at_each_attempt(
     seen: list[object] = []
 
     async def peer(socket: ServerConnection) -> None:
-        seen.append(json.loads(await asyncio.wait_for(socket.recv(), 3)).get("token"))
+        seen.append(
+            json.loads(await asyncio.wait_for(socket.recv(), HANG_GUARD_SECONDS)).get("token")
+        )
         await socket.close(code=1011, reason="test peer records only")
 
     path = _write(tmp_path / "peer.token", "token-before-rotation")
@@ -176,7 +179,7 @@ async def test_the_hub_masks_every_recent_file_token_a_peer_echoes(
     path = _write(tmp_path / "peer.token", "a" * 24)
 
     async def peer(socket: ServerConnection) -> None:
-        sent = json.loads(await asyncio.wait_for(socket.recv(), 3))["token"]
+        sent = json.loads(await asyncio.wait_for(socket.recv(), HANG_GUARD_SECONDS))["token"]
         await socket.send(json.dumps({"type": "error", "payload": f"echo {sent}"}))
 
     async with serve(peer, "127.0.0.1", 0) as server:

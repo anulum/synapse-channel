@@ -867,7 +867,7 @@ def test_a_script_that_does_not_stop_is_killed(monkeypatch: pytest.MonkeyPatch) 
             server.stderr.close()
         if server.poll() is None:
             server.kill()
-            server.wait(timeout=5)
+            server.wait(timeout=HANG_GUARD_SECONDS)
     assert calls["n"] == 2
 
 

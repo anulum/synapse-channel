@@ -17,6 +17,8 @@ from typing import TextIO
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
+
 _DOCS_BUDGET_S = 60.0
 
 
@@ -40,7 +42,7 @@ def _await_building_marker(
             break
         time.sleep(0.05)
     if process.poll() is not None:
-        notice.join(5)
+        notice.join(HANG_GUARD_SECONDS)
     if event_start:
         return event_start[0]
     if process.poll() is None:
@@ -112,7 +114,7 @@ def test_host_monitor_reference_renders_source_docstrings(tmp_path: Path) -> Non
         )
         _await_build_from_marker(process, started, budget=_DOCS_BUDGET_S)
         for thread in threads:
-            thread.join(5)
+            thread.join(HANG_GUARD_SECONDS)
         output = "".join(stdout_lines) + "".join(stderr_lines)
         assert process.returncode == 0, output
         assert time.monotonic() - started < _DOCS_BUDGET_S
@@ -121,7 +123,7 @@ def test_host_monitor_reference_renders_source_docstrings(tmp_path: Path) -> Non
             process.kill()
             process.wait()
         for thread in threads:
-            thread.join(5)
+            thread.join(HANG_GUARD_SECONDS)
         if process.stdout is not None:
             process.stdout.close()
         if process.stderr is not None:
@@ -182,7 +184,7 @@ def test_a_process_that_exits_without_building_fails() -> None:
         if process.poll() is None:
             process.kill()
             process.wait()
-        notice.join(5)
+        notice.join(HANG_GUARD_SECONDS)
         if process.stdout is not None:
             process.stdout.close()
         if process.stderr is not None:
@@ -221,7 +223,7 @@ def test_the_building_marker_wait_is_bounded() -> None:
         if process.poll() is None:
             process.kill()
             process.wait()
-        notice.join(5)
+        notice.join(HANG_GUARD_SECONDS)
         if process.stdout is not None:
             process.stdout.close()
         if process.stderr is not None:

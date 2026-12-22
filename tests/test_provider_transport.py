@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from http_server_helpers import LocalHttpResponder
 from synapse_channel.client.provider_http import ProviderHTTPClient, ProviderHTTPError
 from synapse_channel.client.provider_profiles import PROFILES
@@ -98,7 +99,7 @@ def _wire_reply(
         try:
             return _complete(f"http://127.0.0.1:{server.server_port}", stream, cancel)
         finally:
-            response.result(timeout=5)
+            response.result(timeout=HANG_GUARD_SECONDS)
 
 
 @pytest.mark.parametrize("stream", [False, True])

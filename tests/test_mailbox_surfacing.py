@@ -26,6 +26,7 @@ import contextlib
 from pathlib import Path
 from typing import Any
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel import cli_messaging_wait
 from synapse_channel.cli_arm import _arm
@@ -389,7 +390,7 @@ async def test_a_closed_connection_ends_the_quiet_window_at_once(
             finally:
                 await close_agents(sender)
         started = asyncio.get_running_loop().time()
-        code = await asyncio.wait_for(waiter, timeout=5)
+        code = await asyncio.wait_for(waiter, timeout=HANG_GUARD_SECONDS)
         elapsed = asyncio.get_running_loop().time() - started
     finally:
         store.close()

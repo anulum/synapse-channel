@@ -80,7 +80,7 @@ async def _owned_child(
         if process.stdin is not None:
             process.stdin.close()
         try:
-            await asyncio.wait_for(process.wait(), 3)
+            await asyncio.wait_for(process.wait(), HANG_GUARD_SECONDS)
         finally:
             if process.returncode is None:
                 process.kill()
@@ -335,7 +335,7 @@ async def test_command_reaps_the_exact_owned_child(tmp_path: Path, interruption:
             return pid
 
     try:
-        pid = await asyncio.wait_for(started(), 3)
+        pid = await asyncio.wait_for(started(), HANG_GUARD_SECONDS)
         pidfd = os.pidfd_open(pid)
         if interruption == "cancel":
             task.cancel()

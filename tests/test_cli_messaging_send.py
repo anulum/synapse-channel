@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 from websockets.asyncio.server import ServerConnection, serve
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
 from synapse_channel import cli_messaging, cli_messaging_send
 from synapse_channel.cli import main as cli_main
@@ -500,11 +501,13 @@ async def test_concurrent_cli_processes_keep_receipts_and_output_associated() ->
             stderr=asyncio.subprocess.PIPE,
         )
         try:
-            stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=10)
+            stdout, stderr = await asyncio.wait_for(
+                process.communicate(), timeout=HANG_GUARD_SECONDS
+            )
         finally:
             if process.returncode is None:
                 process.kill()
-                await asyncio.wait_for(process.wait(), timeout=5)
+                await asyncio.wait_for(process.wait(), timeout=HANG_GUARD_SECONDS)
         assert process.returncode is not None
         return process.returncode, stdout.decode(), stderr.decode()
 

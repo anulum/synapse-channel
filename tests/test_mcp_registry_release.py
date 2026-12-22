@@ -28,6 +28,8 @@ from tools.mcp_registry_release import (
 )
 from tools.verify_mcp_registry_release import main
 
+from hang_guard import HANG_GUARD_SECONDS
+
 _VERSION = "0.99.7"
 # The registry's exact-version endpoint, with the server name's slash encoded.
 _RECORD = "/v0.1/servers/io.github.anulum%2Fsynapse-channel/versions/"
@@ -75,7 +77,7 @@ def _serve(routes: Mapping[str, tuple[int, bytes]]) -> Iterator[str]:
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(timeout=2)
+        thread.join(timeout=HANG_GUARD_SECONDS)
 
 
 def _json_payload(value: object) -> bytes:

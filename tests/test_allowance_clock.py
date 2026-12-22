@@ -23,6 +23,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import main
 from synapse_channel.cli_ops import load_catalogue
 from synapse_channel.core.allowance_account import parse_clock_seat
@@ -430,7 +431,7 @@ def test_unwritable_outcome_preserves_the_start_without_resubmitting(
             outcome.mkdir()
         finally:
             gate.touch()
-        assert running.result(timeout=15) == 3
+        assert running.result(timeout=HANG_GUARD_SECONDS) == 3
 
     result = json.loads(capsys.readouterr().out)
     assert result["state"] == "unknown"

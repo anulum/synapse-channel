@@ -29,6 +29,7 @@ from pathlib import Path
 
 from _platform_caps import POSIX_MODE_BITS_MEANINGFUL
 from cli_e2e_helpers import git_repo, git_run, isolated_hub, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.handlers.leasing import FENCING_EPOCH_REQUIRED
 
 STRICT = ("--require-fencing-epoch",)
@@ -236,7 +237,7 @@ def test_a_connected_owner_sidecar_releases_the_stored_epoch(tmp_path: Path) -> 
             assert (data_home / "synapse" / "identity" / "machine.pem").is_file()
         finally:
             holder.terminate()
-            holder.wait(timeout=8)
+            holder.wait(timeout=HANG_GUARD_SECONDS)
 
 
 def _forget_stored_epochs(data_home: Path) -> dict[str, str]:

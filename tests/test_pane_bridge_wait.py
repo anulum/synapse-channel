@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.pane_bridge_wait import (
     DEFAULT_BRIDGE_WAIT_TIMEOUT,
     WaitProcess,
@@ -120,7 +121,7 @@ def test_stopping_kills_a_child_that_ignores_sigterm_and_reaps_a_finished_one() 
         stderr=subprocess.PIPE,
         text=True,
     ) as finished:
-        finished.wait(timeout=20)
+        finished.wait(timeout=HANG_GUARD_SECONDS)
         assert stop_wait(finished) == 5
 
 

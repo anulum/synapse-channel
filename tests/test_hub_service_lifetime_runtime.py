@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 from websockets.asyncio.client import connect
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_until_type
 from hub_service_lifetime_examples import client_transport, running_services, until
 from message_forward_peer_helpers import result_frame, scripted_peer
@@ -81,10 +82,10 @@ async def test_service_key_recheck_closes_a_real_idle_connection() -> None:
             hub._identity_gate.replace_trust_bundle(_bundle(revoked=True))
             async with running_services(hub) as stop:
                 refusal = await asyncio.wait_for(
-                    read_until_type(websocket, "error", timeout=15), 15
+                    read_until_type(websocket, "error", timeout=15), HANG_GUARD_SECONDS
                 )
                 assert refusal["verification_result"] == KEY_UNTRUSTED
-                await asyncio.wait_for(websocket.wait_closed(), 5)
+                await asyncio.wait_for(websocket.wait_closed(), HANG_GUARD_SECONDS)
                 assert websocket.close_code == IDENTITY_BINDING_CLOSE_CODE
                 assert not stop.is_set()
         await until(lambda: not hub.clients.connected_clients)

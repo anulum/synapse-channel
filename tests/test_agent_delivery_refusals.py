@@ -18,6 +18,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.delivery_modes import DeliveryRefusal
@@ -105,7 +106,7 @@ async def _busy_listener(tmp_path: Path) -> AsyncIterator[SynapseAgent]:
         agent.callback = hold_roster
         try:
             await agent.request_who()
-            await asyncio.wait_for(reading.wait(), 5)
+            await asyncio.wait_for(reading.wait(), HANG_GUARD_SECONDS)
             yield agent
         finally:
             release.set()

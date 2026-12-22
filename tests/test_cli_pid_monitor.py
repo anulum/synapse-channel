@@ -220,7 +220,7 @@ def test_custom_context_root_requires_local_consent(tmp_path: Path) -> None:
         finally:
             assert child.stdin is not None
             child.stdin.close()
-            child.wait(timeout=5)
+            child.wait(timeout=HANG_GUARD_SECONDS)
 
 
 @requires_proc
@@ -264,7 +264,7 @@ def test_real_process_metadata_cannot_emit_terminal_control_sequences(tmp_path: 
         finally:
             assert child.stdin is not None
             child.stdin.close()
-            child.wait(timeout=5)
+            child.wait(timeout=HANG_GUARD_SECONDS)
 
 
 def test_render_refuses_malformed_row_containers() -> None:
@@ -395,7 +395,7 @@ def test_in_process_connected_mode_refuses_an_incompatible_feed_version(
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(timeout=5)
+        thread.join(timeout=HANG_GUARD_SECONDS)
     assert result == 2
     assert "ValueError; observation unavailable" in capsys.readouterr().out
 

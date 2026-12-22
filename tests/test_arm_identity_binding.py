@@ -25,6 +25,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
 from synapse_channel import cli_arm
 from synapse_channel.core.hub import SynapseHub
@@ -92,7 +93,7 @@ async def test_an_explicitly_named_waiter_wakes_on_its_own_messages(
         try:
             await _wait_for_presence(observer, f"{EXPLICIT}-rx")
             await _send_chat(uri, "peer", EXPLICIT, "direct wake for the explicit seat")
-            code = await asyncio.wait_for(arm_task, timeout=5.0)
+            code = await asyncio.wait_for(arm_task, timeout=HANG_GUARD_SECONDS)
         finally:
             if not arm_task.done():
                 arm_task.cancel()
@@ -259,7 +260,7 @@ async def _run_cmd_arm_to_wake(
     try:
         await _wait_for_presence(observer, f"{EXPLICIT}-rx")
         await _send_chat(uri, "peer", target, payload)
-        return await asyncio.wait_for(arm_future, timeout=5.0)
+        return await asyncio.wait_for(arm_future, timeout=HANG_GUARD_SECONDS)
     finally:
         await close_agents(observer)
 

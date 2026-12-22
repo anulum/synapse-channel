@@ -21,6 +21,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from protected_write_socket_examples import requires_linux_peer_credentials
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import UnsupportedProtectedWriteHistoryError
@@ -115,7 +116,7 @@ async def test_interrupted_operator_durable_append_preserves_registry_and_replay
         task = asyncio.create_task(owner())
         peers = AsyncExitStack()
         try:
-            await asyncio.wait_for(started.wait(), 2)
+            await asyncio.wait_for(started.wait(), HANG_GUARD_SECONDS)
             blocker.execute("BEGIN IMMEDIATE")
             reader, writer = await asyncio.open_unix_connection(socket_path)
             peers.push_async_callback(writer.wait_closed)
@@ -133,13 +134,13 @@ async def test_interrupted_operator_durable_append_preserves_registry_and_replay
             raw = json.dumps(command).encode()
             writer.write(struct.pack("!I", len(raw)) + raw)
             await writer.drain()
-            await asyncio.wait_for(mutation_started.wait(), 2)
+            await asyncio.wait_for(mutation_started.wait(), HANG_GUARD_SECONDS)
             if interruption == "peer_eof":
                 writer.close()
                 await writer.wait_closed()
             else:
                 task.cancel()
-                await asyncio.wait_for(unwinding.wait(), 2)
+                await asyncio.wait_for(unwinding.wait(), HANG_GUARD_SECONDS)
                 assert not task.done()
                 if interruption == "owner_repeated_cancel":
                     done, _pending = await asyncio.wait({task}, timeout=0.1)
@@ -162,7 +163,7 @@ async def test_interrupted_operator_durable_append_preserves_registry_and_replay
                 assert await asyncio.wait_for(reader.read(), 2) == b""
             else:
                 finish.set()
-                await asyncio.wait_for(task, 2)
+                await asyncio.wait_for(task, HANG_GUARD_SECONDS)
             assert [event.kind for event in store.read_all()] == events
             assert store.read_operations() == ()
             with EventStore(path) as reopened:
@@ -241,7 +242,10 @@ async def test_operator_capacity_bound_refuses_or_serves_an_actual_request(
                     try:
                         writer.write(struct.pack("!I", 2) + b"{}")
                         await writer.drain()
-                        assert await asyncio.wait_for(reader.read(), 2) == b'{"ok":false}\n'
+                        assert (
+                            await asyncio.wait_for(reader.read(), HANG_GUARD_SECONDS)
+                            == b'{"ok":false}\n'
+                        )
                     finally:
                         writer.close()
                         await writer.wait_closed()
@@ -289,12 +293,14 @@ async def test_partial_command_capacity_and_shutdown_refuse_mutation(
                     reader, writer = await asyncio.open_unix_connection(path)
                     owned.push_async_callback(writer.wait_closed)
                     owned.callback(writer.close)
-                    await asyncio.wait_for(ready.wait(), 2)
+                    await asyncio.wait_for(ready.wait(), HANG_GUARD_SECONDS)
                     writer.write(b"\x00\x00")
                     await writer.drain()
                     excess_reader, excess_writer = await asyncio.open_unix_connection(path)
                     try:
-                        assert await asyncio.wait_for(excess_reader.read(), 2) == b""
+                        assert (
+                            await asyncio.wait_for(excess_reader.read(), HANG_GUARD_SECONDS) == b""
+                        )
                     finally:
                         excess_writer.close()
                         await excess_writer.wait_closed()
@@ -304,11 +310,11 @@ async def test_partial_command_capacity_and_shutdown_refuse_mutation(
             except RuntimeError as error:
                 assert exceptional_exit and str(error) == "authority scope ended"
             assert reader is not None
-            assert await asyncio.wait_for(reader.read(), 2) == b""
+            assert await asyncio.wait_for(reader.read(), HANG_GUARD_SECONDS) == b""
             assert server is not None and server.is_serving()
             late_reader, late_writer = await asyncio.open_unix_connection(path)
             try:
-                assert await asyncio.wait_for(late_reader.read(), 2) == b""
+                assert await asyncio.wait_for(late_reader.read(), HANG_GUARD_SECONDS) == b""
             finally:
                 late_writer.close()
                 await late_writer.wait_closed()
@@ -358,11 +364,11 @@ async def test_cancelling_authority_owner_drains_partial_command(tmp_path: Path)
         task = asyncio.create_task(owner())
         peers = AsyncExitStack()
         try:
-            await asyncio.wait_for(started.wait(), 2)
+            await asyncio.wait_for(started.wait(), HANG_GUARD_SECONDS)
             reader, writer = await asyncio.open_unix_connection(path)
             peers.push_async_callback(writer.wait_closed)
             peers.callback(writer.close)
-            await asyncio.wait_for(accepted.wait(), 2)
+            await asyncio.wait_for(accepted.wait(), HANG_GUARD_SECONDS)
             writer.write(b"\x00")
             await writer.drain()
             task.cancel()

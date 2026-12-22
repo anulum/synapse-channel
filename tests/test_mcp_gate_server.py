@@ -22,6 +22,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from mcp_gate_helpers import owner_file, seat_token
 from mcp_http_helpers import tls_files
 from synapse_channel.mcp import gate_server
@@ -108,7 +109,7 @@ class Rig:
         writer.write(raw)
         await writer.drain()
         try:
-            return await asyncio.wait_for(reader.read(), 10)
+            return await asyncio.wait_for(reader.read(), HANG_GUARD_SECONDS)
         finally:
             writer.close()
 
@@ -170,7 +171,7 @@ async def rig(
 
     task = asyncio.create_task(gate_server.serve_gate(state, started=started))
     try:
-        port = await asyncio.wait_for(ready, 10)
+        port = await asyncio.wait_for(ready, HANG_GUARD_SECONDS)
         yield Rig(listener, state, port, client, bearers, tokens)
     finally:
         task.cancel()

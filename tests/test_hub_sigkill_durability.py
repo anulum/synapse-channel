@@ -32,6 +32,7 @@ from typing import Any
 import pytest
 
 from cli_e2e_helpers import _CLI, _await_listening, free_port
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import MessageType, SynapseAgent
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX SIGKILL")
@@ -69,7 +70,7 @@ def _hub_process(tmp_path: Path) -> Iterator[tuple[subprocess.Popen[str], str]]:
                 proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 proc.kill()
-                proc.wait(timeout=5)
+                proc.wait(timeout=HANG_GUARD_SECONDS)
 
 
 @contextlib.asynccontextmanager
@@ -98,7 +99,7 @@ async def _next(
     frames: asyncio.Queue[dict[str, Any]], match: Callable[[dict[str, Any]], bool]
 ) -> dict[str, Any]:
     while True:
-        frame = await asyncio.wait_for(frames.get(), 8.0)
+        frame = await asyncio.wait_for(frames.get(), HANG_GUARD_SECONDS)
         assert frame.get("type") != MessageType.ERROR, frame.get("payload")
         if match(frame):
             return frame
@@ -128,7 +129,7 @@ async def test_every_acknowledged_effect_survives_kill_9(tmp_path: Path) -> None
             noted = await _next(frames, _is(MessageType.LEDGER_PROGRESS_POSTED))
         # Acknowledged; now the process dies with no chance to flush or anchor.
         os.kill(first.pid, signal.SIGKILL)
-        assert first.wait(timeout=5) == -signal.SIGKILL
+        assert first.wait(timeout=HANG_GUARD_SECONDS) == -signal.SIGKILL
 
     with _hub_process(tmp_path) as (_second, uri):
         async with _agent("P/writer", uri) as (writer, frames):

@@ -11,6 +11,7 @@ from __future__ import annotations
 import threading
 import time
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.a2a import JsonMap
 from synapse_channel.a2a_events import A2ATaskEvents
 
@@ -27,7 +28,7 @@ def test_task_events_deliver_initial_and_terminal_snapshots() -> None:
     )
     worker.start()
     events.publish("task-a", {"id": "task-a", "status": {"state": "TASK_STATE_COMPLETED"}})
-    worker.join(timeout=2.0)
+    worker.join(timeout=HANG_GUARD_SECONDS)
 
     assert [event["task"]["status"]["state"] for event in received] == [
         "TASK_STATE_WORKING",
@@ -50,7 +51,7 @@ def test_task_events_deliver_to_registered_subscriber_and_cleanup() -> None:
     while "task-a" not in events._subscribers and time.monotonic() < deadline:
         time.sleep(0.01)
     events.publish("task-a", {"id": "task-a", "status": {"state": "TASK_STATE_COMPLETED"}})
-    worker.join(timeout=2.0)
+    worker.join(timeout=HANG_GUARD_SECONDS)
 
     assert [event["task"]["status"]["state"] for event in received] == [
         "TASK_STATE_WORKING",
@@ -83,12 +84,12 @@ def test_task_events_cleanup_keeps_other_active_subscribers_until_they_exit() ->
     events._subscribers["task-a"][0].put(
         {"task": {"id": "task-a", "status": {"state": "TASK_STATE_WORKING"}}}
     )
-    first_worker.join(timeout=2.0)
+    first_worker.join(timeout=HANG_GUARD_SECONDS)
 
     assert len(events._subscribers.get("task-a", [])) == 1
 
     events.publish("task-a", {"id": "task-a", "status": {"state": "TASK_STATE_COMPLETED"}})
-    second_worker.join(timeout=2.0)
+    second_worker.join(timeout=HANG_GUARD_SECONDS)
 
     assert first[-1]["task"]["status"]["state"] == "TASK_STATE_WORKING"
     assert second[-1]["task"]["status"]["state"] == "TASK_STATE_COMPLETED"
@@ -110,7 +111,7 @@ def test_task_events_cleanup_tolerates_already_removed_subscriber() -> None:
     while "task-a" not in events._subscribers and time.monotonic() < deadline:
         time.sleep(0.01)
     events._subscribers.clear()
-    worker.join(timeout=2.0)
+    worker.join(timeout=HANG_GUARD_SECONDS)
 
     assert received == [{"task": task}]
     assert events._subscribers == {}
@@ -223,14 +224,14 @@ def test_has_subscribers_observes_a_live_registration_only() -> None:
 
     worker = threading.Thread(target=_subscribe)
     worker.start()
-    ready.wait(timeout=2.0)
+    ready.wait(timeout=HANG_GUARD_SECONDS)
     deadline = time.monotonic() + 2.0
     while time.monotonic() < deadline and not events.has_subscribers("task-a"):
         time.sleep(0.005)
     assert events.has_subscribers("task-a") is True
 
     events.publish("task-a", {"id": "task-a", "status": {"state": "TASK_STATE_COMPLETED"}})
-    worker.join(timeout=2.0)
+    worker.join(timeout=HANG_GUARD_SECONDS)
 
     assert events.has_subscribers("task-a") is False
     states = [event["task"]["status"]["state"] for event in observed[0]]

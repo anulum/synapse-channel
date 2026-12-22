@@ -355,7 +355,7 @@ except SystemExit as result:
         *command, cwd=source, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
     )
     try:
-        output, errors = await asyncio.wait_for(process.communicate(), 20)
+        output, errors = await asyncio.wait_for(process.communicate(), HANG_GUARD_SECONDS)
     finally:
         if process.returncode is None:
             process.kill()
@@ -378,7 +378,7 @@ except SystemExit as result:
     initial = await asyncio.create_subprocess_exec(
         *operator, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
     )
-    _stdout, stderr = await asyncio.wait_for(initial.communicate(), 10)
+    _stdout, stderr = await asyncio.wait_for(initial.communicate(), HANG_GUARD_SECONDS)
     assert initial.returncode != 0 and b"trusted operator root context" in stderr
     isolated = await asyncio.create_subprocess_exec(
         "/usr/bin/bwrap",
@@ -408,7 +408,7 @@ except SystemExit as result:
         stderr=asyncio.subprocess.PIPE,
     )
     try:
-        _stdout, stderr = await asyncio.wait_for(isolated.communicate(), 20)
+        _stdout, stderr = await asyncio.wait_for(isolated.communicate(), HANG_GUARD_SECONDS)
         assert isolated.returncode != 0 and b"initial user namespace" in stderr, stderr.decode()
         assert b"create_backing" not in stderr and b"_run_captured" not in stderr
         assert b"NameError" not in stderr
@@ -424,7 +424,7 @@ except SystemExit as result:
     changed = await asyncio.create_subprocess_exec(
         *operator, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
     )
-    _stdout, stderr = await asyncio.wait_for(changed.communicate(), 10)
+    _stdout, stderr = await asyncio.wait_for(changed.communicate(), HANG_GUARD_SECONDS)
     assert changed.returncode != 0 and b"bootstrap approval differs" in stderr
     assert not marker.exists()
 
@@ -480,7 +480,7 @@ async def test_effect_marker_reader_refuses_nonregular_files_without_waiting(
             stderr=asyncio.subprocess.PIPE,
         )
         try:
-            stdout, stderr = await asyncio.wait_for(child.communicate(), 5)
+            stdout, stderr = await asyncio.wait_for(child.communicate(), HANG_GUARD_SECONDS)
             assert child.returncode == 0, stderr.decode()
             expected = content.hex().encode() if kind in {"regular", "limit"} else b"refused"
             assert stdout.strip() == expected
@@ -533,7 +533,7 @@ async def test_campaign_finalization_publishes_after_real_child_cleanup_interrup
             stderr=asyncio.subprocess.PIPE,
         )
         assert child.stdout is not None
-        assert await asyncio.wait_for(child.stdout.readline(), 5) == b"ready\n"
+        assert await asyncio.wait_for(child.stdout.readline(), HANG_GUARD_SECONDS) == b"ready\n"
         owned_child = child
 
         async def cleanup() -> None:
@@ -598,7 +598,7 @@ async def test_campaign_finalization_publishes_after_real_child_cleanup_interrup
         if child is not None:
             if child.returncode is None:
                 child.kill()
-            await asyncio.wait_for(child.wait(), 5)
+            await asyncio.wait_for(child.wait(), HANG_GUARD_SECONDS)
             if child.stdin is not None:
                 child.stdin.close()
         endpoint.unlink(missing_ok=True)

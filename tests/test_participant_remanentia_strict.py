@@ -20,6 +20,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.participants.remanentia_custody import (
     OriginalSourceRef,
     SourceMapping,
@@ -93,7 +94,7 @@ def server() -> Iterator[_Server]:
     finally:
         http.shutdown()
         http.server_close()
-        thread.join(timeout=2.0)
+        thread.join(timeout=HANG_GUARD_SECONDS)
 
 
 def _binding(**changes: object) -> dict[str, object]:

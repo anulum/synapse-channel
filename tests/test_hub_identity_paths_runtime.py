@@ -154,7 +154,7 @@ def owned_cli_hub(
                 process.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 process.kill()
-                process.wait(timeout=10)
+                process.wait(timeout=HANG_GUARD_SECONDS)
 
 
 def registered_pin(uri: str, home: Path, name: str) -> None:
@@ -236,7 +236,7 @@ def _roster_after_welcome(delay: float) -> Iterator[str]:
         yield f"ws://127.0.0.1:{port}"
     finally:
         stop.set()
-        thread.join(timeout=5)
+        thread.join(timeout=HANG_GUARD_SECONDS)
     assert not thread.is_alive(), "the late welcome peer did not stop"
 
 

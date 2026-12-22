@@ -26,6 +26,7 @@ from websockets.exceptions import ConnectionClosed
 
 from cli_e2e_helpers import CliResult, run_cli
 from cli_lock_release_helpers import release_reply_proxy
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.cli_lock_release import LockRelease
 from synapse_channel.cli_locking import _lock
@@ -383,7 +384,7 @@ async def test_lost_reply_recovers_only_the_original_durable_operation(
                     assert fault["name_conflict"], result.output
                 elif drop_confirmation:
                     # The grant may reach the proxy after the CLI gives up waiting.
-                    await asyncio.wait_for(release_applied.wait(), timeout=30)
+                    await asyncio.wait_for(release_applied.wait(), timeout=HANG_GUARD_SECONDS)
                 assert ("mutex" in hub.state.claims) is lose_release
                 before = [event.seq for event in journal.iter_events() if event.kind == "release"]
                 assert len(before) == (0 if lose_release else 1)

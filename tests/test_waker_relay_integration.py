@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel import wake_marks
 from synapse_channel.core.event_row_mac import load_or_create_row_mac_key
@@ -69,7 +70,7 @@ async def _relay_cli(
         arguments.extend([f"--{key}", value])
     child = await _command(tmp_path, *arguments)
     try:
-        stdout, stderr = await asyncio.wait_for(child.communicate(), timeout=20)
+        stdout, stderr = await asyncio.wait_for(child.communicate(), timeout=HANG_GUARD_SECONDS)
     finally:
         if child.returncode is None:
             child.kill()

@@ -21,6 +21,7 @@ from typing import Any
 import pytest
 from websockets.asyncio.client import connect
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_until_type, running_hub, send_json, until_token_set_checked
 from synapse_channel import cli
 from synapse_channel.cli_hub_transport import _connect_authenticator
@@ -105,7 +106,7 @@ async def test_by_default_a_session_outlives_its_token_and_is_recorded(tmp_path:
                 await send_json(websocket, sender="A", type="heartbeat", token="s-short")
                 await read_until_type(websocket, "welcome")
                 await _until(lambda: time.time() >= end + 0.3)
-                await asyncio.wait_for(await websocket.ping(), timeout=5)
+                await asyncio.wait_for(await websocket.ping(), timeout=HANG_GUARD_SECONDS)
             await _until(lambda: bool(_expired_rows(journal)))
             async with connect(uri) as websocket:
                 await send_json(websocket, sender="B", type="heartbeat", token="s-short")
@@ -129,7 +130,7 @@ async def test_the_hub_can_close_a_session_when_its_token_expires(tmp_path: Path
             async with connect(uri) as websocket:
                 await send_json(websocket, sender="A", type="heartbeat", token="s-short")
                 await read_until_type(websocket, "welcome")
-                await asyncio.wait_for(websocket.wait_closed(), timeout=10)
+                await asyncio.wait_for(websocket.wait_closed(), timeout=HANG_GUARD_SECONDS)
                 closed_at = time.time()
                 code, reason = websocket.close_code, websocket.close_reason
             await _until(lambda: bool(_expired_rows(journal)))
@@ -212,7 +213,7 @@ async def test_closing_without_a_journal_still_closes(tmp_path: Path) -> None:
         async with connect(uri) as websocket:
             await send_json(websocket, sender="A", type="heartbeat", token="s-short")
             await read_until_type(websocket, "welcome")
-            await asyncio.wait_for(websocket.wait_closed(), timeout=10)
+            await asyncio.wait_for(websocket.wait_closed(), timeout=HANG_GUARD_SECONDS)
             assert websocket.close_code == EXPIRY_CLOSE_CODE
 
 
@@ -268,12 +269,12 @@ async def test_closing_mode_ends_sessions_of_a_retired_token_without_a_new_conne
             kept = await _session(uri, "B", "s-new")
             try:
                 _write(path, ("new", "s-new", 600))
-                await asyncio.wait_for(retired.wait_closed(), timeout=10)
+                await asyncio.wait_for(retired.wait_closed(), timeout=HANG_GUARD_SECONDS)
                 assert (retired.close_code, retired.close_reason) == (
                     EXPIRY_CLOSE_CODE,
                     RETIRED_CLOSE_REASON,
                 )
-                await asyncio.wait_for(await kept.ping(), timeout=5)
+                await asyncio.wait_for(await kept.ping(), timeout=HANG_GUARD_SECONDS)
             finally:
                 await retired.close()
                 await kept.close()
@@ -297,12 +298,12 @@ async def test_closing_mode_follows_a_moved_end_and_an_unbound_agent(tmp_path: P
             _, (end, _seat_end) = _write(
                 path, ("move", "s-move", 2), ("seat", "s-seat", 600, ["A"])
             )
-            await asyncio.wait_for(unbound.wait_closed(), timeout=10)
+            await asyncio.wait_for(unbound.wait_closed(), timeout=HANG_GUARD_SECONDS)
             assert unbound.close_reason == RETIRED_CLOSE_REASON
-            await asyncio.wait_for(moved.wait_closed(), timeout=10)
+            await asyncio.wait_for(moved.wait_closed(), timeout=HANG_GUARD_SECONDS)
             assert moved.close_reason == EXPIRY_CLOSE_REASON
             assert time.time() >= end
-            await asyncio.wait_for(await bound.ping(), timeout=5)
+            await asyncio.wait_for(await bound.ping(), timeout=HANG_GUARD_SECONDS)
         finally:
             for websocket in (moved, unbound, bound):
                 await websocket.close()
@@ -321,7 +322,7 @@ async def test_a_later_end_and_a_rejected_file_keep_the_session(tmp_path: Path) 
             path.write_text("{broken")
             await _until(lambda: authenticator.stale_reason is not None)
             await _until(lambda: time.time() >= first_end + 1)
-            await asyncio.wait_for(await websocket.ping(), timeout=5)
+            await asyncio.wait_for(await websocket.ping(), timeout=HANG_GUARD_SECONDS)
         finally:
             await websocket.close()
 
@@ -341,7 +342,7 @@ async def test_by_default_a_retired_token_keeps_its_session_and_is_recorded(
                 await until_token_set_checked(authenticator)
                 kept = await _session(uri, "B", "s-new")
                 await kept.close()
-                await asyncio.wait_for(await websocket.ping(), timeout=5)
+                await asyncio.wait_for(await websocket.ping(), timeout=HANG_GUARD_SECONDS)
             finally:
                 await websocket.close()
             await _until(lambda: bool(_expired_rows(journal)))
@@ -427,7 +428,7 @@ async def test_a_start_moved_into_the_future_retires_the_session(tmp_path: Path)
             staging.write_text(json.dumps({"version": 1, "tokens": [later]}))
             apply_owner_only_file(staging)
             os.replace(staging, path)
-            await asyncio.wait_for(websocket.wait_closed(), timeout=10)
+            await asyncio.wait_for(websocket.wait_closed(), timeout=HANG_GUARD_SECONDS)
             assert websocket.close_reason == RETIRED_CLOSE_REASON
         finally:
             await websocket.close()
@@ -442,7 +443,7 @@ async def test_closing_mode_ends_a_session_whose_changed_token_breaks_the_policy
         websocket = await _session(uri, "A", "s-tok")
         try:
             _write(path, ("tok", "s-tok", 5 * 86_400))
-            await asyncio.wait_for(websocket.wait_closed(), timeout=10)
+            await asyncio.wait_for(websocket.wait_closed(), timeout=HANG_GUARD_SECONDS)
             assert websocket.close_reason == RETIRED_CLOSE_REASON
         finally:
             await websocket.close()

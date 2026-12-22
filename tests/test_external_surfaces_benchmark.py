@@ -24,6 +24,8 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
+
 BENCHMARK = Path(__file__).resolve().parents[1] / "benchmarks/external_surfaces_benchmark.py"
 _HTTP_KINDS = {
     "a2a": ("agent_card", "message_send", "host_refusal"),
@@ -137,7 +139,7 @@ def test_a_reset_connection_is_counted_and_not_timed() -> None:
     try:
         summary = measured(listener.getsockname()[1], [b"GET / HTTP/1.1\r\n\r\n"] * 2, 200)
     finally:
-        thread.join(timeout=5.0)
+        thread.join(timeout=HANG_GUARD_SECONDS)
         listener.close()
 
     assert summary == {"requests": 2, "complete": 0, "reset": 2}

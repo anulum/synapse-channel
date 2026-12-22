@@ -26,6 +26,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from replay_time import SimulatedTime
 from synapse_channel import cli_messaging
@@ -388,7 +389,7 @@ async def test_a_replayed_envelope_through_a_real_hub_is_shown_once(
                     payload="<encrypted payload>",
                     encrypted=captured,
                 )
-            code = await asyncio.wait_for(listen_task, timeout=10)
+            code = await asyncio.wait_for(listen_task, timeout=HANG_GUARD_SECONDS)
         finally:
             await close_agents(peer, observer)
     out = capsys.readouterr().out

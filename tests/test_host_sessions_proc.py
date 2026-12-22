@@ -109,7 +109,7 @@ def test_kernel_clock_dates_a_fresh_child_within_boot_resolution(
         finally:
             assert child.stdin is not None
             child.stdin.close()
-            child.wait(timeout=5)
+            child.wait(timeout=HANG_GUARD_SECONDS)
     after = time.time()
     assert before - 2.0 <= started <= after + 2.0
     assert clock.started_at(0) == clock.boot_time
@@ -171,7 +171,7 @@ def test_invalid_process_identity_is_refused(pid: int) -> None:
 @requires_proc
 def test_real_exit_and_scan_limits() -> None:
     with subprocess.Popen([sys.executable, "-c", "pass"]) as child:
-        child.wait(timeout=5)
+        child.wait(timeout=HANG_GUARD_SECONDS)
     with pytest.raises(FileNotFoundError):
         observe_process(child.pid)
     rows, status = discover_processes(pids=(child.pid, os.getpid()))
@@ -263,7 +263,7 @@ def test_kernel_command_name_does_not_shift_stat_fields(name: str) -> None:
         finally:
             assert child.stdin is not None
             child.stdin.close()
-            child.wait(timeout=5)
+            child.wait(timeout=HANG_GUARD_SECONDS)
 
 
 @requires_proc
@@ -301,7 +301,7 @@ def test_context_uses_exact_open_pathname_not_transcript_body(tmp_path: Path) ->
         finally:
             assert child.stdin is not None
             child.stdin.close()
-            child.wait(timeout=5)
+            child.wait(timeout=HANG_GUARD_SECONDS)
 
 
 @pytest.mark.parametrize(
@@ -396,7 +396,7 @@ sys.stdin.read()
         finally:
             assert child.stdin is not None
             child.stdin.close()
-            child.wait(timeout=5)
+            child.wait(timeout=HANG_GUARD_SECONDS)
 
 
 def _state_after_pause(pid: int) -> str:
@@ -440,7 +440,7 @@ libc.pthread_exit(None)
         finally:
             assert child.stdin is not None
             child.stdin.close()
-            child.wait(timeout=5)
+            child.wait(timeout=HANG_GUARD_SECONDS)
 
 
 def _metadata_or_changed(pid: int, root: Path) -> ProcessMetadata | None:
@@ -505,7 +505,7 @@ worker.join()
         finally:
             assert child.stdin is not None
             child.stdin.close()
-            child.wait(timeout=5)
+            child.wait(timeout=HANG_GUARD_SECONDS)
 
 
 @requires_proc
@@ -545,7 +545,7 @@ time.sleep(0.001)
                     process_metadata(child.pid, paths=True, context=True, context_root=tmp_path)
             finally:
                 child.stdin.close()
-                reaper.join(timeout=5)
+                reaper.join(timeout=HANG_GUARD_SECONDS)
                 assert not reaper.is_alive()
 
 

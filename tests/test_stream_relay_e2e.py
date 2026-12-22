@@ -15,6 +15,7 @@ from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
 from typing import Any
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, connect_agent, running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import EventKind
@@ -62,7 +63,7 @@ async def _relay_frames(path: Path, stream_id: str) -> list[dict[str, Any]]:
                 return frames
             await asyncio.sleep(0.01)
 
-    return await asyncio.wait_for(read(), timeout=3)
+    return await asyncio.wait_for(read(), timeout=HANG_GUARD_SECONDS)
 
 
 async def _produce(uri: str) -> tuple[str, list[dict[str, Any]]]:

@@ -14,6 +14,7 @@ import time
 from typing import Any
 
 from a2a_server_helpers import RecordingAgent
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.a2a_runtime import build_a2a_runtime
 from synapse_channel.a2a_server import A2ABridge
 from synapse_channel.a2a_store import A2ATaskStore
@@ -185,12 +186,12 @@ def test_reply_and_expiry_share_one_lock() -> None:
     try:
         worker = threading.Thread(target=expire)
         worker.start()
-        assert started.wait(1.0)
+        assert started.wait(HANG_GUARD_SECONDS)
         time.sleep(0.05)
         bridge.handle_synapse_frame(_reply(task, "WORKER", "done"))
     finally:
         lock.release()
-    worker.join(1.0)
+    worker.join(HANG_GUARD_SECONDS)
 
     finished = bridge.store.get(str(task["id"]))
     assert finished is not None

@@ -26,6 +26,7 @@ from typing import Any
 import pytest
 
 import synapse_channel.cli_ops_hub as hub_path
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import main
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.connect_failures import closed_after_ready
@@ -237,7 +238,7 @@ async def test_an_approved_run_waits_out_a_retiring_executor_session(
             retirers.append(
                 asyncio.run_coroutine_threadsafe(
                     _hold_identity_briefly(hub.uri, EXECUTOR), loop
-                ).result(timeout=5.0)
+                ).result(timeout=HANG_GUARD_SECONDS)
             )
             return result
 

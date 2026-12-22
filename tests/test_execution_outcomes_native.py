@@ -22,6 +22,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
 from synapse_channel.a2a_errors import A2ANotFoundError, A2AStoreError
 from synapse_channel.a2a_http import make_a2a_http_server
@@ -150,7 +151,7 @@ async def effect_worker(marker: Path) -> AsyncIterator[asyncio.subprocess.Proces
     )
     try:
         assert child.stdout is not None
-        assert await asyncio.wait_for(child.stdout.readline(), 3) == b"ready\n"
+        assert await asyncio.wait_for(child.stdout.readline(), HANG_GUARD_SECONDS) == b"ready\n"
         yield child
     finally:
         if child.returncode is None:
@@ -285,7 +286,7 @@ async def test_durable_intent_precedes_real_send_and_reply_is_scoped(
                     return task
                 await asyncio.sleep(0.01)
 
-        task = await asyncio.wait_for(completed(), 3)
+        task = await asyncio.wait_for(completed(), HANG_GUARD_SECONDS)
         outcome = task["metadata"][OUTCOME_KEY]
         assert outcome["boundary"] == "a2a_exchange"
         assert outcome["state"] == ("confirmed_done" if legacy_metadata == "valid" else "unknown")
@@ -331,7 +332,7 @@ async def completed_task(port: int, task_id: str) -> dict[str, Any]:
                 return task
             await asyncio.sleep(0.01)
 
-    return await asyncio.wait_for(observe(), 3)
+    return await asyncio.wait_for(observe(), HANG_GUARD_SECONDS)
 
 
 @pytest.mark.asyncio
@@ -377,8 +378,8 @@ async def test_native_terminal_transition_survives_forward_ack_failure(
 
     def submit(coro: Coroutine[Any, Any, Any]) -> Any:
         """Send natively, await the concurrent local transition, then hit actual I/O refusal."""
-        asyncio.run_coroutine_threadsafe(coro, loop).result(timeout=3)
-        asyncio.run_coroutine_threadsafe(settled.wait(), loop).result(timeout=3)
+        asyncio.run_coroutine_threadsafe(coro, loop).result(timeout=HANG_GUARD_SECONDS)
+        asyncio.run_coroutine_threadsafe(settled.wait(), loop).result(timeout=HANG_GUARD_SECONDS)
         return (blocked / "acknowledgement").write_text("actual filesystem refusal")
 
     async def receive(frame: dict[str, Any]) -> None:
@@ -432,7 +433,7 @@ async def test_native_terminal_transition_survives_forward_ack_failure(
             await worker.agent.chat(
                 "late peer reply", target="outcome-adapter", metadata=request["metadata"]
             )
-            await asyncio.wait_for(late_received.wait(), 3)
+            await asyncio.wait_for(late_received.wait(), HANG_GUARD_SECONDS)
             assert bridge.get_task("terminal-forward") == task
             assert len([row for row in worker.recorder.messages if row.get("type") == "chat"]) == 1
             assert blocked.read_text() == "owned fixture"
@@ -652,8 +653,8 @@ async def test_actual_adapter_io_and_retention_after_native_reply(
 
     def submit(coro: Coroutine[Any, Any, Any]) -> Any:
         """Run native forwarding before this adapter's own acknowledgement I/O."""
-        result = asyncio.run_coroutine_threadsafe(coro, loop).result(timeout=3)
-        asyncio.run_coroutine_threadsafe(completed.wait(), loop).result(timeout=3)
+        result = asyncio.run_coroutine_threadsafe(coro, loop).result(timeout=HANG_GUARD_SECONDS)
+        asyncio.run_coroutine_threadsafe(completed.wait(), loop).result(timeout=HANG_GUARD_SECONDS)
         if after_reply.startswith("prune"):
             assert store.prune_expired(now=time.time() + 61) == ["adapter-reply"]
         if after_reply.endswith("failure"):
@@ -694,7 +695,7 @@ async def test_actual_adapter_io_and_retention_after_native_reply(
                         bridge.create_working_task, request_message("adapter-reply")
                     )
                 assert store.get("adapter-reply") is None
-            await asyncio.wait_for(reply_job, 3)
+            await asyncio.wait_for(reply_job, HANG_GUARD_SECONDS)
             assert len([r for r in worker.recorder.messages if r.get("type") == "chat"]) == 1
             assert blocked.read_text() == "owned fixture"
         finally:

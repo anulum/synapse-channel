@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.client.chat_backends import OpenAIChatClient
 
 
@@ -45,7 +46,7 @@ def _server(body: bytes) -> Iterator[tuple[str, list[dict[str, object]]]]:
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(timeout=5)
+        thread.join(timeout=HANG_GUARD_SECONDS)
 
 
 @pytest.mark.parametrize(

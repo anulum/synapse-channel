@@ -18,6 +18,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.hub import SynapseHub
@@ -122,8 +123,8 @@ async def test_bridge_retries_without_a_hub_then_records_the_hub_refusal(tmp_pat
             assert _ledger_row(ledger, key) == ("queued", "")
             assert refusals == []
             connect_now.set()
-            await asyncio.wait_for(receiver.delivery_ready_event.wait(), 5)
-            await asyncio.wait_for(bridge._queue.join(), 10)
+            await asyncio.wait_for(receiver.delivery_ready_event.wait(), HANG_GUARD_SECONDS)
+            await asyncio.wait_for(bridge._queue.join(), HANG_GUARD_SECONDS)
             assert _ledger_row(ledger, key) == ("hub_refused", "unknown_request")
             assert [frame["request_id"] for frame in refusals] == [f"local-{key[:8]}"]
             assert participant.calls == 0
@@ -168,7 +169,7 @@ async def test_full_local_queue_rejects_a_real_offer_at_the_hub(tmp_path: Path) 
         sender_task = asyncio.create_task(sender.connect())
         receiver_task = asyncio.create_task(receiver.connect())
         try:
-            await asyncio.wait_for(receiver.delivery_ready_event.wait(), 5)
+            await asyncio.wait_for(receiver.delivery_ready_event.wait(), HANG_GUARD_SECONDS)
             assert await sender.wait_until_ready()
             # The executor is not started, so 128 accepted offers fill the queue.
             for index in range(128):
@@ -183,7 +184,7 @@ async def test_full_local_queue_rejects_a_real_offer_at_the_hub(tmp_path: Path) 
                 request_id="full-req",
                 idempotency_key="full-idem",
             )
-            offer = await asyncio.wait_for(offers.get(), 5)
+            offer = await asyncio.wait_for(offers.get(), HANG_GUARD_SECONDS)
             assert offer["operation_key"] == key
             rejecting = asyncio.create_task(bridge.on_message(offer))
             await asyncio.sleep(0)
@@ -200,12 +201,12 @@ async def test_full_local_queue_rejects_a_real_offer_at_the_hub(tmp_path: Path) 
                 }
             )
             assert not waiter[3].done()
-            await asyncio.wait_for(rejecting, 10)
+            await asyncio.wait_for(rejecting, HANG_GUARD_SECONDS)
             assert _ledger_row(ledger, key) == ("rejected", "queue_full")
             assert key not in bridge._queued
             await sender.request_delivery_status(key)
             while True:
-                status = await asyncio.wait_for(sender_frames.get(), 5)
+                status = await asyncio.wait_for(sender_frames.get(), HANG_GUARD_SECONDS)
                 if (
                     status.get("type") == MessageType.DELIVERY_STATUS
                     and status.get("operation_key") == key

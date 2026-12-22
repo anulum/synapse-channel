@@ -23,6 +23,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from protected_write_socket_examples import short_unix_socket_path as short_unix_socket_path
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.message_auth import MessageAuthKey, sign_frame
@@ -212,7 +213,7 @@ async def test_portable_retained_listener_uses_short_relative_path(
             try:
                 writer.write(b"ping")
                 await writer.drain()
-                assert await asyncio.wait_for(reader.read(), 2) == b"ping"
+                assert await asyncio.wait_for(reader.read(), HANG_GUARD_SECONDS) == b"ping"
             finally:
                 writer.close()
                 await writer.wait_closed()

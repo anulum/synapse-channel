@@ -19,6 +19,7 @@ import pytest
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import (
     _await_listening,
     free_port,
@@ -209,7 +210,7 @@ async def test_serve_stop_event_closes_active_socket_and_unregisters() -> None:
             hub.stop_event.set()
             with pytest.raises(ConnectionClosed):
                 await read_json(websocket, timeout=2.0)
-        await asyncio.wait_for(task, timeout=2.0)
+        await asyncio.wait_for(task, timeout=HANG_GUARD_SECONDS)
         assert hub.connected_clients == set()
         assert hub.agent_sockets == {}
     finally:
@@ -242,7 +243,7 @@ async def test_claim_before_shutdown_replays_from_journal(tmp_path: Path) -> Non
             hub.stop_event.set()
             with pytest.raises(ConnectionClosed):
                 await read_json(websocket, timeout=2.0)
-        await asyncio.wait_for(task, timeout=2.0)
+        await asyncio.wait_for(task, timeout=HANG_GUARD_SECONDS)
     finally:
         if not task.done():
             task.cancel()

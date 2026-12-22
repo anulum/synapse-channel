@@ -22,6 +22,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import session_ledger
 from synapse_channel.advisory_lock import locked
 from synapse_channel.restore_plan import ENDED, Scope, end_kind, judged
@@ -458,7 +459,7 @@ def test_a_launcher_writes_start_observe_and_end_for_its_process(tmp_path: Path)
         )
         record.observed(waiter={"state": "stopped", "reason": "binding refused"})
         child.terminate()
-        record.ended(child.wait(10))
+        record.ended(child.wait(HANG_GUARD_SECONDS))
     finally:
         if child.poll() is None:
             child.kill()

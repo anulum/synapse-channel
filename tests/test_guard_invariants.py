@@ -33,6 +33,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
 from fixtures.opencode.process import find_opencode
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.agent_tmux_types import AgentTmuxConfig
 from synapse_channel.cli_doctor_mailbox import fetch_doctor_roster
 from synapse_channel.cli_service import PROBE_NAME, hub_answers
@@ -85,7 +86,7 @@ def _listener(reply: bytes | None) -> Iterator[int]:
         yield port
     finally:
         server.close()
-        worker.join(timeout=5)
+        worker.join(timeout=HANG_GUARD_SECONDS)
 
 
 def _refused_port() -> int:

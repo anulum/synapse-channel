@@ -22,6 +22,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
 from synapse_channel.core.claim_holder_presence import (
     HOLDER_OFFLINE_ACTOR,
@@ -212,7 +213,7 @@ async def _start_blocking_mutation(
 
     def _hold_persist(_result: None) -> None:
         entered.set()
-        assert gate.wait(timeout=5.0)
+        assert gate.wait(timeout=HANG_GUARD_SECONDS)
 
     blocker = asyncio.create_task(
         hub.state_mutations.run(hub.state, lambda _state: None, persist=_hold_persist)

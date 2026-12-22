@@ -24,6 +24,7 @@ from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosedError, InvalidStatus
 from websockets.frames import Close
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
 from synapse_channel.client.agent import (
     DEFAULT_HUB_URI,
@@ -66,7 +67,7 @@ async def _forward_hub(uri: str) -> AsyncIterator[str]:
     finally:
         server.close()
         await server.wait_closed()
-        await asyncio.wait_for(asyncio.gather(*connections), timeout=3.0)
+        await asyncio.wait_for(asyncio.gather(*connections), timeout=HANG_GUARD_SECONDS)
 
 
 @pytest.mark.parametrize("verbose", [False, True])
@@ -79,7 +80,7 @@ async def test_rejected_tunnel_handshake_cleans_up_and_allows_retry(
                 pytest.fail("the hub admitted an untrusted tunnel authority")
         assert refusal.value.response.status_code == 403
         agent = SynapseAgent("handshake-retry", uri=tunnel_uri, verbose=verbose)
-        await asyncio.wait_for(agent.connect(), timeout=2.0)
+        await asyncio.wait_for(agent.connect(), timeout=HANG_GUARD_SECONDS)
         assert agent.connection is None
         assert not agent.running
         assert not agent.ready_event.is_set()
@@ -128,7 +129,9 @@ async def test_public_cli_rejected_tunnel_exits_one_without_traceback(command: s
             stderr=asyncio.subprocess.PIPE,
         )
         try:
-            stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=5.0)
+            stdout, stderr = await asyncio.wait_for(
+                process.communicate(), timeout=HANG_GUARD_SECONDS
+            )
             assert process.returncode == 1
             assert stderr == b""
             assert b"Traceback" not in stdout
@@ -544,7 +547,7 @@ async def _connect_until_ready(agent: SynapseAgent) -> asyncio.Task[None]:
 async def _close_and_join(agent: SynapseAgent, session: asyncio.Task[None]) -> None:
     if agent.connection is not None:
         await agent.connection.close()
-    await asyncio.wait_for(session, 3.0)
+    await asyncio.wait_for(session, HANG_GUARD_SECONDS)
 
 
 async def test_reconnecting_the_same_agent_clears_readiness_and_rearms_the_loop() -> None:
@@ -596,7 +599,7 @@ async def test_a_refused_attempt_leaves_the_agent_reusable_for_a_live_hub() -> N
     agent = SynapseAgent(
         "lifecycle/retry", uri=f"ws://127.0.0.1:{port}", verbose=False, machine_identity=False
     )
-    await asyncio.wait_for(agent.connect(), 5.0)
+    await asyncio.wait_for(agent.connect(), HANG_GUARD_SECONDS)
     assert agent.running is False and agent.connection is None
     assert await agent.wait_until_ready(0.1) is False
     async with running_hub() as (_, uri):

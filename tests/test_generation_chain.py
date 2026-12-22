@@ -21,6 +21,7 @@ from typing import Any
 import pytest
 
 import synapse_channel.core.generation_chain as gc
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.generation_chain import (
     EMPTY_CHAIN_ARTEFACT,
     FORBIDDEN_FS_MAGICS,
@@ -75,7 +76,7 @@ def _race(function: Any, jobs: list[tuple[Any, ...]]) -> list[Any]:
     for process in processes:
         process.start()
     for process in processes:
-        process.join(timeout=30)
+        process.join(timeout=HANG_GUARD_SECONDS)
         assert process.exitcode == 0
     collected = dict(results.get() for _ in processes)
     return [collected[idx] for idx in range(len(jobs))]

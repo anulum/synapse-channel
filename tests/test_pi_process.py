@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.participants import pi_process
 from synapse_channel.participants.pi_process import PiRpcProcess
 from synapse_channel.participants.pi_rpc import PiRpcError
@@ -599,7 +600,7 @@ async def test_close_without_process_groups_stops_only_the_child(
     process = child._process
     assert process is not None and process.stdout is not None
     if program == "pass":
-        await asyncio.wait_for(process.wait(), timeout=5)
+        await asyncio.wait_for(process.wait(), timeout=HANG_GUARD_SECONDS)
     await asyncio.wait_for(child.close(), timeout=6)
     assert process.returncode is not None
     assert process.stdout.at_eof()
@@ -618,7 +619,7 @@ async def test_close_reaps_a_child_whose_group_refuses_the_termination_signal(
     await child.start()
     process = child._process
     assert process is not None
-    await asyncio.wait_for(process.wait(), timeout=5)
+    await asyncio.wait_for(process.wait(), timeout=HANG_GUARD_SECONDS)
     signals: list[int] = []
 
     def refused(pid: int, signum: int) -> None:

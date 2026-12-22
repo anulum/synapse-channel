@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.aef_emission import AefReceiptLog
 from synapse_channel.core.aef_legacy_mapping import AEF_MAPPED_EVENT_KINDS
 from synapse_channel.core.aef_runtime import (
@@ -156,7 +157,7 @@ def test_worker_retries_after_error_without_losing_pending_row(
         kwargs={"on_error": errors.append},
     )
     thread.start()
-    thread.join(timeout=5)
+    thread.join(timeout=HANG_GUARD_SECONDS)
 
     assert not thread.is_alive()
     assert attempts == 2

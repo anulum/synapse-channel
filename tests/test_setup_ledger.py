@@ -19,6 +19,7 @@ from typing import Any, cast
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from invalid_arguments import invalid_arguments
 from synapse_channel.setup_authorization import (
     SetupAuthorizationError,
@@ -126,7 +127,7 @@ def _reserve_in_process(
     results: Any,
 ) -> None:
     """Contend for one nonce from an independent interpreter process."""
-    gate.wait(timeout=10.0)
+    gate.wait(timeout=HANG_GUARD_SECONDS)
     outcome: str
     try:
         with SetupAuthorizationLedger(directory) as ledger:
@@ -236,11 +237,11 @@ def test_cross_process_reservation_has_exactly_one_nonce_winner(tmp_path: Path) 
     for process in processes:
         process.start()
     for process in processes:
-        process.join(timeout=20.0)
+        process.join(timeout=HANG_GUARD_SECONDS)
     for process in processes:
         if process.is_alive():
             process.terminate()
-            process.join(timeout=5.0)
+            process.join(timeout=HANG_GUARD_SECONDS)
 
     assert [process.exitcode for process in processes] == [0, 0]
     assert sorted(results.get(timeout=5.0) for _ in processes) == [

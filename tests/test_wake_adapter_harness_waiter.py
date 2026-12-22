@@ -30,6 +30,7 @@ from pathlib import Path
 import pytest
 
 import synapse_channel
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel import wake_marks
 from synapse_channel.core.hub import SynapseHub
@@ -151,7 +152,7 @@ async def _send(tmp_path: Path, uri: str, target: str, text: str) -> int:
     sender = await _command(
         tmp_path, "send", "--uri", uri, "--name", f"{SENDER}-tx", "--target", target, text
     )
-    await asyncio.wait_for(sender.communicate(), timeout=30)
+    await asyncio.wait_for(sender.communicate(), timeout=HANG_GUARD_SECONDS)
     assert sender.returncode is not None
     return sender.returncode
 
@@ -233,7 +234,7 @@ async def test_a_message_nobody_took_is_uncertain_before_and_after_a_plain_later
             "--timeout",
             "3",
         )
-        ended = await asyncio.wait_for(late.wait(), timeout=30)
+        ended = await asyncio.wait_for(late.wait(), timeout=HANG_GUARD_SECONDS)
         after = await _ask(adapter, wake_id)
         view = reader(wake_id)
 
@@ -272,7 +273,7 @@ async def test_a_mailbox_reading_waiter_that_connects_later_takes_the_message(
             "--max-wakes",
             "1",
         )
-        ended = await asyncio.wait_for(late.wait(), timeout=30)
+        ended = await asyncio.wait_for(late.wait(), timeout=HANG_GUARD_SECONDS)
         after = await _ask(adapter, wake_id)
         view = reader(wake_id)
 

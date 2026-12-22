@@ -21,6 +21,7 @@ from websockets.asyncio.server import ServerConnection, serve
 
 from cli_e2e_helpers import isolated_hub
 from cli_processes_helpers import _hub_ns
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_until_type
 from key_set_helpers import replace_owner_only
 from synapse_channel import cli_processes
@@ -107,7 +108,9 @@ async def test_a_hub_process_sends_the_replaced_peer_token_file_without_restart(
     seen: list[object] = []
 
     async def peer(socket: ServerConnection) -> None:
-        seen.append(json.loads(await asyncio.wait_for(socket.recv(), 5)).get("token"))
+        seen.append(
+            json.loads(await asyncio.wait_for(socket.recv(), HANG_GUARD_SECONDS)).get("token")
+        )
         await socket.close(code=1011, reason="recording peer")
 
     path = tmp_path / "peer.token"

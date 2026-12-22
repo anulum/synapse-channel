@@ -22,6 +22,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import main
 from synapse_channel.core.backup_manifest import BackupError, create_backup, verify_backup
 from synapse_channel.core.hub import SynapseHub
@@ -37,7 +38,6 @@ from synapse_channel.core.persistence_sqlcipher import ReadOnlyOpenRefused
 
 LOG = "hub.sqlite3"
 CHECKPOINT = "hub.sqlite3.checkpoint.db"
-WAIT_SECONDS = 30.0
 
 
 def _append(store: EventStore, text: str) -> None:
@@ -124,7 +124,7 @@ def test_the_log_is_copied_after_the_checkpoint(database: Path, tmp_path: Path) 
     with closing(sqlite3.connect(checkpoint_path_for(database))) as lock:
         lock.execute("BEGIN EXCLUSIVE")
         backup.start()
-        deadline = time.monotonic() + WAIT_SECONDS
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while not destination.exists() and time.monotonic() < deadline:
             time.sleep(0.01)
         time.sleep(0.5)
@@ -132,7 +132,7 @@ def test_the_log_is_copied_after_the_checkpoint(database: Path, tmp_path: Path) 
         with closing(EventStore(database)) as store:
             _append(store, "written while the backup waits")
         lock.rollback()
-    backup.join(WAIT_SECONDS)
+    backup.join(HANG_GUARD_SECONDS)
 
     assert outcome == [destination / "manifest.json"]
     document = _document(destination)
@@ -160,7 +160,7 @@ def writer(database: Path) -> Iterator[threading.Event]:
     thread.start()
     yield started
     stop.set()
-    thread.join(WAIT_SECONDS)
+    thread.join(HANG_GUARD_SECONDS)
     assert not thread.is_alive()
 
 
@@ -168,7 +168,7 @@ def test_every_backup_of_a_busy_log_can_be_started(
     database: Path, tmp_path: Path, writer: threading.Event
 ) -> None:
     """Backups taken while events are written and anchored are accepted by a hub."""
-    assert writer.wait(WAIT_SECONDS)
+    assert writer.wait(HANG_GUARD_SECONDS)
     for number in range(5):
         destination = tmp_path / f"backup-{number}"
         create_backup(database, destination)

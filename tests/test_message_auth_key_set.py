@@ -20,6 +20,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from key_set_helpers import instant, key_entry, replace_owner_only, write_key_set, write_secret
 from synapse_channel.core.hourly_once import HOUR_SECONDS, HourlyOnce
 from synapse_channel.core.journal import EventKind
@@ -451,7 +452,7 @@ async def test_a_failed_check_is_logged_and_the_loop_goes_on(tmp_path: Path) -> 
     watch_logger.addHandler(counter)
     loop = asyncio.create_task(watch.run(interval=0.01))
     try:
-        await asyncio.wait_for(counter.second.wait(), timeout=10)
+        await asyncio.wait_for(counter.second.wait(), timeout=HANG_GUARD_SECONDS)
         assert not loop.done()
     finally:
         watch_logger.removeHandler(counter)

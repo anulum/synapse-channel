@@ -122,7 +122,7 @@ def test_cli_rejects_competing_lifecycle_until_service_command_finishes(
             assert (tmp_path / "commands").read_text() == commands
         finally:
             (tmp_path / "release").touch()
-            completed = pending.result(timeout=30)
+            completed = pending.result(timeout=HANG_GUARD_SECONDS)
     assert completed.returncode == 0, completed.stderr
     retried = _run_cli(tmp_path, fake_bin, *arguments(second, 2))
     assert retried.returncode == 0, retried.stderr

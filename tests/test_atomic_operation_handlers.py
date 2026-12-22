@@ -17,6 +17,7 @@ from typing import Any, NoReturn
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.atomic_operations import OperationDraft, OperationRecord
 from synapse_channel.core.auth import TokenAuthenticator
 from synapse_channel.core.handlers import (
@@ -40,13 +41,6 @@ from synapse_channel.guard_evidence import guard_denial_digests
 from test_protected_write_proposal import LIMITS
 from test_protected_write_request import _request as protected_request
 from test_protected_write_session_auth import KEY, NOW, enrollment
-
-THREAD_DEADLINE = 30.0
-"""Seconds a worker thread may take to start or to be released.
-
-It only bounds a hang: every wait expects its event, and a loaded macOS runner
-took over a second to start a worker (cross-os run 49710775177).
-"""
 
 
 class _RecordingHub(SynapseHub):
@@ -118,7 +112,7 @@ async def test_hub_atomic_finalizer_publishes_only_durable_candidate(
     def finalize(response: dict[str, Any], sequences: tuple[int, ...]) -> dict[str, Any]:
         finalized.append(sequences)
         started.set()
-        assert finish.wait(timeout=THREAD_DEADLINE)
+        assert finish.wait(timeout=HANG_GUARD_SECONDS)
         response["body"]["admission_seq"] = sequences[0]
         return response
 
@@ -137,7 +131,7 @@ async def test_hub_atomic_finalizer_publishes_only_durable_candidate(
 
     task = asyncio.create_task(execute(request))
     try:
-        assert await asyncio.to_thread(started.wait, THREAD_DEADLINE)
+        assert await asyncio.to_thread(started.wait, HANG_GUARD_SECONDS)
         assert "T-finalized" not in hub.state.claims
         if cancelled:
             task.cancel()
@@ -245,7 +239,7 @@ async def test_authenticated_actor_rechecks_before_mutation_and_cached_reply(
 
     def persist(_result: object) -> None:
         started.set()
-        if not finish.wait(THREAD_DEADLINE):
+        if not finish.wait(HANG_GUARD_SECONDS):
             raise TimeoutError("test actor was not released")
 
     def change_enrollment(_result: object) -> None:
@@ -275,7 +269,7 @@ async def test_authenticated_actor_rechecks_before_mutation_and_cached_reply(
         )
         queued: asyncio.Task[Any] | None = None
         try:
-            assert await asyncio.to_thread(started.wait, THREAD_DEADLINE)
+            assert await asyncio.to_thread(started.wait, HANG_GUARD_SECONDS)
             queued = asyncio.create_task(execute())
             await asyncio.sleep(0)
             assert not queued.done()
@@ -494,13 +488,13 @@ async def test_finding_cancellation_after_commit_publishes_quota(
 
     def delayed(**kwargs: Any) -> Any:
         started.set()
-        assert finish.wait(timeout=THREAD_DEADLINE)
+        assert finish.wait(timeout=HANG_GUARD_SECONDS)
         return original(**kwargs)
 
     monkeypatch.setattr(store, "commit_operation", delayed)
     frame = _finding_frame("finding-cancel-1", "committed before cancellation")
     task = asyncio.create_task(memory.handle_finding(hub, "A", frame, object()))
-    assert await asyncio.to_thread(started.wait, THREAD_DEADLINE)
+    assert await asyncio.to_thread(started.wait, HANG_GUARD_SECONDS)
     task.cancel()
     finish.set()
     with pytest.raises(asyncio.CancelledError):
@@ -785,14 +779,14 @@ async def test_board_actor_serializes_unkeyed_write_behind_atomic_commit(
 
     def delayed(**kwargs: Any) -> Any:
         started.set()
-        assert finish.wait(timeout=THREAD_DEADLINE)
+        assert finish.wait(timeout=HANG_GUARD_SECONDS)
         return original(**kwargs)
 
     monkeypatch.setattr(store, "commit_operation", delayed)
     keyed = _frame("A", MessageType.LEDGER_TASK, "board-keyed", task_id="KEYED", title="Keyed")
     unkeyed = {"sender": "B", "type": MessageType.LEDGER_TASK, "task_id": "PLAIN", "title": "Plain"}
     keyed_task = asyncio.create_task(planning.handle_ledger_task(hub, "A", keyed, object()))
-    assert await asyncio.to_thread(started.wait, THREAD_DEADLINE)
+    assert await asyncio.to_thread(started.wait, HANG_GUARD_SECONDS)
     unkeyed_task = asyncio.create_task(planning.handle_ledger_task(hub, "B", unkeyed, object()))
     await asyncio.sleep(0)
     assert not unkeyed_task.done()
@@ -865,13 +859,13 @@ async def test_cancellation_after_atomic_commit_publishes_the_winner(
 
     def delayed(**kwargs: Any) -> Any:
         started.set()
-        assert finish.wait(timeout=THREAD_DEADLINE)
+        assert finish.wait(timeout=HANG_GUARD_SECONDS)
         return original(**kwargs)
 
     monkeypatch.setattr(store, "commit_operation", delayed)
     frame = _frame("A", MessageType.CLAIM, "cancel-1", task_id="T1", paths=["src/a.py"])
     task = asyncio.create_task(leasing.handle_claim(hub, "A", frame, object()))
-    assert await asyncio.to_thread(started.wait, THREAD_DEADLINE)
+    assert await asyncio.to_thread(started.wait, HANG_GUARD_SECONDS)
     task.cancel()
     finish.set()
     with pytest.raises(asyncio.CancelledError):
@@ -895,7 +889,7 @@ async def test_operator_relay_cancellation_after_commit_publishes_release(
 
     def delayed(**kwargs: Any) -> Any:
         started.set()
-        assert finish.wait(timeout=THREAD_DEADLINE)
+        assert finish.wait(timeout=HANG_GUARD_SECONDS)
         return original(**kwargs)
 
     monkeypatch.setattr(store, "commit_operation", delayed)
@@ -920,7 +914,7 @@ async def test_operator_relay_cancellation_after_commit_publishes_release(
     task = asyncio.create_task(
         operator_relay._apply_release_atomic_async(hub, "peer", request, frame)
     )
-    assert await asyncio.to_thread(started.wait, THREAD_DEADLINE)
+    assert await asyncio.to_thread(started.wait, HANG_GUARD_SECONDS)
     task.cancel()
     finish.set()
     with pytest.raises(asyncio.CancelledError):
@@ -971,7 +965,7 @@ async def test_two_person_relay_cancellation_publishes_quorum_and_release(
 
     def delayed(**kwargs: Any) -> Any:
         started.set()
-        assert finish.wait(timeout=THREAD_DEADLINE)
+        assert finish.wait(timeout=HANG_GUARD_SECONDS)
         return original(**kwargs)
 
     monkeypatch.setattr(store, "commit_operation", delayed)
@@ -1002,7 +996,7 @@ async def test_two_person_relay_cancellation_publishes_quorum_and_release(
             second_frame,
         )
     )
-    assert await asyncio.to_thread(started.wait, THREAD_DEADLINE)
+    assert await asyncio.to_thread(started.wait, HANG_GUARD_SECONDS)
     task.cancel()
     finish.set()
     with pytest.raises(asyncio.CancelledError):
@@ -1027,7 +1021,7 @@ async def test_two_person_actor_serializes_unkeyed_approval_behind_keyed_pending
 
     def delayed(**kwargs: Any) -> Any:
         started.set()
-        assert finish.wait(timeout=THREAD_DEADLINE)
+        assert finish.wait(timeout=HANG_GUARD_SECONDS)
         return original(**kwargs)
 
     monkeypatch.setattr(store, "commit_operation", delayed)
@@ -1058,7 +1052,7 @@ async def test_two_person_actor_serializes_unkeyed_approval_behind_keyed_pending
             first_frame,
         )
     )
-    assert await asyncio.to_thread(started.wait, THREAD_DEADLINE)
+    assert await asyncio.to_thread(started.wait, HANG_GUARD_SECONDS)
 
     second = RelayActionRequest(
         action="release",
@@ -1108,7 +1102,7 @@ async def test_cancellation_after_commit_publishes_cross_subject_progress(
 
     def delayed(**kwargs: Any) -> Any:
         started.set()
-        assert finish.wait(timeout=THREAD_DEADLINE)
+        assert finish.wait(timeout=HANG_GUARD_SECONDS)
         return original(**kwargs)
 
     monkeypatch.setattr(store, "commit_operation", delayed)
@@ -1133,7 +1127,7 @@ async def test_cancellation_after_commit_publishes_cross_subject_progress(
         )
         task = asyncio.create_task(leasing.handle_handoff(hub, "A", frame, object()))
 
-    assert await asyncio.to_thread(started.wait, THREAD_DEADLINE)
+    assert await asyncio.to_thread(started.wait, HANG_GUARD_SECONDS)
     task.cancel()
     finish.set()
     with pytest.raises(asyncio.CancelledError):
@@ -1163,13 +1157,13 @@ async def test_cancellation_waits_for_keyed_denial_audit(
 
     def delayed(*args: Any, **kwargs: Any) -> int:
         started.set()
-        assert finish.wait(timeout=THREAD_DEADLINE)
+        assert finish.wait(timeout=HANG_GUARD_SECONDS)
         return int(original(*args, **kwargs))
 
     monkeypatch.setattr(leasing, "record_claim_denial", delayed)
     frame = _frame("A", MessageType.CLAIM, "deny-1", task_id="T1", paths=["src/a.py"])
     task = asyncio.create_task(leasing.handle_claim(hub, "A", frame, object()))
-    assert await asyncio.to_thread(started.wait, THREAD_DEADLINE)
+    assert await asyncio.to_thread(started.wait, HANG_GUARD_SECONDS)
     task.cancel()
     finish.set()
     with pytest.raises(asyncio.CancelledError):

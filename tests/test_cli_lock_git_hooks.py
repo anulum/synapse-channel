@@ -25,6 +25,7 @@ import pytest
 
 from _platform_caps import requires_child_subreaper, requires_posix_process_group
 from cli_e2e_helpers import _CLI, git_repo, git_run, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.cli_locking import _lock, _run_subprocess
 from synapse_channel.client.agent import SynapseAgent
@@ -620,7 +621,7 @@ async def test_hub_shutdown_preserves_command_outcome_and_visible_claim(
                 )
             )
             if interrupt_teardown:
-                await asyncio.wait_for(closed.wait(), timeout=10)
+                await asyncio.wait_for(closed.wait(), timeout=HANG_GUARD_SECONDS)
                 await asyncio.sleep(0.1)
                 operation.cancel()
                 await asyncio.sleep(0.1)

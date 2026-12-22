@@ -25,6 +25,7 @@ from zipfile import ZipFile
 import pytest
 
 from cli_e2e_helpers import free_port, git_repo, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 
 _WHEELS = {
     "0.48.0": "d4ee59fa6a32fd6830a3b45c86f206e847a31e2f2fb6c3a398300ce4f6357c01",
@@ -102,7 +103,7 @@ async def test_published_hub_without_confirmation_refuses_manual_release(
         stderr=asyncio.subprocess.PIPE,
     )
     try:
-        stdout, stderr = await asyncio.wait_for(version.communicate(), timeout=10)
+        stdout, stderr = await asyncio.wait_for(version.communicate(), timeout=HANG_GUARD_SECONDS)
     finally:
         if version.returncode is None:
             version.kill()
@@ -195,7 +196,9 @@ async def test_published_hub_without_confirmation_refuses_manual_release(
                     stderr=asyncio.subprocess.PIPE,
                 )
                 try:
-                    claimed_out, claimed_err = await asyncio.wait_for(claimant.communicate(), 10)
+                    claimed_out, claimed_err = await asyncio.wait_for(
+                        claimant.communicate(), HANG_GUARD_SECONDS
+                    )
                 finally:
                     if claimant.returncode is None:
                         claimant.kill()

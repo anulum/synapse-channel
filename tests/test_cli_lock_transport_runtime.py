@@ -21,6 +21,7 @@ from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
 
 from cli_e2e_helpers import CliResult, git_repo, git_run, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.persistence import EventStore
@@ -121,7 +122,7 @@ async def test_other_release_confirmation_cannot_satisfy_cli_operation(
                     )
                 )
                 try:
-                    await asyncio.wait_for(request_seen.wait(), timeout=5)
+                    await asyncio.wait_for(request_seen.wait(), timeout=HANG_GUARD_SECONDS)
                     other_release = await asyncio.to_thread(
                         run_cli,
                         "release",
@@ -133,7 +134,9 @@ async def test_other_release_confirmation_cannot_satisfy_cli_operation(
                         env=environment,
                     )
                     assert other_release.ok(), other_release.output
-                    await asyncio.wait_for(other_confirmation_sent.wait(), timeout=5)
+                    await asyncio.wait_for(
+                        other_confirmation_sent.wait(), timeout=HANG_GUARD_SECONDS
+                    )
                 finally:
                     deliver_request.set()
                 result = await operation
