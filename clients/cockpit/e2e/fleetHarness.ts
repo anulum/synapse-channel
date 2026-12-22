@@ -10,6 +10,8 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { HANG_GUARD_MS } from "../test/hostTime";
+
 // A journey that shows a fleet does not use the suite's shared harness: the
 // fleet's plan and claims would stay in that hub for the journeys after it.
 export const dashboardPort = process.env["SYNAPSE_COCKPIT_E2E_PICTURE_DASHBOARD_PORT"] ?? "18775";
@@ -74,7 +76,7 @@ export async function start(
       fail(ended);
       return;
     }
-    const deadline = setTimeout(() => fail(new Error(`${script} line deadline: ${errors}`)), 30_000);
+    const deadline = setTimeout(() => fail(new Error(`${script} line deadline: ${errors}`)), HANG_GUARD_MS);
     waiting.push({
       take: line => { clearTimeout(deadline); take(line); },
       fail: error => { clearTimeout(deadline); fail(error); },

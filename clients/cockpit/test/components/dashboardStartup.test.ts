@@ -9,6 +9,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { afterEach, expect, it } from "vitest";
 import { DASHBOARD_START_HANG_GUARD_MS, waitForDashboardUrl } from "./dashboardStartup";
+import { onThisHost } from "../hostTime";
 
 const children: ChildProcessWithoutNullStreams[] = [];
 
@@ -59,7 +60,7 @@ it("a start slower than five seconds still returns its URL", async () => {
   child.stdin.write("go\n");
   expect(await pending).toBe("http://127.0.0.1:9/");
   expect(DASHBOARD_START_HANG_GUARD_MS).toBeGreaterThan(5_000);
-}, 20_000);
+}, onThisHost(20_000));
 
 it("a start that never prints fails and keeps the child stderr", async () => {
   const child = start(SILENT_START);

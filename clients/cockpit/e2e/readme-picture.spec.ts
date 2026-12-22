@@ -13,6 +13,7 @@ import { expect, test } from "@playwright/test";
 import { rosterInspectName } from "../src/lib/roster";
 
 import { startFleet, startHarness, stop, type Fleet, type Started } from "./fleetHarness";
+import { onThisHost } from "../test/hostTime";
 
 const bearer = process.env["SYNAPSE_COCKPIT_E2E_TOKEN"];
 if (!bearer) throw new Error("SYNAPSE_COCKPIT_E2E_TOKEN is required");
@@ -145,7 +146,7 @@ test("the README picture shows a working fleet in the built cockpit", async ({ p
     await expect(rail).not.toContainText("absent");
     await expect(region("Reliability evidence")).not.toContainText("Waiting for the hub.");
     // Arrival notices are transient and cover the panel beneath them; the picture is the settled view.
-    await expect(page.locator(".toasts")).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.locator(".toasts")).toHaveCount(0, { timeout: onThisHost(30_000) });
     await expect(banner.getByText("stream", { exact: true })).toBeVisible();
 
     expect(await page.evaluate(() => {

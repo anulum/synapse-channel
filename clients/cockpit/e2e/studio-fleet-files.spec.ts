@@ -13,6 +13,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
+import { HANG_GUARD_MS } from "../test/hostTime";
+
 async function refresh(page: Page): Promise<void> {
   await page.evaluate(async () => {
     await (window as typeof window & { SynapseStudioFleet: { refresh(): Promise<void> } })
@@ -61,7 +63,7 @@ test("file-backed grants, changed exports and keyboard selection use real Core H
     const url = await new Promise<string>((resolveUrl, reject) => {
       let output = "";
       let errors = "";
-      const deadline = setTimeout(() => reject(new Error("Fleet fixture startup deadline")), 10_000);
+      const deadline = setTimeout(() => reject(new Error("Fleet fixture startup deadline")), HANG_GUARD_MS);
       server.stderr.on("data", chunk => { errors += String(chunk); });
       server.once("error", error => { clearTimeout(deadline); reject(error); });
       server.once("exit", code => {
@@ -141,7 +143,7 @@ test("file-backed grants, changed exports and keyboard selection use real Core H
       await page.close();
     } finally {
       server.kill("SIGTERM");
-      const deadline = setTimeout(() => server.kill("SIGKILL"), 5000);
+      const deadline = setTimeout(() => server.kill("SIGKILL"), HANG_GUARD_MS);
       await exited;
       clearTimeout(deadline);
       rmSync(root, { recursive: true });

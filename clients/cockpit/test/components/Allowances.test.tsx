@@ -15,9 +15,10 @@ import { CockpitI18nProvider } from "../../src/context/CockpitI18n";
 import { formatMessage, SUPPORTED_LOCALES } from "../../src/lib/i18n";
 import { resetCockpitAuth, unlockCockpit } from "../../src/lib/auth";
 import { startAllowanceDashboard, DASHBOARD_START_HANG_GUARD_MS, type AllowanceDashboard } from "../allowanceDashboard";
+import { onThisHost } from "../hostTime";
 
 let dashboard: AllowanceDashboard;
-beforeAll(async () => { dashboard = await startAllowanceDashboard(); }, DASHBOARD_START_HANG_GUARD_MS + 30000);
+beforeAll(async () => { dashboard = await startAllowanceDashboard(); }, DASHBOARD_START_HANG_GUARD_MS + onThisHost(30_000));
 afterEach(() => {
   cleanup(); resetCockpitAuth(); dashboard.restoreLedger(); localStorage.clear();
   history.replaceState(null, "", "/cockpit/");

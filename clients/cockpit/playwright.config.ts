@@ -11,6 +11,8 @@ import { existsSync } from "node:fs";
 
 import { defineConfig, devices } from "@playwright/test";
 
+import { HANG_GUARD_MS, onThisHost } from "./test/hostTime";
+
 const host = "127.0.0.1";
 const dashboardPort = process.env["SYNAPSE_COCKPIT_E2E_DASHBOARD_PORT"] ?? "18765";
 const bearer = process.env["SYNAPSE_COCKPIT_E2E_TOKEN"] ?? `cockpit-e2e-${randomUUID()}`;
@@ -29,9 +31,10 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   // Guards against a hang, not measurements: a wait ends as soon as its condition holds,
-  // and a loaded disk alone can hold one write of the hub for more than six seconds.
-  timeout: 120_000,
-  expect: { timeout: 20_000 },
+  // and a loaded disk alone can hold one write of the hub for more than six seconds and
+  // the start of the harness for more than forty.
+  timeout: onThisHost(120_000),
+  expect: { timeout: onThisHost(20_000) },
   outputDir: "test-results",
   reporter: process.env["CI"]
     ? [["line"], ["html", { open: "never", outputFolder: "playwright-report" }]]
@@ -46,7 +49,7 @@ export default defineConfig({
   webServer: {
     command: `${python} e2e/dashboard_harness.py`,
     url: `http://${host}:${dashboardPort}/cockpit/`,
-    timeout: 60_000,
+    timeout: HANG_GUARD_MS,
     reuseExistingServer: process.env["CI"] === undefined,
     env: {
       ...process.env,

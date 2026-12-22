@@ -10,6 +10,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from "@
 import axe from "axe-core";
 
 import { startHarness, stop, type Started } from "./fleetHarness";
+import { onThisHost } from "../test/hostTime";
 
 const bearer = process.env["SYNAPSE_COCKPIT_E2E_TOKEN"];
 if (!bearer) throw new Error("SYNAPSE_COCKPIT_E2E_TOKEN is required");
@@ -125,7 +126,7 @@ async function expectAccessible(page: Page, width: number, theme: "dark" | "ligh
 test("the operations tab shows each journalled operation's state and chain, and no link claims more than its row", async ({
   page,
 }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(onThisHost(150_000));
   let harness: Started | undefined;
   try {
     const started = await startHarness({ operations: true });
@@ -171,7 +172,7 @@ test("the operations tab shows each journalled operation's state and chain, and 
       await page.getByRole("tab", { name: "attention" }).click();
       const queue = page.getByRole("region", { name: "Fleet attention queue" });
       const refusal = queue.getByRole("listitem").filter({ hasText: "op-refused" }).filter({ hasText: "refused: not_approved" });
-      await expect(refusal).toHaveCount(1, { timeout: 45_000 });
+      await expect(refusal).toHaveCount(1, { timeout: onThisHost(45_000) });
       await expect(queue.getByRole("listitem").filter({ hasText: "op-verified" })).toHaveCount(0);
       await refusal.getByRole("button", { name: /open operation/u }).click();
       await expect(page.getByRole("tab", { name: "operations" })).toHaveAttribute("aria-selected", "true");

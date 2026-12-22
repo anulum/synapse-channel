@@ -8,8 +8,9 @@
 
 import { configure } from "@testing-library/react";
 
-// This workstation runs several agents and instrumented (coverage) suites at
-// once, and the default one-second async-utility timeout reads scheduler load
-// as test failure. Five seconds keeps the assertions honest — a healthy render
-// resolves in milliseconds — without letting a loaded box flake the deck.
-configure({ asyncUtilTimeout: 5_000 });
+import { onThisHost } from "./hostTime";
+
+// The default one-second async-utility timeout reads scheduler load as test
+// failure. A healthy render resolves in milliseconds, so a longer wait costs
+// time only when something really hangs.
+configure({ asyncUtilTimeout: onThisHost(5_000) });

@@ -20,9 +20,10 @@ import { resetCockpitAuth, unlockCockpit } from "../../src/lib/auth";
 import {
   DASHBOARD_START_HANG_GUARD_MS, OBSERVATION_HANG_GUARD_MS, waitForDashboardUrl,
 } from "./dashboardStartup";
+import { HANG_GUARD_MS, onThisHost } from "../hostTime";
 
 // No test here waits for an observation more than three times.
-vi.setConfig({ testTimeout: 3 * OBSERVATION_HANG_GUARD_MS + 10_000 });
+vi.setConfig({ testTimeout: 3 * OBSERVATION_HANG_GUARD_MS + onThisHost(10_000) });
 const directory = mkdtempSync(join(tmpdir(), "host-sessions-component-"));
 const grants = join(directory, "grants.json");
 const token = "disposable-host-component-test-token";
@@ -81,7 +82,7 @@ afterAll(async () => {
   if (child?.pid !== undefined && child.exitCode === null && child.signalCode === null) {
     const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
     child.stdin.end();
-    const timeout = setTimeout(() => child.kill("SIGKILL"), 5000);
+    const timeout = setTimeout(() => child.kill("SIGKILL"), HANG_GUARD_MS);
     await exited;
     clearTimeout(timeout);
   }

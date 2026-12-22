@@ -10,6 +10,7 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import { rosterInspectName } from "../src/lib/roster";
 
 import { hubPort, start, startFleet, startHarness, stop, type Fleet, type Started } from "./fleetHarness";
+import { onThisHost } from "../test/hostTime";
 
 const bearer = process.env["SYNAPSE_COCKPIT_E2E_TOKEN"];
 if (!bearer) throw new Error("SYNAPSE_COCKPIT_E2E_TOKEN is required");
@@ -47,13 +48,13 @@ test("the HUD, the board, Studio and the snapshot show one number per counter", 
     // The fleet holds its three claims once both acts have played.
     await expect
       .poll(async () => (await headlineAt(page.request, `${origin}/snapshot.json`))["claims_active"], {
-        timeout: 30_000,
+        timeout: onThisHost(30_000),
       })
       .toBe(fleet.claims.length);
     // The holder is counted, and is neither an agent nor a seat.
     await expect
       .poll(async () => (await headlineAt(page.request, `${origin}/snapshot.json`))["presence_holders"], {
-        timeout: 30_000,
+        timeout: onThisHost(30_000),
       })
       .toBe(1);
     const snapshot = await headlineAt(page.request, `${origin}/snapshot.json`);

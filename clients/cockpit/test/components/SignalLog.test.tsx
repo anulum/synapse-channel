@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SignalLog } from "../../src/components/SignalLog";
 import { OPEN_QUERY, type LogQuery } from "../../src/lib/logQuery";
 import type { CockpitEvent, EventKind } from "../../src/types";
+import { onThisHost } from "../hostTime";
 
 afterEach(() => {
   cleanup();
@@ -197,8 +198,8 @@ describe("SignalLog", () => {
   it(
     "states the render cap as a remainder instead of painting past it",
     // A thousand painted rows are genuinely slow when the whole suite's jsdom
-    // environments run in parallel; the default 5 s deadline is load-flaky.
-    { timeout: 20_000 },
+    // environments run in parallel; the default deadline is load-flaky.
+    { timeout: onThisHost(20_000) },
     () => {
       const many = Array.from({ length: 1005 }, (_, index) => eventOf(index + 1, "claim"));
       render(<SignalLog events={many} query={QUERY} />);

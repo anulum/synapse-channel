@@ -10,6 +10,7 @@ import { expect, test, type Page } from "@playwright/test";
 import axe from "axe-core";
 
 import { startFleet, startHarness, stop, type Fleet, type Started } from "./fleetHarness";
+import { onThisHost } from "../test/hostTime";
 
 const bearer = process.env["SYNAPSE_COCKPIT_E2E_TOKEN"];
 if (!bearer) throw new Error("SYNAPSE_COCKPIT_E2E_TOKEN is required");
@@ -45,7 +46,7 @@ async function enterPeer(page: Page, origin: string): Promise<void> {
         headers: { Authorization: `Bearer ${bearer}` },
       });
       return ((await response.json()) as { scope: { peers: string[] } }).scope.peers;
-    }, { timeout: 30_000 })
+    }, { timeout: onThisHost(30_000) })
     .toEqual([PEER]);
   const select = page.getByRole("banner").getByRole("combobox", { name: SCOPE_LABEL });
   await expect(select.locator("optgroup")).toHaveAttribute("label", "Observed hubs (advisory)");
@@ -108,7 +109,7 @@ async function checkView(page: Page, width: number, theme: "dark" | "light"): Pr
 test("an observed hub is a scope of its own: advisory on every panel, read only, and never mixed", async ({
   page,
 }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(onThisHost(150_000));
   let harness: Started | undefined;
   let fleet: Fleet | undefined;
   try {

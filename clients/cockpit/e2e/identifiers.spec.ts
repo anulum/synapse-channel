@@ -11,6 +11,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { rosterInspectName } from "../src/lib/roster";
 
 import { startFleet, startHarness, stop, type Fleet, type Started } from "./fleetHarness";
+import { onThisHost } from "../test/hostTime";
 
 const bearer = process.env["SYNAPSE_COCKPIT_E2E_TOKEN"];
 if (!bearer) throw new Error("SYNAPSE_COCKPIT_E2E_TOKEN is required");
@@ -75,7 +76,7 @@ async function rosterEnd(page: Page, participant: string): Promise<string> {
 }
 
 test("identifiers keep their ends at three widths and a phone shows state first", async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(onThisHost(150_000));
   let harness: Started | undefined;
   let fleet: Fleet | undefined;
   try {
@@ -106,7 +107,7 @@ test("identifiers keep their ends at three widths and a phone shows state first"
     for (const task of open) await expect(region("Task board")).toContainText(task);
     await expect(region("Task board").getByText(`${closed.length} closed not loaded`, { exact: true }))
       .toBeVisible();
-    await expect(page.locator(".toasts")).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.locator(".toasts")).toHaveCount(0, { timeout: onThisHost(30_000) });
 
     const picture = async (name: string): Promise<void> => {
       const shot = await page.screenshot({ animations: "disabled" });

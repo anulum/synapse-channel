@@ -11,6 +11,7 @@ import axe from "axe-core";
 import { rosterInspectName } from "../src/lib/roster";
 
 import { startFleet, startHarness, stop, type Fleet, type Started } from "./fleetHarness";
+import { onThisHost } from "../test/hostTime";
 
 const bearer = process.env["SYNAPSE_COCKPIT_E2E_TOKEN"];
 if (!bearer) throw new Error("SYNAPSE_COCKPIT_E2E_TOKEN is required");
@@ -132,7 +133,7 @@ async function chooseHarbour(page: Page, fleet: Fleet, origin: string): Promise<
   const lighthouse = project(fleet, "LIGHT", "lighthouse");
   await expect
     .poll(async () => (await namespaces(page, origin)).find(entry => entry.namespace === "harbour"), {
-      timeout: 30_000,
+      timeout: onThisHost(30_000),
     })
     .toEqual({ namespace: "harbour", tasks: harbour.tasks.length, agents: harbour.agents.length });
   const select = page.getByRole("banner").getByRole("combobox", { name: SCOPE_LABEL });
@@ -211,7 +212,7 @@ async function expectDeclaredGroup(page: Page, fleet: Fleet): Promise<void> {
 test("a scope chosen in the header narrows the cockpit, survives a reload and is named by each panel", async ({
   page,
 }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(onThisHost(150_000));
   let harness: Started | undefined;
   let fleet: Fleet | undefined;
   try {

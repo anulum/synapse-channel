@@ -12,6 +12,7 @@ import { expect, test, type Page } from "@playwright/test";
 import axe from "axe-core";
 
 import { startHarness, stop, type Started } from "./fleetHarness";
+import { onThisHost } from "../test/hostTime";
 
 const operator = process.env["SYNAPSE_COCKPIT_E2E_TOKEN"];
 const viewer = process.env["SYNAPSE_COCKPIT_E2E_VIEWER_TOKEN"];
@@ -81,7 +82,7 @@ test("the Fleet mirror is a scope for its observers alone: advisory, read only, 
   page,
   browser,
 }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(onThisHost(180_000));
   let harness: Started | undefined;
   try {
     const started = await startHarness({ fleetMirror: true });
@@ -153,15 +154,15 @@ test("the Fleet mirror is a scope for its observers alone: advisory, read only, 
     const exported = JSON.parse(readFileSync(exportPath, "utf-8")) as { exported_at: number };
     exported.exported_at = Date.now() / 1000 - 600;
     writeFileSync(exportPath, JSON.stringify(exported), { mode: 0o600 });
-    await expect(band.locator(".fleet-band__stale")).toHaveText("stale", { timeout: 25_000 });
+    await expect(band.locator(".fleet-band__stale")).toHaveText("stale", { timeout: onThisHost(25_000) });
     await expect(band).toContainText("exported 10 min ago");
 
     // The grant is removed during the scope: the next read is refused, and the scope is withdrawn.
     writeFileSync(grants, JSON.stringify({ version: 1, observers: ["admin"] }), { mode: 0o600 });
-    await expect(page.locator(".fleet-notice")).toContainText("The Fleet mirror grant ended.", { timeout: 25_000 });
+    await expect(page.locator(".fleet-notice")).toContainText("The Fleet mirror grant ended.", { timeout: onThisHost(25_000) });
     await expect(page).not.toHaveURL(/scope=fleet/u);
     await expect(page.locator(".fleet-band")).toHaveCount(0);
-    await expect(select.locator('option[value="fleet"]')).toHaveCount(0, { timeout: 70_000 });
+    await expect(select.locator('option[value="fleet"]')).toHaveCount(0, { timeout: onThisHost(70_000) });
   } finally {
     await stop(harness);
   }

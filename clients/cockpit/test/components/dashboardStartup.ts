@@ -8,16 +8,18 @@
 
 import { type ChildProcessWithoutNullStreams } from "node:child_process";
 
+import { HANG_GUARD_MS, onThisHost } from "../hostTime";
+
 // A hang guard, not a measurement. The suite does not time how fast the
 // dashboard starts. A coverage run can keep the child from printing its URL
 // for longer than five seconds, and that wait is not a failure. A start that
 // never prints still fails, and the message keeps the child's stderr.
-export const DASHBOARD_START_HANG_GUARD_MS = 60_000;
+export const DASHBOARD_START_HANG_GUARD_MS = HANG_GUARD_MS;
 
 // Also a hang guard. The panel gives a request three seconds and asks again two
 // seconds later, so one slow answer already takes longer than five seconds. The
 // guard leaves room for several rounds; a panel that never recovers still fails.
-export const OBSERVATION_HANG_GUARD_MS = 30_000;
+export const OBSERVATION_HANG_GUARD_MS = onThisHost(30_000);
 
 /**
  * Resolve with the first bytes the child prints.

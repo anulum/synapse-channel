@@ -9,6 +9,8 @@
 import { createServer, type ServerResponse } from "node:http";
 import { expect, test } from "@playwright/test";
 
+import { onThisHost } from "../test/hostTime";
+
 test("session-authenticated snapshots mark old data offline and recover after a stalled body", async ({ page, request }) => {
   const bearer = process.env["SYNAPSE_COCKPIT_E2E_VIEWER_TOKEN"];
   expect(bearer).toBeTruthy();
@@ -52,7 +54,7 @@ test("session-authenticated snapshots mark old data offline and recover after a 
     const hub = await page.locator("#cc-hub").textContent();
     await expect.poll(() => held !== undefined).toBe(true);
     // The page gives up after the dashboard's own waits for the hub and four seconds more.
-    await expect.poll(() => disconnected, { timeout: 60_000 }).toBe(true);
+    await expect.poll(() => disconnected, { timeout: onThisHost(60_000) }).toBe(true);
     await expect(page.locator("#cc-connection")).toHaveText("stale");
     await expect(page.locator("#cc-offline")).toContainText("refresh timed out");
     await expect(page.locator("#cc-offline")).toContainText("not current");

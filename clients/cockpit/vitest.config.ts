@@ -8,6 +8,8 @@
 
 import { defineConfig } from "vitest/config";
 
+import { onThisHost } from "./test/hostTime.ts";
+
 // The cockpit's testable surface is its pure data logic AND its behavioural
 // component layer. Logic tests run in the default node environment; component
 // tests declare `// @vitest-environment jsdom` per file and render through
@@ -17,7 +19,7 @@ import { defineConfig } from "vitest/config";
 // reach honestly, so a numeric gate there would invite performative tests).
 export default defineConfig({
   test: {
-    testTimeout: 15_000,
+    testTimeout: onThisHost(15_000),
     include: ["test/**/*.test.ts", "test/**/*.test.tsx"],
     setupFiles: ["test/setup.ts"],
     coverage: {

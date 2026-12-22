@@ -562,7 +562,8 @@ installed authority, migration exclusion or recovery custody.
   wait has to expire. `python -m tools.check_test_time_limits` counts the fixed
   limits that are left and compares them with `tools/test_time_limits.toml`; a
   new one fails, and a repair lowers the ceiling in the same commit. Add
-  `--list wait` to see them.
+  `--list wait` to see them. The cockpit's tests take `HANG_GUARD_MS` or
+  `onThisHost(…)` from `clients/cockpit/test/hostTime.ts` for the same reason.
 - **Test order.** Indexed Linux and Windows runs randomise order within the
   existing shard assignments. CI logs the run-number seed and reuses it on
   retries. To reproduce an order in a dev environment, install

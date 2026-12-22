@@ -12,6 +12,7 @@ import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, wr
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DASHBOARD_START_HANG_GUARD_MS, waitForDashboardUrl } from "./components/dashboardStartup";
+import { HANG_GUARD_MS } from "./hostTime";
 
 export interface AllowanceDashboard {
   readonly base: string;
@@ -85,7 +86,7 @@ finally:
     if (child.exitCode === null && child.signalCode === null) {
       const exited = new Promise<void>((done) => child.once("exit", () => done()));
       child.stdin.end();
-      const timer = setTimeout(() => child.kill("SIGKILL"), 5000);
+      const timer = setTimeout(() => child.kill("SIGKILL"), HANG_GUARD_MS);
       await exited; clearTimeout(timer);
     }
     rmSync(directory, { recursive: true, force: true });

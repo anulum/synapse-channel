@@ -10,6 +10,7 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import axe from "axe-core";
 
 import { startHarness, stop, type Started } from "./fleetHarness";
+import { onThisHost } from "../test/hostTime";
 
 const admin = process.env["SYNAPSE_COCKPIT_E2E_ADMIN_TOKEN"];
 if (!admin) throw new Error("SYNAPSE_COCKPIT_E2E_ADMIN_TOKEN is required");
@@ -46,7 +47,7 @@ test("an admin applies a confirmed setup plan once, reads it back as applied, an
   page,
   request,
 }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(onThisHost(150_000));
   let harness: Started | undefined;
   const consoleLines: string[] = [];
   page.on("console", (message) => consoleLines.push(message.text()));
