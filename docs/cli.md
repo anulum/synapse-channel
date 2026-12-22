@@ -2132,7 +2132,8 @@ Both formats retain timestamps to millisecond precision.
 
 ## Backup
 
-`synapse backup` copies one hub database and checks that copy.
+`synapse backup` copies one hub database with its anti-rollback checkpoint and
+checks those copies.
 
 ```bash
 synapse backup create --db ./synapse.db --dest ./backup
@@ -2140,7 +2141,14 @@ synapse backup verify --manifest ./backup/manifest.json
 ```
 
 `create` copies the hub database through the consistent backup interface and
-writes `manifest.json` beside `hub.sqlite3`. It opens the database read-only,
+writes `manifest.json` beside `hub.sqlite3`. A hub refuses a log that is shorter
+than its checkpoint, so `create` copies the checkpoint store
+(`DB.checkpoint.db`, or the file named by `--checkpoint-db`) first, as
+`hub.sqlite3.checkpoint.db`, and the log second. A running hub may write between
+the two copies; the pair still fits. A hub started on `hub.sqlite3` finds the
+checkpoint beside it. Without a checkpoint store the backup holds the log only,
+and the command says so. A log that is already shorter than its checkpoint is
+refused, because a hub would refuse it too. The command opens the database read-only,
 through the same opener as every other reader, so the source's bytes are never
 written: a log an older release wrote keeps its format floor. A missing path, a
 FIFO or other non-regular file, an encrypted store, a store that needs a newer
@@ -2151,7 +2159,9 @@ readers, reading a WAL-mode store that no process has open leaves SQLite's empty
 `-wal` file and its `-shm` index beside the source; the next writer removes them.
 The manifest records the copy's SHA-256, and the head
 sequence and journal instance read from that copy, with a root over those
-values. The copy holds the log only; keep the keys as described in
+values. For a pair it also records the checkpoint's hash and the sequence it
+attests, and the root covers both; releases before this one do not read a
+manifest of a pair. The backup holds no keys; keep them as described in
 [Store format and the way back](deployment.md#store-format-and-the-way-back).
 `verify` accepts that manifest and rejects one whose recorded hash or root does
 not match the files. A witness directory passed to `synapse hub --witness DIR`

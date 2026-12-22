@@ -781,8 +781,13 @@ promise that every chat body survives indefinitely.
 
 For an offline backup, stop the hub and every other writer, then copy the database
 with its `-wal`/`-shm` siblings or the whole data directory. For an online backup
-of an ordinary unencrypted SQLite store, use SQLite's backup API or its CLI with
-an explicit destination, for example `sqlite3 hub.db ".backup /private/backup/hub.db"`.
+of an ordinary unencrypted SQLite store, run
+`synapse backup create --db hub.db --dest /private/backup`. It copies the
+checkpoint store and then the log, and writes a manifest that
+[`synapse backup verify`](cli.md#backup) checks. With other tools, such as the
+SQLite CLI's `.backup` command, keep that order: copy `<db>.checkpoint.db` first
+and the log second. In the other order the hub can anchor newer events in
+between, and it then refuses the restored log as shorter than its checkpoint.
 An encrypted store requires a SQLCipher-compatible backup procedure and the
 original key configuration; the ordinary SQLite CLI is not a substitute.
 
@@ -792,7 +797,8 @@ fresh replacement row key cannot authenticate existing journal rows. Restore
 also needs the configured external anti-rollback checkpoint store (by default
 `<db>.checkpoint.db`) and any separately configured trust or identity material.
 Capture these companions consistently with the database: copying its rows alone
-does not preserve the recovery trust boundary. Restore to an isolated copy with
+does not preserve the recovery trust boundary. `synapse backup create` captures
+the checkpoint store, not the keys. Restore to an isolated copy with
 the matching keys, checkpoint and runtime configuration, verify integrity and
 replay, and retain the backup before adopting it. The
 [delivery recovery guide](delivery-journal-recovery.md) describes additional

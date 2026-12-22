@@ -15,7 +15,12 @@ import sys
 from pathlib import Path
 
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
-from synapse_channel.core.backup_manifest import BackupError, create_backup, verify_backup
+from synapse_channel.core.backup_manifest import (
+    CHECKPOINT_NAME,
+    BackupError,
+    create_backup,
+    verify_backup,
+)
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.persistence_store_format import StoreFormatRefused
 
@@ -23,11 +28,18 @@ from synapse_channel.core.persistence_store_format import StoreFormatRefused
 def _create(args: argparse.Namespace) -> int:
     """Write one backup and print the manifest path."""
     try:
-        manifest = create_backup(Path(args.db), Path(args.dest))
+        checkpoint = Path(args.checkpoint_db) if args.checkpoint_db else None
+        manifest = create_backup(Path(args.db), Path(args.dest), checkpoint=checkpoint)
     except (SynapseError, StoreFormatRefused, OSError, sqlite3.Error) as exc:
         print(f"synapse backup: {exc}", file=sys.stderr)
         return 1
     print(manifest)
+    if not (manifest.parent / CHECKPOINT_NAME).exists():
+        print(
+            "synapse backup: no checkpoint store beside the database; "
+            "the backup holds the log only",
+            file=sys.stderr,
+        )
     return 0
 
 
@@ -59,6 +71,11 @@ def add_parsers(subparsers: _SubParsers) -> None:
     create = nested.add_parser("create", help="Write a consistent snapshot and its manifest.")
     create.add_argument("--db", required=True, help="Hub event-store file to snapshot.")
     create.add_argument("--dest", required=True, help="Directory that receives the snapshot.")
+    create.add_argument(
+        "--checkpoint-db",
+        default=None,
+        help="Override the checkpoint store location (default: DB.checkpoint.db).",
+    )
     create.set_defaults(func=_cmd_backup)
     verify = nested.add_parser("verify", help="Check a manifest against the snapshot it names.")
     verify.add_argument("--manifest", required=True, help="Manifest written by backup create.")
