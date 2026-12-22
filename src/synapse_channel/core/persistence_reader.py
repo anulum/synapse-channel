@@ -33,6 +33,7 @@ index.
 from __future__ import annotations
 
 import threading
+from abc import abstractmethod
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -60,6 +61,7 @@ class ReadableEventLog(Protocol):
     handed either.
     """
 
+    @abstractmethod
     def iter_events(
         self,
         *,
@@ -70,11 +72,13 @@ class ReadableEventLog(Protocol):
     ) -> Iterator[StoredEvent]:
         """Yield events in ascending sequence order without materialising the log."""
 
+    @abstractmethod
     def read_since(
         self, after_seq: int, *, kinds: Iterable[str] | None = None, limit: int | None = None
     ) -> list[StoredEvent]:
         """Return events whose sequence is greater than a cursor, in order."""
 
+    @abstractmethod
     def max_seq(self) -> int:
         """Return the highest sequence number stored, or ``0`` when the log is empty."""
 

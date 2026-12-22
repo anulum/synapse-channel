@@ -32,6 +32,7 @@ re-reading an unchanged board issues no redundant writes.
 from __future__ import annotations
 
 import asyncio
+from abc import abstractmethod
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
@@ -87,6 +88,7 @@ class WorkflowGateway(Protocol):
     async def post_tasks(self, tasks: Sequence[CompiledTask]) -> None:
         """Declare every compiled task on the board (idempotent re-declare)."""
 
+    @abstractmethod
     async def read_board(self) -> BoardSnapshot:
         """Return the current board reading."""
 

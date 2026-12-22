@@ -24,6 +24,7 @@ Everything here is read-only.
 from __future__ import annotations
 
 import shlex
+from abc import abstractmethod
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Protocol
@@ -47,6 +48,7 @@ _STATE_PROPERTIES = ("Id", "ActiveState", "SubState", "MainPID", "NRestarts", "R
 class CommandRunner(Protocol):
     """Callable compatible with a captured, bounded service-manager query."""
 
+    @abstractmethod
     def __call__(
         self,
         args: list[str],

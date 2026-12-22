@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import queue
 import threading
+from abc import abstractmethod
 from collections.abc import Iterable, Mapping
 from typing import Protocol
 
@@ -30,6 +31,7 @@ class EventHistoryStore(Protocol):
     def append_event(self, task_id: str, event: JsonMap) -> None:
         """Persist one lifecycle event for ``task_id``."""
 
+    @abstractmethod
     def all_event_history(self) -> dict[str, list[JsonMap]]:
         """Return all persisted lifecycle event histories."""
 

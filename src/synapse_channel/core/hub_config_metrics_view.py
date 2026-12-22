@@ -12,59 +12,59 @@ from __future__ import annotations
 from dataclasses import replace
 
 from synapse_channel.core.auth import TokenAuthenticator
-from synapse_channel.core.hub_config_attribute import ConfigAttribute, HubConfigOwner
+from synapse_channel.core.hub_config_attribute import HubConfigOwner, config_attribute
 
 
 class HubMetricsConfigView(HubConfigOwner):
     """Read and replace record-owned settings through their existing hub names."""
 
-    advertised_host: ConfigAttribute[str | None] = ConfigAttribute(
+    advertised_host: str | None = config_attribute(
         lambda config: config.metrics.advertised_host,
         lambda config, value: replace(
             config, metrics=replace(config.metrics, advertised_host=value)
         ),
     )
-    allowed_origins: ConfigAttribute[tuple[str, ...]] = ConfigAttribute(
+    allowed_origins: tuple[str, ...] = config_attribute(
         lambda config: config.metrics.allowed_origins,
         lambda config, value: replace(
             config, metrics=replace(config.metrics, allowed_origins=value)
         ),
     )
-    enable_metrics: ConfigAttribute[bool] = ConfigAttribute(
+    enable_metrics: bool = config_attribute(
         lambda config: config.metrics.enable_metrics,
         lambda config, value: replace(
             config, metrics=replace(config.metrics, enable_metrics=value)
         ),
     )
-    metrics_query_token_ok: ConfigAttribute[bool] = ConfigAttribute(
+    metrics_query_token_ok: bool = config_attribute(
         lambda config: config.metrics.metrics_query_token_ok,
         lambda config, value: replace(
             config, metrics=replace(config.metrics, metrics_query_token_ok=value)
         ),
     )
-    metrics_token: ConfigAttribute[str | None] = ConfigAttribute(
+    metrics_token: str | None = config_attribute(
         lambda config: config.metrics.metrics_token,
         lambda config, value: replace(config, metrics=replace(config.metrics, metrics_token=value)),
     )
-    metrics_token_set: ConfigAttribute[TokenAuthenticator | None] = ConfigAttribute(
+    metrics_token_set: TokenAuthenticator | None = config_attribute(
         lambda config: config.metrics.metrics_token_set,
         lambda config, value: replace(
             config, metrics=replace(config.metrics, metrics_token_set=value)
         ),
     )
-    recipient_liveness_window: ConfigAttribute[float] = ConfigAttribute(
+    recipient_liveness_window: float = config_attribute(
         lambda config: config.liveness.recipient_liveness_window,
         lambda config, value: replace(
             config, liveness=replace(config.liveness, recipient_liveness_window=value)
         ),
     )
-    waiter_liveness_window: ConfigAttribute[float] = ConfigAttribute(
+    waiter_liveness_window: float = config_attribute(
         lambda config: config.liveness.waiter_liveness_window,
         lambda config, value: replace(
             config, liveness=replace(config.liveness, waiter_liveness_window=value)
         ),
     )
-    warn_stale_recipients: ConfigAttribute[bool] = ConfigAttribute(
+    warn_stale_recipients: bool = config_attribute(
         lambda config: config.liveness.warn_stale_recipients,
         lambda config, value: replace(
             config, liveness=replace(config.liveness, warn_stale_recipients=value)

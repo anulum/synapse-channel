@@ -732,7 +732,7 @@ class _DashboardHandler(BaseHTTPRequestHandler):
             extra_headers=decision.headers,
         )
 
-    def log_message(self, _format: str, *_args: object) -> None:
+    def log_message(self, format: str, *_args: object) -> None:
         """Suppress stdlib access-log noise during CLI and tests."""
         return None
 

@@ -128,7 +128,7 @@ if TYPE_CHECKING:
             """Return whether ``--ladder`` is on, which lets an incorrect acceptance trigger."""
             ...
 
-        async def send_json(self, websocket: Any, frame: dict[str, Any]) -> None:
+        async def send_json(self, websocket: Any, data: dict[str, Any]) -> None:
             """Send one frame to one socket."""
             ...
 
@@ -149,7 +149,7 @@ if TYPE_CHECKING:
             """Return the declared operations and their attempts."""
             ...
 
-        async def send_json(self, websocket: Any, frame: dict[str, Any]) -> None:
+        async def send_json(self, websocket: Any, data: dict[str, Any]) -> None:
             """Send one frame to one socket."""
             ...
 

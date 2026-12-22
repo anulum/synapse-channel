@@ -19,7 +19,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
-from typing import Literal, cast
+from typing import Literal, TypeGuard, cast
 
 from synapse_channel.core.persistence import BUSY_TIMEOUT_MS
 from synapse_channel.core.private_dir import ensure_private_dir
@@ -342,6 +342,11 @@ def _require_transition_digest(value: object) -> str:
         raise SetupLedgerError("authorization_transition_invalid") from exc
 
 
+def _is_ledger_state(value: object) -> TypeGuard[SetupLedgerState]:
+    """Return whether a stored value names a ledger state."""
+    return value in {"reserved", "applied", "failed", "recovered"}
+
+
 def _decode_record(
     row: tuple[object, object, object, object, object, object, object],
 ) -> SetupLedgerRecord:
@@ -351,7 +356,7 @@ def _decode_record(
     nonce_value = _validate_digest(nonce_digest)
     if not isinstance(reserved_at, int) or reserved_at < 0:
         raise ValueError("setup authorization reservation time is invalid")
-    if state not in {"reserved", "applied", "failed", "recovered"}:
+    if not _is_ledger_state(state):
         raise ValueError("setup authorization ledger state is invalid")
     effect_value = None if effect is None else _validate_digest(effect)
     recovery_value = None if recovery is None else _validate_digest(recovery)

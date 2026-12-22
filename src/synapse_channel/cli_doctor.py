@@ -26,6 +26,7 @@ import os
 import shlex
 import shutil
 import sys
+from abc import abstractmethod
 from collections.abc import Awaitable, Callable, Coroutine, Mapping
 from pathlib import Path
 from typing import Any, Protocol
@@ -200,10 +201,12 @@ class DiskUsage(Protocol):
     """Filesystem usage fields consumed by doctor diagnostics."""
 
     @property
+    @abstractmethod
     def total(self) -> int:
         """Total bytes on the filesystem."""
 
     @property
+    @abstractmethod
     def free(self) -> int:
         """Free bytes on the filesystem."""
 

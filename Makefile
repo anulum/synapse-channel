@@ -33,8 +33,9 @@ fmt: ## Auto-fix style (ruff lint --fix + format)
 	$(PY) -m ruff check --fix $(SRC)
 	$(PY) -m ruff format $(SRC)
 
-typecheck: ## Run strict type checking (mypy)
+typecheck: ## Run strict type checking (mypy, then pyright)
 	$(PY) -m mypy
+	.github/pyright/node_modules/.bin/pyright --pythonpath "$$(command -v $(PY))"
 
 test: ## Run the test suite with the coverage gate
 	$(PY) -m pytest --cov=synapse_channel

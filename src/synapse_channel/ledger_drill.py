@@ -43,6 +43,7 @@ import sys
 import tempfile
 import time
 import uuid
+from abc import abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -89,6 +90,7 @@ RESUMED_SECONDS = 30.0
 class Runner(Protocol):
     """Runs one fixed argument vector with a timeout; its output kept as text."""
 
+    @abstractmethod
     def __call__(
         self, args: list[str], *, env: Mapping[str, str], timeout: float
     ) -> process_launch.CompletedProcess[str]:

@@ -104,7 +104,7 @@ def make_protected_transition_response(
         sign and validate it before publishing changed reservation state.
     """
     if previous is None:
-        body: dict[str, object] = dict.fromkeys(PROTECTED_RESULT_STATE_FIELDS)
+        body: dict[str, object] = {name: None for name in PROTECTED_RESULT_STATE_FIELDS}
     else:
         body = dict(loads_document(previous.result_bytes)["body"])
     body.update(request_type=source["type"], request_digest=request_digest, disposition=disposition)

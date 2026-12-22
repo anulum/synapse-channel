@@ -17,6 +17,7 @@ within the same bound as before.
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from typing import Literal, Protocol
 
@@ -34,6 +35,7 @@ class WaitProcess(Protocol):
 
     returncode: int | None
 
+    @abstractmethod
     def communicate(
         self, input: str | None = None, timeout: float | None = None
     ) -> tuple[str, str]:
@@ -42,6 +44,7 @@ class WaitProcess(Protocol):
     def poll(self) -> int | None:
         """Return the exit code, or ``None`` while running."""
 
+    @abstractmethod
     def wait(self, timeout: float | None = None) -> int:
         """Wait for exit and return the exit code."""
 
@@ -55,6 +58,7 @@ class WaitProcess(Protocol):
 class WaitSpawner(Protocol):
     """Starts the wait child, as :func:`~synapse_channel.core.process_launch.spawn` does."""
 
+    @abstractmethod
     def __call__(
         self,
         args: Sequence[str],

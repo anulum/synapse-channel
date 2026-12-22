@@ -82,7 +82,7 @@ class OwnedWorkIndex:
     def __init__(self, kind: WorkKind) -> None:
         if kind not in ("tasks", "claims"):
             raise ValueError("invalid owned work family")
-        self.kind = kind
+        self.kind: WorkKind = kind
         self.boot = secrets.token_hex(32)
         self.entries: dict[str, OwnedEntry] = {}
         self.buckets: dict[WorkScope, _Bucket] = {}

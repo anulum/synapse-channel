@@ -17,6 +17,7 @@ other memory services out of bus core and provider drivers.
 from __future__ import annotations
 
 import math
+from abc import abstractmethod
 from dataclasses import dataclass
 from typing import Literal, Protocol, cast
 
@@ -92,6 +93,7 @@ class MemoryRecallResult:
 class MemoryRecall(Protocol):
     """Injected asynchronous read side used by a memory-augmented participant."""
 
+    @abstractmethod
     async def recall(self, query: str, *, top_k: int) -> MemoryRecallResult:
         """Recall at most ``top_k`` hits for the exact operator query."""
 

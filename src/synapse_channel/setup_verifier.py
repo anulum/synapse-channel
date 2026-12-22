@@ -17,6 +17,7 @@ import sqlite3
 import stat
 import tempfile
 import time
+from abc import abstractmethod
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from hashlib import sha256
@@ -25,6 +26,7 @@ from typing import Any, Protocol, cast
 from urllib.parse import quote
 
 from synapse_channel.client.agent import SynapseAgent
+from synapse_channel.client.connection_protocols import StoppableConnection
 from synapse_channel.core import process_launch
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.journal import EventKind
@@ -70,6 +72,7 @@ class CanaryEvidence:
 class VerificationCommandRunner(Protocol):
     """Callable compatible with the fixed-argv systemd calls."""
 
+    @abstractmethod
     def __call__(
         self,
         args: list[str],
@@ -82,14 +85,13 @@ class VerificationCommandRunner(Protocol):
         """Run one bounded command."""
 
 
-class VerificationAgent(Protocol):
+class VerificationAgent(StoppableConnection, Protocol):
     """Minimal client surface used by the concrete verification adapter."""
-
-    running: bool
 
     async def connect(self) -> None:
         """Connect and process frames until stopped."""
 
+    @abstractmethod
     async def wait_until_ready(self, timeout: float = 5.0) -> bool:
         """Return whether registration completed before ``timeout``."""
 
@@ -113,6 +115,7 @@ class VerificationAdapter(Protocol):
     def current_hub_pid(self, systemctl: str) -> int | None:
         """Return the current managed hub PID."""
 
+    @abstractmethod
     async def issue_canary(
         self,
         *,
@@ -126,6 +129,7 @@ class VerificationAdapter(Protocol):
     def restart_hub(self, systemctl: str) -> None:
         """Restart only the package-owned local hub unit."""
 
+    @abstractmethod
     async def prove_replay(
         self,
         *,

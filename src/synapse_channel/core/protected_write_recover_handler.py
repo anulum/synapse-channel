@@ -37,6 +37,7 @@ from synapse_channel.core.protected_write_session_auth import (
     AuthenticatedProtectedRequest,
     ProtectedSessionEnrollment,
 )
+from synapse_channel.core.protected_write_transition_response import PROTECTED_RESULT_STATE_FIELDS
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.state import SynapseState
 
@@ -211,22 +212,7 @@ class ProtectedWriteRecoverHandler:
         now: float,
     ) -> dict[str, object]:
         """Build an unsigned empty conflict or new admitted recovery reservation."""
-        result: dict[str, object] = dict.fromkeys(
-            (
-                "reservation_id",
-                "operation_phase",
-                "revocation_phase",
-                "outcome",
-                "writer_principal",
-                "writer_incarnation",
-                "admission_sequence",
-                "begin_sequence",
-                "settlement_sequence",
-                "revocation_sequence",
-                "evidence_reference",
-                "reason_code",
-            )
-        )
+        result: dict[str, object] = {name: None for name in PROTECTED_RESULT_STATE_FIELDS}
         result.update(
             request_type=source["type"],
             request_digest=request_digest,

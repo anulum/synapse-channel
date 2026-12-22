@@ -13,10 +13,12 @@ import asyncio
 import contextlib
 import math
 import uuid
+from abc import abstractmethod
 from collections.abc import Callable, Mapping
 from typing import Any, Protocol
 
 from synapse_channel.client.agent import SynapseAgent
+from synapse_channel.client.connection_protocols import StoppableConnection
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.receipt_log_binding import (
     RECEIPT_CONTENT_PROFILE,
@@ -27,14 +29,13 @@ MAX_BINDING_TIMEOUT = 300.0
 """Upper bound on readiness or reply wait timeout in seconds."""
 
 
-class ReleaseReceiptAgent(Protocol):
+class ReleaseReceiptAgent(StoppableConnection, Protocol):
     """Minimal client surface needed by the one-shot receipt-binding helper."""
-
-    running: bool
 
     async def connect(self) -> None:
         """Connect until cancelled."""
 
+    @abstractmethod
     async def wait_until_ready(self, *, timeout: float) -> bool:
         """Return whether registration completed within ``timeout``."""
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import sys
 import time
+from abc import abstractmethod
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
@@ -61,6 +62,7 @@ WAKER_TEMPLATE = "synapse-waker@.service"
 class CommandRunner(Protocol):
     """Callable compatible with fixed system service commands."""
 
+    @abstractmethod
     def __call__(
         self,
         args: list[str],

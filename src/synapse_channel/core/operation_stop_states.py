@@ -146,7 +146,7 @@ def compute_stop_state(
         counts by fact.
     """
     attempts = list(listed)
-    counts = dict.fromkeys(COUNT_NAMES, 0)
+    counts: dict[str, int] = {name: 0 for name in COUNT_NAMES}
     counts["listed"] = len(attempts)
     blocking: list[tuple[str, str, str]] = []
     open_for_stop = awaiting = False

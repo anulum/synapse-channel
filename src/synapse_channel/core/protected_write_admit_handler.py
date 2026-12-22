@@ -32,6 +32,7 @@ from synapse_channel.core.protected_write_session_auth import (
     AuthenticatedProtectedRequest,
     ProtectedSessionEnrollment,
 )
+from synapse_channel.core.protected_write_transition_response import PROTECTED_RESULT_STATE_FIELDS
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.state import SynapseState
 
@@ -126,22 +127,7 @@ class ProtectedWriteAdmitHandler:
             return self._enrollments()
 
         def reply(disposition: str, now: float) -> dict[str, object]:
-            body: dict[str, object] = dict.fromkeys(
-                (
-                    "reservation_id",
-                    "operation_phase",
-                    "revocation_phase",
-                    "outcome",
-                    "writer_principal",
-                    "writer_incarnation",
-                    "admission_sequence",
-                    "begin_sequence",
-                    "settlement_sequence",
-                    "revocation_sequence",
-                    "evidence_reference",
-                    "reason_code",
-                )
-            )
+            body: dict[str, object] = {name: None for name in PROTECTED_RESULT_STATE_FIELDS}
             body.update(
                 request_type=source["type"],
                 request_digest=parsed.request_digest,

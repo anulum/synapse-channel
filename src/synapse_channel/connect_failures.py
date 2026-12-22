@@ -23,11 +23,13 @@ connection that never opened.
 from __future__ import annotations
 
 import asyncio
+from abc import abstractmethod
 from typing import Any, Protocol
 
 from websockets.exceptions import ConnectionClosed
 
 from synapse_channel.client.agent_dispatch import MessageCallback, invoke_message_callback
+from synapse_channel.client.connection_protocols import ObservableConnection
 from synapse_channel.core.protocol import MessageType
 
 CAPACITY_CLOSE_CODE = 4013
@@ -58,12 +60,9 @@ ACCEPTANCE_TIMEOUT_SECONDS = 5.0
 """How long a one-shot client waits for the hub's verdict on its sender."""
 
 
-class _ObservableConnection(Protocol):
+class _ObservableConnection(ObservableConnection, Protocol):
     """The client surface :func:`closed_after_ready` drives and observes."""
 
-    running: bool
-    last_close_code: int | None
-    last_close_reason: str
     callback: MessageCallback | None
 
     async def request_who(self, hub: str | None = None) -> None:
@@ -411,10 +410,12 @@ class ConnectionAttempt(Protocol):
         """The close code of the latest connection, or ``None``."""
 
     @property
+    @abstractmethod
     def last_close_reason(self) -> str:
         """The close reason the hub supplied, or an empty string."""
 
     @property
+    @abstractmethod
     def welcome_pending(self) -> bool:
         """Whether the latest attempt opened a socket without receiving a welcome."""
 

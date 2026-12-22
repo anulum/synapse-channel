@@ -13,6 +13,7 @@ import os
 import re
 import signal
 import time
+from abc import abstractmethod
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
@@ -42,14 +43,17 @@ class _CommandResult(Protocol):
     """Captured text and exit status supplied by the owned command boundary."""
 
     @property
+    @abstractmethod
     def returncode(self) -> int:
         """Return the completed command's exit status."""
 
     @property
+    @abstractmethod
     def stdout(self) -> str:
         """Return captured standard output."""
 
     @property
+    @abstractmethod
     def stderr(self) -> str:
         """Return captured standard error."""
 

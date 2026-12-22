@@ -14,24 +14,25 @@ import contextlib
 import hashlib
 import json
 import math
+from abc import abstractmethod
 from collections.abc import Callable, Sequence
 from typing import Any, Protocol
 
 from synapse_channel.client.agent import SynapseAgent
+from synapse_channel.client.connection_protocols import StoppableConnection
 from synapse_channel.core.protocol import MessageType
 
 MAX_GUARD_EVIDENCE_TIMEOUT = 30.0
 """Maximum duration of either reporter transport phase."""
 
 
-class GuardEvidenceAgent(Protocol):
+class GuardEvidenceAgent(StoppableConnection, Protocol):
     """Minimal client surface needed by the one-shot evidence reporter."""
-
-    running: bool
 
     async def connect(self) -> None:
         """Connect until cancelled."""
 
+    @abstractmethod
     async def wait_until_ready(self, *, timeout: float) -> bool:
         """Return whether hub registration completed before ``timeout``."""
 

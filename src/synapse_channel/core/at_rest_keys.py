@@ -27,6 +27,7 @@ import os
 import secrets
 import stat
 import tempfile
+from abc import abstractmethod
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -275,9 +276,11 @@ class KeyEncryptionKey(Protocol):
     so no encrypted data is ever rewritten.
     """
 
+    @abstractmethod
     def wrap(self, data_key: bytes) -> bytes:
         """Return ``data_key`` wrapped under this key-encryption key."""
 
+    @abstractmethod
     def unwrap(self, wrapped: bytes) -> bytes:
         """Return the data key recovered from ``wrapped``."""
 

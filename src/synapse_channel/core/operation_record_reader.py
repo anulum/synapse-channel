@@ -48,6 +48,7 @@ sharing Core's marker recomputation and verification-marker matching helpers in
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
@@ -110,14 +111,17 @@ class OperationEvent(Protocol):
     """Structural contract for one journal event passed to ``feed_event``."""
 
     @property
+    @abstractmethod
     def kind(self) -> str:
         """Return the event kind string."""
 
     @property
+    @abstractmethod
     def seq(self) -> int:
         """Return the positive journal sequence number."""
 
     @property
+    @abstractmethod
     def payload(self) -> Mapping[str, Any]:
         """Return the event payload mapping."""
 

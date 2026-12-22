@@ -270,8 +270,8 @@ def format_release_receipt_note(receipt: ReleaseReceipt) -> str:
         sections.append(f"generated_artifacts={', '.join(receipt['generated_artifacts'])}")
     if receipt["approvals"]:
         sections.append(f"approvals={', '.join(receipt['approvals'])}")
-    if receipt.get("confidence"):
-        sections.append(f"confidence={receipt['confidence']}")
+    if confidence := receipt.get("confidence"):
+        sections.append(f"confidence={confidence}")
     if "freshness_seconds" in receipt:
         sections.append(f"freshness_seconds={receipt['freshness_seconds']}")
     sections.append(f"epistemic_status={receipt['epistemic_status']}")

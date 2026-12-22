@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from abc import abstractmethod
 from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
@@ -155,6 +156,7 @@ class RelayForwarder(Protocol):
     exercised without a real owner connection.
     """
 
+    @abstractmethod
     async def __call__(
         self,
         request: RelayActionRequest,
@@ -172,6 +174,7 @@ class _Socket(Protocol):
     async def send(self, message: str) -> None:
         """Send one text frame to the peer."""
 
+    @abstractmethod
     async def recv(self) -> str | bytes:
         """Receive the next frame from the peer."""
 
@@ -179,6 +182,7 @@ class _Socket(Protocol):
 class _Connector(Protocol):
     """Opens a peer connection as an async context manager yielding a :class:`_Socket`."""
 
+    @abstractmethod
     def __call__(self, uri: str) -> AbstractAsyncContextManager[_Socket]:
         """Open a connection to ``uri``."""
 

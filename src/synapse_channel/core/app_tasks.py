@@ -128,6 +128,7 @@ def _create_private_directory(directory: Path) -> None:
 
 def _open(path: Path) -> sqlite3.Connection:
     parent = path.parent
+    db: sqlite3.Connection | None = None
     try:
         _create_private_directory(parent)
         assert_owner_only_dir_path(parent, purpose="app task directory")
@@ -157,11 +158,11 @@ def _open(path: Path) -> sqlite3.Connection:
             raise AppTaskError("app task store integrity check failed")
         return db
     except AppTaskError:
-        if "db" in locals():
+        if db is not None:
             db.close()
         raise
     except (OSError, sqlite3.DatabaseError, SecurePathError) as exc:
-        if "db" in locals():
+        if db is not None:
             db.close()
         raise AppTaskError(f"cannot open private app task store: {exc}") from exc
 

@@ -638,7 +638,9 @@ class HubClientRegistry:
         """
         try:
             await websocket.close(code=code, reason=reason)
-            wait_closed = getattr(websocket, "wait_closed", None)
+            wait_closed: Callable[[], Awaitable[object]] | None = getattr(
+                websocket, "wait_closed", None
+            )
             if callable(wait_closed):
                 await wait_closed()
         except Exception as exc:

@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+from abc import abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -28,9 +29,11 @@ class GoldenDemoEvidence(Protocol):
     """
 
     @property
+    @abstractmethod
     def dashboard(self) -> DashboardSnapshot:
         """Return the live snapshot rendered into the static dashboard."""
 
+    @abstractmethod
     def to_dict(self) -> dict[str, Any]:
         """Return the complete JSON-serialisable evidence document."""
 

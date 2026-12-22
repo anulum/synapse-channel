@@ -37,6 +37,7 @@ import logging
 import sqlite3
 import time
 import uuid
+from abc import abstractmethod
 from collections.abc import Callable
 from typing import Any, Protocol
 from urllib.parse import urlsplit
@@ -87,18 +88,22 @@ class ForwardOriginContext(Protocol):
     context combines them.
     """
 
+    @abstractmethod
     async def broadcast(self, data: dict[str, Any]) -> frozenset[str]:
         """Fan out with bounded writes, returning successful bound socket names."""
 
     @property
+    @abstractmethod
     def clients(self) -> HubClientRegistry:
         """Return the clients used by this handler family."""
 
     @property
+    @abstractmethod
     def counters(self) -> HubCounters:
         """Return the counters used by this handler family."""
 
     @property
+    @abstractmethod
     def hub_id(self) -> str:
         """Return the hub id used by this handler family."""
 
@@ -125,6 +130,7 @@ class ForwardOriginContext(Protocol):
     async def send_json(self, websocket: Any, data: dict[str, Any]) -> None:
         """Serialise and send one message to a single socket (handler surface)."""
 
+    @abstractmethod
     async def send_to_agent(self, agent: str, data: dict[str, Any]) -> bool:
         """Send to a named agent's socket; return whether the send succeeded."""
 
@@ -132,33 +138,41 @@ class ForwardOriginContext(Protocol):
         """Mark a committed evidence intent projected after successful transport."""
 
     @property
+    @abstractmethod
     def state(self) -> SynapseState:
         """Return the state used by this handler family."""
 
     @property
+    @abstractmethod
     def state_mutations(self) -> SerializedStateMutationActor:
         """Return the state mutations used by this handler family."""
 
+    @abstractmethod
     def system(self, payload: str, **extra: Any) -> dict[str, Any]:
         """Build a hub system message stamped with this hub's id."""
 
     @property
+    @abstractmethod
     def chat_history(self) -> list[dict[str, Any]]:
         """Return the chat history used by this handler family."""
 
     @property
+    @abstractmethod
     def max_history(self) -> int:
         """Return the max history used by this handler family."""
 
     @property
+    @abstractmethod
     def message_forward_ledger(self) -> MessageForwardLedger:
         """Return the message forward ledger used by this handler family."""
 
     @property
+    @abstractmethod
     def message_forward_ttl(self) -> float:
         """Return the message forward ttl used by this handler family."""
 
     @property
+    @abstractmethod
     def message_forwarder(self) -> MessageForwarder:
         """Return the message forwarder used by this handler family."""
 
@@ -167,6 +181,7 @@ class ForwardOriginContext(Protocol):
         """Return the message peers used by this handler family."""
 
     @property
+    @abstractmethod
     def private_directed_messages(self) -> bool:
         """Return the private directed messages used by this handler family."""
 

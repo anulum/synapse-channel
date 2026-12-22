@@ -37,6 +37,7 @@ import hashlib
 import json
 import re
 import threading
+from abc import abstractmethod
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -88,11 +89,13 @@ _DIGEST = re.compile(r"[0-9a-f]{64}")
 class FeedJournal(Protocol):
     """The journal reads a feed page makes."""
 
+    @abstractmethod
     def read_since(
         self, after_seq: int, *, kinds: Iterable[str] | None = None, limit: int | None = None
     ) -> list[StoredEvent]:
         """Return events whose sequence is greater than a cursor, in order."""
 
+    @abstractmethod
     def max_seq(self) -> int:
         """Return the highest sequence number stored, or ``0`` when the log is empty."""
 

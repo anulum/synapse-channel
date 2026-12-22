@@ -256,6 +256,13 @@ jobs:
       - run: python -m pip install --require-hashes -r .github/requirements/requirements-dev.txt
       - run: python -m pip install -e . --no-deps
       - run: mypy
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.14.0"
+      - name: Second type checker (pyright, hash-locked through npm)
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund --prefix .github/pyright
+          .github/pyright/node_modules/.bin/pyright --pythonpath "$(command -v python)"
 
   test-timings:
     runs-on: ${{ inputs.test_runner || 'ubuntu-26.04' }}

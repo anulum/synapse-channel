@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Generic, TypeVar, overload
+from typing import Generic, TypeVar, cast, overload
 
 from synapse_channel.core.hub_config import HubConfig
 
@@ -63,3 +63,28 @@ class ConfigAttribute(Generic[Value]):
     def __set__(self, instance: HubConfigOwner, value: Value) -> None:
         """Replace this owner's exact field without changing other hub instances."""
         instance.configuration = self._write(instance.configuration, value)
+
+
+def config_attribute(
+    read: Callable[[HubConfig], Value],
+    write: Callable[[HubConfig, Value], HubConfig],
+) -> Value:
+    """Declare a hub setting by its value's type and store its descriptor.
+
+    Like :func:`dataclasses.field`, the declared type is the type an instance reads and
+    writes. A context protocol that names a setting then accepts the hub in every type
+    checker, including those that do not look through a descriptor.
+
+    Parameters
+    ----------
+    read : Callable[[HubConfig], Value]
+        Reads the setting from its record.
+    write : Callable[[HubConfig, Value], HubConfig]
+        Returns the record with the setting replaced.
+
+    Returns
+    -------
+    Value
+        The :class:`ConfigAttribute`, typed as the value it projects.
+    """
+    return cast(Value, ConfigAttribute(read, write))

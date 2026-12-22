@@ -20,6 +20,7 @@ install services.
 from __future__ import annotations
 
 import shutil
+from abc import abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -56,6 +57,7 @@ class ServiceCommandTimeoutError(SynapseError, RuntimeError):
 class CommandRunner(Protocol):
     """Callable compatible with :func:`subprocess.run` for injectable tests."""
 
+    @abstractmethod
     def __call__(
         self,
         args: list[str],

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import xml.parsers.expat as expat
+from abc import abstractmethod
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -238,6 +239,7 @@ class _CommandResult(Protocol):
 class _GitRunner(Protocol):
     """A command runner with the same keywords as a captured text process."""
 
+    @abstractmethod
     def __call__(
         self,
         argv: Sequence[str],

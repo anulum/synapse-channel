@@ -97,10 +97,10 @@ def _claim_digests(payload: Mapping[str, object]) -> tuple[list[str], str] | Non
             not isinstance(raw, list)
             or not all(is_digest(member) for member in raw)
             or raw != sorted(raw)
-            or scope != _canonical_digest(raw)
+            or scope != (digest := _canonical_digest(raw))
         ):
             return None
-        return cast("list[str]", raw), scope
+        return cast("list[str]", raw), digest
     members = payload.get("members")
     if not isinstance(members, list) or not all(_legacy_member(member) for member in members):
         return None

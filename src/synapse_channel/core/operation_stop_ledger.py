@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -24,6 +25,7 @@ from synapse_channel.core.operation_stop_states import (
 class AttemptRead(Protocol):
     """What a stop may read about an attempt. It never sees the attempt table."""
 
+    @abstractmethod
     def reconciled(self, operation_id: str, attempt_id: str) -> bool:
         """Return whether the attempt is reconciled or its operation is closed."""
 

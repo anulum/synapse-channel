@@ -27,6 +27,7 @@ from __future__ import annotations
 import asyncio
 import json
 import urllib.request
+from abc import abstractmethod
 from typing import Any, Protocol
 
 from synapse_channel.core.http_response import fetch_http_bounded
@@ -55,6 +56,7 @@ DEFAULT_TIMEOUT = 600.0
 class HttpPoster(Protocol):
     """A blocking JSON-over-HTTP POST, injectable so tests avoid the network."""
 
+    @abstractmethod
     def __call__(self, url: str, body: bytes, *, timeout: float) -> bytes:
         """POST ``body`` to ``url`` and return the raw response bytes."""
 

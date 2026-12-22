@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import shlex
 import sys
+from abc import abstractmethod
 from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
@@ -45,6 +46,7 @@ StatusRunner = Callable[[AgentTmuxConfig], AgentTmuxStatus]
 class Waiter(Protocol):
     """Callable compatible with the wait-and-wake runner."""
 
+    @abstractmethod
     def __call__(
         self,
         config: AgentTmuxConfig,

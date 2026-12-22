@@ -16,6 +16,7 @@ import platform
 import stat
 import tempfile
 import time
+from abc import abstractmethod
 from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from hashlib import sha256
@@ -57,6 +58,7 @@ _LOCK_NAME = "setup-apply.lock"
 class SetupCommandRunner(Protocol):
     """Callable compatible with the bounded subprocess calls used here."""
 
+    @abstractmethod
     def __call__(
         self,
         args: list[str],
@@ -77,7 +79,7 @@ Clock = Callable[[], float]
 class SetupExecutionError(SetupAuthorizationError):
     """Stable executor refusal, optionally carrying a completed receipt."""
 
-    code: SetupErrorCode = "application_effect_failed"
+    code = "application_effect_failed"
 
     def __init__(
         self,

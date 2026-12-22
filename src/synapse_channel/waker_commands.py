@@ -13,6 +13,7 @@ import contextlib
 import math
 import os
 import signal
+from collections.abc import Sequence
 
 from synapse_channel.core import process_launch
 
@@ -44,7 +45,7 @@ def command_timeout(value: float) -> float:
 
 
 def run_waker_command(
-    args: list[str],
+    args: Sequence[str],
     *,
     capture_output: bool = False,
     text: bool = False,
@@ -55,7 +56,7 @@ def run_waker_command(
 
     Parameters
     ----------
-    args : list[str]
+    args : Sequence[str]
         Fixed command arguments, executed without a shell.
     capture_output : bool, default=False
         Capture the output; it must be true.
@@ -91,7 +92,7 @@ def run_waker_command(
     return result
 
 
-def _run_captured_waker(args: list[str], limit: float) -> tuple[int, str, str]:
+def _run_captured_waker(args: Sequence[str], limit: float) -> tuple[int, str, str]:
     """Run one command and reap its group when the wait is interrupted."""
     with process_launch.spawn(
         args,

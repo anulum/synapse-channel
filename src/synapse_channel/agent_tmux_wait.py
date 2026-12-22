@@ -14,6 +14,7 @@ import os
 import random
 import sys
 import time
+from abc import abstractmethod
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -332,6 +333,7 @@ def _pending_step(
 class ProbedWait(Protocol):
     """Runs one probed bridge wait, as ``pane_bridge_wait.run_probed_wait`` does."""
 
+    @abstractmethod
     def __call__(
         self,
         command: Sequence[str],

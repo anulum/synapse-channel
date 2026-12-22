@@ -13,6 +13,7 @@ import asyncio
 import logging
 import socket
 import ssl
+from abc import abstractmethod
 from collections.abc import Callable, Sequence
 from contextlib import AbstractAsyncContextManager, AsyncExitStack
 from pathlib import Path
@@ -47,6 +48,7 @@ ws_server_logger = logging.getLogger("synapse.hub.ws")
 class _BoundSocket(Protocol):
     """An IPv4 or IPv6 listener, including asyncio's transport socket view."""
 
+    @abstractmethod
     def getsockname(self) -> tuple[str, int] | tuple[str, int, int, int]:
         """Return the bound address, with the port in the second position."""
 

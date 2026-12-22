@@ -124,8 +124,8 @@ def _build_cloud_hsm_provider(args: argparse.Namespace) -> object:
     )
 
     provider_name = args.provider
-    raw_context = list(getattr(args, "encryption_context", None) or ())
-    raw_replicas = list(getattr(args, "replica", None) or ())
+    raw_context: list[str] = list(getattr(args, "encryption_context", None) or ())
+    raw_replicas: list[str] = list(getattr(args, "replica", None) or ())
     if provider_name == PROVIDER_LOCAL_AES_KW:
         if raw_context or raw_replicas:
             raise ValueError(

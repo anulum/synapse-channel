@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
@@ -36,6 +37,7 @@ class _ControlChange(RuntimeError):
 class WakeRunner(Protocol):
     """Callable compatible with the active tmux wake loop."""
 
+    @abstractmethod
     def __call__(
         self,
         config: AgentTmuxConfig,

@@ -221,7 +221,7 @@ async def _release(
             fields["confidence"] = confidence or str(seed.get("confidence") or "")
             fields["freshness_seconds"] = _receipt_freshness(seed, freshness_seconds)
             # Validate the key before connecting, then bind the real prepared epoch.
-            ReleaseIntent(
+            intent = ReleaseIntent(
                 name, task_id, idem_key if idem_key is not None else uuid.uuid4().hex, "0" * 64
             )
     except (OSError, json.JSONDecodeError, ValueError) as exc:

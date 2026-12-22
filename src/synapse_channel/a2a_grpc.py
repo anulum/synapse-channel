@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import math
 import threading
+from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -89,6 +90,7 @@ class A2AGrpcPolicy:
 class SupportsA2AGrpcOps(Protocol):
     """Bridge surface required by the gRPC handlers."""
 
+    @abstractmethod
     def send_message(
         self,
         payload: JsonMap,

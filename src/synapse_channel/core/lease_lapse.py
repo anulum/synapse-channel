@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import math
 import sqlite3
+from abc import abstractmethod
 from collections.abc import Iterable, Iterator
 from typing import Any, Protocol
 
@@ -27,6 +28,7 @@ from synapse_channel.core.state_models import TaskClaim
 class _LapseLog(Protocol):
     """The slice of the event log the lapse sweep appends and rereads."""
 
+    @abstractmethod
     def append(
         self,
         kind: str,
@@ -37,6 +39,7 @@ class _LapseLog(Protocol):
     ) -> int:
         """Append one event and return its sequence."""
 
+    @abstractmethod
     def iter_events(self, *, kinds: Iterable[str] | None = None) -> Iterator[Any]:
         """Yield stored events, optionally limited to ``kinds``."""
 

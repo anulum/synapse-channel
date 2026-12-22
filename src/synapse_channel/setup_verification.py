@@ -121,7 +121,7 @@ _NONCE_DOMAIN = b"synapse-setup-verification-nonce-v1\x00"
 class SetupVerificationError(SetupAuthorizationError):
     """Stable strict-verification refusal."""
 
-    code: SetupErrorCode = "verification_planning_failed"
+    code = "verification_planning_failed"
 
     def __init__(
         self,
@@ -298,7 +298,7 @@ def load_historical_setup_authorization(
     try:
         return validate_setup_authorization(plan, document, now=issued_at)
     except SetupAuthorizationError as exc:
-        raise SetupVerificationError(exc.code) from exc
+        raise SetupVerificationError(exc.refusal) from exc
 
 
 def _hub_pid(inspection: dict[str, object]) -> int:

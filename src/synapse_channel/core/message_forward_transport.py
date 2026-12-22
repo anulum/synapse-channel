@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from abc import abstractmethod
 from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
@@ -185,6 +186,7 @@ def parse_message_peers(
 class MessageForwarder(Protocol):
     """Forwards one message to a peer hub and returns its answer."""
 
+    @abstractmethod
     async def __call__(
         self,
         request: MessageForwardRequest,
@@ -201,6 +203,7 @@ class _Socket(Protocol):
     async def send(self, message: str) -> None:
         """Send one text frame."""
 
+    @abstractmethod
     async def recv(self) -> str | bytes:
         """Receive the next frame."""
 

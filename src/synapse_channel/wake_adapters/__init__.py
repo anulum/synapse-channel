@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import math
 import re
+from abc import abstractmethod
 from dataclasses import dataclass
 from typing import Final, Protocol
 
@@ -107,12 +108,15 @@ class WakeAdapter(Protocol):
     """One way of waking a seat."""
 
     @property
+    @abstractmethod
     def kind(self) -> str:
         """Return the adapter's name, as it appears in marks and receipts."""
 
+    @abstractmethod
     def available(self, target: WakeTarget) -> Availability:
         """Return whether the exact target can be reached; no effect on it."""
 
+    @abstractmethod
     def wake(
         self, target: WakeTarget, wake_id: int, prompt: str, deadline_seconds: float
     ) -> WakeOutcome:

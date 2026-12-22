@@ -13,6 +13,7 @@ import asyncio
 import http.client
 import json
 import threading
+from abc import abstractmethod
 from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -63,6 +64,7 @@ class OpenCodeApiError(SynapseError, RuntimeError):
 class HttpRequester(Protocol):
     """Injectable bounded HTTP request boundary."""
 
+    @abstractmethod
     def __call__(
         self,
         method: str,
@@ -335,8 +337,9 @@ class OpenCodeApiParticipant:
                 if session_id:
                     self._aborting.add(session_id)
             if session_id:
+                context = copy_context()
                 abort = asyncio.get_running_loop().run_in_executor(
-                    _ABORT_POOL, copy_context().run, self._abort_reserved, session_id
+                    _ABORT_POOL, lambda: context.run(self._abort_reserved, session_id)
                 )
                 await asyncio.shield(abort)
             raise

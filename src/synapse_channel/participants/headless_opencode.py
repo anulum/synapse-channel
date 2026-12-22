@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import os
 import shutil
+from abc import abstractmethod
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Protocol
@@ -47,6 +48,7 @@ DEFAULT_TIMEOUT = 600.0
 class CommandRunner(Protocol):
     """Subprocess runner interface used at the OpenCode process boundary."""
 
+    @abstractmethod
     def __call__(
         self,
         args: Sequence[str],

@@ -31,6 +31,7 @@ import logging
 import sqlite3
 import threading
 import weakref
+from abc import abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol, cast
@@ -180,12 +181,14 @@ class _ForwardCursor(Protocol):
     """Results used by the forwarding ledger on SQLite and SQLCipher."""
 
     @property
+    @abstractmethod
     def rowcount(self) -> int:
         """Return the number of rows changed by the statement."""
 
     def fetchone(self) -> tuple[Any, ...] | None:
         """Return the next row, if present."""
 
+    @abstractmethod
     def fetchall(self) -> list[tuple[Any, ...]]:
         """Return the remaining result rows."""
 
@@ -193,6 +196,7 @@ class _ForwardCursor(Protocol):
 class _ForwardConnection(Protocol):
     """The DB-API operations required from either event store driver."""
 
+    @abstractmethod
     def execute(self, sql: str, parameters: tuple[Any, ...] = (), /) -> _ForwardCursor:
         """Execute one statement with positional parameters."""
 

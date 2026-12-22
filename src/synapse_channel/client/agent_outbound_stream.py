@@ -68,7 +68,7 @@ async def _run_bounded(pending: Awaitable[object], *, timeout: float) -> bool:
 
 async def _close_iterator(source_iter: object, *, join_seconds: float) -> bool:
     """Close an owned async or sync iterator within ``join_seconds``."""
-    aclose = getattr(source_iter, "aclose", None)
+    aclose: Callable[[], Awaitable[object]] | None = getattr(source_iter, "aclose", None)
     if callable(aclose):
         return await _run_bounded(aclose(), timeout=join_seconds)
     close = getattr(source_iter, "close", None)

@@ -260,7 +260,7 @@ def _cmd_authorize(args: argparse.Namespace) -> int:
         )
     except SetupAuthorizationError as exc:
         _print_document(
-            setup_error_document(command="authorize", profile=profile, code=exc.code),
+            setup_error_document(command="authorize", profile=profile, code=exc.refusal),
             as_json=args.json,
         )
         return 2
@@ -310,13 +310,13 @@ def _cmd_apply(
             _print_receipt(exc.receipt, as_json=args.json)
         else:
             _print_document(
-                setup_error_document(command="apply", profile=profile, code=exc.code),
+                setup_error_document(command="apply", profile=profile, code=exc.refusal),
                 as_json=args.json,
             )
         return 2
     except SetupAuthorizationError as exc:
         _print_document(
-            setup_error_document(command="apply", profile=profile, code=exc.code),
+            setup_error_document(command="apply", profile=profile, code=exc.refusal),
             as_json=args.json,
         )
         return 2
@@ -377,7 +377,7 @@ def _cmd_verification_plan(
         )
     except (SetupAuthorizationError, SetupVerificationError) as exc:
         _print_document(
-            setup_error_document(command="verification-plan", profile=profile, code=exc.code),
+            setup_error_document(command="verification-plan", profile=profile, code=exc.refusal),
             as_json=args.json,
         )
         return 2
@@ -412,7 +412,7 @@ def _cmd_authorize_verification(args: argparse.Namespace) -> int:
             setup_error_document(
                 command="authorize-verification",
                 profile=profile,
-                code=exc.code,
+                code=exc.refusal,
             ),
             as_json=args.json,
         )
@@ -461,7 +461,7 @@ def _cmd_verify(
             _print_document(exc.receipt, as_json=args.json)
         else:
             _print_document(
-                setup_error_document(command="verify", profile=profile, code=exc.code),
+                setup_error_document(command="verify", profile=profile, code=exc.refusal),
                 as_json=args.json,
             )
         return 2

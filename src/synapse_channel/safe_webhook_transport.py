@@ -32,9 +32,8 @@ import ipaddress
 import socket
 import ssl
 import urllib.request
-from functools import partial
 from http.client import HTTPMessage
-from typing import IO, Protocol
+from typing import IO, Any, Protocol
 from urllib.error import URLError
 from urllib.parse import urljoin, urlparse
 
@@ -273,12 +272,17 @@ class _PinnedHTTPHandler(urllib.request.HTTPHandler):
 
     def http_open(self, req: urllib.request.Request) -> http.client.HTTPResponse:
         """Open ``req`` through a pinned, re-validated HTTP connection."""
-        connection = partial(
-            _PinnedHTTPConnection,
-            allow_local=self._allow_local,
-            allow_insecure_http=self._allow_insecure_http,
-        )
-        return self.do_open(connection, req)
+
+        def pinned(host: str, /, **options: Any) -> http.client.HTTPConnection:
+            """Build the pinned connection with the options urllib sets."""
+            return _PinnedHTTPConnection(
+                host,
+                allow_local=self._allow_local,
+                allow_insecure_http=self._allow_insecure_http,
+                **options,
+            )
+
+        return self.do_open(pinned, req)
 
 
 class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
@@ -291,12 +295,14 @@ class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
 
     def https_open(self, req: urllib.request.Request) -> http.client.HTTPResponse:
         """Open ``req`` through a pinned, re-validated HTTPS connection."""
-        connection = partial(
-            _PinnedHTTPSConnection,
-            allow_local=self._allow_local,
-            context=self._ssl_context,
-        )
-        return self.do_open(connection, req)
+
+        def pinned(host: str, /, **options: Any) -> http.client.HTTPConnection:
+            """Build the pinned connection with the options urllib sets."""
+            return _PinnedHTTPSConnection(
+                host, allow_local=self._allow_local, context=self._ssl_context, **options
+            )
+
+        return self.do_open(pinned, req)
 
 
 class _SafePinnedRedirectHandler(urllib.request.HTTPRedirectHandler):

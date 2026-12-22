@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import inspect
 import json
+from abc import abstractmethod
 from collections.abc import Awaitable, Callable
 from typing import Any, Protocol, cast
 
@@ -70,6 +71,7 @@ class _DispatchAgent(Protocol):
 
     verbose: bool
 
+    @abstractmethod
     async def ack(self, seq: int, *, mailbox_for: str = "") -> bool:
         """Acknowledge a delivered directed message by its durable seq."""
 

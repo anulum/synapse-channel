@@ -26,6 +26,7 @@ holds in every later run.
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from typing import Protocol
@@ -41,6 +42,7 @@ RETENTION_SCAN_PAGE = 1000
 class RetentionJournal(Protocol):
     """The journal reads the retention floor makes."""
 
+    @abstractmethod
     def read_since(
         self, after_seq: int, *, kinds: Iterable[str] | None = None, limit: int | None = None
     ) -> list[StoredEvent]:

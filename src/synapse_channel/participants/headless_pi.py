@@ -232,6 +232,7 @@ class PiParticipant:
             ]
             environment = dict(os.environ, PI_OFFLINE="1", PI_TELEMETRY="0")
             binding = self._claim_binding
+            extension: Path | None = None
             if binding is None:
                 argv.append("--no-tools")
             else:
@@ -244,8 +245,7 @@ class PiParticipant:
                     session_id=session_id,
                 ).validate()
                 extension = binding.extension.resolve(strict=True)
-                extension_info = extension.stat()
-                if not _written_by_this_user_alone(extension, extension_info) or not binding.uri:
+                if not _written_by_this_user_alone(extension, extension.stat()) or not binding.uri:
                     raise ValueError("pi extension and hub URI must be valid")
                 argv.extend(
                     ["--tools", "read,grep,find,ls,write,edit,bash", "--extension", str(extension)]

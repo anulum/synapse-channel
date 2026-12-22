@@ -26,6 +26,7 @@ import json
 import urllib.error
 import urllib.parse
 import urllib.request
+from abc import abstractmethod
 from typing import Protocol
 
 from synapse_channel.client.provider_http import open_provider_request
@@ -55,6 +56,7 @@ def sanitize_text(text: object, max_len: int = 400) -> str:
 class ChatBackend(Protocol):
     """Structural type for anything that generates a reply from two prompts."""
 
+    @abstractmethod
     def generate(self, *, system_prompt: str, user_prompt: str) -> str:
         """Return a reply for the given system and user prompts."""
 

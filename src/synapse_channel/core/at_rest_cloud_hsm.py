@@ -35,6 +35,7 @@ import base64
 import binascii
 import hmac
 import secrets
+from abc import abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -138,19 +139,24 @@ class CloudHsmProvider(Protocol):
     """Wraps and unwraps a data key under a cloud (or simulated-cloud) master key."""
 
     @property
+    @abstractmethod
     def provider_id(self) -> str:
         """Stable provider tag recorded in the wrapped-key file."""
 
     @property
+    @abstractmethod
     def key_id(self) -> str:
         """Provider-specific key identifier (alias, ARN, path, or CMK id)."""
 
+    @abstractmethod
     def wrap(self, data_key: bytes) -> bytes:
         """Return ``data_key`` wrapped under the cloud master key."""
 
+    @abstractmethod
     def unwrap(self, wrapped: bytes) -> bytes:
         """Return the data key recovered from ``wrapped``."""
 
+    @abstractmethod
     def params(self) -> dict[str, Any]:
         """Return serialisable params stored next to the wrapped data key."""
 

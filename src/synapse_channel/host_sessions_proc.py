@@ -349,8 +349,8 @@ def discover_processes(
     deadline = time.monotonic() + seconds
     result: dict[int, ProcessIdentity] = {}
     status = "complete"
+    entries = _process_entries(pids)
     try:
-        entries = _process_entries(pids)
         for index, entry in enumerate(entries):
             if index >= limit or time.monotonic() >= deadline:
                 status = "partial"

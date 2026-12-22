@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import time
+from abc import abstractmethod
 from typing import Any, Protocol
 
 from websockets.asyncio.client import ClientConnection
@@ -23,6 +24,7 @@ from synapse_channel.core.protocol import MIN_DELIVERY_PROTOCOL_VERSION, Message
 class _DeliveryAgent(_OutboundAgent, Protocol):
     """Connected agent fields needed to validate a version-three request."""
 
+    @abstractmethod
     def _require_delivery_hub(self) -> ClientConnection:
         """Return the connection that negotiated this delivery attempt."""
 

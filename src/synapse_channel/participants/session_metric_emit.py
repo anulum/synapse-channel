@@ -23,6 +23,7 @@ with empty markers.
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from typing import TYPE_CHECKING, Protocol
 
 from synapse_channel.participants.session_metric_note import (
@@ -43,6 +44,7 @@ class ProgressPoster(Protocol):
     protocol lets :func:`emit_session_metric` accept it (or a fake) without importing the client.
     """
 
+    @abstractmethod
     def __call__(self, task_id: str, text: str, *, kind: str = ...) -> Awaitable[None]:
         """Append a progress note ``text`` for ``task_id`` under the given ``kind``."""
 

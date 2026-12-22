@@ -274,7 +274,7 @@ def _execute(
             )
         )
     except SetupAuthorizationError as refusal:
-        return _refuse(apply, _EXECUTOR_REFUSALS.get(refusal.code, _UNAVAILABLE))
+        return _refuse(apply, _EXECUTOR_REFUSALS.get(refusal.refusal, _UNAVAILABLE))
     effects = effect_receipts(cli_plan, _after(apply, bindings))
     outcome: SetupReceiptOutcome
     reason: SetupReceiptReason

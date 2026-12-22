@@ -12,22 +12,23 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import math
+from abc import abstractmethod
 from collections.abc import Callable
 from typing import Any, Protocol
 
 from synapse_channel.client.agent import SynapseAgent
+from synapse_channel.client.connection_protocols import StoppableConnection
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.protocol import MessageType
 
 
-class StateAgent(Protocol):
+class StateAgent(StoppableConnection, Protocol):
     """Minimal client surface required to retrieve one state snapshot."""
-
-    running: bool
 
     async def connect(self) -> None:
         """Connect until cancelled."""
 
+    @abstractmethod
     async def wait_until_ready(self, *, timeout: float) -> bool:
         """Return whether the hub handshake completed before ``timeout``."""
 

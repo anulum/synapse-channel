@@ -61,6 +61,7 @@ else
 fi
 
 run "mypy (strict)"        "$V/mypy"
+run "pyright"              .github/pyright/node_modules/.bin/pyright --pythonpath "$V/python"
 # ci.yml: test (single-version; CI runs the 3.11-3.15 matrix)
 run "pytest + coverage"    "$V/python" -m pytest --cov=synapse_channel \
   --cov-report=term-missing --cov-report=xml -q

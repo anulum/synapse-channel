@@ -9,7 +9,8 @@
 
 from __future__ import annotations
 
-from typing import Any
+from abc import abstractmethod
+from typing import Any, Protocol
 
 from synapse_channel.client.agent_outbound_types import _OutboundAgent
 from synapse_channel.core.protocol import MessageType, build_envelope
@@ -27,6 +28,14 @@ def _fence_epoch(agent: _OutboundAgent, task_id: str, epoch: int | None) -> int 
     knows the task, so the frame carries no epoch.
     """
     return agent.lease_memory.recall(agent.hub_id, task_id, epoch)
+
+
+class _ReleasingAgent(_OutboundAgent, Protocol):
+    """An outbound agent that also prepares its own release envelope."""
+
+    @abstractmethod
+    def prepare_release(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        """Prepare a release envelope without sending it."""
 
 
 class AgentTaskMutationMixin:
@@ -126,8 +135,8 @@ class AgentTaskMutationMixin:
         ):
             if receipt[key]:
                 extra[key] = receipt[key]
-        if receipt.get("confidence"):
-            extra["confidence"] = receipt["confidence"]
+        if stated_confidence := receipt.get("confidence"):
+            extra["confidence"] = stated_confidence
         if "freshness_seconds" in receipt:
             extra["freshness_seconds"] = receipt["freshness_seconds"]
         return build_envelope(
@@ -135,7 +144,7 @@ class AgentTaskMutationMixin:
         )
 
     async def release(
-        self: _OutboundAgent,
+        self: _ReleasingAgent,
         task_id: str,
         *,
         epoch: int | None = None,
@@ -151,8 +160,7 @@ class AgentTaskMutationMixin:
         trigger: str | None = None,
     ) -> None:
         """Release a task lease, optionally attaching closeout evidence."""
-        request = AgentTaskMutationMixin.prepare_release(
-            self,
+        request = self.prepare_release(
             task_id,
             epoch=epoch,
             idem_key=idem_key,

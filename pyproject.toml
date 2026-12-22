@@ -288,6 +288,12 @@ check-arg-defaults = true
 # Policy prose stays one literal per dimension, so the line-length rule cannot apply.
 "tools/audit_external_transport_policy.py" = ["E501"]
 
+[tool.pyright]
+# The second type checker (CI step after mypy): the package source, standard mode.
+include = ["src"]
+pythonVersion = "3.11"
+typeCheckingMode = "standard"
+
 [tool.mypy]
 strict = true
 python_version = "3.11"

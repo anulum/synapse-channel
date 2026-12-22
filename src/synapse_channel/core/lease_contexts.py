@@ -23,8 +23,6 @@ if TYPE_CHECKING:
     from synapse_channel.core.ledger import Blackboard
     from synapse_channel.core.multihub_serving import MultiHubServingPolicy
     from synapse_channel.core.namespace_ownership import NamespaceOwnership
-    from synapse_channel.core.persistence import EventStore
-    from synapse_channel.core.state import SynapseState
 
     class ClaimHolderContext(HandlerContext, Protocol):
         """Capabilities consumed by claim holder presence handlers and their callees."""
@@ -47,15 +45,12 @@ if TYPE_CHECKING:
             """Return the blackboard used by this handler family."""
             ...
 
-        journal: EventStore | None
         clock: Callable[[], float]
 
         @property
         def require_fencing_epoch(self) -> bool:
             """Return the require fencing epoch used by this handler family."""
             ...
-
-        state: SynapseState
 
         waits: dict[str, set[str]]
 

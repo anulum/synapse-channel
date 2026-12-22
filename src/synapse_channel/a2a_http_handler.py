@@ -44,7 +44,7 @@ class A2AHTTPHandler(BaseHTTPRequestHandler):
 
     bridge: A2ABridge
 
-    def log_message(self, _format: str, *_args: Any) -> None:
+    def log_message(self, format: str, *_args: Any) -> None:
         """Silence stdlib access logging; the caller owns process logging."""
         return None
 

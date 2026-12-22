@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+from abc import abstractmethod
 from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol, cast
@@ -30,6 +31,7 @@ class DemoRun(Protocol):
     """
 
     @property
+    @abstractmethod
     def artifacts(self) -> DemoArtifacts:
         """Return the evidence artifact paths."""
 

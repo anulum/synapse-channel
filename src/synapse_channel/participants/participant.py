@@ -23,6 +23,7 @@ never inside it, so the abstraction stays free of routing or moderation policy.
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
@@ -82,13 +83,16 @@ class Participant(Protocol):
     """
 
     @property
+    @abstractmethod
     def identity(self) -> str:
         """Return the participant's bus identity (``<project>/<type>-<id>``)."""
 
     @property
+    @abstractmethod
     def channel(self) -> ParticipantChannel:
         """Return the channel this participant is driven through."""
 
+    @abstractmethod
     async def take_turn(self, request: TurnRequest) -> TurnResult:
         """Take one turn and return its typed result.
 
@@ -105,5 +109,6 @@ class Participant(Protocol):
             single misbehaving participant.
         """
 
+    @abstractmethod
     def health(self) -> ParticipantHealth:
         """Return a readiness snapshot without taking a turn."""

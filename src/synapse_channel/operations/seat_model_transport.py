@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from abc import abstractmethod
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
@@ -40,12 +41,14 @@ class SeatModelTransport(Protocol):
     """Keep the exact bound seat idle through one controlled model change."""
 
     @property
+    @abstractmethod
     def lifecycles(self) -> frozenset[Lifecycle]:
         """Return the lifecycles this transport is qualified to reserve."""
 
     def observe(self, binding: BoundSeat) -> SeatState | None:
         """Return the currently observed state without submitting a command."""
 
+    @abstractmethod
     def reserve(
         self, binding: BoundSeat, state: SeatState, target: SeatModel, /
     ) -> AbstractAsyncContextManager[ApplyModel]:

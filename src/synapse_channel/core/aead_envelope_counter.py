@@ -24,6 +24,7 @@ from __future__ import annotations
 import sqlite3
 import threading
 import time
+from abc import abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -65,9 +66,11 @@ class AeadCounterReservation:
 class AeadUsageCounter(Protocol):
     """Tracks cumulative AES-256-GCM seal invocations per ``kid``."""
 
+    @abstractmethod
     def current_count(self, kid: str) -> int:
         """Return the number of seals currently recorded or reserved for ``kid``."""
 
+    @abstractmethod
     def reserve_seal(
         self,
         kid: str,

@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Protocol
@@ -39,6 +40,7 @@ class ForwardMessage(Protocol):
 class WriteStatus(Protocol):
     """Commit an existing protocol transition and its execution observation."""
 
+    @abstractmethod
     def __call__(
         self,
         task: JsonMap,

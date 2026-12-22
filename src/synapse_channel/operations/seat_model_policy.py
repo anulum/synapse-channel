@@ -70,7 +70,7 @@ class SeatModelRefusalError(SynapseError, ValueError):
     code = "seat_model_refusal"
 
     def __init__(self, reason: Refusal) -> None:
-        self.reason = reason
+        self.reason: Refusal = reason
         super().__init__(reason)
 
 

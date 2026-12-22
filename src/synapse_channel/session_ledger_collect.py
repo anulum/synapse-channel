@@ -36,6 +36,7 @@ import os
 import re
 import sqlite3
 import time
+from abc import abstractmethod
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -98,6 +99,7 @@ def agent_vendor(argv: Sequence[str]) -> str | None:
 class Runner(Protocol):
     """Run one fixed tmux argument vector with captured text output."""
 
+    @abstractmethod
     def __call__(
         self, args: list[str], *, capture_output: bool, text: bool, check: bool
     ) -> process_launch.CompletedProcess[str]:

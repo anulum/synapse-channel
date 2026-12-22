@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from abc import abstractmethod
 from collections.abc import Awaitable, Callable, Coroutine, Sequence
 from typing import Any, Protocol
 
@@ -74,6 +75,7 @@ task frame carries ``payload`` as an object), so it keeps its documented coercio
 class SecretWatch(Protocol):
     """A periodic check of a rotating secret file, run while the hub serves."""
 
+    @abstractmethod
     def run(self) -> Coroutine[Any, Any, None]:
         """Return the check loop; it never ends on its own."""
 

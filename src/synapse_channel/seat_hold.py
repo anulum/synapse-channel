@@ -55,6 +55,7 @@ import signal
 import stat
 import sys
 import time
+from abc import abstractmethod
 from collections.abc import Awaitable, Callable, Mapping, Sequence, Set
 from dataclasses import dataclass
 from pathlib import Path
@@ -62,6 +63,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from synapse_channel import seat_fence
 from synapse_channel.client.agent_dispatch import MessageCallback
+from synapse_channel.client.connection_protocols import ObservableConnection
 from synapse_channel.connect_failures import closed_after_ready, is_name_conflict_close
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.private_dir import ensure_private_dir
@@ -314,17 +316,15 @@ class ChildSetupError(SynapseError, RuntimeError):
     code = "seat_child_setup"
 
 
-class _Agent(Protocol):
+class _Agent(ObservableConnection, Protocol):
     """The client surface a holder uses, including what the acceptance check reads."""
 
-    running: bool
-    last_close_code: int | None
-    last_close_reason: str
     callback: MessageCallback | None
 
     async def connect(self) -> None:
         """Run one connection until it closes."""
 
+    @abstractmethod
     async def wait_until_ready(self, timeout: float = 5.0) -> bool:
         """Wait for the hub's welcome."""
 
@@ -403,6 +403,7 @@ class _Child(Protocol):
     """The agent process the holder supervises."""
 
     @property
+    @abstractmethod
     def pid(self) -> int:
         """The agent's process id, which also leads its process group."""
 
@@ -410,6 +411,7 @@ class _Child(Protocol):
     def returncode(self) -> int | None:
         """The agent's return code once it has ended."""
 
+    @abstractmethod
     async def wait(self) -> int:
         """Wait for the process to end and return its exit status."""
 

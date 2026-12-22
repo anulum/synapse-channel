@@ -52,6 +52,7 @@ import logging
 import os
 import time
 import uuid
+from abc import abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -122,6 +123,7 @@ MOVED_SCOPE_PREFIX = "tmux-server-"
 class CommandRunner(Protocol):
     """Callable compatible with :func:`subprocess.run` for the calls made here."""
 
+    @abstractmethod
     def __call__(
         self,
         args: Sequence[str],

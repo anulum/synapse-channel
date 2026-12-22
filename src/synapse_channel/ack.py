@@ -22,10 +22,12 @@ import argparse
 import asyncio
 import contextlib
 import sys
+from abc import abstractmethod
 from collections.abc import Callable, Sequence
 from typing import Any, Protocol
 
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
+from synapse_channel.client.connection_protocols import ObservableConnection
 from synapse_channel.connect_failures import describe_connect_failure
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.terminal_text import terminal_text
@@ -59,26 +61,17 @@ class AckIdentity(Protocol):
         ...
 
 
-class AckAgent(Protocol):
+class AckAgent(ObservableConnection, Protocol):
     """Client methods required by :func:`ack_task`.
 
-    Attributes
-    ----------
-    running : bool
-        Set to ``False`` during cleanup to stop the connection loop.
-    last_close_code : int | None
-        Close code of the last ended connection; ``None`` before any close.
-    last_close_reason : str
-        Close reason of the last ended connection.
+    The connection state it reads and stops is documented by
+    :class:`~synapse_channel.client.connection_protocols.ObservableConnection`.
     """
-
-    running: bool
-    last_close_code: int | None
-    last_close_reason: str
 
     async def connect(self) -> None:
         """Connect to the hub and process inbound messages."""
 
+    @abstractmethod
     async def wait_until_ready(self, timeout: float = 5.0) -> bool:
         """Return whether the hub welcome arrived before ``timeout``."""
 

@@ -107,6 +107,7 @@ def _validate_open_path(path: Path, *, read_only: bool) -> bool:
 def open_entitlement_store(path: Path, *, read_only: bool = False) -> sqlite3.Connection:
     """Open a version-checked SQLite file inside an owner-only directory."""
     existed = _validate_open_path(path, read_only=read_only)
+    connection: sqlite3.Connection | None = None
     try:
         database = path.absolute().as_uri() + "?mode=ro" if read_only else path
         connection = sqlite3.connect(database, timeout=5.0, uri=read_only)
@@ -131,7 +132,7 @@ def open_entitlement_store(path: Path, *, read_only: bool = False) -> sqlite3.Co
             raise EntitlementStoreError("entitlement store integrity check failed")
         return connection
     except (sqlite3.DatabaseError, OSError, EntitlementStoreError) as exc:
-        if "connection" in locals():
+        if connection is not None:
             connection.close()
         if isinstance(exc, EntitlementStoreError):
             raise

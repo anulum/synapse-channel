@@ -20,6 +20,7 @@ never acted upon.
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import partial
@@ -97,9 +98,17 @@ if TYPE_CHECKING:
 class _ClaimMutationHub(Protocol):
     """Minimal state/journal surface shared by live and candidate claims."""
 
-    state: SynapseState
-    journal: EventStore | None
     waits: dict[str, set[str]]
+
+    @property
+    @abstractmethod
+    def state(self) -> SynapseState:
+        """Return the lease state the claim is applied to."""
+
+    @property
+    @abstractmethod
+    def journal(self) -> EventStore | None:
+        """Return the journal that makes the claim durable, or ``None``."""
 
 
 @dataclass
@@ -424,6 +433,7 @@ def _apply_parsed_claim(
     via_peer: str = "",
 ) -> ClaimApplication:
     """Commit a parsed lease before clearing only its satisfied wait."""
+    reason_code = "CLAIM_DENIED"
     with durable_state_transaction(hub.state, task_id, enabled=hub.journal is not None):
         ok, message = hub.state.claim(
             claimant,

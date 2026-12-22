@@ -86,7 +86,7 @@ class VerificationDetails(TypedDict, total=False):
     log_binding: dict[str, object]
 
 
-class VerifiedReleaseReceipt(ReleaseReceipt, total=False):
+class VerifiedReleaseReceipt(ReleaseReceipt):
     """Release receipt extended with observed verification metadata."""
 
     verification: VerificationDetails

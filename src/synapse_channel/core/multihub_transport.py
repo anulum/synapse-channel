@@ -39,6 +39,7 @@ import contextlib
 import json
 import logging
 import time
+from abc import abstractmethod
 from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import AbstractAsyncContextManager
 from pathlib import Path
@@ -103,6 +104,7 @@ class _Socket(Protocol):
     async def send(self, message: str) -> None:
         """Send one text frame to the peer."""
 
+    @abstractmethod
     async def recv(self) -> str | bytes:
         """Receive the next frame from the peer."""
 
@@ -110,6 +112,7 @@ class _Socket(Protocol):
 class _Connector(Protocol):
     """Opens a peer connection as an async context manager yielding a :class:`_Socket`."""
 
+    @abstractmethod
     def __call__(self, uri: str) -> AbstractAsyncContextManager[_Socket]:
         """Open a connection to ``uri``."""
 

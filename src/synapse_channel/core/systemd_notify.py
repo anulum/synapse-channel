@@ -50,13 +50,13 @@ class WatchdogTelemetry:
 class _NotifySocket(Protocol):
     """Socket methods required by the systemd notification path."""
 
-    def setblocking(self, flag: bool) -> None:
+    def setblocking(self, flag: bool, /) -> None:
         """Select nonblocking datagram delivery."""
 
-    def connect(self, address: str) -> None:
+    def connect(self, address: str, /) -> None:
         """Connect to the systemd notification endpoint."""
 
-    def sendall(self, data: bytes) -> None:
+    def sendall(self, data: bytes, /) -> None:
         """Send one complete notification datagram."""
 
     def close(self) -> None:

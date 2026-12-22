@@ -157,10 +157,10 @@ def _execute(
     store.set_epoch_deadline(1)
     wasi = wasm.WasiConfig()
     for host, guest, write in config.preopens:
-        if hasattr(wasm, "DirPerms") and hasattr(wasm, "FilePerms"):
-            dir_perms = wasm.DirPerms.READ_WRITE if write else wasm.DirPerms.READ_ONLY
-            file_perms = wasm.FilePerms.READ_WRITE if write else wasm.FilePerms.READ_ONLY
-            wasi.preopen_dir(host, guest, dir_perms, file_perms)
+        dir_perms, file_perms = getattr(wasm, "DirPerms", None), getattr(wasm, "FilePerms", None)
+        if dir_perms is not None and file_perms is not None:
+            access = "READ_WRITE" if write else "READ_ONLY"
+            wasi.preopen_dir(host, guest, getattr(dir_perms, access), getattr(file_perms, access))
         else:
             wasi.preopen_dir(host, guest, fs_mutable=write)
     store.set_wasi(wasi)

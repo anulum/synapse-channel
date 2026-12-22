@@ -35,6 +35,7 @@ knows a window by name.
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -59,6 +60,7 @@ HOST_KEYS = frozenset({"adapter", "socket"})
 class Runner(Protocol):
     """Runs one fixed argument vector within a timeout; :func:`run_kitty` in production."""
 
+    @abstractmethod
     def __call__(self, args: list[str], *, timeout: float) -> process_launch.CompletedProcess[str]:
         """Run ``args`` and return the completed process, its output as text."""
 

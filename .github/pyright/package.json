@@ -1,0 +1,10 @@
+{
+  "name": "synapse-channel-type-check",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "pyright": "1.1.414"
+  }
+}

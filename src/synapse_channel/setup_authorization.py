@@ -119,11 +119,12 @@ _AUTHORIZATION_KEYS = {
 class SetupAuthorizationError(SynapseError, ValueError):
     """Stable, non-reflective authorization failure."""
 
-    code: SetupErrorCode = "authorization_failed"
+    code = "authorization_failed"
 
     def __init__(self, code: SetupErrorCode) -> None:
         super().__init__(code)
         self.code = code
+        self.refusal: SetupErrorCode = code
 
 
 def _invalid_constant(_value: str) -> NoReturn:

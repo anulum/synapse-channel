@@ -28,6 +28,7 @@ import json
 import os
 import re
 import shlex
+from abc import abstractmethod
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -83,6 +84,7 @@ _MANAGED = (
 class CommandRunner(Protocol):
     """Callable compatible with :func:`subprocess.run` for the calls made here."""
 
+    @abstractmethod
     def __call__(
         self,
         args: Sequence[str],

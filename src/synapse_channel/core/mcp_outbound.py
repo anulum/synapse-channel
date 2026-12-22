@@ -25,7 +25,7 @@ from __future__ import annotations
 import asyncio
 import importlib
 import sys
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from importlib.metadata import version as distribution_version
 from pathlib import Path
@@ -263,7 +263,7 @@ def _named_protocol(result: Any, session: Any) -> str:
 
 async def _discover_report(session: Any) -> Any | None:
     """Return a discovery report, or None when the server has no such method."""
-    discover = getattr(session, "discover", None)
+    discover: Callable[[], Awaitable[Any]] | None = getattr(session, "discover", None)
     if not callable(discover):
         return None
     try:
@@ -286,7 +286,7 @@ async def negotiate_session(session: Any) -> str:
         if not version:
             raise McpToolError("the server did not name a protocol")
         return version
-    initialize = getattr(session, "initialize", None)
+    initialize: Callable[[], Awaitable[Any]] | None = getattr(session, "initialize", None)
     if not callable(initialize):
         raise McpToolError("the server did not negotiate a protocol")
     started = await initialize()

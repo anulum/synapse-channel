@@ -33,11 +33,13 @@ from __future__ import annotations
 import asyncio
 import time
 import urllib.parse
+from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
 from synapse_channel.client.agent_dispatch import MessageCallback
+from synapse_channel.client.connection_protocols import ObservableConnection
 from synapse_channel.connect_failures import closed_after_ready, is_name_conflict_close
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.http_response import fetch_http_bounded
@@ -61,12 +63,9 @@ HealthReader = Callable[[str], tuple[str, float] | None]
 """Returns the hub's ``hub_id`` and ``uptime_seconds`` from ``/health``, or ``None``."""
 
 
-class Connection(Protocol):
+class Connection(ObservableConnection, Protocol):
     """The client surface the grace drives: one connection, its welcome and its verdicts."""
 
-    running: bool
-    last_close_code: int | None
-    last_close_reason: str
     callback: MessageCallback | None
 
     @property
@@ -77,6 +76,7 @@ class Connection(Protocol):
     async def connect(self) -> None:
         """Run one connection until it closes."""
 
+    @abstractmethod
     async def wait_until_ready(self, timeout: float = 5.0) -> bool:
         """Wait for the hub's welcome."""
 

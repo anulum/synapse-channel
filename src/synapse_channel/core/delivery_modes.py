@@ -228,7 +228,7 @@ def parse_delivery_intent(
     raw_fallbacks = data.get("allowed_fallbacks", [])
     if not isinstance(raw_fallbacks, list) or len(raw_fallbacks) > MAX_FALLBACKS:
         raise DeliveryRefusal("invalid_shape", "allowed_fallbacks must be a bounded list")
-    fallbacks = tuple(_mode(raw) for raw in raw_fallbacks)
+    fallbacks: tuple[DeliveryMode, ...] = tuple(_mode(raw) for raw in raw_fallbacks)
     if len(set(fallbacks)) != len(fallbacks) or mode in fallbacks:
         raise DeliveryRefusal("invalid_shape", "allowed_fallbacks must be distinct from mode")
     task_id = _bounded_text(data.get("task_id", ""), "task_id", MAX_ID_BYTES, allow_empty=True)

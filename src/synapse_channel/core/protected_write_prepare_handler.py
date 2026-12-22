@@ -151,7 +151,7 @@ class ProtectedWritePrepareHandler:
         self, source: dict[str, object], parsed: ParsedProtectedWriteRequest, now: float
     ) -> bytes:
         """Sign a request-bound policy snapshot while the authority lock is held."""
-        body: dict[str, object] = dict.fromkeys(PROTECTED_RESULT_STATE_FIELDS)
+        body: dict[str, object] = {name: None for name in PROTECTED_RESULT_STATE_FIELDS}
         body.update(
             request_type=source["type"],
             request_digest=parsed.request_digest,

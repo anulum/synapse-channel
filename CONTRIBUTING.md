@@ -33,6 +33,7 @@ remain unchanged.
    python -m pip install --require-hashes --only-binary=:all: -r .github/requirements/requirements-import-linter.txt
    python -m pip install --require-hashes --only-binary=:all: -r .github/requirements/requirements-deptry.txt
    npm ci --prefix .github/markdownlint --ignore-scripts
+   npm ci --prefix .github/pyright --ignore-scripts
    ```
 
    The pinned machine key lives under `XDG_DATA_HOME` (`$XDG_DATA_HOME/synapse/identity/machine.pem`,
@@ -104,7 +105,7 @@ The `Makefile` wraps the common tasks (`make help` lists them):
 | --- | --- |
 | `make lint` | ruff lint + format check |
 | `make fmt` | auto-fix lint and apply formatting |
-| `make typecheck` | strict `mypy` |
+| `make typecheck` | strict `mypy`, then `pyright` over the package source |
 | `make test` | the test suite with the coverage gate |
 | `make cov` | tests with a per-line missing-coverage report |
 | `make reuse` | SPDX/REUSE licensing compliance |
@@ -488,6 +489,12 @@ installed authority, migration exclusion or recovery custody.
   refused at the commit, not first in CI.
   Unconditional skips and xfails are not accepted.
 - **Types.** `mypy` runs in strict mode and must pass with no new ignores.
+  `pyright` is the second type checker: CI runs it in standard mode over `src/`
+  with the settings in `[tool.pyright]`, at the version locked in
+  `.github/pyright/package-lock.json`. Mark a `Protocol` method that returns a
+  value with `@abstractmethod` and give it only a docstring; an `...` body would
+  count as an uncovered line. An optional package that CI does not install has a
+  stub in `typings/`.
 - **Style.** Code is formatted with `ruff format` and linted with `ruff`
   (`E, F, I, B, UP, D` with the NumPy docstring convention). Public symbols carry
   NumPy-style docstrings.

@@ -119,4 +119,4 @@ class UnrecordedRefusals:
     def totals(self) -> dict[str, int]:
         """Return the exact total per reason since this process started."""
         with self._lock:
-            return dict(self._totals)
+            return {reason: count for reason, count in self._totals.items()}

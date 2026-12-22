@@ -16,6 +16,7 @@ loads it only when an encryption operation is actually requested.
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
@@ -83,6 +84,7 @@ wide margin to rotate the key before the hard cap stops encryption.
 class _AESGCMFactory(Protocol):
     """Callable building an AES-GCM cipher from a 32-byte key."""
 
+    @abstractmethod
     def __call__(self, key: bytes) -> AESGCM:
         """Return an AES-GCM cipher bound to ``key``."""
 
