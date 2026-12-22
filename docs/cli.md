@@ -1186,6 +1186,16 @@ Acquisition refuses an existing claim even for the same identity. A waiting
 contender disconnects between attempts so the running command can renew and
 release using that name. Ordinary child claim renewals remain supported.
 
+A claim whose verdict does not arrive is repeated as the same request, once even
+with `--wait-timeout 0`, so the hub returns its original verdict instead of refusing
+the lease it already granted to this caller. A grant recovered that way starts the
+command only after a renewal confirms that the lease still exists; otherwise the lock
+reports the reason and starts nothing. If no verdict arrives at all, because the hub
+stays silent, closes the connection or does not accept the next one, the lock returns
+`3`, starts nothing, and prints the command that frees the lease the hub may hold. A
+hub that closes because the claim exceeds its size limit never read it, so that is a
+refusal and returns `1`.
+
 A hub must advertise fenced renewal support in its welcome; older hubs are refused
 before acquisition or command launch. Connect directly to the hub owning the agent's
 namespace: supervised leases are refused before cross-hub forwarding. The hub

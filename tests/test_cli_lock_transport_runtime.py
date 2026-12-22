@@ -255,9 +255,9 @@ async def test_unconfirmed_durable_operation_is_reported_without_false_success(
                     timeout=15,
                 )
                 assert intercepted.is_set(), "the actual hub confirmation was not intercepted"
-                assert result.returncode == (3 if operation == "release" else 1), result.output
+                assert result.returncode == 3, result.output
                 assert "unconfirmed-command-ran" not in result.stdout
-                assert not result.stderr
+                assert bool(result.stderr) == (operation == "lock")
                 if operation == "release":
                     assert "outcome unknown" in result.stdout
                     assert "do not replay release" in result.stdout
@@ -301,6 +301,7 @@ async def test_unconfirmed_durable_operation_is_reported_without_false_success(
                     assert sum(row.kind == "release" for row in journal.iter_events()) == 1
                 else:
                     assert "timed out" in result.stdout
+                    assert "it may hold that lease for 'unconfirmed-owner'" in result.stderr
                     assert hub.state.claims["unconfirmed-edit"].owner == "unconfirmed-owner"
                     assert any(
                         row.kind == "claim" and row.payload.get("task_id") == "unconfirmed-edit"

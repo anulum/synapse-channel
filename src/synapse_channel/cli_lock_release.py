@@ -302,10 +302,36 @@ class LockRelease:
                 "--",
                 self.task_id,
             ]
-            if display_hub_uri(self.uri) != self.uri:
-                text += "\nRestore the original hub URI privately in SYNAPSE_URI before recovery."
-            else:
-                arguments.insert(3, f"--uri={self.uri}")
-            recovery = shlex.join(arguments)
-            text += "\nDo not replay release. Read-only recovery: " + recovery
+            text += self.recovery("Do not replay release. Read-only recovery: ", arguments)
         return text
+
+    def unanswered_claim(self) -> str:
+        """Say which lease the hub may hold after a claim it never answered."""
+        return (
+            f"lock: the hub did not answer the claim of {self.task_id!r}; it may hold that "
+            f"lease for {self.name!r}. No command started."
+        ) + self.recovery(
+            "If 'syn locks' lists it, free it with: ",
+            ["synapse", "release", f"--name={self.name}", "--", self.task_id],
+        )
+
+    def recovery(self, introduction: str, arguments: list[str]) -> str:
+        """Return the lines that name a follow-up command, without a credential in its URI.
+
+        Parameters
+        ----------
+        introduction : str
+            Text that precedes the command on its line.
+        arguments : list[str]
+            The command, whose third item is its ``--name`` option.
+
+        Returns
+        -------
+        str
+            The lines, each with its leading line break.
+        """
+        if display_hub_uri(self.uri) != self.uri:
+            restore = "\nRestore the original hub URI privately in SYNAPSE_URI before recovery."
+            return f"{restore}\n{introduction}{shlex.join(arguments)}"
+        located = [*arguments[:3], f"--uri={self.uri}", *arguments[3:]]
+        return f"\n{introduction}{shlex.join(located)}"

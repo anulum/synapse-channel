@@ -57,6 +57,10 @@ def _is_connection_refused(exc: OSError) -> bool:
     return "Connect call failed" in text and f"[Errno {errno.ECONNREFUSED}]" in text
 
 
+LOCAL_SIZE_REFUSAL = "received hub message exceeds the client size limit"
+"""Close reason recorded when this client, not the hub, refused a frame for its size."""
+
+
 def _received_close(exc: ConnectionClosedError) -> tuple[int | None, str]:
     """Return the hub close diagnostic or the client's receive-size refusal.
 
@@ -69,7 +73,7 @@ def _received_close(exc: ConnectionClosedError) -> tuple[int | None, str]:
     if received is None:
         sent = getattr(exc, "sent", None)
         if getattr(sent, "code", None) == 1009:
-            return 1009, "received hub message exceeds the client size limit"
+            return 1009, LOCAL_SIZE_REFUSAL
         return None, ""
     code = getattr(received, "code", None)
     reason = str(getattr(received, "reason", "") or "")

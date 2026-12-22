@@ -314,6 +314,10 @@ claims if reconnecting to the hub failed.
 
 - **Lock denied or timed out** — another agent may hold the lease. Wait, coordinate, or
   raise `--wait-timeout`. `synapse lock` runs the command after a confirmed grant.
+- **`the hub did not answer the claim of 'TASK'`** — the claim was sent, no verdict
+  came back, and the hub may hold the lease for your own name until it expires. The
+  lock returned `3` and started no command. Look for the lease with `syn locks` and
+  free it with the printed `synapse release` command before retrying.
 - **Access denied** — the hub's ACL does not grant this operation. Lock and release
   report the addressed hub error and return failure. Review the owner's policy;
   increasing a contention timeout does not change an ACL grant.

@@ -27,7 +27,6 @@ max_complexity = 10
 "src/synapse_channel/cli_hub_serving.py::run_hub" = 11
 "src/synapse_channel/cli_integration_catalog.py::_command" = 14
 "src/synapse_channel/cli_lock_supervision.py::supervise_locked_command" = 11
-"src/synapse_channel/cli_locking.py::_lock" = 21
 "src/synapse_channel/cli_merkle.py::_cmd_checkpoint" = 13
 "src/synapse_channel/cli_messaging_listen.py::_listen" = 19
 "src/synapse_channel/cli_messaging_send.py::_send" = 21

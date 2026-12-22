@@ -35,7 +35,7 @@ released = []
 id = "lease-lock"
 title = "Lease-held command lock"
 described = ["docs/cli.md"]
-implemented = ["src/synapse_channel/cli_locking.py", "src/synapse_channel/cli_lock_supervision.py"]
+implemented = ["src/synapse_channel/cli_locking.py", "src/synapse_channel/cli_lock_acquisition.py", "src/synapse_channel/cli_lock_supervision.py"]
 wired = [{ kind = "cli", name = "lock" }, { kind = "cli", name = "release" }]
 qualified = []
 released = []

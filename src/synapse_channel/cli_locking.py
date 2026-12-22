@@ -24,18 +24,14 @@ import argparse
 import asyncio
 import logging
 import sys
-import uuid
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import Any
 
+from synapse_channel.cli_lock_acquisition import ClaimPacing, LockAcquisition, LockScope
 from synapse_channel.cli_lock_process import run_locked_subprocess
-from synapse_channel.cli_lock_release import LockRelease, display_hub_uri, valid_lock_timeouts
+from synapse_channel.cli_lock_release import LockRelease, valid_lock_timeouts
 from synapse_channel.cli_lock_supervision import (
-    claim_verdict_matches,
-    connect_lock_owner,
     finish_lock,
-    lease_duration,
     supervise_locked_command,
 )
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
@@ -55,9 +51,6 @@ from synapse_channel.cli_release import (
     _validate_release_receipt_identity as _validate_release_receipt_identity,
 )
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
-from synapse_channel.client.owner_registration import close_owner
-from synapse_channel.connect_failures import explain_silent_outcome
-from synapse_channel.core.protocol import SENDER_HUB, MessageType
 from synapse_channel.git.ordinary_claim import (
     OrdinaryClaimScopeError,
     resolve_ordinary_claim_scope,
@@ -152,7 +145,9 @@ async def _lock(
         Preserve a nonzero command exit. A successful command returns ``0`` only
         after confirmed cleanup, ``1`` after an explicit release refusal, or
         ``3`` when cleanup is uncertain. Invalid timeouts return ``2`` before
-        acquisition; unreachable or refused acquisition returns ``1``.
+        acquisition; unreachable or refused acquisition returns ``1``. A claim
+        that was sent and never answered returns ``3``, because the hub may
+        have granted it.
     """
     reply_timeout = release_timeout if release_timeout is not None else attempts * poll_interval
     if not valid_lock_timeouts(wait_timeout, ready_timeout, reply_timeout):
@@ -162,48 +157,11 @@ async def _lock(
         )
         return 2
     try:
-        lock_worktree, lock_paths, path_identity = _lock_scope(task_id, paths)
+        scope = LockScope(*_lock_scope(task_id, paths))
     except OrdinaryClaimScopeError as exc:
         print(f"Could not acquire lock '{task_id}': {exc}")
         return 1
 
-    outcome: dict[str, Any] = {}
-    welcome: dict[str, Any] = {}
-    request_id = ""
-
-    async def collect(data: dict[str, Any]) -> None:
-        """Collect this owner's claim verdict or an addressed hub refusal."""
-        if data.get("type") == MessageType.WELCOME:
-            welcome.update(data)
-        if (
-            data.get("type") == MessageType.ERROR
-            and data.get("sender") == SENDER_HUB
-            and data.get("target") == name
-        ):
-            outcome["error"] = str(data.get("payload") or "hub refused the request")
-            return
-        if not claim_verdict_matches(
-            data,
-            hub_id=agent.hub_id,
-            task_id=task_id,
-            request_id=request_id,
-        ):
-            return
-        if data.get("type") == MessageType.CLAIM_GRANTED and data.get("owner") == name:
-            outcome["granted"] = True
-            outcome["epoch"] = data.get("epoch")
-            outcome["duration"] = lease_duration(data)
-            epoch = data.get("epoch")
-            if type(epoch) is int and epoch > 0:
-                release.initial_epoch = epoch
-                release.expected_hub_id = str(data.get("hub_id"))
-                release.expected_session = str(welcome.get("lock_renewal_session"))
-        elif data.get("type") == MessageType.CLAIM_DENIED:
-            outcome["denied"] = str(data.get("payload") or "held by another agent")
-
-    agent = agent_factory(name, collect, uri=uri, verbose=False, token=token)
-    conn_task: asyncio.Task[None] | None = None
-    child_code: int | None = None
     release = LockRelease(
         uri=uri,
         name=name,
@@ -215,94 +173,30 @@ async def _lock(
         reply_timeout=reply_timeout,
         pinned_epoch=True,
     )
-    release.renewal_paths = tuple(lock_paths)
+    release.renewal_paths = tuple(scope.paths)
+    pacing = ClaimPacing(wait_timeout, retry_interval, attempts, poll_interval)
+    acquisition = LockAcquisition(release, scope, pacing)
+    child_code: int | None = None
     try:
-        loop = asyncio.get_event_loop()
-        deadline: float | None = None
-        while True:
-            request_id = uuid.uuid4().hex
-            connected = await connect_lock_owner(agent, release, welcome)
-            if connected is None:
-                return 1
-            conn_task, session = connected
-            if deadline is None:
-                deadline = loop.time() + wait_timeout
-            outcome.clear()
-            claim_started = loop.time()
-            await agent.claim(
-                task_id,
-                worktree=lock_worktree,
-                paths=lock_paths,
-                path_identity=path_identity,
-                local_renewal=True,
-                idem_key=request_id,
-            )
-            for _ in range(attempts):
-                if outcome or conn_task.done():
-                    break
-                await asyncio.sleep(poll_interval)
-            if outcome.get("error"):
-                print(f"Could not acquire lock '{task_id}': {outcome['error']}")
-                return 1
-            if outcome.get("granted"):
-                if release.initial_epoch is None:
-                    print("lock: malformed lease grant; no command started", file=sys.stderr)
-                    return 3
-                break
-            if conn_task.done() and not outcome:
-                print(
-                    explain_silent_outcome(
-                        name,
-                        display_hub_uri(uri),
-                        close_code=agent.last_close_code,
-                        close_reason=agent.last_close_reason,
-                        fallback=f"Could not acquire lock '{task_id}': hub connection closed",
-                    )
-                )
-                return 1
-            if wait_timeout <= 0 or loop.time() >= deadline:
-                print(
-                    explain_silent_outcome(
-                        name,
-                        display_hub_uri(uri),
-                        close_code=agent.last_close_code,
-                        close_reason=agent.last_close_reason,
-                        fallback=(
-                            f"Could not acquire lock '{task_id}': "
-                            f"{outcome.get('denied', 'timed out')}"
-                        ),
-                    )
-                )
-                return 1
-            await close_owner(agent, conn_task)
-            conn_task = None
-            await asyncio.sleep(retry_interval)
-        # Task claims survive disconnection. Finish the listener's websocket
-        # teardown before spawning the command, allowing its Git hooks to use
-        # this same authenticated identity without a concurrent-name conflict.
-        conn_task.cancel()
-        await asyncio.gather(conn_task, return_exceptions=True)
-        duration = outcome.get("duration")
-        if duration is None:
-            print("lock: malformed lease grant; no command started", file=sys.stderr)
-            return 3
+        lease = await acquisition.acquire()
+        if isinstance(lease, int):
+            return lease
         child_code = await supervise_locked_command(
             command,
             runner,
             release,
-            hub_id=agent.hub_id,
-            session=session,
-            duration=duration,
-            acquired_at=claim_started,
+            hub_id=acquisition.agent.hub_id,
+            session=lease.session,
+            duration=lease.duration,
+            acquired_at=lease.acquired_at,
         )
     finally:
         cleanup_code = await finish_lock(
-            agent,
-            conn_task,
+            acquisition.agent,
+            acquisition.listener,
             release if release.initial_epoch is not None else None,
             child_code,
         )
-    assert child_code is not None
     return child_code or cleanup_code
 
 

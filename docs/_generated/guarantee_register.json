@@ -52,6 +52,7 @@
       "id": "lease-lock",
       "implemented": [
         "src/synapse_channel/cli_locking.py",
+        "src/synapse_channel/cli_lock_acquisition.py",
         "src/synapse_channel/cli_lock_supervision.py"
       ],
       "qualified": [],
