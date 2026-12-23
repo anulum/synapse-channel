@@ -1315,6 +1315,14 @@ Receivers must continuously consume protocol frames. Use unique client message I
 check delivery receipts, and re-arm or reconnect after a refused connection; a
 successful WebSocket handshake alone does not prove registration or delivery.
 
+### What the hub writes to its log
+
+At its normal level the hub writes one line for each admitted frame that is not a
+service call, with the body of a channel message and of an attachment left out. A frame that a connection sends
+all the time is the exception: a heartbeat or a receipt (`ack`) of a connection that
+already holds a name is written only with `--log-level DEBUG`. The heartbeat that
+registers a name keeps its line, so the log still shows when each seat came.
+
 ## Outbound backpressure
 
 A peer that stops reading must not hold the hub's fan-out indefinitely. Each

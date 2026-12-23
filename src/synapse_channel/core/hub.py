@@ -123,6 +123,9 @@ from synapse_channel.core.terminal_text import terminal_text
 
 logger = logging.getLogger("synapse.hub")
 
+_ROUTINE_FRAMES = frozenset({MessageType.ACK, MessageType.HEARTBEAT})
+"""Frames a registered connection sends all the time; each is logged for debugging only."""
+
 __all__ = [
     "DEFAULT_AUTH_TIMEOUT",
     "DEFAULT_COMPACT_HINT_THRESHOLD",
@@ -1124,7 +1127,9 @@ class SynapseHub(HubConfigView):
             return
         sender = resolved
         if msg_type not in service.RPC:
-            self._log_frame(sender, target, msg_type, payload, data)
+            routine = bound is not None and msg_type in _ROUTINE_FRAMES
+            level = logging.DEBUG if routine else logging.INFO
+            self._log_frame(level, sender, target, msg_type, payload, data)
         await self._gate_frame(sender, msg_type, data, websocket)
 
     def _sender_registration_ports(self) -> SenderRegistrationPorts:
@@ -1285,7 +1290,13 @@ class SynapseHub(HubConfigView):
             await deliver_pending_forward_receipts(self, sender=sender)
 
     def _log_frame(
-        self, sender: str, target: str, msg_type: str, payload: str, data: dict[str, Any]
+        self,
+        level: int,
+        sender: str,
+        target: str,
+        msg_type: str,
+        payload: str,
+        data: dict[str, Any],
     ) -> None:
         """Render the admitted frame with the existing channel and attachment redaction."""
         # A channel-scoped frame is audience-restricted, so its body must not land
@@ -1304,7 +1315,8 @@ class SynapseHub(HubConfigView):
         # its own sender/target/type/channel and the payload. Render each one-line
         # with controls escaped so a crafted newline cannot forge a second log line
         # and a carriage return or ANSI cannot rewrite the operator's terminal.
-        logger.info(
+        logger.log(
+            level,
             "[%s -> %s] (%s): %s",
             terminal_text(sender),
             terminal_text(target),
