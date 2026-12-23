@@ -30,6 +30,7 @@ from synapse_channel.core.merkle_checkpoint import (
     checkpoint_path_for,
 )
 from synapse_channel.core.persistence import EventStore
+from synapse_channel.core.secure_path import assert_owner_only_file_path
 
 
 def _seed(path: Path, count: int = 5) -> EventStore:
@@ -123,7 +124,7 @@ def test_checkpoint_hash_binds_all_fields(tmp_path: Path) -> None:
 def test_checkpoint_db_is_owner_only(tmp_path: Path) -> None:
     ckpt_db = tmp_path / "c.db"
     MerkleCheckpointStore(ckpt_db).close()
-    assert os.stat(ckpt_db).st_mode & 0o777 == 0o600
+    assert_owner_only_file_path(ckpt_db, purpose="checkpoint store")
 
 
 def test_verify_detects_tail_truncation(tmp_path: Path) -> None:

@@ -41,6 +41,7 @@ from synapse_channel.core.persistence_store_format import (
     record_store_format,
     refuse_newer_store_format,
 )
+from synapse_channel.core.private_file import close_private_file, create_private_file
 
 SQLCIPHER_INSTALL_HINT = (
     "SQLCipher support requires the optional sqlcipher extra: "
@@ -573,8 +574,7 @@ def migrate_plaintext_to_sqlcipher(
 def _create_staging(destination: Path) -> Path:
     """Exclusively create the empty owner-only file a conversion fills before publishing it."""
     staging = destination.with_name(f".{destination.name}.{secrets.token_hex(8)}.converting")
-    descriptor = os.open(staging, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    os.close(descriptor)
+    create_private_file(staging)
     return staging
 
 
@@ -613,10 +613,7 @@ def _discard_staging(staging: Path) -> None:
 
 
 def _restrict_owner(path: Path) -> None:
-    """Best-effort owner-only chmod for an on-disk path."""
+    """Best-effort owner-only access for an on-disk path."""
     if not path.exists() or str(path).startswith(":memory:"):
         return
-    try:
-        os.chmod(path, 0o600)
-    except OSError:
-        return
+    close_private_file(path)

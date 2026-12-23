@@ -517,9 +517,11 @@ there with a protected access list of its own, which admits only the account tha
 runs the command and the system account. On every platform the file is closed
 before its first byte is written, and a file system that cannot restrict it to
 one account, such as FAT, gets no secret. The files of `synapse export` and its plain
-SQLite copy get the same access list on Windows. The hub's store, its backups and the
-relay log take over the access list of their folder there, so keep them in a folder
-that only your account may read.
+SQLite copy get the same access list on Windows, and so do the hub's store with its
+`-wal` and `-shm` files, its checkpoints, its backups and the relay log. These last
+ones are closed where the file system can do it: on FAT they stay open. SQLite makes
+its side files itself, so for a moment they have the access list of their folder.
+Keep the store in a folder that only your account may read.
 
 ### Runtime evidence map
 

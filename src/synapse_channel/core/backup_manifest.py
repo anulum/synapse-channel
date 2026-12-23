@@ -35,6 +35,7 @@ from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.merkle_checkpoint import checkpoint_path_for
 from synapse_channel.core.persistence_sqlcipher import connect_event_store
 from synapse_channel.core.persistence_store_format import read_journal_instance
+from synapse_channel.core.private_file import close_private_file, create_private_file
 from synapse_channel.core.protocol import loads_document
 
 MANIFEST_NAME = "manifest.json"
@@ -122,6 +123,7 @@ def _write_partial(source: Any, copy: Path, read: Callable[[Any], _Seen]) -> _Se
     """
     partial = _partial(copy)
     partial.unlink(missing_ok=True)
+    create_private_file(partial)
     with closing(sqlite3.connect(partial)) as target:
         source.backup(target)
         seen = read(target)
@@ -236,6 +238,7 @@ def create_backup(database: Path, destination: Path, *, checkpoint: Path | None 
         json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
     os.chmod(manifest_path, 0o600)
+    close_private_file(manifest_path)  # On Windows the mode above protects nothing.
     return manifest_path
 
 

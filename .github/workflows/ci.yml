@@ -701,6 +701,7 @@ jobs:
           tests/test_mcp_wake_root_archive.py
           tests/test_mcp_wake_root_initialization.py
           tests/test_mcp_wake_storage_control.py
+          tests/test_merkle_checkpoint.py
           tests/test_multihub_transport.py
           tests/test_native_hook_spool.py
           tests/test_opencode_adapter_files.py
@@ -719,8 +720,10 @@ jobs:
           tests/test_pid_tree_bounds.py
           tests/test_policy_signing.py
           tests/test_private_dir.py
+          tests/test_private_history_files.py
           tests/test_read_owner_only_file_bytes.py
           tests/test_receipt_signing.py
+          tests/test_relay_jsonl.py
           tests/test_result_verification.py
           tests/test_root_ceremony.py
           tests/test_secret_files.py

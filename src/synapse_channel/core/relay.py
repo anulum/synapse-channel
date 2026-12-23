@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.core.numeric_coercion import safe_int
+from synapse_channel.core.private_file import close_private_file, create_private_file
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.relay_codec import LITE_KEYS, LITE_VERSION, decode_lite, encode_lite
 
@@ -62,13 +63,15 @@ def append_jsonl(path: str | Path, payload: dict[str, Any]) -> None:
     out_path = Path(path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     newly_created = not out_path.exists()
+    if newly_created:
+        with contextlib.suppress(FileExistsError):
+            create_private_file(out_path)
     with out_path.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(payload, ensure_ascii=True, separators=(",", ":")) + "\n")
     if newly_created:
-        # The relay log mirrors chat in plaintext; restrict a freshly created log
-        # to the owner (0o600) where the platform supports it.
-        with contextlib.suppress(OSError):
-            os.chmod(out_path, 0o600)
+        # The relay log mirrors chat in plaintext. A link to a target that did not
+        # exist is followed only by the write above, so its new target is closed here.
+        close_private_file(out_path)
 
 
 def read_jsonl_since(path: str | Path, offset: int) -> tuple[list[dict[str, Any]], int]:
@@ -207,6 +210,7 @@ def _atomic_write_text(path: Path, text: str) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(dir=str(directory), prefix=f"{path.name}.", suffix=".tmp")
     tmp_path = Path(tmp_name)
+    close_private_file(tmp_path)  # The replaced file held private text as well.
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(text)

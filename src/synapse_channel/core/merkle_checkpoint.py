@@ -49,6 +49,7 @@ from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.merkle import RunningRoot
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.persistence_reader import ReadableEventLog
+from synapse_channel.core.private_file import close_private_file
 
 __all__ = [
     "DEFAULT_CHECKPOINT_INTERVAL",
@@ -157,6 +158,7 @@ class MerkleCheckpointStore:
         )
         self._conn.commit()
         self.path.chmod(0o600)
+        close_private_file(self.path)  # On Windows the mode above protects nothing.
 
     def close(self) -> None:
         """Close the underlying connection."""

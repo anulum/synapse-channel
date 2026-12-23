@@ -9,9 +9,7 @@
 
 from __future__ import annotations
 
-import contextlib
 import logging
-import os
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -19,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 from synapse_channel.core.event_row_mac import RowMacAuthenticator
 from synapse_channel.core.event_row_recovery import CorruptEventRow
+from synapse_channel.core.private_file import close_private_file
 
 if TYPE_CHECKING:
     from synapse_channel.core.persistence import DeliveryReceiptState, StoredEvent
@@ -93,16 +92,15 @@ def create_families(storage: StoreConnection) -> StorageFamilies:
 
 
 def restrict_file(path: str) -> None:
-    """Restrict ``path`` to owner-only access (``0o600``).
+    """Restrict ``path`` to owner-only access (``0o600``, an access list on Windows).
 
     Parameters
     ----------
     path : str
-        Filesystem path to chmod. The ``:memory:`` database has no on-disk
+        Filesystem path to restrict. The ``:memory:`` database has no on-disk
         file, and a sidecar may not exist yet; both cases are skipped silently,
-        as is any platform that does not support ``chmod``.
+        as is a file system without permissions.
     """
     if path.startswith(":memory:"):
         return
-    with contextlib.suppress(OSError):
-        os.chmod(path, 384)
+    close_private_file(path)

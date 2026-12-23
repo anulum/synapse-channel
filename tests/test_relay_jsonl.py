@@ -8,10 +8,9 @@
 
 from __future__ import annotations
 
-import os
-import stat
 from pathlib import Path
 
+from synapse_channel.core.secure_path import assert_owner_only_file_path
 from synapse_channel.relay import (
     append_jsonl,
     read_jsonl_since,
@@ -121,8 +120,7 @@ def test_read_returns_offset_when_path_cannot_be_opened(tmp_path: Path) -> None:
 def test_append_jsonl_creates_an_owner_only_file(tmp_path: Path) -> None:
     log = tmp_path / "feed.ndjson"
     append_jsonl(log, {"i": 1})
-    mode = stat.S_IMODE(os.stat(log).st_mode)
-    assert mode & 0o077 == 0  # no group/other access to the plaintext relay mirror
+    assert_owner_only_file_path(log, purpose="relay log")
 
 
 def test_document_depth_preserves_the_relay_cursor(tmp_path: Path) -> None:

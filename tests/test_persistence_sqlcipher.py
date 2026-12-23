@@ -350,7 +350,7 @@ def test_migrate_accepts_a_raw_key(tmp_path: Path) -> None:
 def test_owner_restriction_ignores_a_chmod_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Keep the migrated rows readable when the final mode update is refused."""
+    """Keep the migrated rows readable when every mode update is refused."""
     plain = tmp_path / "plain.db"
     enc = tmp_path / "enc.db"
     key = os.urandom(KEY_BYTES)
@@ -359,7 +359,7 @@ def test_owner_restriction_ignores_a_chmod_failure(
     attempts: list[tuple[Path, int]] = []
 
     def refuse(path: Path, mode: int) -> None:
-        """Observe the final chmod and return a permission error."""
+        """Observe each chmod and return a permission error."""
         attempts.append((path, mode))
         raise PermissionError("chmod refused")
 
@@ -367,7 +367,9 @@ def test_owner_restriction_ignores_a_chmod_failure(
         mode_update.setattr(os, "chmod", refuse)
         assert migrate_plaintext_to_sqlcipher(plain, enc, key=key) == {"rows": 1}
 
-    assert attempts == [(enc, 0o600)]
+    staging, published = attempts
+    assert staging[0].name.endswith(".converting") and staging[1] == 0o600
+    assert published == (enc, 0o600)
     with EventStore(enc, key=key) as migrated:
         assert migrated.encrypted
         assert migrated.read_all()[0].payload == {"marker": "copied"}
