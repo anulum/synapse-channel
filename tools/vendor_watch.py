@@ -74,21 +74,43 @@ class VendorWatchError(ValueError):
     """An official source or tracked compatibility record is unusable."""
 
 
+def source_request(url: str, token: str) -> Request:
+    """Build the request for one source.
+
+    Unauthenticated GitHub API calls share a per-IP limit of 60 an hour, which a
+    hosted runner's address can have spent already. The workflow's own read-only
+    token lifts it.
+
+    Parameters
+    ----------
+    url : str
+        Address of the source.
+    token : str
+        Token for the GitHub API, or an empty string. It is sent to the GitHub API
+        host only and is never repeated to the target of a redirect.
+
+    Returns
+    -------
+    Request
+        The request, not sent yet.
+    """
+    request = Request(
+        url,
+        headers={
+            "User-Agent": "Synapse-Channel-Vendor-Watch/0.1",
+            "Accept": "application/json,text/markdown,text/html",
+        },
+    )
+    if token and urlsplit(url).hostname == "api.github.com":
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
+    return request
+
+
 def fetch_source(url: str) -> bytes:
     """Fetch only a declared HTTPS source with a size and final-host bound."""
     if url not in {source[1] for source in SOURCES.values()}:
         raise VendorWatchError("source URL is not in the official allowlist")
-    headers = {
-        "User-Agent": "Synapse-Channel-Vendor-Watch/0.1",
-        "Accept": "application/json,text/markdown,text/html",
-    }
-    # Unauthenticated GitHub API calls share a per-IP limit of 60 an hour, which
-    # a hosted runner's address can have spent already. The workflow's own
-    # read-only token lifts it; it is sent to the GitHub API host only.
-    token = os.environ.get("GITHUB_TOKEN", "").strip()
-    if token and urlsplit(url).hostname == "api.github.com":
-        headers["Authorization"] = f"Bearer {token}"
-    request = Request(url, headers=headers)
+    request = source_request(url, os.environ.get("GITHUB_TOKEN", "").strip())
     try:
         with urlopen(request, timeout=15) as response:  # exact HTTPS allowlist
             final = urlsplit(response.geturl())

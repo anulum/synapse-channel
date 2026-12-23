@@ -15,9 +15,11 @@ import subprocess
 import sys
 from datetime import UTC, datetime
 from email.message import Message
+from http.client import HTTPMessage
+from io import BytesIO
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.request import Request
+from urllib.request import HTTPRedirectHandler, Request
 
 import pytest
 import tools.vendor_watch as watch
@@ -29,6 +31,7 @@ from tools.vendor_watch import (
     fetch_source,
     load_matrix,
     parse_release,
+    source_request,
 )
 
 from hang_guard import HANG_GUARD_SECONDS
@@ -288,29 +291,37 @@ def test_source_fetch_rejects_redirect_and_oversize(monkeypatch: pytest.MonkeyPa
         fetch_source(url)
 
 
-def test_the_workflow_token_goes_to_the_github_api_only(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A set token is sent to the GitHub API host and to no other allowlisted source."""
-    github_url = SOURCES["claude-code"][1]
-    other_url = "https://releases.example.org/notes"
-    monkeypatch.setitem(watch.SOURCES, "other-host", ("github-release", other_url, None))
-    seen: list[Request] = []
+def test_the_workflow_token_goes_to_the_github_api_only() -> None:
+    """A set token is sent to the GitHub API host and to no other source."""
+    github_url = "https://api.github.com/repos/example/tool/releases/latest"
+    requests = [
+        source_request(github_url, ""),
+        source_request(github_url, "workflow-token"),
+        source_request("https://releases.example.org/notes", "workflow-token"),
+    ]
 
-    def fake_open(request: Request, timeout: int) -> _Response:
-        seen.append(request)
-        return _Response(request.full_url, b"valid")
-
-    monkeypatch.setattr(watch, "urlopen", fake_open)
-    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
-    fetch_source(github_url)
-    monkeypatch.setenv("GITHUB_TOKEN", " workflow-token ")
-    fetch_source(github_url)
-    fetch_source(other_url)
-
-    assert [request.get_header("Authorization") for request in seen] == [
+    assert [request.get_header("Authorization") for request in requests] == [
         None,
         "Bearer workflow-token",
         None,
     ]
+
+
+@pytest.mark.parametrize(
+    "target", ["https://elsewhere.example.org/notes", "https://api.github.com/repositories/7"]
+)
+def test_a_redirect_does_not_carry_the_workflow_token(target: str) -> None:
+    """The final host is checked after the request, so no redirect may take the token along."""
+    request = source_request("https://api.github.com/repos/example/tool/releases/latest", "secret")
+
+    followed = HTTPRedirectHandler().redirect_request(
+        request, BytesIO(), 302, "Found", HTTPMessage(), target
+    )
+
+    assert followed is not None
+    assert followed.full_url == target
+    assert followed.get_header("User-agent") == request.get_header("User-agent")
+    assert not followed.has_header("Authorization")
 
 
 def test_a_refused_source_records_its_http_status() -> None:
