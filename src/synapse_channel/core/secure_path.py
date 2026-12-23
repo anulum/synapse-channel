@@ -234,7 +234,9 @@ def open_new_owner_only_file(path: str | Path, *, strict: bool) -> int:
 
     The mode of :func:`os.open` protects nothing on Windows, where a new file takes
     over the access list of its folder. There the file is always created with an
-    access list of its own.
+    access list of its own and then opened. The open file itself is checked, so
+    whoever may write to the folder cannot put a file of their own in its place. A
+    file that is not closed to others raises :class:`SecurePathCreateError`, empty.
 
     Parameters
     ----------
@@ -256,11 +258,29 @@ def open_new_owner_only_file(path: str | Path, *, strict: bool) -> int:
     """
     target = Path(path)
     flags = os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
-    if not (strict or _WINDOWS):
-        return os.open(target, flags | os.O_CREAT | os.O_EXCL, 0o600)
-    if not create_owner_only_file(target):
+    if not _WINDOWS:
+        descriptor = os.open(target, flags | os.O_CREAT | os.O_EXCL, 0o600)
+    elif create_owner_only_file(target):
+        descriptor = os.open(target, flags)
+    else:
         raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), str(target))
-    return os.open(target, flags)
+    if strict or _WINDOWS:
+        _close_to_others(descriptor, target)
+    return descriptor
+
+
+def _close_to_others(descriptor: int, target: Path) -> None:
+    """Restrict the open new file and prove it, or close and remove it."""
+    try:
+        if _POSIX:
+            os.fchmod(descriptor, 0o600)
+        assert_owner_only_descriptor(
+            descriptor, path=target, purpose="a new file", require_single_link=True
+        )
+    except (OSError, SecurePathError) as exc:
+        os.close(descriptor)
+        target.unlink(missing_ok=True)
+        raise SecurePathCreateError(errno.EACCES, str(exc)) from exc
 
 
 def apply_owner_only_dir(path: str | Path) -> None:

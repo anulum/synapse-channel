@@ -26,7 +26,7 @@ import json
 import os
 import secrets
 import stat
-import tempfile
+import time
 from abc import abstractmethod
 from pathlib import Path
 from typing import Any, Protocol
@@ -167,14 +167,11 @@ def generate_key_file_from_passphrase(
 
 def _write_new_key_file(target: Path, key_bytes: bytes) -> Path:
     """Write ``key_bytes`` to a new owner-only (0600) file, never overwriting."""
-    from synapse_channel.core.secure_path import apply_owner_only_file
+    from synapse_channel.core.owner_only_output import write_new_secret
 
     if target.exists():
         raise FileExistsError(f"refusing to overwrite existing key file: {target}")
-    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "wb") as handle:
-        handle.write(key_bytes)
-    apply_owner_only_file(target)
+    write_new_secret(target, key_bytes)
     return target
 
 
@@ -602,18 +599,13 @@ def load_key_file(path: str | Path) -> bytes:
 
 def write_owner_only(path: Path, payload: bytes) -> None:
     """Atomically write ``payload`` to ``path`` with owner-only permissions."""
-    from synapse_channel.core.secure_path import apply_owner_only_file
+    from synapse_channel.core.owner_only_output import write_new_secret
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
-    temp = Path(temp_name)
+    temp = path.with_name(f".{path.name}.{os.getpid()}-{time.monotonic_ns()}.tmp")
     try:
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(payload)
-            handle.flush()
-            os.fsync(handle.fileno())
+        write_new_secret(temp, payload)
         os.replace(temp, path)
-        apply_owner_only_file(path)
     except BaseException:
         temp.unlink(missing_ok=True)
         raise

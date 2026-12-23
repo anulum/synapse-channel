@@ -29,7 +29,6 @@ envelope, or a signature without a commitment all fail rather than degrade.
 import base64
 import hashlib
 import json
-import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -142,22 +141,6 @@ def _public_bytes(private_key: "Ed25519PrivateKey") -> bytes:
     )
 
 
-def _write_exclusive(path: Path, payload: bytes, *, mode: int) -> None:
-    """Create ``path`` with ``mode``, refusing to overwrite an existing file."""
-    from synapse_channel.core.secure_path import apply_owner_only_file
-
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
-    try:
-        os.write(fd, payload)
-        if os.name == "posix":
-            os.fchmod(fd, mode)
-    finally:
-        os.close(fd)
-    # Owner-only on every platform: POSIX mode bits and Windows NT DACL.
-    if mode & 0o077 == 0:
-        apply_owner_only_file(path)
-
-
 def generate_receipt_signing_key(path: str | Path) -> ReceiptVerificationKey:
     """Generate a receipt-signing keypair for this hub deployment.
 
@@ -185,6 +168,9 @@ def generate_receipt_signing_key(path: str | Path) -> ReceiptVerificationKey:
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+    from synapse_channel.core.owner_only_output import write_new_secret
+    from synapse_channel.core.secure_path import SecurePathError
+
     private_path = Path(path)
     public_path = private_path.with_name(private_path.name + ".pub")
     private_key = Ed25519PrivateKey.generate()
@@ -205,12 +191,14 @@ def generate_receipt_signing_key(path: str | Path) -> ReceiptVerificationKey:
         sort_keys=True,
     )
     try:
-        _write_exclusive(private_path, pem, mode=0o600)
-    except OSError as exc:
+        write_new_secret(private_path, pem)
+    except (OSError, SecurePathError) as exc:
         msg = f"cannot write receipt-signing key {private_path}: {exc}"
         raise ReceiptSigningError(msg) from exc
     try:
-        _write_exclusive(public_path, (public_document + "\n").encode("utf-8"), mode=0o644)
+        with public_path.open("x", encoding="utf-8", newline="\n") as handle:
+            handle.write(public_document + "\n")
+        public_path.chmod(0o644)
     except OSError as exc:
         private_path.unlink(missing_ok=True)
         msg = f"cannot write receipt verification key {public_path}: {exc}"

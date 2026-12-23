@@ -22,7 +22,6 @@ from synapse_channel.core.identity_binding import (
     verify_registration,
 )
 from synapse_channel.core.identity_keys import (
-    SIGNING_KEY_FILE_MODE,
     IdentityKeyError,
     generate_signing_key,
     load_signing_key,
@@ -54,7 +53,7 @@ def test_written_key_is_owner_only(tmp_path: Path) -> None:
 
     assert_owner_only_file_path(path, purpose="identity-signing-key")
     if __import__("os").name == "posix":
-        assert stat.S_IMODE(path.stat().st_mode) == SIGNING_KEY_FILE_MODE
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
 
 
 def test_write_refuses_to_overwrite(tmp_path: Path) -> None:
@@ -74,7 +73,7 @@ def test_load_non_pem_raises(tmp_path: Path) -> None:
     path = tmp_path / "id.pem"
     path.write_bytes(b"not a pem key")
     # Secret floor runs before PEM parse — fixtures must be owner-only.
-    path.chmod(SIGNING_KEY_FILE_MODE)
+    path.chmod(0o600)
 
     with pytest.raises(IdentityKeyError, match="not a valid PEM key"):
         load_signing_key(path)
@@ -90,7 +89,7 @@ def test_load_non_ed25519_key_raises(tmp_path: Path) -> None:
             encryption_algorithm=serialization.NoEncryption(),
         )
     )
-    path.chmod(SIGNING_KEY_FILE_MODE)
+    path.chmod(0o600)
 
     with pytest.raises(IdentityKeyError, match="must be Ed25519"):
         load_signing_key(path)
@@ -138,21 +137,3 @@ def test_sign_registration_produces_a_frame_the_hub_verifies(tmp_path: Path) -> 
 
 def test_two_generated_keys_differ() -> None:
     assert public_key_b64(generate_signing_key()) != public_key_b64(generate_signing_key())
-
-
-def test_a_key_that_cannot_be_secured_is_removed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A filesystem that refuses the owner-only floor leaves no private key behind."""
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-
-    from synapse_channel.core import secure_path
-
-    def refuse(path: object) -> None:
-        raise secure_path.SecurePathError(f"{path}: modes are not supported here")
-
-    monkeypatch.setattr(secure_path, "apply_owner_only_file", refuse)
-    target = tmp_path / "agent.pem"
-    with pytest.raises(IdentityKeyError, match="cannot secure identity key"):
-        write_signing_key(target, Ed25519PrivateKey.generate())
-    assert not target.exists()

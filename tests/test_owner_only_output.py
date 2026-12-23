@@ -13,21 +13,31 @@ takes over the access list of its folder, so a mode alone would leave it open.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import subprocess
-from collections.abc import Callable
+import sys
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
 
 from synapse_channel.cli import main
+from synapse_channel.core.aead_envelope import init_key_ring_file
+from synapse_channel.core.at_rest_keys import generate_key_file, write_owner_only
 from synapse_channel.core.event_row_mac import (
     load_or_create_row_mac_key,
     load_row_mac_key,
     rotate_row_mac_material,
 )
 from synapse_channel.core.event_row_mac_ring import save_row_mac_ring
-from synapse_channel.core.owner_only_output import write_new_owner_only_text
+from synapse_channel.core.identity_keys import (
+    IdentityKeyError,
+    generate_signing_key,
+    write_signing_key,
+)
+from synapse_channel.core.owner_only_output import write_new_owner_only_text, write_new_secret
+from synapse_channel.core.receipt_signing import generate_receipt_signing_key
 from synapse_channel.core.role_keys import create_role_key
 from synapse_channel.core.secure_path import (
     SecurePathCreateError,
@@ -99,6 +109,115 @@ def test_private_signing_keys_are_closed_to_others(shared: Path) -> None:
     for file in (key, *(shared / "role").glob("*.pem")):
         assert_owner_only_file_path(file, purpose="a private key")
     assert len(list((shared / "role").glob("*.pem"))) == 2
+
+
+def _token(file: Path) -> None:
+    tokens = file.with_name("tokens.json")
+    assert main(["token-set", "new", str(tokens), "--id", "a", "--secret-out", str(file)]) == 0
+
+
+def _identity(file: Path) -> None:
+    write_signing_key(file, generate_signing_key())
+
+
+def _key_ring(file: Path) -> None:
+    init_key_ring_file(file, service="s", purpose="p", kid="k1")
+
+
+def _staged(file: Path) -> None:
+    write_owner_only(file, b"key")
+
+
+_WATCH: list[Callable[[str, tuple[object, ...]], None]] = []
+
+
+def _observe(event: str, args: tuple[object, ...]) -> None:
+    """Call the watching test before a file is opened or restricted, never for its own acts."""
+    if _WATCH and event in {"open", "os.chmod"}:
+        watch = _WATCH.pop()
+        watch(event, args)
+        _WATCH.append(watch)
+
+
+sys.addaudithook(_observe)
+
+
+@pytest.fixture
+def watch() -> Iterator[Callable[[Callable[[str, tuple[object, ...]], None]], None]]:
+    """Return a way to watch the next acts; the watching ends with the test."""
+    yield _WATCH.append
+    _WATCH.clear()
+
+
+@pytest.mark.parametrize(
+    "write",
+    [
+        *(_secret, _row_key, _token, _identity, _key_ring, _staged),
+        *(generate_receipt_signing_key, generate_key_file),
+    ],
+)
+def test_a_secret_goes_into_a_file_that_was_never_open_to_others(
+    shared: Path,
+    watch: Callable[[Callable[[str, tuple[object, ...]], None]], None],
+    write: Callable[[Path], object],
+) -> None:
+    """The opening that takes the secret makes the file, or finds it empty and closed."""
+    pytest.importorskip("cryptography")
+    openings: list[str] = []
+
+    def look(event: str, args: tuple[object, ...]) -> None:
+        file, flags = Path(str(args[0])), args[2]
+        if event != "open" or args[1] is not None or "secret" not in file.name:
+            return
+        if isinstance(flags, int) and flags & (os.O_WRONLY | os.O_RDWR):
+            if file.exists():
+                assert_owner_only_file_path(file, purpose="a file that takes a secret")
+                openings.append(f"closed to others, {file.stat().st_size} bytes")
+            else:
+                openings.append("absent")
+
+    watch(look)
+    write(shared / "secret")
+    assert openings[-1] == ("closed to others, 0 bytes" if os.name == "nt" else "absent")
+    assert_owner_only_file_path(shared / "secret", purpose="a secret")
+
+
+def test_a_file_put_in_its_place_gets_no_secret(
+    shared: Path, watch: Callable[[Callable[[str, tuple[object, ...]], None]], None]
+) -> None:
+    """Whoever may write to the folder can replace the new file, and learns nothing."""
+    target = shared / "key"
+    decoys: list[Path] = []
+
+    def replace(_event: str, _args: tuple[object, ...]) -> None:
+        if target.exists() and not decoys:
+            decoys.append(target)
+            target.unlink()
+            target.write_text("decoy", encoding="utf-8")
+
+    watch(replace)
+    with contextlib.suppress(SecurePathCreateError):
+        write_new_secret(target, "secret")
+    assert decoys == [target]
+    assert not target.exists() or target.read_text(encoding="utf-8") == "decoy"
+
+
+def test_a_file_with_a_second_name_gets_no_secret(
+    shared: Path, watch: Callable[[Callable[[str, tuple[object, ...]], None]], None]
+) -> None:
+    """A name that somebody else gave to the new file would keep the key alive."""
+    pytest.importorskip("cryptography")
+    target, second = shared / "key", shared / "second"
+
+    def link(_event: str, _args: tuple[object, ...]) -> None:
+        if target.exists() and not second.exists():
+            os.link(target, second)
+
+    watch(link)
+    with pytest.raises(IdentityKeyError, match="cannot write identity key .* 2 hard links"):
+        write_signing_key(target, generate_signing_key())
+    assert not target.exists()
+    assert second.read_bytes() == b""
 
 
 @pytest.mark.parametrize("strict", [True, False])

@@ -24,16 +24,15 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
 
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
+from synapse_channel.core.owner_only_output import write_new_secret
 from synapse_channel.core.private_dir import PrivateDirError
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
-from synapse_channel.core.secure_path import apply_owner_only_file
 from synapse_channel.core.token_set import TokenEntry, TokenSetError, load_token_set
 from synapse_channel.token_set_admin import (
     add_token,
@@ -109,25 +108,6 @@ def _policy_warnings(entry: TokenEntry, hubs: list[HubState], now: float) -> lis
     return warnings
 
 
-def _write_secret_out(path: Path, secret: str) -> None:
-    """Create ``path`` owner-only holding ``secret``; an existing path is refused.
-
-    A file this call created is removed again if writing it fails, so no
-    partial secret is left behind. A file that existed before is never touched.
-    """
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
-    descriptor = os.open(path, flags, 0o600)
-    try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            handle.write(secret + "\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        apply_owner_only_file(path)
-    except BaseException:
-        path.unlink(missing_ok=True)
-        raise
-
-
 def _cmd_new(args: argparse.Namespace, *, clock: Callable[[], float] = time.time) -> int:
     """Add a token to the set, generating its secret unless ``--secret-file`` names one.
 
@@ -149,7 +129,7 @@ def _cmd_new(args: argparse.Namespace, *, clock: Callable[[], float] = time.time
         hubs = _running_hubs(path)
         not_before, not_after = _window(args, int(clock()), _default_days(hubs))
         if secret_out is not None:
-            _write_secret_out(secret_out, secret)
+            write_new_secret(secret_out, secret + "\n")
         try:
             entry = add_token(
                 path,

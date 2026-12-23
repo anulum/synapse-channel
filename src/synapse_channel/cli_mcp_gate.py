@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
-from synapse_channel.cli_token_set import _write_secret_out
+from synapse_channel.core.owner_only_output import write_new_secret
 from synapse_channel.mcp.gate import GateState
 from synapse_channel.mcp.gate_config import (
     GateConfigError,
@@ -86,7 +86,7 @@ def _cmd_new_bearer(args: argparse.Namespace) -> int:
             secret = new_bearer(bearer_path, replace=args.replace)
         else:
             secret = secrets.token_urlsafe(32)
-            _write_secret_out(secret_out, secret)
+            write_new_secret(secret_out, secret + "\n")
             try:
                 secret = new_bearer(bearer_path, replace=args.replace, secret=secret)
             except BaseException:

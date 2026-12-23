@@ -679,7 +679,7 @@ def init_key_ring_file(
     kid: str,
 ) -> AeadKeyRing:
     """Create a new owner-only ``0600`` key ring file, refusing to overwrite an existing file."""
-    from synapse_channel.core.secure_path import apply_owner_only_file
+    from synapse_channel.core.owner_only_output import write_new_secret
 
     target = Path(path)
     ring = AeadKeyRing(
@@ -687,20 +687,10 @@ def init_key_ring_file(
         purpose=purpose,
         entries=(AeadKeyEntry(kid=kid, state="current", key=secrets.token_bytes(KEY_BYTES)),),
     )
-    payload = _serialise_ring_bytes(ring)
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists() or target.is_symlink():
         raise FileExistsError(f"refusing to overwrite existing AEAD key ring: {target}")
-    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    try:
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(payload)
-            handle.flush()
-            os.fsync(handle.fileno())
-    except BaseException:
-        target.unlink(missing_ok=True)
-        raise
-    apply_owner_only_file(target)
+    write_new_secret(target, _serialise_ring_bytes(ring))
     return ring
 
 

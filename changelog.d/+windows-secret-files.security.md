@@ -16,3 +16,8 @@ keys were closed already. Both are now created with an access list of their own.
 you made such a key in a shared folder on Windows, make a new one. On Linux and macOS
 nothing was open; a private key is now refused on a file system without permissions,
 such as FAT.
+
+Tokens written with `--secret-out`, identity keys, receipt-signing keys, sealing key
+rings and at-rest key files were closed right after they were written. For that moment
+another account could open them in a shared folder. They are now closed before the
+first byte is written.

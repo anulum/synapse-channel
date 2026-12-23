@@ -20,13 +20,12 @@ import subprocess
 import sys
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
 
 import pytest
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from synapse_channel.core import at_rest, secure_path
+from synapse_channel.core import at_rest
 from synapse_channel.core.at_rest import (
     AtRestCipher,
     AtRestSurface,
@@ -65,7 +64,6 @@ from synapse_channel.core.at_rest_keys import (
 )
 from synapse_channel.core.secure_path import (
     SecurePathError,
-    apply_owner_only_file,
     assert_owner_only_file_path,
 )
 
@@ -368,24 +366,23 @@ def test_refusals_preserve_exact_exception_types_and_messages(
         unwrap_data_key(bytes(bad_wrap), FIXED_RAW_KEY)
 
 
-def test_write_owner_only_enforces_owner_only_mode_and_atomicity(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    applied: list[Path] = []
-
-    def _spy_apply(path: Path) -> None:
-        applied.append(path)
-        apply_owner_only_file(path)
-
-    monkeypatch.setattr("synapse_channel.core.secure_path.apply_owner_only_file", _spy_apply)
+def test_write_owner_only_enforces_owner_only_mode_and_atomicity(tmp_path: Path) -> None:
     target = tmp_path / "nested" / "owner-only.bin"
+    write_owner_only(target, b"former-bytes")
     write_owner_only(target, b"protected-bytes")
     assert target.read_bytes() == b"protected-bytes"
-    assert applied == [target]
     assert_owner_only_file_path(target, purpose="at-rest owner-only output")
     if os.name == "posix":
         assert stat.S_IMODE(target.stat().st_mode) == 0o600
-    assert not list(target.parent.glob("*.tmp"))
+    assert list(target.parent.iterdir()) == [target]
+
+
+def test_write_owner_only_leaves_no_staged_file_when_it_cannot_replace(tmp_path: Path) -> None:
+    target = tmp_path / "occupied"
+    target.mkdir()
+    with pytest.raises(OSError):
+        write_owner_only(target, b"protected-bytes")
+    assert list(tmp_path.iterdir()) == [target]
 
 
 def test_validate_key_stat_and_windows_check_key_file_branches(
@@ -507,42 +504,6 @@ def test_at_rest_layering_ownership_and_all_import_orders() -> None:
             env={**os.environ, "PYTHONPATH": str(REPO_ROOT / "src")},
         )
         assert result.returncode == 0, f"{stmt}: {result.stderr}"
-
-
-def test_write_new_key_file_creates_0600_and_applies_owner_only_file(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """New key files open at mode 0o600 and invoke apply_owner_only_file(target)."""
-    target = tmp_path / "fresh.key"
-    real_open = os.open
-    real_apply = secure_path.apply_owner_only_file
-    observed_modes: list[int] = []
-    observed_fstat_modes: list[int] = []
-    applied_targets: list[Path] = []
-
-    def spy_open(path: Any, flags: int, mode: int = 0o777, *args: Any, **kwargs: Any) -> int:
-        fd = real_open(path, flags, mode, *args, **kwargs)
-        if Path(path) == target:
-            observed_modes.append(mode)
-            observed_fstat_modes.append(stat.S_IMODE(os.fstat(fd).st_mode))
-        return fd
-
-    def spy_apply(path: Path) -> None:
-        applied_targets.append(Path(path))
-        real_apply(path)
-
-    monkeypatch.setattr(os, "open", spy_open)
-    monkeypatch.setattr(secure_path, "apply_owner_only_file", spy_apply)
-    previous_umask = os.umask(0o022)
-    try:
-        written = generate_key_file(target)
-    finally:
-        os.umask(previous_umask)
-
-    assert written == target
-    assert observed_modes == [0o600]
-    assert observed_fstat_modes == [0o600]
-    assert applied_targets == [target]
 
 
 def test_write_new_key_file_o_excl_guards_against_toctou_race(

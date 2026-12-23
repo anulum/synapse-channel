@@ -24,7 +24,6 @@ from synapse_channel.cli_token_set import (
     DEFAULT_VALID_DAYS,
     _cmd_list,
     _cmd_new,
-    _write_secret_out,
 )
 from synapse_channel.core.secure_path import apply_owner_only_file
 from synapse_channel.core.token_set import (
@@ -381,19 +380,6 @@ def test_a_failed_rename_leaves_no_staged_file(tmp_path: Path) -> None:
         write_token_set(occupied, [])
     assert [item.name for item in tmp_path.iterdir()] == ["tokens.json"]
     assert occupied.is_dir()
-
-
-def test_a_failed_secret_out_write_leaves_no_partial_file(tmp_path: Path) -> None:
-    # A lone surrogate cannot be encoded, so the write fails after the file
-    # was created; the helper must remove what it created.
-    out = tmp_path / "ops.secret"
-    with pytest.raises(UnicodeEncodeError):
-        _write_secret_out(out, "\ud800")
-    assert not out.exists()
-    out.write_text("kept\n")
-    with pytest.raises(FileExistsError):
-        _write_secret_out(out, generate_secret())
-    assert out.read_text() == "kept\n"
 
 
 def test_fractional_instants_are_refused_plainly(tmp_path: Path) -> None:

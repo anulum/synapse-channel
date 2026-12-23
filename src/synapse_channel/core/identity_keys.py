@@ -23,7 +23,6 @@ or peering a federation domain, so each keeps its own key file.
 from __future__ import annotations
 
 import base64
-import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -33,7 +32,6 @@ from synapse_channel.core.message_auth import sign_legacy_event_frame
 if TYPE_CHECKING:
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-SIGNING_KEY_FILE_MODE = 0o600
 """Owner-only permissions for a private identity key file."""
 
 
@@ -63,7 +61,7 @@ def public_key_b64(private_key: Ed25519PrivateKey) -> str:
 def write_signing_key(path: str | Path, private_key: Ed25519PrivateKey) -> None:
     """Write ``private_key`` to ``path`` as owner-only PKCS#8 PEM, never overwriting.
 
-    The write is exclusive-create at ``0o600``, so an existing key is never silently
+    The file is created new and closed to other accounts, so an existing key is never silently
     clobbered — regenerating over a live identity is an error, not a surprise.
 
     Parameters
@@ -85,22 +83,14 @@ def write_signing_key(path: str | Path, private_key: Ed25519PrivateKey) -> None:
         format=serialization.PrivateFormat.PKCS8,
         encryption_algorithm=serialization.NoEncryption(),
     )
-    from synapse_channel.core.secure_path import SecurePathError, apply_owner_only_file
+    from synapse_channel.core.owner_only_output import write_new_secret
+    from synapse_channel.core.secure_path import SecurePathError
 
     target = Path(path).expanduser()
     try:
-        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, SIGNING_KEY_FILE_MODE)
-    except OSError as exc:
+        write_new_secret(target, pem)
+    except (OSError, SecurePathError) as exc:
         raise IdentityKeyError(f"cannot write identity key {target}: {exc}") from exc
-    try:
-        os.write(fd, pem)
-    finally:
-        os.close(fd)
-    try:
-        apply_owner_only_file(target)
-    except SecurePathError as exc:
-        target.unlink(missing_ok=True)
-        raise IdentityKeyError(f"cannot secure identity key {target}: {exc}") from exc
 
 
 def load_signing_key(path: str | Path) -> Ed25519PrivateKey:
