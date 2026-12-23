@@ -167,7 +167,13 @@ their input marker above status/footer rows, so the probe classifies the complet
 visible pane. For Claude Code, the probe checks the composer between the two
 rules and looks for busy or modal indicators back to the last completed turn.
 The thinking mode next to the version in the footer can remain visible while
-idle. A draft, partial box or active spinner prevents a new paste. It still refuses busy, modal,
+idle. A draft, partial box or active spinner prevents a new paste.
+
+In a `codex` pane the probe reads the input row, the rows that touch it, the footer
+and the row that a running turn shows above the input. An answer higher up never
+blocks the wake, and a draft in the input row does.
+
+The probe still refuses busy, modal,
 unknown, or cross-identity panes and requires the exact fixed routing prompt to
 remain visible, allowing only terminal line wrapping, before Enter is sent.
 It does not equate `tmux send-keys` exit zero with provider consumption. A

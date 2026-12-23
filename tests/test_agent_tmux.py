@@ -19,7 +19,7 @@ from typing import Any, cast
 
 import pytest
 
-from fixtures.agent_tmux_provider_screens import PROVIDER_SCREENS
+from fixtures.agent_tmux_provider_screens import PROVIDER_SCREENS, codex_screen
 from synapse_channel import agent_tmux_wait
 from synapse_channel.agent_tmux import (
     BINDING_REFUSAL_EXIT_CODE,
@@ -122,7 +122,7 @@ class RecordingRunner:
                 return self.results.pop(0)
             screen = PROVIDER_SCREENS["codex"]["idle"]
             if self.buffer_pasted:
-                screen += self.buffer_text
+                screen = codex_screen(self.buffer_text)
             return subprocess.CompletedProcess(list(args), 0, screen, "")
         if command == "set-buffer":
             self.buffer_text = args[-1]

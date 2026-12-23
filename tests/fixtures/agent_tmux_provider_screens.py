@@ -9,9 +9,18 @@
 
 from __future__ import annotations
 
+
+def codex_screen(composer: str) -> str:
+    """Return a ``codex`` pane: a finished turn, the composer, a blank row and the footer.
+
+    The client always leaves the row under its composer blank.
+    """
+    return f"• Turn completed\n\n› {composer}\n\n  gpt-5.6 100% context left\n"
+
+
 PROVIDER_SCREENS: dict[str, dict[str, str]] = {
     "codex": {
-        "idle": "• Turn completed\n\n› \n  gpt-5.6 100% context left\n",
+        "idle": codex_screen("Ask Codex to do anything"),
         "busy": "› owner task\n\nWorking (12s) · esc to interrupt\n",
         "modal": "Allow Codex to run this command?\n› 1. Yes\n  2. No\n",
         "update": (

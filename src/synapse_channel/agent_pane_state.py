@@ -56,6 +56,33 @@ _CODEX_UPDATE_MODAL_PATTERN = re.compile(
 )
 """Exact Codex update chooser that blocks the interactive composer."""
 
+_CODEX_PROMPT_ROW = re.compile(r"(?m)^[ \t]*›(?:[ \t]|$)")
+"""The marker of the ``codex`` composer, of an earlier user turn or of a chosen answer."""
+
+_CODEX_BUSY_ROW = re.compile(r"(?m)\(\d[^()\n]*\bto interrupt\)|^[ \t]*![ \t]+Approval needed in\b")
+"""Rows above the composer while a turn runs, or while another thread asks a question."""
+
+_CODEX_FOOTER = re.compile(r"·|\bshortcuts\b|\bcontext\b")
+"""Marks the footer, which one blank row separates from the composer."""
+
+_CODEX_EMPTY_COMPOSER = frozenset(
+    {
+        "",
+        "Ask Codex to do anything",
+        "Ask a follow-up question",
+        # Releases before the two texts above drew one of these at random.
+        "Explain this codebase",
+        "Summarize recent commits",
+        "Implement {feature}",
+        "Find and fix a bug in @filename",
+        "Write tests for @filename",
+        "Improve documentation in @filename",
+        "Run /review on my current changes",
+        "Use /skills to list available skills",
+    }
+)
+"""What an empty ``codex`` composer shows; any other text is a draft."""
+
 
 _CLAUDE_FINISHED = re.compile(r"(?m)^✻ \w+ for (?:\d+[hms] )*\d+[hms](?: · done .*)?$")
 _CLAUDE_MODE = re.compile(r"(?m)(·[ \t]+)thinking(?=[ \t]*[│|][ \t]*v\d+\.\d+\.\d+\b)")
@@ -93,6 +120,36 @@ def _claude_live_region(screen: str) -> tuple[str, str | None]:
     return context + screen[upper.start() : lower.end()] + _CLAUDE_MODE.sub(r"\1", footer), box[
         1:
     ].strip()
+
+
+def _codex_live_region(screen: str) -> tuple[str, str | None]:
+    """Return what a ``codex`` pane shows now and the text of its composer.
+
+    The client keeps earlier turns above the composer, separated by a blank row. A
+    question takes the composer's place and marks one answer with the same
+    ``›``, so the rows that touch the marked row belong to it. Without a marked
+    row the whole screen is read and there is no composer text.
+    """
+    prompts = list(_CODEX_PROMPT_ROW.finditer(screen))
+    if not prompts:
+        return screen, None
+    row = prompts[-1]
+    blocks = re.split(r"\n[ \t]*\n", screen[row.end() :].rstrip())
+    if len(blocks) > 1 and _CODEX_FOOTER.search(blocks[-1]):
+        blocks.pop()
+    blank_rows = list(re.finditer(r"(?m)^[ \t]*\n", screen[: row.start()]))
+    start = blank_rows[-1].end() if blank_rows else 0
+    return screen[start:], " ".join(" ".join(blocks).split())
+
+
+def _codex_pane_state(screen: str) -> str:
+    """Classify a ``codex`` pane from its composer, the busy row above it and the footer."""
+    if _CODEX_UPDATE_MODAL_PATTERN.search(screen):
+        return "update-required"
+    live, composer = _codex_live_region(screen)
+    if _CODEX_BUSY_ROW.search(screen) or _UNSAFE_PANE_PATTERN.search(live):
+        return "blocked"
+    return "idle" if composer in _CODEX_EMPTY_COMPOSER else "unknown"
 
 
 def _agy_live_region(screen: str) -> str | None:
@@ -183,15 +240,16 @@ def pane_state(provider: str, screen: str) -> str:
         modal markers take precedence over an idle marker. An Antigravity CLI
         pane is read from its composer and footer only, and a Grok pane only
         after its last finished turn; Grok's running-turn footer (cancel, send
-        now, queue) is busy.
+        now, queue) is busy. A ``codex`` pane is read from its composer, the
+        rows that touch it, the footer and its running-turn row.
 
     Raises
     ------
     KeyError
         An unsupported provider reaches idle-marker lookup.
     """
-    if provider == "codex" and _CODEX_UPDATE_MODAL_PATTERN.search(screen):
-        return "update-required"
+    if provider == "codex":
+        return _codex_pane_state(screen)
     if provider == "claude":
         live, composer = _claude_live_region(screen)
         if _UNSAFE_PANE_PATTERN.search(live) or _CLAUDE_SPINNER.search(live):
@@ -260,7 +318,7 @@ def _grok_composer_holds_only(screen: str, required_text: str) -> bool:
 def _staged_composer_holds_only(provider: str, screen: str, required_text: str) -> bool:
     """Return whether a pane without its idle marker holds exactly the staged hint.
 
-    Four profiles lose their idle marker once the fixed hint is pasted, so
+    Five profiles lose their idle marker once the fixed hint is pasted, so
     Enter would never be sent and the hint would stay queued. Their pasted
     hint itself is checked instead:
 
@@ -270,6 +328,7 @@ def _staged_composer_holds_only(provider: str, screen: str, required_text: str) 
     - Grok's idle marker matches only an empty composer, including the boxed
       row the live pane draws. The hint counts only as that row's whole content.
     - Claude requires the entire live input to match the staged hint.
+    - ``codex`` requires the same of its composer.
     - Antigravity CLI's idle marker is an empty composer row. The hint counts
       only as that row's whole content.
 
@@ -282,9 +341,10 @@ def _staged_composer_holds_only(provider: str, screen: str, required_text: str) 
             re.fullmatch(r"\s*(?:BUILD|PLAN)\b[^\n]*\bctrl\+p cmd\s*", screen[match.end() :])
             is not None
         )
-    if provider == "claude":
-        _, composer = _claude_live_region(screen)
-        return composer is not None and bool(composer) and composer.split() == required_text.split()
+    if provider in ("claude", "codex"):
+        read = _claude_live_region if provider == "claude" else _codex_live_region
+        _, composer = read(screen)
+        return composer is not None and composer.split() == required_text.split()
     if provider == "grok":
         return _grok_composer_holds_only(screen, required_text)
     if provider == "agy":
@@ -331,10 +391,11 @@ def screen_is_safe_for_submit(
         ):
             return True, f"{provider} staged composer verified"
         return False, f"{provider} idle composer marker is absent"
-    # An idle Antigravity, Claude or Grok composer is empty, so a staged hint there was
-    # not accepted, even when an earlier turn above it shows the same hint.
+    # The idle composer of these four is empty, so a staged hint there was not
+    # accepted, even when an earlier turn above it shows the same hint.
     if required_text is not None and (
-        provider in ("agy", "claude", "grok") or not _contains_rendered_text(screen, required_text)
+        provider in ("agy", "claude", "codex", "grok")
+        or not _contains_rendered_text(screen, required_text)
     ):
         return False, "wake prompt was not accepted by the idle composer"
     return True, f"{provider} idle composer verified"

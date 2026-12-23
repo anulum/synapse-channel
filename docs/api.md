@@ -774,6 +774,11 @@ even between spinner frames.
 registry through its existing API. These terminal observations do not prove
 that a model received or completed work.
 
+A `codex` pane is read from its composer, the rows that touch it and the footer; the
+running-turn row (`esc to interrupt`) above them is busy. Its composer counts as empty
+only when it is blank or shows one of the texts that the client itself puts there. A
+release with a new text of that kind leaves the wake queued until the text is known.
+
 `AgentTmuxConfig.opencode_editor_readback` opts new pinned POSIX OpenCode mini
 clients into native input verification. The startup coordinator qualifies an
 unpublished empty client and binds its process before making the requested

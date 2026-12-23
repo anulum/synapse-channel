@@ -87,6 +87,36 @@ def _grok_box(
     return "\n".join(["  ╭" + edge + "╮", *body, "  ╰" + edge + "╯", "  " + footer])
 
 
+_CODEX_ANSWER = (
+    "› read the inbox\n\n"
+    "• Permission selection requested: Full Access\n\n"
+    "▸ Worked for 46s • 4:57 AM\n\n"
+    "• The reviewer would approve these steps:\n\n"
+    "  1. Confirm the balance.\n"
+    "  2. Keep working on the plan.\n"
+)
+"""A finished ``codex`` answer with a numbered list, a start notice and busy words."""
+
+_CODEX_BUSY = "• Reading files (7m 37s • esc to interrupt) · 1 background terminal running\n"
+"""The row ``codex`` shows above its composer while a turn runs."""
+
+_CODEX_CHOOSER = (
+    "  Would you like to run the following command?\n\n  $ uname -s\n\n"
+    "  1. Yes, proceed (y)\n› 2. No, keep the files as they are (esc)\n\n"
+    "  Press enter to continue or esc to go back\n"
+)
+"""The question that takes the place of the ``codex`` composer, second answer marked."""
+
+
+def _codex(composer: str, *, above: str = _CODEX_ANSWER) -> str:
+    """A ``codex`` screen: earlier turns, the composer row, a blank row and the footer."""
+    return (
+        f"{above}\n\n› {composer}\n\n"
+        "  GPT-6.3-Astra medium · Context 89% left · Standard · 0.179.0\n"
+        "  ← for agents · ? for shortcuts            ⚠ 4 warnings · f2 to view\n"
+    )
+
+
 _AGY_RULE = "─" * 60
 
 
@@ -112,6 +142,16 @@ _AGY_TRUST = "Do you trust the contents of this project?\n> Yes, I trust this fo
     ("provider", "capture", "expected"),
     [
         ("codex", "› ", "idle"),
+        # Only the composer, what touches it and the footer say what ``codex`` does now.
+        # The answer above may hold a numbered list or the word "approve".
+        ("codex", _codex(""), "idle"),
+        ("codex", _codex("Ask Codex to do anything"), "idle"),
+        ("codex", _codex("Find and fix a bug in @filename"), "idle"),
+        ("codex", _codex("Ask Codex to do anything", above=_CODEX_ANSWER + _CODEX_BUSY), "blocked"),
+        ("codex", _codex("", above="  ! Approval needed in Main [default]\n"), "blocked"),
+        ("codex", _CODEX_ANSWER + _CODEX_CHOOSER, "blocked"),
+        ("codex", _codex("owner's draft"), "unknown"),
+        ("codex", _codex("owner's draft\n\n  second paragraph"), "unknown"),
         ("claude", "❯ ", "idle"),
         ("claude", "earlier output\nClaude Code\n\n❯ ", "idle"),
         ("claude", "earlier output\nClaude Code\n\n❯ draft", "unknown"),
@@ -182,6 +222,9 @@ def test_provider_state_preserves_precedence(provider: str, capture: str, expect
         ("codex", _UPDATE, None, False),
         ("claude", "permission\n❯ ", _HINT, False),
         ("codex", "session banner", None, False),
+        ("kimi", "> Ask", _HINT, False),
+        ("kimi", "> Ask\n" + _HINT, _HINT, True),
+        ("kimi", "session banner", _HINT, False),
         ("opencode", "BUILD model ctrl+p cmd", None, False),
         ("opencode", "BUILD model ctrl+p cmd", _HINT, False),
         ("opencode", _HINT + "\nBUILD model ctrl+o cmd", _HINT, False),
@@ -190,6 +233,14 @@ def test_provider_state_preserves_precedence(provider: str, capture: str, expect
         ("codex", "› owner's draft", _HINT, False),
         ("codex", "› " + _HINT, _HINT, True),
         ("codex", "› " + _HINT.replace(" ", "\n"), _HINT, True),
+        ("codex", _codex(_HINT), _HINT, True),
+        ("codex", _codex(_HINT, above=_CODEX_ANSWER + _CODEX_BUSY), _HINT, False),
+        # An earlier wake is still on the screen as a past turn, and the owner is
+        # typing: Enter would submit the owner's draft, so the wake stays queued.
+        ("codex", _codex("owner's draft", above=f"› {_HINT}\n\n• Done.\n"), _HINT, False),
+        ("codex", _codex("", above=f"› {_HINT}\n\n• Done.\n"), _HINT, False),
+        ("codex", _codex("owner's draft " + _HINT), _HINT, False),
+        ("codex", _codex(_HINT + "\n\n  and more · later"), _HINT, False),
         ("grok", "> " + _HINT, _HINT, True),
         ("grok", "[rx] waiting for messages\n> " + _HINT, _HINT, True),
         ("grok", "  │ ❯ " + _HINT + " │", _HINT, True),
