@@ -23,6 +23,7 @@ import subprocess
 import sys
 import threading
 from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -64,6 +65,8 @@ class Origin:
     challenge: str = ""
     token_answer: bytes = b""
     credentials_seen: list[str] = field(default_factory=list)
+    redirects: dict[str, str] = field(default_factory=dict)
+    authorisations_seen: list[str] = field(default_factory=list)
 
     def add_referrer(
         self, bundle: Mapping[str, object] | None, *, subject: str = IMAGE, artifact: str = BUNDLE
@@ -132,6 +135,7 @@ class _Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         origin = self.origin
+        origin.authorisations_seen.append(self.headers.get("Authorization", ""))
         if self.path.startswith("/token"):
             origin.credentials_seen.append(self.headers.get("Authorization", ""))
             self._answer(200, origin.token_answer)
@@ -144,9 +148,13 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("WWW-Authenticate", origin.challenge)
             self.end_headers()
             return
-        prefix = f"/v2/{REPOSITORY}/"
-        status, body = origin.routes.get(self.path.removeprefix(prefix), (404, b""))
-        self._answer(status, body)
+        path = self.path.removeprefix(f"/v2/{REPOSITORY}/")
+        if path in origin.redirects:
+            self.send_response(307)
+            self.send_header("Location", origin.redirects[path])
+            self.end_headers()
+            return
+        self._answer(*origin.routes.get(path, (404, b"")))
 
     def _answer(self, status: int, body: bytes) -> None:
         self.send_response(status)
@@ -155,8 +163,8 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-@pytest.fixture
-def served() -> Iterator[tuple[Origin, str]]:
+@contextmanager
+def _served() -> Iterator[tuple[Origin, str]]:
     """Serve a fresh origin on the loopback interface; yield it and its base URL."""
     origin = Origin()
     handler = type("Handler", (_Handler,), {"origin": origin})
@@ -168,6 +176,13 @@ def served() -> Iterator[tuple[Origin, str]]:
     finally:
         server.shutdown()
         server.server_close()
+
+
+@pytest.fixture
+def served() -> Iterator[tuple[Origin, str]]:
+    """Serve the registry of a test."""
+    with _served() as registry:
+        yield registry
 
 
 def _complete(origin: Origin, *, through: str) -> None:
@@ -211,10 +226,10 @@ def test_a_bare_message_signature_bundle_counts_as_a_signature(served: tuple[Ori
     assert [entry.get("predicateType") for entry in referrers] == [None]
 
 
-def test_a_missing_kind_is_named_and_other_artifacts_do_not_count(
+def test_a_missing_kind_is_named_and_other_artefacts_do_not_count(
     served: tuple[Origin, str],
 ) -> None:
-    """An unrelated artifact, another predicate or an empty bundle manifest is not evidence."""
+    """An unrelated artefact, another predicate or an empty bundle manifest is not evidence."""
     origin, base = served
     origin.publish(
         [
@@ -252,54 +267,58 @@ def test_an_image_without_referrers_reads_as_none(served: tuple[Origin, str]) ->
         check(Registry(base, REPOSITORY), IMAGE, ["signature"])
 
 
+def _dsse(payload: bytes) -> dict[str, object]:
+    """Wrap a payload in the envelope of an attestation."""
+    return {"dsseEnvelope": {"payload": base64.b64encode(payload).decode("ascii")}}
+
+
+#: Referrers with a broken bundle or subject: the bundle and the image its manifest names.
+_BROKEN_REFERRERS: dict[str, tuple[dict[str, object], str]] = {
+    "wrong subject": (SIGNATURE, _digest(b"other")),
+    "neither signature nor DSSE": ({"mediaType": BUNDLE}, IMAGE),
+    "payload not base64": ({"dsseEnvelope": {"payload": "not base64!"}}, IMAGE),
+    "statement about another image": (
+        _statement(COSIGN_SIGN, subject=_digest(b"other image")),
+        IMAGE,
+    ),
+    "statement without subjects": (
+        _dsse(_json({"predicateType": COSIGN_SIGN, "subject": "image"})),
+        IMAGE,
+    ),
+    "payload not an object": (_dsse(b"[1]"), IMAGE),
+}
+#: Answers of the registry that are no index of referrers.
+_BROKEN_ANSWERS = {
+    "index not json": (200, b"not json"),
+    "index not an object": (200, b"[]"),
+    "index without manifests": (200, b'{"manifests": "none"}'),
+    "server error": (500, b""),
+    "oversized": (200, b" " * (MAX_DOCUMENT_BYTES + 1)),
+}
+
+
 def _tampered(origin: Origin, case: str) -> None:
-    if case == "wrong subject":
-        origin.publish([origin.add_referrer(SIGNATURE, subject=_digest(b"other"))], through="api")
-    elif case == "blob altered":
-        entry = origin.add_referrer(SIGNATURE)
-        blob = next(path for path in origin.routes if path.startswith("blobs/"))
+    """Serve one kind of evidence that must be refused."""
+    if case in _BROKEN_ANSWERS:
+        origin.routes[f"referrers/{IMAGE}"] = _BROKEN_ANSWERS[case]
+        return
+    bundle, subject = _BROKEN_REFERRERS.get(case, (SIGNATURE, IMAGE))
+    entry = origin.add_referrer(bundle, subject=subject)
+    blob = next(path for path in origin.routes if path.startswith("blobs/"))
+    if case == "blob altered":
         origin.routes[blob] = (200, b'{"messageSignature": {}}')
-        origin.publish([entry], through="api")
     elif case == "blob missing":
-        entry = origin.add_referrer(SIGNATURE)
-        del origin.routes[next(path for path in origin.routes if path.startswith("blobs/"))]
-        origin.publish([entry], through="api")
+        del origin.routes[blob]
     elif case == "referrer missing":
-        origin.publish([{"digest": _digest(b"absent")}], through="api")
+        entry = {"digest": _digest(b"absent")}
     elif case == "entry without digest":
-        origin.publish([{"mediaType": MANIFEST}], through="api")
-    elif case == "neither signature nor DSSE":
-        origin.publish([origin.add_referrer({"mediaType": BUNDLE})], through="api")
-    elif case == "payload not base64":
-        bundle = {"dsseEnvelope": {"payload": "not base64!"}}
-        origin.publish([origin.add_referrer(bundle)], through="api")
-    elif case == "statement about another image":
-        other = _statement(COSIGN_SIGN, subject=_digest(b"other image"))
-        origin.publish([origin.add_referrer(other)], through="api")
-    elif case == "statement without subjects":
-        payload = _json({"predicateType": COSIGN_SIGN, "subject": "image"})
-        bundle = {"dsseEnvelope": {"payload": base64.b64encode(payload).decode("ascii")}}
-        origin.publish([origin.add_referrer(bundle)], through="api")
-    elif case == "payload not an object":
-        bundle = {"dsseEnvelope": {"payload": base64.b64encode(b"[1]").decode("ascii")}}
-        origin.publish([origin.add_referrer(bundle)], through="api")
+        entry = {"mediaType": MANIFEST}
     elif case == "layer without digest":
-        entry = origin.add_referrer(SIGNATURE)
         path = f"manifests/{entry['digest']}"
         manifest = json.loads(origin.routes[path][1])
         manifest["layers"] = [{"mediaType": BUNDLE}]
         origin.routes[path] = (200, _json(manifest))
-        origin.publish([entry], through="api")
-    elif case == "index not json":
-        origin.routes[f"referrers/{IMAGE}"] = (200, b"not json")
-    elif case == "index not an object":
-        origin.routes[f"referrers/{IMAGE}"] = (200, b"[]")
-    elif case == "index without manifests":
-        origin.routes[f"referrers/{IMAGE}"] = (200, b'{"manifests": "none"}')
-    elif case == "server error":
-        origin.routes[f"referrers/{IMAGE}"] = (500, b"")
-    elif case == "oversized":
-        origin.routes[f"referrers/{IMAGE}"] = (200, b" " * (MAX_DOCUMENT_BYTES + 1))
+    origin.publish([entry], through="api")
 
 
 _TAMPERING = {
@@ -386,17 +405,83 @@ def test_a_challenge_that_cannot_be_answered_is_refused(
         check(Registry(base, REPOSITORY), IMAGE, [])
 
 
+@pytest.mark.parametrize(
+    "realm",
+    [
+        "http://registry.example/token",
+        "file:///etc/hostname",
+        "ftp://registry.example/token",
+        "https:///token",
+        "/token",
+        "https://[registry",
+    ],
+)
+def test_a_token_address_without_protection_never_sees_the_credentials(
+    served: tuple[Origin, str], realm: str
+) -> None:
+    """The registry names the token address, so a plain or a local one is refused unopened."""
+    origin, base = served
+    origin.token, origin.challenge = "granted", f'Bearer realm="{realm}"'
+    with pytest.raises(ReferrerError, match="is not an (https )?address"):
+        check(Registry(base, REPOSITORY, ("seat", "secret")), IMAGE, [])
+    assert origin.authorisations_seen == [""]
+
+
+def test_a_registry_without_protection_is_refused() -> None:
+    """A plain ``http`` registry is refused before anything is sent."""
+    with pytest.raises(ReferrerError, match="is not an https address"):
+        check(Registry("http://registry.example", REPOSITORY), IMAGE, [])
+
+
+def test_a_redirect_target_gets_no_token(served: tuple[Origin, str]) -> None:
+    """A blob store that the registry redirects to answers without having seen the token."""
+    origin, base = served
+    _complete(origin, through="api")
+    origin.token, origin.challenge = "granted", _challenge(base)
+    origin.token_answer = _json({"token": "granted"})
+    with _served() as (store, address):
+        for path in [path for path in origin.routes if path.startswith("blobs/")]:
+            store.routes[path] = origin.routes.pop(path)
+            origin.redirects[path] = f"{address}/v2/{REPOSITORY}/{path}"
+        check(Registry(base, REPOSITORY), IMAGE, ["provenance", "sbom", "signature"])
+        assert store.authorisations_seen == ["", "", ""]
+    assert origin.authorisations_seen.count("Bearer granted") == 7
+
+
+def test_a_redirect_target_cannot_ask_for_the_credentials(served: tuple[Origin, str]) -> None:
+    """Only the registry names the token service; the challenge of another host is refused."""
+    origin, base = served
+    with _served() as (store, address):
+        origin.redirects[f"referrers/{IMAGE}"] = f"{address}/v2/{REPOSITORY}/referrers/{IMAGE}"
+        store.token, store.challenge = "granted", _challenge(address)
+        store.token_answer = _json({"token": "granted"})
+        with pytest.raises(ReferrerError, match="unsupported registry challenge"):
+            check(Registry(base, REPOSITORY, ("seat", "secret")), IMAGE, [])
+        assert (store.authorisations_seen, store.credentials_seen) == ([""], [])
+
+
+def test_a_redirect_to_an_address_without_protection_is_refused(
+    served: tuple[Origin, str],
+) -> None:
+    """The same rule holds for the address that a redirect names."""
+    origin, base = served
+    origin.redirects[f"referrers/{IMAGE}"] = "http://registry.example/index"
+    with pytest.raises(ReferrerError, match="'http://registry.example/index' is not an https"):
+        check(Registry(base, REPOSITORY), IMAGE, [])
+
+
 def _closed_port() -> int:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         return int(probe.getsockname()[1])
 
 
-def test_an_unreachable_registry_or_token_service_is_reported() -> None:
-    """A refused connection to the registry or to its token realm is reported, not raised raw."""
+@pytest.mark.parametrize("host", ["127.0.0.1", "localhost", "[::1]"])
+def test_an_unreachable_registry_on_the_loopback_interface_is_reported(host: str) -> None:
+    """Each name of the loopback interface is asked over ``http``; a refusal is reported."""
     port = _closed_port()
     with pytest.raises(ReferrerError, match="cannot reach"):
-        check(Registry(f"http://127.0.0.1:{port}", REPOSITORY), IMAGE, [])
+        check(Registry(f"http://{host}:{port}", REPOSITORY), IMAGE, [])
 
 
 def test_an_unreachable_token_realm_is_reported(served: tuple[Origin, str]) -> None:
