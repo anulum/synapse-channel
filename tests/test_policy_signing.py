@@ -413,7 +413,8 @@ def count(event, args):
 sys.addaudithook(count)
 from synapse_channel import cli
 
-code = cli.main(sys.argv[2:])
+sys.argv = ["synapse", *sys.argv[2:]]
+code = cli.main()
 print(f"OPENS={len(opens)} CODE={code}", file=sys.stderr)
 """
 
