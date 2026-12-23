@@ -1091,11 +1091,12 @@ Every release tag since `v0.99.51` carries an SSH signature, and the release bui
 refuses a tag without one. Its first job verifies the tag with the signers that
 `main` lists in `.github/allowed_signers`, before anything is built or published.
 
-Sign with the key you already push with:
+Sign with the key you already push with. Set it for this repository alone, so that
+no other repository on the machine begins to sign with it:
 
 ```bash
-git config --global gpg.format ssh
-git config --global user.signingkey ~/.ssh/id_ed25519.pub
+git config --local gpg.format ssh
+git config --local user.signingkey ~/.ssh/id_ed25519.pub
 ```
 
 Register that public key on GitHub as a **Signing Key** (Settings → SSH and GPG
