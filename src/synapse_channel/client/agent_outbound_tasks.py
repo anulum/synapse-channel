@@ -34,7 +34,22 @@ class _ReleasingAgent(_OutboundAgent, Protocol):
     """An outbound agent that also prepares its own release envelope."""
 
     @abstractmethod
-    def prepare_release(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
+    def prepare_release(
+        self,
+        task_id: str,
+        *,
+        epoch: int | None = None,
+        idem_key: str | None = None,
+        evidence: tuple[str, ...] | list[str] = (),
+        artifacts: tuple[str, ...] | list[str] = (),
+        known_failures: tuple[str, ...] | list[str] = (),
+        changed_files: tuple[str, ...] | list[str] = (),
+        generated_artifacts: tuple[str, ...] | list[str] = (),
+        approvals: tuple[str, ...] | list[str] = (),
+        confidence: str = "",
+        freshness_seconds: float | None = None,
+        trigger: str | None = None,
+    ) -> dict[str, Any]:
         """Prepare a release envelope without sending it."""
 
 

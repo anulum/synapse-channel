@@ -61,7 +61,8 @@ def _plan_more(
     longer = None
     if args.revoke and args.revocations:
         current = read_document(Path(args.revocations))
-        longer = longer_list(current, statement, args.revoke, start=start)
+        revoked = [(stem, reason) for stem, reason in args.revoke]
+        longer = longer_list(current, statement, revoked, start=start)
     elif args.revoke or args.revocations:
         raise RootCeremonyError("give the current list and at least one key to revoke")
     return requests, plan_more(statement, requests, start=start, revocations=longer)
