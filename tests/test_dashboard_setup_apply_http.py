@@ -30,6 +30,7 @@ import setup_plan_fixture as fixture
 import synapse_channel.dashboard_setup_apply_http as apply_module
 import synapse_channel.dashboard_setup_http as setup_http
 import synapse_channel.dashboard_setup_writes as writes_module
+from hang_guard import HANG_GUARD_SECONDS
 from setup_host_fixture import Host, stop_every_host
 from synapse_channel.cli_arm import pid_alive
 from synapse_channel.dashboard import DashboardServer
@@ -556,7 +557,7 @@ def _apply_over_http(
         server.url(SETUP_APPLY_PATH), data=json.dumps(body).encode(), headers=headers, method="POST"
     )
     try:
-        with urlopen(request, timeout=10) as response:
+        with urlopen(request, timeout=HANG_GUARD_SECONDS) as response:
             return response.status, response.read().decode("utf-8")
     except HTTPError as error:
         with error:

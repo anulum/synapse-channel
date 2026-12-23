@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
 from synapse_channel import cli_operation_stop as command
 from synapse_channel.cli import build_parser
@@ -26,7 +27,6 @@ from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
 
 OPERATOR = "H/operator"
-WAIT = 15.0
 
 
 async def _ask_and_see_it_leave(watcher: AgentHandle, **kwargs: Any) -> int:
@@ -40,7 +40,7 @@ async def _ask_and_see_it_leave(watcher: AgentHandle, **kwargs: Any) -> int:
             and frame.get("event") == "left"
             and frame.get("agent") == OPERATOR
         ),
-        timeout=WAIT,
+        timeout=HANG_GUARD_SECONDS,
     )
     return code
 
@@ -53,8 +53,8 @@ async def test_a_live_hub_records_a_stop_and_a_resume_and_the_commands_say_so(
     options: dict[str, Any] = {
         "actor": OPERATOR,
         "token": None,
-        "ready_timeout": WAIT,
-        "result_timeout": WAIT,
+        "ready_timeout": HANG_GUARD_SECONDS,
+        "result_timeout": HANG_GUARD_SECONDS,
     }
     try:
         async with running_hub(SynapseHub(journal=store, acl_policy=policy)) as (_h, uri):

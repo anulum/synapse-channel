@@ -20,6 +20,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.sqlite_schema import schema_digest
 from synapse_channel.core.store_migration import (
     ATTEMPTS_TABLE,
@@ -72,7 +73,7 @@ def _fingerprint(path: Path) -> tuple[str, int]:
 
 
 def _apply(path: Path, migration: DeclaredMigration, attempt: str) -> str:
-    with closing(sqlite3.connect(path, timeout=30)) as connection:
+    with closing(sqlite3.connect(path, timeout=HANG_GUARD_SECONDS)) as connection:
         return apply_declared_migration(connection, migration, attempt=attempt)
 
 
@@ -272,7 +273,7 @@ def test_a_declaration_with_no_statement_and_no_step_is_refused() -> None:
 
 
 def _layout(path: Path, *statements: str) -> bool:
-    with closing(sqlite3.connect(path, timeout=30)) as connection:
+    with closing(sqlite3.connect(path, timeout=HANG_GUARD_SECONDS)) as connection:
         return create_layout(connection, statements or _BASE_LAYOUT, user_version=1)
 
 

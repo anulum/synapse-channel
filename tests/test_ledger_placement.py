@@ -21,6 +21,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core import process_launch
 from synapse_channel.ledger_placement import (
     DEFAULT_SOCKET,
@@ -210,7 +211,7 @@ def test_nothing_is_read_without_the_kitty_adapter_or_a_client() -> None:
 
 
 def test_the_production_runner_keeps_the_output_as_text() -> None:
-    done = run_kitty([sys.executable, "-c", "print('layout')"], timeout=30)
+    done = run_kitty([sys.executable, "-c", "print('layout')"], timeout=HANG_GUARD_SECONDS)
     assert (done.returncode, done.stdout) == (0, "layout\n")
 
 

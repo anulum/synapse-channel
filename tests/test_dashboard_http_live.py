@@ -16,6 +16,7 @@ import time
 from http import HTTPStatus
 from pathlib import Path
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.dashboard import (
     DashboardSnapshot,
     DashboardUnavailable,
@@ -147,7 +148,7 @@ def test_a_client_that_left_ends_the_stream_quietly_on_every_platform() -> None:
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     listener.bind(("127.0.0.1", 0))
     listener.listen(1)
-    client = socket.create_connection(listener.getsockname(), timeout=5.0)
+    client = socket.create_connection(listener.getsockname(), timeout=HANG_GUARD_SECONDS)
     served, _address = listener.accept()
     listener.close()
     client.close()

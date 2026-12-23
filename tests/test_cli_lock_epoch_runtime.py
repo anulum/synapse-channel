@@ -45,9 +45,9 @@ async def main():
     agent=SynapseAgent('mutex-owner',receive,uri=sys.argv[1],verbose=False)
     listener=asyncio.create_task(agent.connect())
     try:
-        assert await agent.wait_until_ready(3)
+        assert await agent.wait_until_ready(float(sys.argv[2]))
         await agent.handoff('mutex','next-owner')
-        await asyncio.wait_for(done.wait(),3)
+        await asyncio.wait_for(done.wait(),float(sys.argv[2]))
     finally:
         agent.running=False
         listener.cancel()
@@ -122,6 +122,7 @@ async def test_child_handoff_preserves_the_next_owners_claim(tmp_path: Path) -> 
                     "-c",
                     _HANDOFF,
                     uri,
+                    str(HANG_GUARD_SECONDS),
                     uri=uri,
                 )
                 assert result.returncode == 1, result.output
@@ -167,7 +168,7 @@ async def test_durable_hub_restart_stops_command_without_mutating_restored_claim
             str(ready),
             str(finish),
             uri=uri,
-            timeout=25,
+            timeout=HANG_GUARD_SECONDS,
         )
     )
     try:

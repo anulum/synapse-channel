@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import main
 from synapse_channel.core.authorisation_intent import compose_intent, parse_intent_statement
 from synapse_channel.core.protocol import MessageType
@@ -89,7 +90,7 @@ def _observe(world: ObservedWorld, run_id: str) -> str:
         subject=SUBJECT,
         grants_path=world.grants,
         journal=world.journal,
-        timeout=30.0,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 

@@ -24,6 +24,7 @@ from mcp.client.streamable_http import streamable_http_client
 from mcp.types import RequestParamsMeta
 
 from cli_lock_release_helpers import release_reply_proxy
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from mcp_http_helpers import SessionIdRecorder, access_token, https_server, provision
 from synapse_channel.core.hub import SynapseHub
@@ -92,13 +93,14 @@ def remote(tmp_path: Path) -> Callable[[str], AbstractAsyncContextManager[Operat
                     hub_uri=uri,
                     allowed_hosts=["127.0.0.1:*"],
                     allowed_origins=[],
-                    operation_timeout=5,
+                    # A call without an answer waits this out, so it stays short on an idle host.
+                    operation_timeout=HANG_GUARD_SECONDS / 12,
                 )
                 async with https_server(app, tmp_path) as (url, tls):
                     async with httpx2.AsyncClient(
                         base_url=url,
                         verify=tls,
-                        timeout=10,
+                        timeout=HANG_GUARD_SECONDS,
                         trust_env=False,
                         headers={"Authorization": "Bearer " + access_token(issuer, scope=scope)},
                         event_hooks={"request": [capture], "response": [recorder]},

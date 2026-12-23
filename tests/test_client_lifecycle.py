@@ -94,7 +94,7 @@ async def test_rejected_tunnel_handshake_cleans_up_and_allows_retry(
         agent.transport.uri = uri
         task = asyncio.create_task(agent.connect())
         try:
-            assert await agent.wait_until_ready(timeout=1.0)
+            assert await agent.wait_until_ready(timeout=HANG_GUARD_SECONDS)
             peer = await connect_agent("handshake-peer", uri, wait_presence=False)
             try:
                 await agent.chat("after refused upgrade", target="handshake-peer")
@@ -231,7 +231,7 @@ async def test_connect_accepts_custom_ping_keepalive_on_real_hub() -> None:
             )
             task = asyncio.create_task(agent.connect())
             try:
-                assert await agent.wait_until_ready(timeout=1.0) is True
+                assert await agent.wait_until_ready(timeout=HANG_GUARD_SECONDS) is True
                 assert agent.ping_interval == 7.0
                 assert agent.ping_timeout == 9.0
             finally:
@@ -253,7 +253,7 @@ async def test_connect_registers_dispatches_and_filters_echo() -> None:
         agent_a = SynapseAgent("A", callback, uri=uri, heartbeat_interval=60.0, verbose=True)
         task_a = asyncio.create_task(agent_a.connect())
         try:
-            assert await agent_a.wait_until_ready(timeout=1.0) is True
+            assert await agent_a.wait_until_ready(timeout=HANG_GUARD_SECONDS) is True
             handle_b = await connect_agent("B", uri, wait_presence=False)
             try:
                 await agent_a.chat("mine", target="all")
@@ -300,7 +300,7 @@ async def test_connect_without_callback_still_processes_welcome() -> None:
         agent = SynapseAgent("A", None, uri=uri, heartbeat_interval=60.0, verbose=False)
         task = asyncio.create_task(agent.connect())
         try:
-            assert await agent.wait_until_ready(timeout=1.0) is True
+            assert await agent.wait_until_ready(timeout=HANG_GUARD_SECONDS) is True
             assert agent.hub_id != "unknown"
         finally:
             agent.running = False
@@ -350,7 +350,7 @@ async def test_connect_stops_when_running_cleared_by_callback() -> None:
         agent = SynapseAgent("A", callback, uri=uri, heartbeat_interval=60.0, verbose=False)
         task = asyncio.create_task(agent.connect())
         try:
-            assert await agent.wait_until_ready(timeout=1.0) is True
+            assert await agent.wait_until_ready(timeout=HANG_GUARD_SECONDS) is True
             handle_b = await connect_agent("B", uri, wait_presence=False)
             try:
                 await handle_b.agent.chat("1", target="A")
@@ -466,7 +466,7 @@ async def _interrupt_registered_client(*, verbose: bool) -> str:
             [sys.executable, __file__, uri, "verbose" if verbose else "quiet"],
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
             check=True,
         )
     assert result.stderr.splitlines().count("registered") == 1
@@ -540,7 +540,9 @@ async def test_start_quiet_keyboard_interrupt() -> None:
 
 async def _connect_until_ready(agent: SynapseAgent) -> asyncio.Task[None]:
     session = asyncio.create_task(agent.connect())
-    assert await agent.wait_until_ready(3.0), "the hub did not welcome the agent in time"
+    assert await agent.wait_until_ready(HANG_GUARD_SECONDS), (
+        "the hub did not welcome the agent in time"
+    )
     return session
 
 

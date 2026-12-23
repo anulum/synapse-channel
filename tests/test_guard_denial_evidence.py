@@ -299,7 +299,7 @@ async def test_one_shot_reporter_requires_token_and_records_on_real_hub(tmp_path
             reason_code="GUARD_NO_CLAIM",
             uri=uri,
             token=TOKEN,
-            timeout=1.0,
+            timeout=30.0,
         )
 
     assert len(_guard_events(store)) == 1
@@ -341,7 +341,7 @@ async def test_reporter_refuses_an_unusable_timeout_before_connecting(
 
     async with running_hub(hub) as (_, uri):
         assert await submit_guard_denial(
-            **_report(uri, timeout=1.0), agent_factory=recording_factory
+            **_report(uri, timeout=30.0), agent_factory=recording_factory
         )
         assert len(built) == 1
         # A different call, so only the timeout can stop a second record.

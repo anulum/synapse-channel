@@ -30,6 +30,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import Recorder, running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.hub import SynapseHub
@@ -58,7 +59,7 @@ async def _claim_in_a_fresh_client(uri: str, task: str) -> dict[str, Any]:
     )
     connection = asyncio.create_task(agent.connect())
     try:
-        assert await agent.wait_until_ready(3.0)
+        assert await agent.wait_until_ready(HANG_GUARD_SECONDS)
         await agent.claim(task, worktree="/repo", paths=[task])
         return await recorder.wait_for(
             lambda m: (
@@ -121,7 +122,7 @@ async def test_strict_still_refuses_a_sequence_below_the_floor(tmp_path: Path) -
             )
             connection = asyncio.create_task(agent.connect())
             try:
-                assert await agent.wait_until_ready(3.0)
+                assert await agent.wait_until_ready(HANG_GUARD_SECONDS)
                 assert agent.connection is not None
                 frame = sign_frame(
                     {

@@ -20,6 +20,7 @@ from typing import Any
 import pytest
 
 from cli_e2e_helpers import run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import (
     AgentHandle,
     Recorder,
@@ -49,7 +50,7 @@ async def _holder(uri: str, name: str = "R/holder") -> AgentHandle:
         name, recorder, uri=uri, heartbeat_interval=60.0, verbose=False, roles=_ROLES
     )
     handle = AgentHandle(agent=agent, recorder=recorder, task=asyncio.create_task(agent.connect()))
-    if not await agent.wait_until_ready(3.0):
+    if not await agent.wait_until_ready(HANG_GUARD_SECONDS):
         await handle.close()
         raise TimeoutError(f"{name} did not receive the hub welcome")
     return handle

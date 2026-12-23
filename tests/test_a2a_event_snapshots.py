@@ -224,7 +224,7 @@ def test_recovered_history_is_readable_but_http_rejects_a_terminal_subscription(
         recovered.allowed_authorities = (f"127.0.0.1:{port}",)
         worker = threading.Thread(target=server.serve_forever)
         worker.start()
-        client = HTTPConnection("127.0.0.1", port, timeout=5.0)
+        client = HTTPConnection("127.0.0.1", port, timeout=HANG_GUARD_SECONDS)
         try:
             client.request(
                 "POST",

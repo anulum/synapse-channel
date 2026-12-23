@@ -180,7 +180,7 @@ async def test_keyed_agent_is_admitted_by_a_binding_hub_end_to_end(tmp_path: Pat
         )
         task = asyncio.create_task(agent.connect())
         try:
-            assert await agent.wait_until_ready(3.0)
+            assert await agent.wait_until_ready(HANG_GUARD_SECONDS)
             # Give the signed registration a moment to bind, then confirm the roster.
             for _ in range(30):
                 if _SENDER in hub.online_agents():

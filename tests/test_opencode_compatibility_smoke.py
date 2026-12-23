@@ -482,7 +482,7 @@ def test_smoke_reports_a_valid_initialize_exchange(tmp_path: Path) -> None:
     fake = _scripted_opencode(
         tmp_path, contract.version, f"print({answer!r}, flush=True)\nsys.stdin.read()\n"
     )
-    assert smoke_binary(fake, contract, timeout=10.0) == {
+    assert smoke_binary(fake, contract, timeout=HANG_GUARD_SECONDS) == {
         "agent": "OpenCode",
         "mcp_http": True,
         "mcp_sse": True,

@@ -12,6 +12,7 @@ import asyncio
 import contextlib
 from dataclasses import dataclass
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent
 from synapse_channel.mcp.server import SynapseHubBridge
 
@@ -32,7 +33,7 @@ async def start_bridge(uri: str, *, name: str = "me", request_timeout: float = 0
     bridge = SynapseHubBridge(uri=uri, name=name, request_timeout=request_timeout)
     task = asyncio.create_task(bridge.agent.connect())
     handle = BridgeHandle(bridge=bridge, task=task)
-    if not await bridge.agent.wait_until_ready(3.0):
+    if not await bridge.agent.wait_until_ready(HANG_GUARD_SECONDS):
         await handle.close()
         raise TimeoutError(f"MCP bridge {name} did not receive hub welcome")
     return handle

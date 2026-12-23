@@ -20,6 +20,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, Recorder, close_agents, connect_agent, running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.hub import SynapseHub
@@ -43,7 +44,9 @@ async def _connect_declaring_role(name: str, uri: str) -> AgentHandle:
         name, recorder, uri=uri, heartbeat_interval=60.0, verbose=False, roles=(ROLE,)
     )
     handle = AgentHandle(agent=agent, recorder=recorder, task=asyncio.create_task(agent.connect()))
-    assert await agent.wait_until_ready(3.0), f"{name} did not receive the hub welcome"
+    assert await agent.wait_until_ready(HANG_GUARD_SECONDS), (
+        f"{name} did not receive the hub welcome"
+    )
     return handle
 
 

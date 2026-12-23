@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.claim_state import ClaimStateError, StateAgent, fetch_state_snapshot
 from synapse_channel.core.errors import error_code
@@ -44,7 +45,7 @@ async def test_state_fetch_reads_a_real_hub_snapshot() -> None:
             uri=uri,
             requester="claim-state/test",
             token=None,
-            timeout=1.0,
+            timeout=HANG_GUARD_SECONDS,
         )
     assert snapshot["active_claims"] == []
     assert any(agent["agent"] == "claim-state/test" for agent in snapshot["agents"])

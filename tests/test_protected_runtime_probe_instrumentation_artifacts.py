@@ -57,7 +57,7 @@ def collector_wheel(tmp_path_factory: pytest.TempPathFactory) -> Path:
     else:
         pin = json.loads(_LOCK.read_bytes())["coverage"]
         path = tmp_path_factory.mktemp("collector-original") / pin["filename"]
-        with urllib.request.urlopen(pin["source_url"], timeout=20) as response:
+        with urllib.request.urlopen(pin["source_url"], timeout=HANG_GUARD_SECONDS) as response:
             raw = response.read(8 * 1024 * 1024 + 1)
         assert len(raw) == pin["size_bytes"]
         assert hashlib.sha256(raw).hexdigest() == pin["sha256"]

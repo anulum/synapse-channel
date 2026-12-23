@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from cli_e2e_helpers import run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, free_port, running_hub
 from synapse_channel import cli, cli_queries
 from synapse_channel.claim_state import fetch_state_snapshot
@@ -49,7 +50,7 @@ async def test_packaged_state_and_overlap_agree_after_real_lease_expiry() -> Non
                 )
             )
             before = await fetch_state_snapshot(
-                uri=uri, requester="expiry/snapshot-before", token=None, timeout=2
+                uri=uri, requester="expiry/snapshot-before", token=None, timeout=HANG_GUARD_SECONDS
             )
             short = next(row for row in before["active_claims"] if row["task_id"] == "short-lease")
             expires = float(short["lease_expires_at"])
@@ -72,7 +73,7 @@ async def test_packaged_state_and_overlap_agree_after_real_lease_expiry() -> Non
                 "expiry/owner",
             ]
             visible = await asyncio.to_thread(
-                subprocess.run, argv, capture_output=True, text=True, timeout=8
+                subprocess.run, argv, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS
             )
             assert visible.returncode == 0, visible.stderr
             assert "Active claims (2)" in visible.stdout
@@ -80,7 +81,7 @@ async def test_packaged_state_and_overlap_agree_after_real_lease_expiry() -> Non
             assert "checkpoint=resume-here" in visible.stdout
             await asyncio.sleep(max(0, expires - time.time()) + 0.05)
             expired = await asyncio.to_thread(
-                subprocess.run, argv, capture_output=True, text=True, timeout=8
+                subprocess.run, argv, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS
             )
             assert expired.returncode == 0, expired.stderr
             assert "Active claims (1)" in expired.stdout
@@ -95,7 +96,7 @@ async def test_packaged_state_and_overlap_agree_after_real_lease_expiry() -> Non
                 )
             )
             after = await fetch_state_snapshot(
-                uri=uri, requester="expiry/snapshot-after", token=None, timeout=2
+                uri=uri, requester="expiry/snapshot-after", token=None, timeout=HANG_GUARD_SECONDS
             )
             renewed = next(row for row in after["active_claims"] if row["task_id"] == "short-lease")
             assert renewed["owner"] == "expiry/contender"
@@ -193,7 +194,7 @@ async def test_packaged_state_reports_a_refused_identity_without_replacing_the_p
                     and frame.get("agent") == name
                     and frame.get("event") == "left"
                 ),
-                timeout=10.0,
+                timeout=HANG_GUARD_SECONDS,
             )
         finally:
             await close_agents(observer)

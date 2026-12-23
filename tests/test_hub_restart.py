@@ -59,7 +59,7 @@ pytestmark = [
     ),
 ]
 
-_RUNNER = partial(run_waker_command, timeout=30.0)
+_RUNNER = partial(run_waker_command, timeout=HANG_GUARD_SECONDS)
 _BIND_ATTEMPTS = 5
 SETTLE_SECONDS = HANG_GUARD_SECONDS / 10
 """The settle time of a restart after which a dependent stays down: it is used in full."""
@@ -210,7 +210,7 @@ class OwnedFleet:
         return f"ws://127.0.0.1:{self.port}"
 
     def answers(self) -> bool:
-        return hub_answers(uri=self.uri, token=None, ready_timeout=2.0)
+        return hub_answers(uri=self.uri, token=None, ready_timeout=HANG_GUARD_SECONDS)
 
     def _run(self, name: str, properties: list[str], command: list[str]) -> str:
         unit = f"synapse-test-{self.tag}-{name}.service"
@@ -628,7 +628,7 @@ def test_the_probe_reports_an_absent_hub_and_a_refusing_hub_without_raising(
     def port_accepts() -> bool:
         return _tcp_accepts(fleet.port)
 
-    fleet._start_hub_process(ready=port_accepts, timeout=30.0)
+    fleet._start_hub_process(ready=port_accepts, timeout=HANG_GUARD_SECONDS)
 
     assert not fleet.answers()
     assert fleet.pid(fleet.hub_unit) > 0
@@ -642,7 +642,9 @@ def test_the_probe_reports_a_hub_that_welcomes_and_then_closes(tmp_path: Path) -
     server, port = _closing_server(script)
     try:
         outcomes = {
-            hub_answers(uri=f"ws://127.0.0.1:{port}", token=None, ready_timeout=3.0)
+            hub_answers(
+                uri=f"ws://127.0.0.1:{port}", token=None, ready_timeout=HANG_GUARD_SECONDS / 20
+            )
             for _ in range(5)
         }
     finally:

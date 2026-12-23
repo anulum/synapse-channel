@@ -16,6 +16,8 @@ from collections.abc import Mapping
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+from hang_guard import HANG_GUARD_SECONDS
+
 _MAX_REQUEST_BYTES = 1_048_576
 _TITLE_SYSTEM_PREFIX = "You are a title generator."
 
@@ -131,7 +133,7 @@ class ScriptedLlmServer:
                     release = None
                 else:
                     try:
-                        script, release = owner._scripts.get(timeout=5)
+                        script, release = owner._scripts.get(timeout=HANG_GUARD_SECONDS)
                     except queue.Empty:
                         self.send_error(503)
                         return

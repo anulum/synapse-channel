@@ -138,7 +138,7 @@ def test_default_factory_exports_to_a_real_local_collector() -> None:
             _points(),
             f"http://127.0.0.1:{port}/v1/metrics",
             service_name="hub-local",
-            timeout=5.0,
+            timeout=HANG_GUARD_SECONDS,
         )
     finally:
         server.shutdown()

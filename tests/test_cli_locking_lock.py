@@ -49,7 +49,7 @@ async def test_packaged_lock_path_arguments(
         for path in paths:
             argv.extend(["--paths", path])
         argv.extend(["path-input-task", "--", sys.executable, "-c", "print('command-executed')"])
-        result = await asyncio.to_thread(run_cli, *argv, cwd=repo, timeout=10)
+        result = await asyncio.to_thread(run_cli, *argv, cwd=repo, timeout=HANG_GUARD_SECONDS)
         assert result.returncode == (0 if accepted else 2), result.stdout + result.stderr
         assert ("command-executed" in result.stdout) is accepted
         assert "path-input-task" not in hub.state.claims
@@ -89,7 +89,7 @@ async def test_lock_runs_command_holding_lease() -> None:
             task_id="g",
             command=["echo", "hi"],
             paths=["src"],
-            wait_timeout=5.0,
+            wait_timeout=HANG_GUARD_SECONDS,
             runner=runner,
         )
 
@@ -139,7 +139,7 @@ async def test_lock_keyless_namespaces_worktree_to_task_id() -> None:
             task_id="repo:git",
             command=["git", "push"],
             paths=[],
-            wait_timeout=5.0,
+            wait_timeout=HANG_GUARD_SECONDS,
             runner=runner,
         )
 

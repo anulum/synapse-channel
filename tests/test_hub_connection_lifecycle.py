@@ -106,7 +106,7 @@ async def test_departure_clears_live_resources_even_with_a_busy_listener(
             hub.clients,
             hub.capabilities,
             authenticator=None,
-            auth_timeout=5,
+            auth_timeout=HANG_GUARD_SECONDS,
             rate_limiter=limiter,
             handle_message=callbacks.handle_message,
             send_json=callbacks.send_json,

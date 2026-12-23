@@ -63,7 +63,7 @@ async def test_cleanup_respects_a_live_authenticated_name_holder(
                     str(finish),
                     uri=uri,
                     env={"SYNAPSE_TOKEN": token},
-                    timeout=25,
+                    timeout=HANG_GUARD_SECONDS,
                 )
             )
             start_deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
@@ -74,7 +74,7 @@ async def test_cleanup_respects_a_live_authenticated_name_holder(
             holder = SynapseAgent(owner, uri=uri, token=token, verbose=False)
             listener = asyncio.create_task(holder.connect())
             try:
-                assert await holder.wait_until_ready(5)
+                assert await holder.wait_until_ready(HANG_GUARD_SECONDS)
                 epoch = hub.state.claims["profile-mutex"].epoch
                 finish.touch()
                 conflict = f"name conflict sender={owner} "

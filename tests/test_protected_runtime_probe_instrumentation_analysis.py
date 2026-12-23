@@ -67,7 +67,7 @@ def analysis_inputs(tmp_path_factory: pytest.TempPathFactory) -> Fixture | None:
     )["coverage"]
     artifact = Path(supplied) if supplied else directory / pin["filename"]
     if not supplied:
-        with urllib.request.urlopen(pin["source_url"], timeout=20) as response:
+        with urllib.request.urlopen(pin["source_url"], timeout=HANG_GUARD_SECONDS) as response:
             artifact.write_bytes(response.read(8 * 1024 * 1024 + 1))
     return materialize_analysis_inputs(
         _SOURCE, Path(websockets.__file__).parent, directory, artifact

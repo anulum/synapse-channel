@@ -66,7 +66,7 @@ async def connected_recording_agent(
     )
     task = asyncio.create_task(agent.connect())
     try:
-        if not await agent.wait_until_ready(timeout=2.0):
+        if not await agent.wait_until_ready(timeout=HANG_GUARD_SECONDS):
             raise TimeoutError("recording websocket did not complete client registration")
         yield agent, messages
     finally:

@@ -117,7 +117,7 @@ async def test_actual_https_refuses_malformed_registered_tool_results(
             async with https_server(app, tmp_path) as (url, tls):
                 async with httpx2.AsyncClient(
                     verify=tls,
-                    timeout=5,
+                    timeout=HANG_GUARD_SECONDS,
                     trust_env=False,
                     headers={
                         "Authorization": "Bearer "

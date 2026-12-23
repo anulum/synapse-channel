@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 from mcp.types import CallToolResult
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from invalid_arguments import invalid_arguments
 from mcp_server_helpers import BridgeHandle, start_bridge
@@ -59,12 +60,16 @@ async def test_pages_are_repeatable_exact_and_independent_of_local_cursors(tmp_p
                 ),
             )
             bridge = SynapseHubBridge(
-                uri=uri, name="P/reader", request_timeout=2, inbox_feed=feed, inbox_cursor=cursor
+                uri=uri,
+                name="P/reader",
+                request_timeout=HANG_GUARD_SECONDS,
+                inbox_feed=feed,
+                inbox_cursor=cursor,
             )
             handle = BridgeHandle(bridge, asyncio.create_task(bridge.agent.connect()))
             server = build_mcp_server(handle.bridge)
             try:
-                assert await bridge.agent.wait_until_ready(2)
+                assert await bridge.agent.wait_until_ready(HANG_GUARD_SECONDS)
                 for target, text in [
                     ("all", "broadcast"),
                     ("P/*", "group"),
@@ -226,7 +231,9 @@ async def test_native_wire_pages_preserve_binding_limit_and_correlation(case: st
 
     async with serve(endpoint, "127.0.0.1", 0) as socket_server:
         port = socket_server.sockets[0].getsockname()[1]
-        handle = await start_bridge(f"ws://127.0.0.1:{port}", name="P/reader", request_timeout=1)
+        handle = await start_bridge(
+            f"ws://127.0.0.1:{port}", name="P/reader", request_timeout=HANG_GUARD_SECONDS
+        )
         try:
             if case == "correlation":
                 page = json.loads(await handle.bridge.inbox_page(limit=1))

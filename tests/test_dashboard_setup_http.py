@@ -20,6 +20,7 @@ from urllib.request import Request, urlopen
 import pytest
 
 import synapse_channel.dashboard_setup_http as setup_http
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli, cli_dashboard
 from synapse_channel.client.diagnostics import Diagnosis
 from synapse_channel.dashboard import DashboardServer, start_dashboard_server
@@ -91,7 +92,9 @@ def _get(server: DashboardServer, path: str, token: str | None = None) -> tuple[
     if token is not None:
         headers["Authorization"] = f"Bearer {token}"
     try:
-        with urlopen(Request(server.url(path), headers=headers), timeout=10) as response:
+        with urlopen(
+            Request(server.url(path), headers=headers), timeout=HANG_GUARD_SECONDS
+        ) as response:
             return response.status, response.read().decode("utf-8")
     except HTTPError as error:
         with error:

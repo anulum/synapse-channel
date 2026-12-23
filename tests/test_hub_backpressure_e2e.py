@@ -20,6 +20,7 @@ import pytest
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.asyncio.server import Server, ServerConnection, serve
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import (
     AgentHandle,
     close_agents,
@@ -166,7 +167,7 @@ async def test_failed_recipient_write_is_negative_and_same_id_can_retry(
                             m.get("type") == MessageType.DELIVERY_RECEIPT
                             and m.get("client_msg_id") == "retry-stalled"
                         ),
-                        timeout=15,
+                        timeout=HANG_GUARD_SECONDS,
                     )
                     assert negative["delivered"] is False
                     assert negative["reason"] == RECIPIENT_TRANSPORT_UNAVAILABLE
@@ -187,7 +188,7 @@ async def test_failed_recipient_write_is_negative_and_same_id_can_retry(
                         m.get("type") == MessageType.CHAT
                         and m.get("client_msg_id") == "retry-stalled"
                     ),
-                    timeout=15,
+                    timeout=HANG_GUARD_SECONDS,
                 )
                 positive = await sender.recorder.wait_for(
                     lambda m: (
@@ -195,7 +196,7 @@ async def test_failed_recipient_write_is_negative_and_same_id_can_retry(
                         and m.get("client_msg_id") == "retry-stalled"
                         and m.get("delivered") is True
                     ),
-                    timeout=15,
+                    timeout=HANG_GUARD_SECONDS,
                 )
                 assert positive["recipients"] == ["P/recipient"]
                 await sender.agent.send_message(
@@ -261,14 +262,14 @@ async def test_one_hundred_native_clients_exchange_two_hundred_receipted_message
                         lambda m: (
                             m.get("type") == MessageType.CHAT and m.get("client_msg_id") == identity
                         ),
-                        timeout=15,
+                        timeout=HANG_GUARD_SECONDS,
                     ),
                     sender.recorder.wait_for(
                         lambda m: (
                             m.get("type") == MessageType.DELIVERY_RECEIPT
                             and m.get("client_msg_id") == identity
                         ),
-                        timeout=15,
+                        timeout=HANG_GUARD_SECONDS,
                     ),
                 )
                 assert received["sender"] == sender.agent.name
@@ -352,14 +353,14 @@ async def test_channel_receipt_and_retry_use_completed_concurrent_member_writes(
                                 m.get("client_msg_id") == "channel-retry"
                                 and m.get("type") == MessageType.CHAT
                             ),
-                            timeout=3,
+                            timeout=HANG_GUARD_SECONDS,
                         )
                     receipt = await sender.recorder.wait_for(
                         lambda m: (
                             m.get("client_msg_id") == "channel-retry"
                             and m.get("type") == MessageType.DELIVERY_RECEIPT
                         ),
-                        timeout=15,
+                        timeout=HANG_GUARD_SECONDS,
                     )
                     assert receipt["delivered"] is healthy
                     if healthy:
@@ -382,7 +383,7 @@ async def test_channel_receipt_and_retry_use_completed_concurrent_member_writes(
                             m.get("client_msg_id") == "channel-retry"
                             and m.get("type") == MessageType.CHAT
                         ),
-                        timeout=15,
+                        timeout=HANG_GUARD_SECONDS,
                     )
                     positive = await sender.recorder.wait_for(
                         lambda m: (
@@ -390,7 +391,7 @@ async def test_channel_receipt_and_retry_use_completed_concurrent_member_writes(
                             and m.get("type") == MessageType.DELIVERY_RECEIPT
                             and m.get("delivered") is True
                         ),
-                        timeout=15,
+                        timeout=HANG_GUARD_SECONDS,
                     )
                     assert positive["recipients"] == ["P/a-unread"]
                     await sender.agent.send_message(

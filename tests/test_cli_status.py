@@ -18,6 +18,7 @@ from typing import Any, cast
 import pytest
 
 from cli_query_reply_helpers import query_reply_proxy
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
 from invalid_arguments import missing_return
 from synapse_channel import cli, cli_status
@@ -171,7 +172,7 @@ def _namespace(
     *,
     uri: str,
     plain: bool = False,
-    ready_timeout: float = 5.0,
+    ready_timeout: float = HANG_GUARD_SECONDS,
     as_json: bool = False,
     watch: bool = False,
     interval: float = 0.01,

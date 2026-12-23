@@ -19,6 +19,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from invalid_arguments import invalid_arguments
 from synapse_channel.core.delivery_modes import DeliveryRefusal, DeliveryStage
 from synapse_channel.core.event_row_mac import load_or_create_row_mac_key
@@ -431,7 +432,7 @@ async def test_explicit_authority_retry_recovers_expiry_through_actual_hub_start
         hub = SynapseHub(journal=store, hub_id="laptop")
         serving = asyncio.create_task(hub.serve("127.0.0.1", 0))
         try:
-            await hub.wait_until_serving(timeout=5)
+            await hub.wait_until_serving(timeout=HANG_GUARD_SECONDS)
             for _ in range(250):
                 record = store.delivery.get(key)
                 assert record is not None

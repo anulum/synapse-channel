@@ -17,6 +17,7 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.a2a_http import make_a2a_http_server
 from synapse_channel.a2a_server import A2ABridge
 from synapse_channel.a2a_store import A2ATaskStore
@@ -182,7 +183,7 @@ class HandlerHarness:
                 authorities = self.handler.bridge.allowed_authorities
                 if authorities:
                     headers["Host"] = authorities[0]
-            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5.0)
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=HANG_GUARD_SECONDS)
             try:
                 if self.skip_host or self.extra_header_pairs:
                     manual_skip_host = (

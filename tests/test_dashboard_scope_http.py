@@ -21,6 +21,7 @@ import pytest
 import synapse_channel.dashboard as dashboard_module
 from dashboard_helpers import _feeds_server
 from dashboard_scope_fleet import scope_fleet
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.dashboard import DashboardServer, DashboardSnapshot
 from synapse_channel.dashboard_live_transport import snapshot_fingerprint
 
@@ -47,7 +48,7 @@ def _get(server: DashboardServer, path: str) -> tuple[int, dict[str, str], bytes
         server.url(path), headers={"Connection": "close", "Authorization": f"Bearer {TOKEN}"}
     )
     try:
-        with urlopen(request, timeout=5) as response:
+        with urlopen(request, timeout=HANG_GUARD_SECONDS) as response:
             return response.status, dict(response.headers), response.read()
     except HTTPError as exc:
         with exc:

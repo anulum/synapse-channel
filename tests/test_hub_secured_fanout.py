@@ -39,7 +39,7 @@ _TOKEN = "s3cret"
 _SOURCE = Path(__file__).resolve().parents[1] / "src" / "synapse_channel"
 
 
-def _secured_hub(*, auth_timeout: float = 10.0) -> SynapseHub:
+def _secured_hub(*, auth_timeout: float = HANG_GUARD_SECONDS) -> SynapseHub:
     """Return a hub that admits any name presenting :data:`_TOKEN`."""
     return SynapseHub(
         default_ttl_seconds=300.0,
@@ -114,7 +114,7 @@ async def test_an_unauthenticated_socket_receives_no_chat_and_no_presence() -> N
     sends a chat directed to another seat, and a third seat joins. The waiting
     socket receives none of those frames, and the hub then closes it as idle.
     """
-    hub = _secured_hub(auth_timeout=4.0)
+    hub = _secured_hub(auth_timeout=HANG_GUARD_SECONDS / 15)
     async with running_hub(hub) as (_, uri):
         async with connect(uri) as sender, connect(uri) as peer:
             await _authenticate(sender, "P/sender")
@@ -137,7 +137,7 @@ async def test_an_unauthenticated_socket_receives_no_chat_and_no_presence() -> N
                 frames: list[dict[str, Any]] = []
                 with pytest.raises(ConnectionClosed) as closed:
                     while True:
-                        frames.append(await read_json(waiting, timeout=10.0))
+                        frames.append(await read_json(waiting, timeout=HANG_GUARD_SECONDS))
 
     assert _fanned_out(frames) == []
     assert _close_code(closed.value) == 4012

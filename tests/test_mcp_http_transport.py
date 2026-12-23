@@ -63,7 +63,9 @@ async def test_plaintext_and_websocket_are_refused(tmp_path: Path) -> None:
             )
             async with https_server(app, tmp_path, plaintext=plaintext) as (url, tls):
                 if plaintext:
-                    async with httpx2.AsyncClient(timeout=5, trust_env=False) as client:
+                    async with httpx2.AsyncClient(
+                        timeout=HANG_GUARD_SECONDS, trust_env=False
+                    ) as client:
                         response = await client.get(url + "/mcp")
                         assert response.status_code == 400
                         assert response.json() == {"error": "HTTPS required"}
@@ -138,7 +140,7 @@ async def test_sse_connection_counts_toward_global_capacity(tmp_path: Path) -> N
         async with https_server(app, tmp_path) as (url, tls):
             async with httpx2.AsyncClient(
                 verify=tls,
-                timeout=5,
+                timeout=HANG_GUARD_SECONDS,
                 trust_env=False,
                 headers={
                     "Authorization": "Bearer " + access_token(issuer),
@@ -192,7 +194,7 @@ async def test_body_and_session_budgets_are_enforced(tmp_path: Path) -> None:
         async with https_server(app, tmp_path) as (url, tls):
             async with httpx2.AsyncClient(
                 verify=tls,
-                timeout=5,
+                timeout=HANG_GUARD_SECONDS,
                 trust_env=False,
                 headers={
                     "Authorization": "Bearer " + access_token(issuer),

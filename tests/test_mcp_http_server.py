@@ -20,6 +20,7 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from mcp.shared.exceptions import MCPError
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from mcp_http_helpers import access_token, https_server, operation_meta, provision
 from synapse_channel.core.acl import BOARD, AclPolicy, AclRule
@@ -57,7 +58,7 @@ async def test_reply_budget_retains_committed_mutation_identity(
                 async with httpx2.AsyncClient(
                     verify=tls,
                     trust_env=False,
-                    timeout=5,
+                    timeout=HANG_GUARD_SECONDS,
                     headers={
                         "Authorization": "Bearer "
                         + access_token(issuer, scope="synapse:read synapse:mutate")
@@ -119,7 +120,7 @@ async def test_native_refusal_obeys_dispatch_deadline_and_recovers(tmp_path: Pat
             async with httpx2.AsyncClient(
                 verify=tls,
                 trust_env=False,
-                timeout=5,
+                timeout=HANG_GUARD_SECONDS,
                 headers={
                     "Authorization": "Bearer "
                     + access_token(issuer, scope="synapse:read synapse:mutate")

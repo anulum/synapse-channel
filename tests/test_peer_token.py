@@ -94,7 +94,9 @@ async def _claim(uri: str, token: PeerTokenFile) -> object:
     request = ClaimForwardRequest(
         namespace="PROJ", claimant="PROJ/alice", task_id="t1", claim={"task_id": "t1"}
     )
-    return await forward_claim(request, uri=uri, local_id="origin", token=token, timeout=2)
+    return await forward_claim(
+        request, uri=uri, local_id="origin", token=token, timeout=HANG_GUARD_SECONDS
+    )
 
 
 async def _relay(uri: str, token: PeerTokenFile) -> object:
@@ -107,7 +109,9 @@ async def _relay(uri: str, token: PeerTokenFile) -> object:
         reason="rotation",
         idem_key="relay-1",
     )
-    return await relay_operator_action(request, uri=uri, local_id="origin", token=token, timeout=2)
+    return await relay_operator_action(
+        request, uri=uri, local_id="origin", token=token, timeout=HANG_GUARD_SECONDS
+    )
 
 
 async def _message(uri: str, token: PeerTokenFile) -> object:
@@ -115,11 +119,11 @@ async def _message(uri: str, token: PeerTokenFile) -> object:
         forward_id="f1", kind="chat", sender_seat="PROJ/alice", target_seat="PROJ/bob", body={}
     )
     peer = MessageForwardPeer(uri, token=token)
-    return await forward_message(request, peer=peer, local_id="origin", timeout=2)
+    return await forward_message(request, peer=peer, local_id="origin", timeout=HANG_GUARD_SECONDS)
 
 
 async def _watch(uri: str, token: PeerTokenFile) -> object:
-    return await network_fetcher(uri, local_id="origin", token=token, timeout=2)(0)
+    return await network_fetcher(uri, local_id="origin", token=token, timeout=HANG_GUARD_SECONDS)(0)
 
 
 _KINDS: dict[str, tuple[_Attempt, type[Exception]]] = {

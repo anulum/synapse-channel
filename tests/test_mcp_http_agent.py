@@ -55,7 +55,7 @@ async def test_operation_keys_remain_bound_to_native_principals(tmp_path: Path) 
                     async with httpx2.AsyncClient(
                         verify=tls,
                         trust_env=False,
-                        timeout=5,
+                        timeout=HANG_GUARD_SECONDS,
                         headers={"Authorization": "Bearer " + bearer},
                     ) as client:
                         async with streamable_http_client(url + "/mcp", http_client=client) as (

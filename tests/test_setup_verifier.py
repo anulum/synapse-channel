@@ -1110,7 +1110,7 @@ def test_replay_ignores_an_unrelated_frame_and_refuses_changed_evidence(tmp_path
             evidence=stored,
             old_pid=4321,
             systemctl="/usr/bin/systemctl",
-            timeout=1.0,
+            timeout=HANG_GUARD_SECONDS,
         )
     )
     assert accepted == 9876
@@ -1295,7 +1295,7 @@ def test_adapter_canary_skips_invalid_receipts_and_waits_for_durable_ack(tmp_pat
             target=target,
             canary_id=canary_id,
             database=database,
-            timeout=1.0,
+            timeout=HANG_GUARD_SECONDS,
         )
     )
     assert evidence.message_seq == 1

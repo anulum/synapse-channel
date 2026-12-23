@@ -50,9 +50,7 @@ async def test_native_grpc_exchange_preserves_operation_observation(tmp_path: Pa
             bridge, host="127.0.0.1", port=port, policy=A2AGrpcPolicy(bearer_token=token)
         )
         try:
-            with A2AGrpcClient(
-                f"127.0.0.1:{port}", bearer_token=token, timeout_seconds=3
-            ) as client:
+            with A2AGrpcClient(f"127.0.0.1:{port}", bearer_token=token) as client:
                 message = request_message("grpc-native")
                 del message["taskId"]
                 sent = await asyncio.to_thread(client.send_message, {"message": message})
@@ -257,7 +255,7 @@ def test_grpc_success_requires_a_nonempty_result(method: str, body: bytes) -> No
         port = server.add_insecure_port("127.0.0.1:0")
         server.start()
         try:
-            with A2AGrpcClient(f"127.0.0.1:{port}", timeout_seconds=5) as client:
+            with A2AGrpcClient(f"127.0.0.1:{port}") as client:
                 with pytest.raises(
                     TypeError, match=rf"^{method} response must be a non-empty JSON object$"
                 ):
@@ -310,7 +308,7 @@ def test_grpc_bind_refusal_reported_as_port_zero(monkeypatch: pytest.MonkeyPatch
             build_a2a_grpc_server(_loopback_bridge(), port=port)
     server = build_a2a_grpc_server(_loopback_bridge(), port=port)
     try:
-        with A2AGrpcClient(f"127.0.0.1:{port}", timeout_seconds=5) as client:
+        with A2AGrpcClient(f"127.0.0.1:{port}") as client:
             with pytest.raises(grpc.RpcError) as caught:
                 client.get_task("absent")
             assert caught.value.code() == grpc.StatusCode.NOT_FOUND
@@ -335,7 +333,7 @@ def test_grpc_foreground_interrupt_releases_listener(monkeypatch: pytest.MonkeyP
 
         def interrupt() -> None:
             """Model a supervisor interrupt while the listener is active."""
-            with A2AGrpcClient(f"127.0.0.1:{port}", timeout_seconds=5) as client:
+            with A2AGrpcClient(f"127.0.0.1:{port}") as client:
                 message = request_message("foreground")
                 del message["taskId"]
                 sent = client.send_message({"message": message})

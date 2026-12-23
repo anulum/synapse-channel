@@ -127,7 +127,7 @@ async def test_quickstart_conflict_aborts_before_checkpoint(tmp_path: Path, guid
         holder = SynapseAgent("holder", receive, uri=hub.uri, verbose=False)
         connection = asyncio.create_task(holder.connect())
         try:
-            assert await holder.wait_until_ready(5.0)
+            assert await holder.wait_until_ready(HANG_GUARD_SECONDS)
             await holder.claim("held-parser", paths=["src/parser"], ttl_seconds=60.0)
             while True:
                 grant = await asyncio.wait_for(frames.get(), HANG_GUARD_SECONDS)

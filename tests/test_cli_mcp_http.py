@@ -328,8 +328,10 @@ async def test_a_late_https_accept_fails_before_the_request() -> None:
     )
     loop = asyncio.get_running_loop()
     try:
-        async with httpx2.AsyncClient(timeout=5) as client:
-            with pytest.raises(AssertionError, match="did not accept within 60s"):
+        async with httpx2.AsyncClient(timeout=HANG_GUARD_SECONDS) as client:
+            with pytest.raises(
+                AssertionError, match=f"did not accept within {HANG_GUARD_SECONDS:.0f}s"
+            ):
                 await _wait_until_https_accepts(
                     process,
                     client,

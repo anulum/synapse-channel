@@ -249,7 +249,12 @@ async def test_the_hook_retains_overdepth_input_without_recording_it(tmp_path: P
             ]
             for raw in (valid, deeper):
                 result = await asyncio.to_thread(
-                    subprocess.run, command, input=raw, capture_output=True, timeout=15, check=False
+                    subprocess.run,
+                    command,
+                    input=raw,
+                    capture_output=True,
+                    timeout=HANG_GUARD_SECONDS,
+                    check=False,
                 )
                 assert (result.returncode, result.stdout, result.stderr) == (0, b"", b"")
             assert [event["native_call_id"] for event in _events(store)] == [CALL]
@@ -597,7 +602,11 @@ async def test_which_answers_of_a_hub_end_the_retrying(
     async with serve(scripted, "localhost", 0) as server:
         port = server.sockets[0].getsockname()[1]
         result = await asyncio.to_thread(
-            hub_sender, _record(), uri=f"ws://localhost:{port}", token=None, reply_timeout=3
+            hub_sender,
+            _record(),
+            uri=f"ws://localhost:{port}",
+            token=None,
+            reply_timeout=HANG_GUARD_SECONDS,
         )
 
     assert (result.recorded, result.final, result.detail) == (False, final, detail)
@@ -628,7 +637,11 @@ async def test_a_confirmation_without_a_sequence_number_is_still_a_confirmation(
     async with serve(confirms, "localhost", 0) as server:
         port = server.sockets[0].getsockname()[1]
         result = await asyncio.to_thread(
-            hub_sender, _record(), uri=f"ws://localhost:{port}", token=None, reply_timeout=3
+            hub_sender,
+            _record(),
+            uri=f"ws://localhost:{port}",
+            token=None,
+            reply_timeout=HANG_GUARD_SECONDS,
         )
 
     assert (result.recorded, result.final, result.audit_seq) == (True, False, None)

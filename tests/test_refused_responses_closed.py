@@ -28,6 +28,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from http_server_helpers import LocalHttpResponder, keep_failure, unclosed_resources
 from mcp_http_helpers import tls_files
 from synapse_channel import a2a_push, restore_grace, safe_webhook_transport, update_check
@@ -100,7 +101,9 @@ def test_the_ollama_poster_closes_a_refusal_it_raises() -> None:
     """The live HTTP refusal keeps its error while the response is closed."""
     with LocalHttpResponder(body=b"refused", status=502) as server:
         failure = keep_failure(
-            lambda: api_ollama._default_poster(f"{server.url}/api/generate", b"{}", timeout=1.0),
+            lambda: api_ollama._default_poster(
+                f"{server.url}/api/generate", b"{}", timeout=HANG_GUARD_SECONDS
+            ),
             urllib.error.HTTPError,
         )
         assert server.requests[0].method == "POST"

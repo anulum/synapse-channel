@@ -27,6 +27,7 @@ import socket
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.auth import TokenAuthenticator
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.hub_exposure import (
@@ -153,7 +154,7 @@ async def _serve_briefly(hub: SynapseHub, host: str, port: int) -> None:
     """
     task = asyncio.create_task(hub.serve(host, port))
     try:
-        assert await hub.wait_until_serving(timeout=2.0) == (host, port)
+        assert await hub.wait_until_serving(timeout=HANG_GUARD_SECONDS) == (host, port)
     finally:
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):

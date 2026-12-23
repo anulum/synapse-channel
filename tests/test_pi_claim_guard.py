@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.state_models import GitContext
@@ -96,7 +97,7 @@ async def test_live_shape_claim_allows_only_covered_file_and_epoch(tmp_path: Pat
         context=context,
         uri="ws://unused",
         token=None,
-        timeout=1,
+        timeout=HANG_GUARD_SECONDS,
         state_fetcher=fetch,
     )
     uncovered = await evaluate_pi_hook(
@@ -104,7 +105,7 @@ async def test_live_shape_claim_allows_only_covered_file_and_epoch(tmp_path: Pat
         context=context,
         uri="ws://unused",
         token=None,
-        timeout=1,
+        timeout=HANG_GUARD_SECONDS,
         state_fetcher=fetch,
     )
     active["active_claims"] = [_claim(root, epoch=8)]
@@ -113,7 +114,7 @@ async def test_live_shape_claim_allows_only_covered_file_and_epoch(tmp_path: Pat
         context=context,
         uri="ws://unused",
         token=None,
-        timeout=1,
+        timeout=HANG_GUARD_SECONDS,
         state_fetcher=fetch,
     )
     assert allowed.allowed
@@ -135,7 +136,7 @@ async def test_shell_and_session_mismatch_never_query_hub(tmp_path: Path) -> Non
         context=context,
         uri="ws://unused",
         token=None,
-        timeout=1,
+        timeout=HANG_GUARD_SECONDS,
         state_fetcher=unreachable,
     )
     shell = await evaluate_pi_hook(
@@ -143,7 +144,7 @@ async def test_shell_and_session_mismatch_never_query_hub(tmp_path: Path) -> Non
         context=context,
         uri="ws://unused",
         token=None,
-        timeout=1,
+        timeout=HANG_GUARD_SECONDS,
         state_fetcher=unreachable,
     )
     assert not session.allowed and "session" in session.reason
@@ -387,7 +388,7 @@ async def test_expired_live_hub_claim_cannot_authorise_pi_write(tmp_path: Path) 
             context=context,
             uri=uri,
             token=None,
-            timeout=2,
+            timeout=HANG_GUARD_SECONDS,
         )
         assert active.allowed
         renewed, _ = hub.state.claim(
@@ -405,7 +406,7 @@ async def test_expired_live_hub_claim_cannot_authorise_pi_write(tmp_path: Path) 
             context=context,
             uri=uri,
             token=None,
-            timeout=2,
+            timeout=HANG_GUARD_SECONDS,
         )
     assert not expired.allowed
     assert (root / "target.txt").read_text(encoding="utf-8") == "unchanged\n"

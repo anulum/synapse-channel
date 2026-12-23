@@ -18,6 +18,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import Recorder, running_hub
 from mcp_http_helpers import access_token, https_server, operation_meta, provision
 from synapse_channel.client.agent import SynapseAgent
@@ -54,7 +55,7 @@ async def test_native_foreign_creator_cannot_import_task_authority(tmp_path: Pat
         )
         connection = asyncio.create_task(agent.connect())
         try:
-            assert await agent.wait_until_ready(3)
+            assert await agent.wait_until_ready(HANG_GUARD_SECONDS)
             await agent.post_task("ALPHA/collision", "FOREIGN_PRIVATE", project="ALPHA")
             await recorder.wait_for(lambda frame: frame.get("type") == "ledger_task_posted")
             assert hub.blackboard.tasks["ALPHA/collision"].created_by == "BETA/worker"
@@ -69,7 +70,7 @@ async def test_native_foreign_creator_cannot_import_task_authority(tmp_path: Pat
                 async with httpx2.AsyncClient(
                     verify=tls,
                     trust_env=False,
-                    timeout=5,
+                    timeout=HANG_GUARD_SECONDS,
                     headers={
                         "Authorization": "Bearer "
                         + access_token(issuer, scope="synapse:read synapse:mutate")

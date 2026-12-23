@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
 from synapse_channel.cli import build_parser, main
 from synapse_channel.cli_hub_config import build_cli_hub_config
@@ -187,7 +188,7 @@ async def test_cli_refusals_before_any_hub_contact(
                 kind="note",
                 text="waiting for nothing",
                 token=None,
-                ready_timeout=5.0,
+                ready_timeout=HANG_GUARD_SECONDS,
                 answer_timeout=0.0,
             )
             == 1

@@ -57,8 +57,8 @@ async def test_restarted_hub_names_successor_claim_and_paths(tmp_path: Path) -> 
         alpha_conn = asyncio.create_task(alpha.connect())
         beta_conn = asyncio.create_task(beta.connect())
         try:
-            assert await alpha.wait_until_ready(5.0)
-            assert await beta.wait_until_ready(5.0)
+            assert await alpha.wait_until_ready(HANG_GUARD_SECONDS)
+            assert await beta.wait_until_ready(HANG_GUARD_SECONDS)
             await alpha.claim(
                 _TASK,
                 note="unfinished",

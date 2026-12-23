@@ -144,7 +144,7 @@ def _request(
     headers = {} if token is None else {"Authorization": "Bearer " + token}
     request = Request(f"http://127.0.0.1:{server.port}" + path, headers=headers, method=method)
     try:
-        response = urlopen(request, timeout=5)
+        response = urlopen(request, timeout=HANG_GUARD_SECONDS)
     except HTTPError as error:
         response = error
     with response:
@@ -383,7 +383,7 @@ def test_actual_cli_passes_the_explicit_owner_ledger_to_http(tmp_path: Path) -> 
                         break
             assert endpoint is not None, bytes(transcript).decode(errors="replace")
             request = Request(endpoint, headers={"Authorization": "Bearer " + _TOKEN})
-            with urlopen(request, timeout=10) as response:
+            with urlopen(request, timeout=HANG_GUARD_SECONDS) as response:
                 assert response.status == 200
                 (account,) = json.load(response)["accounts"]
             assert account["account_id"] == "cli-account"

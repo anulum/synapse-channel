@@ -20,6 +20,7 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from mcp.shared.exceptions import MCPError
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from mcp_http_helpers import (
     SessionIdRecorder,
@@ -51,14 +52,15 @@ async def test_native_identities_mutations_resources_and_reconnect(tmp_path: Pat
                 hub_uri=uri,
                 allowed_hosts=["127.0.0.1:*"],
                 allowed_origins=[],
-                operation_timeout=7,
+                # A call without an answer waits this out, so it stays short on an idle host.
+                operation_timeout=HANG_GUARD_SECONDS / 12,
             )
             async with https_server(app, tmp_path) as (url, tls):
                 assert {"ALPHA/alice", "ALPHA/bob"} <= set(hub.online_agents())
                 session_id = SessionIdRecorder()
                 async with httpx2.AsyncClient(
                     verify=tls,
-                    timeout=10,
+                    timeout=HANG_GUARD_SECONDS,
                     trust_env=False,
                     headers={"Authorization": "bEaReR " + token},
                     event_hooks={"response": [session_id]},
@@ -302,7 +304,9 @@ async def test_http_admission_origin_metadata_and_revocation(tmp_path: Path) -> 
             allowed_origins=["https://trusted.example.test"],
         )
         async with https_server(app, tmp_path) as (url, tls):
-            async with httpx2.AsyncClient(verify=tls, timeout=5, trust_env=False) as client:
+            async with httpx2.AsyncClient(
+                verify=tls, timeout=HANG_GUARD_SECONDS, trust_env=False
+            ) as client:
                 metadata = await client.get(url + "/.well-known/oauth-protected-resource/mcp")
                 assert metadata.status_code == 200
                 unauthenticated = await client.get(url + "/mcp")
@@ -386,7 +390,7 @@ async def test_mutation_retry_survives_a_real_hub_and_http_restart(tmp_path: Pat
                 async with https_server(app, tmp_path) as (url, tls):
                     async with httpx2.AsyncClient(
                         verify=tls,
-                        timeout=10,
+                        timeout=HANG_GUARD_SECONDS,
                         trust_env=False,
                         headers={
                             "Authorization": "Bearer "

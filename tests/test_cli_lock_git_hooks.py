@@ -450,7 +450,7 @@ async def test_commit_hook_releases_edit_claim_inside_same_owner_lock(
                     uri=uri,
                     cwd=repo,
                     env=environment,
-                    timeout=30,
+                    timeout=HANG_GUARD_SECONDS,
                 )
                 assert result.ok(), result.output
                 assert "edited-file" not in hub.state.claims, result.output

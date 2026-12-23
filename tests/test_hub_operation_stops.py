@@ -20,6 +20,7 @@ from typing import Any
 import pytest
 
 import operation_attempt_scenario as scene
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
 from synapse_channel.core.acl import (
     OPERATION_RESUME,
@@ -645,7 +646,7 @@ def _held_commit(store: EventStore, kind: str) -> tuple[threading.Event, threadi
     def held(**kwargs: Any) -> Any:
         if kwargs["events"][0][0] == kind and not entered.is_set():
             entered.set()
-            release.wait(timeout=scene.WAIT)
+            release.wait(timeout=HANG_GUARD_SECONDS)
         return commit(**kwargs)
 
     return entered, release, held
@@ -687,11 +688,11 @@ async def test_the_lock_orders_a_stop_and_an_attempt_and_the_list_is_taken_under
                 attempt = scene.attempt(seats.worker, epoch, digest, "k1")
                 stop = _stop(seats.operator, "project:P", "s1")
                 tail = asyncio.create_task(stop if first == "attempt" else attempt)
-                await asyncio.wait_for(registered.wait(), scene.WAIT)
+                await asyncio.wait_for(registered.wait(), HANG_GUARD_SECONDS)
                 head = asyncio.create_task(attempt if first == "attempt" else stop)
-                await asyncio.to_thread(entered.wait, scene.WAIT)
+                await asyncio.to_thread(entered.wait, HANG_GUARD_SECONDS)
                 go.set()
-                await asyncio.wait_for(running.wait(), scene.WAIT)
+                await asyncio.wait_for(running.wait(), HANG_GUARD_SECONDS)
                 await asyncio.sleep(0.05)
                 release.set()
                 head_answer, tail_answer = await head, await tail

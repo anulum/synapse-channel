@@ -287,7 +287,7 @@ async def test_a_mailbox_that_keeps_more_mail_stops_at_the_request_limit() -> No
         _standing(),
         successor="P/new",
         reason="r",
-        timeout=1.0,
+        timeout=HANG_GUARD_SECONDS,
         max_requests=3,
     )
     assert (outcome.status, outcome.requests, outcome.forwarded, outcome.through_seq) == (
@@ -346,7 +346,7 @@ async def test_a_silent_mailbox_ends_the_whole_drain(
                 uri=uri,
                 actor="P/boss",
                 token=None,
-                ready_timeout=3.0,
+                ready_timeout=HANG_GUARD_SECONDS,
                 successor=None,
                 reason="r",
                 timeout=1.0,
@@ -360,7 +360,7 @@ async def test_a_silent_mailbox_ends_the_whole_drain(
 async def test_a_verdict_without_a_sequence_leaves_the_covered_sequence_unknown() -> None:
     answer = {"type": MessageType.MAILBOX_HANDOVER_RESULT, "status": "already_applied"}
     outcome = await drain.drain_mailbox(
-        _Connection(answer), _standing(), successor=None, reason="r", timeout=1.0
+        _Connection(answer), _standing(), successor=None, reason="r", timeout=HANG_GUARD_SECONDS
     )
     assert (outcome.status, outcome.through_seq, outcome.forwarded) == ("drained", None, 0)
 

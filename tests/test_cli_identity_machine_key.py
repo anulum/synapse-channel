@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 
 from cli_e2e_helpers import run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel import cli, cli_identity, cli_queries
 from synapse_channel.core.auth import TokenAuthenticator
@@ -106,7 +107,7 @@ async def test_an_enrolled_machine_key_admits_its_names_on_an_identity_bound_hub
     async with running_hub(hub) as (_, uri):
         admitted = await cli_queries._health(uri=uri, name="P/seat", token="seat-token")
         refused = await cli_queries._health(
-            uri=uri, name="P/other", token="seat-token", ready_timeout=1.0
+            uri=uri, name="P/other", token="seat-token", ready_timeout=HANG_GUARD_SECONDS / 60
         )
     assert (admitted, refused) == (0, 1)
 

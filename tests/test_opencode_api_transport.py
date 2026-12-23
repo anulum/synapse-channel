@@ -96,7 +96,9 @@ class _Server:
             thread = threading.Thread(target=server.serve_forever, args=(0.02,))
             thread.start()
             try:
-                yield OpenCodeApiParticipant("seat/api", endpoint=self.url, timeout=15)
+                yield OpenCodeApiParticipant(
+                    "seat/api", endpoint=self.url, timeout=HANG_GUARD_SECONDS
+                )
             finally:
                 for _, release in self.gates.values():
                     release.set()

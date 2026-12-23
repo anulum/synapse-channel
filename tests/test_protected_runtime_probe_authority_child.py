@@ -55,7 +55,11 @@ async def _connect_listener(path: str, server: asyncio.Task[None]) -> ClientConn
             raise RuntimeError("owned authority listener exited before connection")
         try:
             return await unix_connect(
-                path, max_size=128, open_timeout=1, close_timeout=1, ping_interval=None
+                path,
+                max_size=128,
+                open_timeout=HANG_GUARD_SECONDS,
+                close_timeout=1,
+                ping_interval=None,
             )
         except ConnectionRefusedError:
             await asyncio.sleep(0.01)
@@ -176,10 +180,14 @@ def test_actual_owned_listener_termination_closes_gracefully_only_in_finite_mode
                 raise AssertionError("owned listener failed before readiness: " + error)
             for name in ("request.sock", "operator.sock"):
                 with sync_unix_connect(
-                    name, max_size=128, open_timeout=2, close_timeout=1, ping_interval=None
+                    name,
+                    max_size=128,
+                    open_timeout=HANG_GUARD_SECONDS,
+                    close_timeout=1,
+                    ping_interval=None,
                 ) as connection:
                     connection.send(_FRAME)
-                    assert connection.recv(timeout=2) == _FRAME
+                    assert connection.recv(timeout=HANG_GUARD_SECONDS) == _FRAME
             process.send_signal(signal.SIGTERM)
             output, error = process.communicate(timeout=HANG_GUARD_SECONDS)
             assert process.returncode == (0 if graceful else -signal.SIGTERM), error

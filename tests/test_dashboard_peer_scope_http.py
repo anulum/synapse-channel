@@ -23,6 +23,7 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import (
     AgentHandle,
     authorised_multihub_serving_policy,
@@ -65,7 +66,7 @@ def _get(server: DashboardServer, path: str) -> tuple[int, bytes]:
         server.url(path), headers={"Connection": "close", "Authorization": f"Bearer {TOKEN}"}
     )
     try:
-        with urlopen(request, timeout=20) as response:
+        with urlopen(request, timeout=HANG_GUARD_SECONDS) as response:
             return response.status, response.read()
     except HTTPError as exc:
         with exc:
@@ -81,15 +82,15 @@ def _start(local_uri: str, peer_uri: str) -> DashboardServer:
         name="WEST/dashboard",
         token=None,
         dashboard_token=TOKEN,
-        ready_timeout=5.0,
-        response_timeout=5.0,
+        ready_timeout=HANG_GUARD_SECONDS,
+        response_timeout=HANG_GUARD_SECONDS,
         refresh_seconds=5,
         allow_non_loopback=False,
         observed_peers=(
             ObservedPeerSpec("east", peer_uri),
             ObservedPeerSpec("gone", f"ws://127.0.0.1:{free_port()}"),
         ),
-        observed_timeout=5.0,
+        observed_timeout=HANG_GUARD_SECONDS,
     )
 
 

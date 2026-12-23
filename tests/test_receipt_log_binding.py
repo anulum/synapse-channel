@@ -813,7 +813,7 @@ async def test_hub_handler_auth_namespace_quota_and_idempotency(
                 )
                 first_reply = await client.recorder.wait_for(
                     lambda m: m.get("type") == MessageType.RELEASE_RECEIPT_RECORDED,
-                    timeout=5.0,
+                    timeout=HANG_GUARD_SECONDS,
                 )
                 seq_first = first_reply["binding_seq"]
                 assert isinstance(seq_first, int) and seq_first >= 1
@@ -838,7 +838,7 @@ async def test_hub_handler_auth_namespace_quota_and_idempotency(
                 )
                 replay_reply = await client.recorder.wait_for(
                     lambda m: m.get("type") == MessageType.RELEASE_RECEIPT_RECORDED,
-                    timeout=5.0,
+                    timeout=HANG_GUARD_SECONDS,
                 )
                 assert replay_reply["binding_seq"] == seq_first
                 assert replay_reply["merkle"] == first_reply["merkle"]
@@ -866,7 +866,7 @@ async def test_hub_handler_auth_namespace_quota_and_idempotency(
                 )
                 conflict = await client.recorder.wait_for(
                     lambda m: m.get("type") == MessageType.ERROR,
-                    timeout=5.0,
+                    timeout=HANG_GUARD_SECONDS,
                 )
                 assert conflict.get("error_code") in {
                     "idempotency_conflict",
@@ -1012,7 +1012,7 @@ def test_idempotency_conflict_with_adequate_quota(tmp_path: Path) -> None:
                 )
                 await client.recorder.wait_for(
                     lambda m: m.get("type") == MessageType.RELEASE_RECEIPT_RECORDED,
-                    timeout=5.0,
+                    timeout=HANG_GUARD_SECONDS,
                 )
                 client.recorder.messages.clear()
                 await client.agent.send_message(
@@ -1029,7 +1029,7 @@ def test_idempotency_conflict_with_adequate_quota(tmp_path: Path) -> None:
                 )
                 return await client.recorder.wait_for(
                     lambda m: m.get("type") == MessageType.ERROR,
-                    timeout=5.0,
+                    timeout=HANG_GUARD_SECONDS,
                 )
             finally:
                 await client.close()

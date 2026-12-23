@@ -132,7 +132,7 @@ async def test_cli_arm_surfaces_distinct_events_without_repeating_durable_rows(
                         "--wake-jitter",
                         "0",
                         uri=relay,
-                        timeout=10,
+                        timeout=HANG_GUARD_SECONDS,
                         cwd=tmp_path,
                     )
                 )

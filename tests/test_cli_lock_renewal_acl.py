@@ -83,7 +83,7 @@ async def test_renewal_cannot_omit_revoked_path_permission_after_restart(
                 # Windows runner has taken more than the default 3 s, so each wait here has
                 # 10 s and still returns as soon as the reply arrives.
                 missing = await owner.recorder.wait_for(
-                    lambda row: row.get("renewal_id") == "omitted-path", timeout=10.0
+                    lambda row: row.get("renewal_id") == "omitted-path", timeout=HANG_GUARD_SECONDS
                 )
                 assert missing["type"] == MessageType.CLAIM_DENIED
                 await owner.agent.send_message(
@@ -97,13 +97,13 @@ async def test_renewal_cannot_omit_revoked_path_permission_after_restart(
                 )
                 denied = await owner.recorder.wait_for(
                     lambda row: row.get("payload") == "access denied: claim on path:src",
-                    timeout=10.0,
+                    timeout=HANG_GUARD_SECONDS,
                 )
                 assert denied["type"] == MessageType.ERROR
                 await owner.agent.claim("whole-worktree", worktree="repo", paths=[root_path])
                 whole = await owner.recorder.wait_for(
                     lambda row: row.get("payload") == "access denied: claim on path:",
-                    timeout=10.0,
+                    timeout=HANG_GUARD_SECONDS,
                 )
                 assert whole["type"] == MessageType.ERROR
                 assert "whole-worktree" not in restricted.state.claims
@@ -156,7 +156,7 @@ async def test_scoped_command_repeats_its_authorized_paths_on_renewal(
                     uri=uri,
                     cwd=repo,
                     env=environment,
-                    timeout=50.0,
+                    timeout=HANG_GUARD_SECONDS,
                 )
             )
             try:

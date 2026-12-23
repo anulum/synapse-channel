@@ -115,7 +115,7 @@ async def _connected(
     agent = SynapseAgent(name, recorder, uri=uri, verbose=False, machine_identity=False, **key)
     task = asyncio.create_task(agent.connect())
     try:
-        assert await agent.wait_until_ready(timeout=3.0)
+        assert await agent.wait_until_ready(timeout=HANG_GUARD_SECONDS)
         await recorder.wait_for(
             lambda m: m.get("type") == "presence_update" and m.get("agent") == name
         )
@@ -304,7 +304,7 @@ async def test_rotation_needs_the_current_key_and_evicts_the_old_socket(tmp_path
             )
             seat_task = asyncio.create_task(seat.connect())
             try:
-                assert await seat.wait_until_ready(timeout=3.0)
+                assert await seat.wait_until_ready(timeout=HANG_GUARD_SECONDS)
                 blind = await _enrol(inbox, operator, **new_request)
                 wrong = await _enrol(inbox, operator, **new_request, expected_key_id="other")
                 rotated = await _enrol(inbox, operator, **new_request, expected_key_id=old_key_id)

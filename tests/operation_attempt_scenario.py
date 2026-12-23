@@ -21,6 +21,7 @@ import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle
 from synapse_channel.core.acl import CLAIM, MESSAGE, OPERATION_EVIDENCE, AclPolicy, AclRule
 from synapse_channel.core.approvals import APPROVAL_NOTE_KIND, format_approval_note
@@ -45,8 +46,6 @@ TASK = "T1"
 OPERATION = "op-1"
 INPUT = "1" * 64
 TARGET_SHA = "c" * 64
-WAIT = 15.0
-"""Seconds a test waits for one answer; the answer usually comes at once."""
 
 
 def policy() -> AclPolicy:
@@ -88,7 +87,7 @@ async def answer(
     earlier = {id(frame) for frame in handle.recorder.messages}
     await send()
     return await handle.recorder.wait_for(
-        lambda frame: id(frame) not in earlier and match(frame), timeout=WAIT
+        lambda frame: id(frame) not in earlier and match(frame), timeout=HANG_GUARD_SECONDS
     )
 
 

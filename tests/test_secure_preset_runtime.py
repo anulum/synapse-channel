@@ -468,7 +468,7 @@ def test_cmd_hub_secure_serves_a_real_wss_identity_client_end_to_end(
                     identity_key_id="e2e",
                 )
                 connect_task = asyncio.create_task(agent.connect())
-                outcome["ready"] = await agent.wait_until_ready(timeout=15.0)
+                outcome["ready"] = await agent.wait_until_ready(timeout=HANG_GUARD_SECONDS)
                 assert outcome["ready"], "the secure hub never welcomed the signed client"
                 await agent.send_message(MessageType.CHAT, target="all", payload=_E2E_CHAT)
                 outcome["stored"] = await _wait_for_stored_chat(db_path, _E2E_CHAT)

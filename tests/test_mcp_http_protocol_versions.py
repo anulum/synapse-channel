@@ -31,6 +31,7 @@ import httpx2
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from mcp.types.version import HANDSHAKE_PROTOCOL_VERSIONS
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from mcp_http_helpers import access_token, https_server, provision
 from synapse_channel.core.hub import SynapseHub
@@ -79,7 +80,7 @@ async def test_versions_and_error_codes_on_the_production_router(tmp_path: Path)
             https_server(app, tmp_path) as (url, tls),
             httpx2.AsyncClient(
                 verify=tls,
-                timeout=5,
+                timeout=HANG_GUARD_SECONDS,
                 trust_env=False,
                 headers={
                     "Authorization": "Bearer " + access_token(issuer),
@@ -155,7 +156,9 @@ async def test_versions_and_error_codes_on_the_production_router(tmp_path: Path)
                 else:
                     assert stateless.json()["result"]["isError"] is False
             assert listed_names[0] == listed_names[1]
-            async with httpx2.AsyncClient(verify=tls, timeout=5, trust_env=False) as bare:
+            async with httpx2.AsyncClient(
+                verify=tls, timeout=HANG_GUARD_SECONDS, trust_env=False
+            ) as bare:
                 anonymous = await bare.post(
                     endpoint,
                     headers={
@@ -263,7 +266,7 @@ async def test_a_stateless_request_shares_the_global_cap(tmp_path: Path) -> None
             https_server(app, tmp_path) as (url, tls),
             httpx2.AsyncClient(
                 verify=tls,
-                timeout=5,
+                timeout=HANG_GUARD_SECONDS,
                 trust_env=False,
                 headers={
                     "Authorization": "Bearer " + access_token(issuer),

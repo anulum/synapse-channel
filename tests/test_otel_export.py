@@ -187,7 +187,7 @@ class TestPushProjection:
             count = push_projection(
                 build_otel_projection(_events()),
                 f"http://127.0.0.1:{port}/v1/traces",
-                timeout=5.0,
+                timeout=HANG_GUARD_SECONDS,
             )
         finally:
             server.shutdown()

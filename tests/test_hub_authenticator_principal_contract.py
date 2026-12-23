@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import Recorder, running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.auth import TokenAuthenticator
@@ -38,35 +39,28 @@ class _PrincipalLessAuthenticator(TokenAuthenticator):
         return ok, reason, None
 
 
-async def _attempt(uri: str, name: str, token: str) -> tuple[bool, SynapseAgent, Recorder]:
-    """Connect a real client, wait a bounded time for the welcome, then stop it."""
+async def _refused(uri: str, name: str, token: str) -> Recorder:
+    """Connect a real client and return what it received once the hub has closed the connection."""
     recorder = Recorder()
     agent = SynapseAgent(
         name, recorder, uri=uri, heartbeat_interval=60.0, verbose=False, token=token
     )
-    task = asyncio.create_task(agent.connect())
-    try:
-        ready = await agent.wait_until_ready(1.5)
-    finally:
-        agent.running = False
-        task.cancel()
-        await asyncio.gather(task, return_exceptions=True)
-    return ready, agent, recorder
+    await asyncio.wait_for(agent.connect(), HANG_GUARD_SECONDS)
+    return recorder
 
 
 async def test_success_without_a_principal_is_never_admitted() -> None:
     """The hub refuses an admission it cannot charge to a principal, and keeps serving."""
     config = HubConfig(auth=HubAuthConfig(authenticator=_PrincipalLessAuthenticator(["secret"])))
     async with running_hub(SynapseHub.from_config(config)) as (hub, uri):
-        ready, _agent, recorder = await _attempt(uri, "P/principal-less", "secret")
+        recorder = await _refused(uri, "P/principal-less", "secret")
 
-        assert ready is False
         assert not any(m.get("type") == MessageType.WELCOME for m in recorder.messages)
         assert hub.clients.socket_agent == {}
         assert hub.clients.socket_quota_principals == {}
 
-        denied_ready, _denied, denied = await _attempt(uri, "P/wrong-token", "wrong")
+        denied = await _refused(uri, "P/wrong-token", "wrong")
 
-        assert denied_ready is False
+        assert not any(m.get("type") == MessageType.WELCOME for m in denied.messages)
         assert any(m.get("type") == MessageType.AUTH_DENIED for m in denied.messages)
         assert hub.clients.socket_agent == {}

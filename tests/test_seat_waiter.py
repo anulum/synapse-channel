@@ -256,7 +256,9 @@ async def test_both_executors_wake_on_a_directed_message(
         execute, router = _in_process() if kind == "in-process" else (_child(tmp_path), None)
         if router is not None:
             monkeypatch.setattr(sys, "stdout", router)
-        command = _wait_command(_config(tmp_path, uri), timeout=30, parent_pid=os.getpid())
+        command = _wait_command(
+            _config(tmp_path, uri), timeout=HANG_GUARD_SECONDS, parent_pid=os.getpid()
+        )
         waiting = asyncio.create_task(asyncio.to_thread(execute, command))
         await _registered(hub, pane_waiter_name(IDENTITY))
         sender = await connect_agent("SENDER", uri)
@@ -290,7 +292,9 @@ async def test_both_executors_report_a_dropped_connection_alike(
     if router is not None:
         monkeypatch.setattr(sys, "stdout", router)
     async with running_hub() as (hub, uri):
-        command = _wait_command(_config(tmp_path, uri), timeout=30, parent_pid=os.getpid())
+        command = _wait_command(
+            _config(tmp_path, uri), timeout=HANG_GUARD_SECONDS, parent_pid=os.getpid()
+        )
         waiting = asyncio.create_task(asyncio.to_thread(execute, command))
         await _registered(hub, pane_waiter_name(IDENTITY))
     result, refusal = await asyncio.wait_for(
@@ -310,7 +314,7 @@ async def test_both_executors_refuse_a_live_name_alike(
         live = await connect_agent(pane_waiter_name(IDENTITY), uri)
         try:
             config = _config(tmp_path, uri, first_no_takeover=True)
-            command = _wait_command(config, timeout=10, parent_pid=os.getpid())
+            command = _wait_command(config, timeout=HANG_GUARD_SECONDS, parent_pid=os.getpid())
             result, refusal = await asyncio.to_thread(execute, command)
         finally:
             await close_agents(live)
@@ -327,7 +331,7 @@ async def test_wait_without_takeover_records_name_conflict_before_socket_teardow
         await asyncio.sleep(0.05)
         await orig_close(self, code, reason)
 
-    async def yield_after_welcome(self: SynapseAgent, timeout: float = 5.0) -> bool:
+    async def yield_after_welcome(self: SynapseAgent, timeout: float = HANG_GUARD_SECONDS) -> bool:
         ready = await orig_ready(self, timeout=timeout)
         await asyncio.sleep(0.01)
         return ready
@@ -341,7 +345,7 @@ async def test_wait_without_takeover_records_name_conflict_before_socket_teardow
                 uri=uri,
                 name=pane_waiter_name(IDENTITY),
                 for_name=IDENTITY,
-                timeout=10.0,
+                timeout=HANG_GUARD_SECONDS,
                 takeover=False,
             )
         finally:
@@ -471,9 +475,11 @@ async def test_a_stalled_wait_never_delays_the_holders_loop_or_its_seat(
     run = InProcessWait(router=router, stop=threading.Event())
     async with running_hub() as (_hub, uri):
         holder = SeatHolder(IDENTITY, uri=uri, token=None, factory=SynapseAgent)
-        assert await holder.acquire(timeout=5.0) == "held"
+        assert await holder.acquire(timeout=HANG_GUARD_SECONDS) == "held"
         try:
-            command = _wait_command(_config(tmp_path, uri), timeout=30, parent_pid=os.getpid())
+            command = _wait_command(
+                _config(tmp_path, uri), timeout=HANG_GUARD_SECONDS, parent_pid=os.getpid()
+            )
             waiting = asyncio.create_task(
                 asyncio.to_thread(run, command, env={}, interval=5, probe=lambda: 0)
             )
@@ -488,7 +494,7 @@ async def test_a_stalled_wait_never_delays_the_holders_loop_or_its_seat(
             assert result.returncode == 2 and len(gaps) > 10
             assert max(gaps) < 0.5  # the holder's loop never stalled
             second = SeatHolder(IDENTITY, uri=uri, token=None, factory=SynapseAgent)
-            assert await second.acquire(timeout=5.0) == "live"
+            assert await second.acquire(timeout=HANG_GUARD_SECONDS) == "live"
             assert not holder.lost
         finally:
             await holder.release()
@@ -576,16 +582,14 @@ def test_a_stopped_waiter_ends_at_once_and_records_nothing(tmp_path: Path) -> No
     records = _Records()
 
     def loop(config: AgentTmuxConfig, *, sleeper: Callable[[float], object]) -> int:
-        sleeper(60)  # the loop's backoff: a stop cuts it short
+        sleeper(10 * HANG_GUARD_SECONDS)  # the loop's backoff: a stop cuts it short
         return 143
 
     waiter = _waiter(tmp_path, loop, records.record)
     waiter.start()
-    started = time.monotonic()
-    assert waiter.stop(timeout=5) is True
-    assert time.monotonic() - started < 2
+    assert waiter.stop(timeout=HANG_GUARD_SECONDS) is True
     assert waiter.reason is None and records.stops == []
-    assert waiter.stop(timeout=1) is True  # already ended
+    assert waiter.stop(timeout=HANG_GUARD_SECONDS) is True  # already ended
 
 
 def test_the_registry_records_a_stopped_waiter(tmp_path: Path) -> None:

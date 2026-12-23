@@ -140,7 +140,9 @@ async def test_exhausted_exact_model_never_reaches_loopback_participant(store: P
             )
             roster = [
                 OrchestrationSeat(
-                    OllamaApiParticipant(row.name, model=row.model, endpoint=endpoint, timeout=5),
+                    OllamaApiParticipant(
+                        row.name, model=row.model, endpoint=endpoint, timeout=HANG_GUARD_SECONDS
+                    ),
                     row,
                 )
                 for row in (bound, alternate)
@@ -169,7 +171,7 @@ async def test_bad_local_evidence_does_not_unbind_candidate(store: Path) -> None
         candidate.name,
         model=candidate.model,
         endpoint="http://127.0.0.1:1/api/generate",
-        timeout=1,
+        timeout=HANG_GUARD_SECONDS,
     )
     output = await orchestrate_session(
         "ledger unreadable",

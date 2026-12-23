@@ -61,7 +61,9 @@ def _server(body: bytes) -> Iterator[tuple[str, list[dict[str, object]]]]:
 def test_unparsable_or_non_text_completion_is_a_parse_error(body: bytes, cause: type) -> None:
     """The client raises one stable error and never returns the peer's non-text value."""
     with _server(body) as (url, requests):
-        client = OpenAIChatClient(api_key="local", model="m", base_url=url, timeout_seconds=3)
+        client = OpenAIChatClient(
+            api_key="local", model="m", base_url=url, timeout_seconds=HANG_GUARD_SECONDS
+        )
         with pytest.raises(RuntimeError, match="^chat backend response parse error$") as caught:
             client.generate(system_prompt="system", user_prompt="question")
     assert type(caught.value.__cause__) is cause
@@ -73,5 +75,7 @@ def test_text_completion_is_returned_sanitised() -> None:
     """The control: a text completion from the same server is returned."""
     body = json.dumps({"choices": [{"message": {"content": "  an   answer \n"}}]}).encode()
     with _server(body) as (url, _requests):
-        client = OpenAIChatClient(api_key="local", model="m", base_url=url, timeout_seconds=3)
+        client = OpenAIChatClient(
+            api_key="local", model="m", base_url=url, timeout_seconds=HANG_GUARD_SECONDS
+        )
         assert client.generate(system_prompt="system", user_prompt="question") == "an answer"

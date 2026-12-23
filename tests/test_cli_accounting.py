@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.cli_accounting import (
     _emit_usage,
@@ -202,7 +203,7 @@ async def test_record_emits_usage_persisted_and_reported(tmp_path: Path) -> None
             task_id="T",
             note=format_usage_note(model="opus", input_tokens=1000, output_tokens=200),
             token=None,
-            ready_timeout=3.0,
+            ready_timeout=HANG_GUARD_SECONDS,
         )
         assert rc == 0
         report = None
@@ -233,7 +234,7 @@ async def test_record_reports_name_conflict_instead_of_dropping(tmp_path: Path) 
                 task_id="T",
                 note=format_usage_note(model="opus"),
                 token=None,
-                ready_timeout=2.0,
+                ready_timeout=HANG_GUARD_SECONDS,
             )
         finally:
             await close_agents(holder)

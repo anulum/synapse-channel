@@ -38,7 +38,7 @@ def managed_process() -> Iterator[ManagedProcess]:
         def adopt(process: subprocess.Popen[str]) -> subprocess.Popen[str]:
             """Register bounded process termination, reaping and pipe closure."""
             cleanup.enter_context(process)
-            cleanup.callback(process.wait, timeout=5)
+            cleanup.callback(process.wait, timeout=HANG_GUARD_SECONDS)
             cleanup.callback(process.kill)
             return process
 

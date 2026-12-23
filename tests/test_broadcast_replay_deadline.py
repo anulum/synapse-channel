@@ -17,6 +17,7 @@ from collections import deque
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.hub_broadcast import HubBroadcaster
 from synapse_channel.core.hub_clients import HubClientRegistry
 from synapse_channel.core.hub_relay import RelayMirror
@@ -134,7 +135,7 @@ async def test_a_slow_replay_closes_when_its_budget_is_spent() -> None:
 
 async def test_a_replay_queue_past_the_cap_closes_the_reader() -> None:
     """One more frame than the queue allows closes the reader."""
-    sender = OutboundSender(send_timeout=1.0, close_timeout=0.05)
+    sender = OutboundSender(send_timeout=HANG_GUARD_SECONDS, close_timeout=0.05)
     socket = _HoldingSocket()
     backlog = asyncio.create_task(sender.send_backlog(socket, ["backlog"]))
     await socket.held.wait()
@@ -177,7 +178,7 @@ def test_a_replay_budget_must_be_positive_and_finite() -> None:
 
 async def test_a_second_backlog_past_the_cap_closes_the_reader() -> None:
     """A backlog queued behind a full replay closes the reader."""
-    sender = OutboundSender(send_timeout=1.0, close_timeout=0.05, held_frame_cap=1)
+    sender = OutboundSender(send_timeout=HANG_GUARD_SECONDS, close_timeout=0.05, held_frame_cap=1)
     socket = _HoldingSocket()
     first = asyncio.create_task(sender.send_backlog(socket, ["a"]))
     await socket.held.wait()
@@ -208,7 +209,7 @@ async def test_a_waiter_closes_the_reader_when_the_budget_is_spent() -> None:
 
 async def test_a_second_backlog_behind_a_replay_is_written_in_order() -> None:
     """A healthy backlog queued behind an active replay succeeds, frame by frame."""
-    sender = OutboundSender(send_timeout=1.0, close_timeout=0.05)
+    sender = OutboundSender(send_timeout=HANG_GUARD_SECONDS, close_timeout=0.05)
     socket = _PacedSocket(0.01)
     first = asyncio.create_task(sender.send_backlog(socket, ["a1", "a2", "a3"]))
     await socket.started.wait()
@@ -273,7 +274,7 @@ async def test_a_frame_already_written_needs_no_wait() -> None:
 
 async def test_expiring_a_stale_hold_keeps_the_current_replay_registered() -> None:
     """Only the hold that is still registered is removed when a replay expires."""
-    sender = OutboundSender(send_timeout=1.0, close_timeout=0.05)
+    sender = OutboundSender(send_timeout=HANG_GUARD_SECONDS, close_timeout=0.05)
     socket = _HoldingSocket()
     backlog = asyncio.create_task(sender.send_backlog(socket, ["a"]))
     await socket.held.wait()
@@ -324,7 +325,7 @@ async def test_a_fanout_wait_past_the_replay_budget_closes_the_reader() -> None:
 
 async def test_a_cancelled_fanout_wait_withdraws_its_frame() -> None:
     """A broadcaster cancelled while waiting leaves no runnable frame behind."""
-    sender = OutboundSender(send_timeout=1.0, close_timeout=0.05)
+    sender = OutboundSender(send_timeout=HANG_GUARD_SECONDS, close_timeout=0.05)
     socket = _HoldingSocket()
     backlog = asyncio.create_task(sender.send_backlog(socket, ["a"]))
     await socket.held.wait()

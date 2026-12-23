@@ -18,6 +18,7 @@ from typing import Any
 import pytest
 
 import operation_attempt_scenario as scene
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
 from synapse_channel import cli_operation_attempt as command
 from synapse_channel.cli import build_parser
@@ -38,7 +39,7 @@ async def _ask_and_see_it_leave(
     earlier = {id(frame) for frame in watcher.recorder.messages}
     code = await command.request_attempt(fields=fields, json_output=json_output, **options)
     await watcher.recorder.wait_for(
-        lambda frame: id(frame) not in earlier and _worker_left(frame), timeout=scene.WAIT
+        lambda frame: id(frame) not in earlier and _worker_left(frame), timeout=HANG_GUARD_SECONDS
     )
     return code
 
@@ -82,12 +83,12 @@ async def test_a_live_hub_opens_once_and_the_command_says_so(
                 "uri": uri,
                 "actor": scene.WORKER,
                 "token": None,
-                "ready_timeout": scene.WAIT,
-                "result_timeout": scene.WAIT,
+                "ready_timeout": HANG_GUARD_SECONDS,
+                "result_timeout": HANG_GUARD_SECONDS,
             }
             try:
                 # The worker's own session must be gone before the command takes its name.
-                await watcher.recorder.wait_for(_worker_left, timeout=scene.WAIT)
+                await watcher.recorder.wait_for(_worker_left, timeout=HANG_GUARD_SECONDS)
                 opened = await _ask_and_see_it_leave(
                     watcher, options, _fields(epoch, digest, "k1"), json_output=False
                 )

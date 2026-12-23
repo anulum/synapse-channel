@@ -15,6 +15,7 @@ from pathlib import Path
 from websockets.asyncio.client import connect
 
 from client_helpers import connected_recording_agent, wait_for_recorded_count
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, Recorder, read_until_type, running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.hub import SynapseHub
@@ -35,7 +36,7 @@ async def _mailbox_agent(name: str, uri: str, *, since_seq: int = 0) -> AgentHan
     )
     task = asyncio.create_task(agent.connect())
     handle = AgentHandle(agent=agent, recorder=recorder, task=task)
-    if not await agent.wait_until_ready(3.0):
+    if not await agent.wait_until_ready(HANG_GUARD_SECONDS):
         await handle.close()
         raise TimeoutError(f"mailbox agent {name} did not receive hub welcome")
     return handle
@@ -252,7 +253,7 @@ class TestReplayAckAndCursor:
                 task = asyncio.create_task(agent.connect())
                 handle = AgentHandle(agent=agent, recorder=recorder, task=task)
                 try:
-                    assert await agent.wait_until_ready(3.0)
+                    assert await agent.wait_until_ready(HANG_GUARD_SECONDS)
                     await sender_ws.send(
                         json.dumps(
                             {

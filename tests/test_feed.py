@@ -21,6 +21,7 @@ from typing import Any
 import pytest
 
 from cli_e2e_helpers import run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import (
     AgentHandle,
     Recorder,
@@ -389,7 +390,7 @@ async def test_a_role_holder_reads_and_acknowledges_as_its_role(tmp_path: Path) 
             holder = AgentHandle(
                 agent=agent, recorder=recorder, task=asyncio.create_task(agent.connect())
             )
-            assert await agent.wait_until_ready(3.0)
+            assert await agent.wait_until_ready(HANG_GUARD_SECONDS)
             other = await connect_agent("R/other", uri)
             try:
                 page = await _page(holder, consumer=role)
@@ -832,7 +833,7 @@ async def test_the_client_names_a_hub_that_answers_wrongly_or_not_at_all(hub_ans
             token=None,
             consumer="R/reader",
             kinds=["finding"],
-            timeout=1.0,
+            timeout=1.0 if hub_answer == "silence" else HANG_GUARD_SECONDS,
         )
         if hub_answer == "error_twice":
             assert await call == {"error": "access denied: feed-read on feed:finding"}

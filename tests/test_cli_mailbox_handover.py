@@ -152,7 +152,13 @@ class _VerdictHub(SynapseHub):
         await super().send_json(websocket, data)
 
 
-async def _close(uri: str, *, json_output: bool = False, ready_timeout: float = 5.0) -> int:
+async def _close(
+    uri: str,
+    *,
+    json_output: bool = False,
+    ready_timeout: float = HANG_GUARD_SECONDS,
+    result_timeout: float = HANG_GUARD_SECONDS,
+) -> int:
     """Submit one close as the same actor in each wire case."""
     return await command.mailbox_handover(
         uri=uri,
@@ -160,7 +166,7 @@ async def _close(uri: str, *, json_output: bool = False, ready_timeout: float = 
         fields={"from": "P/old", "reason": "r"},
         token=None,
         ready_timeout=ready_timeout,
-        result_timeout=1.0,
+        result_timeout=result_timeout,
         json_output=json_output,
     )
 
@@ -169,7 +175,8 @@ async def _run(outcome: dict[str, Any] | None, *, json_output: bool = False) -> 
     """Verify that exactly one request reaches the hub even if the verdict is lost."""
     hub = _VerdictHub(outcome)
     async with running_hub(hub) as (_, uri):
-        status = await _close(uri, json_output=json_output)
+        patience = 1.0 if outcome is None else HANG_GUARD_SECONDS
+        status = await _close(uri, json_output=json_output, result_timeout=patience)
     assert hub.verdicts == 1
     return status
 

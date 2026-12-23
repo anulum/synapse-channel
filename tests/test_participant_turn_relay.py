@@ -213,7 +213,7 @@ async def test_no_reply_times_out() -> None:
 
 async def test_free_text_only_falls_back_to_degraded() -> None:
     h = _Harness()
-    task = await _run(h, settings=_fast(reply_timeout=1.0, freetext_grace=0.05))
+    task = await _run(h, settings=_fast(reply_timeout=HANG_GUARD_SECONDS, freetext_grace=0.05))
     assert h.agent is not None
     await h.agent.deliver({"sender": "peer", "payload": "  the plain answer  "})
     result = await task
@@ -224,7 +224,7 @@ async def test_free_text_only_falls_back_to_degraded() -> None:
 
 async def test_structured_wins_when_it_arrives_within_grace() -> None:
     h = _Harness()
-    task = await _run(h, settings=_fast(reply_timeout=1.0, freetext_grace=0.5))
+    task = await _run(h, settings=_fast(reply_timeout=HANG_GUARD_SECONDS, freetext_grace=0.5))
     assert h.agent is not None
     await h.agent.deliver({"sender": "peer", "payload": "free text first"})
     await h.agent.deliver({"sender": "peer", "payload": _structured_payload(answer="typed wins")})

@@ -94,7 +94,7 @@ def _https_trace(port: int, certfile: Path, *, index: int) -> dict[str, object]:
         scheme="https",
         ca_file=certfile,
         message_text=f"https-probe-{index}",
-        timeout=5.0,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 
@@ -192,10 +192,10 @@ def test_outbound_client_accepts_explicit_ca_and_local_tls_drill(tmp_path: Path)
     server, port, thread = _serve_https(bridge, certfile, keyfile)
     endpoint = f"https://127.0.0.1:{port}"
     try:
-        verified = A2AOutboundClient(endpoint, ca_file=certfile, timeout=5)
+        verified = A2AOutboundClient(endpoint, ca_file=certfile, timeout=HANG_GUARD_SECONDS)
         receipt = verified.discover_send_get("trusted-ca", message_id="tls-ca-1")
         assert receipt["task_id"] == receipt["task"]["id"]
-        local_drill = A2AOutboundClient(endpoint, tls_insecure=True, timeout=5)
+        local_drill = A2AOutboundClient(endpoint, tls_insecure=True, timeout=HANG_GUARD_SECONDS)
         drill = local_drill.discover_send_get("local-drill", message_id="tls-drill-1")
         assert drill["task_id"] == drill["task"]["id"]
     finally:

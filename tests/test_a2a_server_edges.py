@@ -67,7 +67,7 @@ def test_make_a2a_http_server_serves_agent_card_over_real_http() -> None:
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=2.0)
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=HANG_GUARD_SECONDS)
         try:
             connection.request("GET", "/.well-known/agent-card.json")
             response = connection.getresponse()
@@ -136,7 +136,7 @@ async def test_synapse_agent_runtime_start_run_and_stop() -> None:
             await agent.chat("runtime delivery", target="A2A-PEER")
             return "ok"
 
-        assert await asyncio.to_thread(runtime.start, ready_timeout=3.0)
+        assert await asyncio.to_thread(runtime.start, ready_timeout=HANG_GUARD_SECONDS)
         assert await asyncio.to_thread(runtime.run, send_chat()) == "ok"
         frame = await peer.recorder.wait_for(lambda m: m.get("payload") == "runtime delivery")
         assert (frame["type"], frame["sender"], frame["target"]) == (
@@ -166,7 +166,7 @@ async def test_synapse_agent_runtime_cancels_an_operation_at_its_deadline() -> N
         agent = SynapseAgent("A2A-DEADLINE", uri=uri, verbose=False)
         runtime = SynapseAgentRuntime(agent, operation_timeout_seconds=0.05)
         try:
-            assert await asyncio.to_thread(runtime.start, ready_timeout=3.0)
+            assert await asyncio.to_thread(runtime.start, ready_timeout=HANG_GUARD_SECONDS)
             with pytest.raises(TimeoutError, match="A2A operation timed out"):
                 await asyncio.to_thread(runtime.run, hanging_operation())
             assert await asyncio.to_thread(cancelled.wait, 2.0)
@@ -203,7 +203,7 @@ async def test_synapse_agent_runtime_stop_drains_private_loop_tasks() -> None:
         agent = _ObservedClient("A2A-DRAIN", uri)
         runtime = SynapseAgentRuntime(agent)
         try:
-            assert await asyncio.to_thread(runtime.start, ready_timeout=3.0)
+            assert await asyncio.to_thread(runtime.start, ready_timeout=HANG_GUARD_SECONDS)
             pending = asyncio.run_coroutine_threadsafe(child(), runtime.loop)
             assert await asyncio.to_thread(child_started.wait, 3.0)
         finally:
@@ -231,7 +231,7 @@ async def test_stop_joins_client_already_waiting_for_close_reply() -> None:
         agent = SynapseAgent("A2A-CLOSING", uri=uri, verbose=False)
         runtime = SynapseAgentRuntime(agent)
         try:
-            assert await asyncio.to_thread(runtime.start, ready_timeout=3.0)
+            assert await asyncio.to_thread(runtime.start, ready_timeout=HANG_GUARD_SECONDS)
             connection = agent.connection
             assert connection is not None
             sock = connection.transport.get_extra_info("socket")
@@ -262,7 +262,7 @@ async def test_stop_aborts_closing_client_transport_with_unread_buffered_bytes()
         agent = SynapseAgent("A2A-BUFFERED-CLOSE", uri=uri, verbose=False)
         runtime = SynapseAgentRuntime(agent)
         try:
-            assert await asyncio.to_thread(runtime.start, ready_timeout=3.0)
+            assert await asyncio.to_thread(runtime.start, ready_timeout=HANG_GUARD_SECONDS)
             connection = agent.connection
             assert connection is not None
             sock = connection.transport.get_extra_info("socket")
@@ -377,7 +377,7 @@ async def test_synapse_agent_runtime_stop_bounds_drain_timeout() -> None:
         agent = _ObservedClient("A2A-DRAIN-TIMEOUT", uri)
         runtime = SynapseAgentRuntime(agent)
         clients.push_async_callback(asyncio.to_thread, runtime.stop)
-        assert await asyncio.to_thread(runtime.start, ready_timeout=3.0)
+        assert await asyncio.to_thread(runtime.start, ready_timeout=HANG_GUARD_SECONDS)
         connection = agent.connection
         assert connection is not None
         socket = connection.transport.get_extra_info("socket")
@@ -411,7 +411,7 @@ async def test_synapse_agent_runtime_stop_closes_live_socket_after_drain_timeout
         agent = _ObservedClient("A2A-STOP-TIMEOUT", uri, stall_chat)
         runtime = SynapseAgentRuntime(agent)
         clients.push_async_callback(asyncio.to_thread, runtime.stop)
-        assert await asyncio.to_thread(runtime.start, ready_timeout=3.0)
+        assert await asyncio.to_thread(runtime.start, ready_timeout=HANG_GUARD_SECONDS)
         connection = agent.connection
         assert connection is not None
         socket = connection.transport.get_extra_info("socket")

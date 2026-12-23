@@ -16,6 +16,7 @@ from urllib.request import Request, urlopen
 import pytest
 
 from dashboard_helpers import _feeds_server
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import http_get, running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.dashboard import start_dashboard_server
@@ -112,7 +113,7 @@ def test_dashboard_serves_a_binary_studio_font_with_the_exact_type() -> None:
             server.url("/fonts/inter-latin.woff2"),
             headers={"Authorization": f"Bearer {server.dashboard_token}"},
         )
-        with urlopen(request, timeout=3) as response:
+        with urlopen(request, timeout=HANG_GUARD_SECONDS) as response:
             status = response.status
             content_type = response.headers.get_content_type()
             body = response.read()
@@ -180,8 +181,8 @@ async def test_dashboard_serves_cockpit_assets_and_404() -> None:
             uri=uri,
             name="SYNAPSE-CHANNEL/dashboard",
             token=None,
-            ready_timeout=1.0,
-            response_timeout=1.0,
+            ready_timeout=HANG_GUARD_SECONDS,
+            response_timeout=HANG_GUARD_SECONDS,
             refresh_seconds=5,
             allow_non_loopback=False,
         )

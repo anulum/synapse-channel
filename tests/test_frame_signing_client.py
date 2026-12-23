@@ -73,7 +73,7 @@ async def test_a_shipped_agent_signs_on_a_hub_that_requires_it(tmp_path: Path) -
         agent = SynapseAgent("P/agent", None, uri=uri, verbose=False, **kwargs)
         task = asyncio.create_task(agent.connect())
         try:
-            assert await agent.wait_until_ready(timeout=5)
+            assert await agent.wait_until_ready(timeout=HANG_GUARD_SECONDS)
             assert agent.frame_session is not None
             await agent.claim("signed-task", paths=["src/a.py"])
             await _until(lambda: "signed-task" in hub.state.claims)
@@ -96,7 +96,7 @@ async def test_an_agent_sends_plain_frames_to_a_hub_that_does_not_ask(tmp_path: 
         agent = SynapseAgent("P/agent", None, uri=uri, verbose=False, **kwargs)
         task = asyncio.create_task(agent.connect())
         try:
-            assert await agent.wait_until_ready(timeout=5)
+            assert await agent.wait_until_ready(timeout=HANG_GUARD_SECONDS)
             assert agent.frame_session is None
             await agent.claim("plain-task")
             await _until(lambda: "plain-task" in hub.state.claims)
@@ -129,7 +129,7 @@ async def test_an_old_client_is_told_to_upgrade(tmp_path: Path) -> None:
         agent = SynapseAgent("P/old", None, uri=uri, verbose=False, **kwargs)
         task = asyncio.create_task(agent.connect())
         try:
-            assert await agent.wait_until_ready(timeout=5)
+            assert await agent.wait_until_ready(timeout=HANG_GUARD_SECONDS)
             await _until(lambda: "P/old" in hub.clients.agent_sockets)
             # An older client keeps registering with its key but sends plain frames.
             agent.session.frame_session = None

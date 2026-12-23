@@ -14,10 +14,11 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core import release_verification as rv
 
 
-def _run(argv: list[str], timeout: float = 30.0) -> dict[str, object]:
+def _run(argv: list[str], timeout: float = HANG_GUARD_SECONDS) -> dict[str, object]:
     return dict(rv._run_command(argv, cwd=None, timeout_seconds=timeout))
 
 

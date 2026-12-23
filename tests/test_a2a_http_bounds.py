@@ -255,7 +255,6 @@ def test_concurrent_capacity_refuses_with_503_and_releases() -> None:
     with _running_server(
         bridge,
         max_concurrent_requests=1,
-        request_read_timeout_seconds=5.0,
     ) as (_server, port):
         holder_status: dict[str, Any] = {}
         holder_error: list[BaseException] = []
@@ -313,7 +312,7 @@ def _refused_with_a_late_body(port: int, host: str) -> tuple[bytes, int]:
         f"Content-Length: {_LATE_BODY_BYTES}\r\n"
         "\r\n"
     ).encode("ascii")
-    sock = socket.create_connection(("127.0.0.1", port), timeout=5.0)
+    sock = socket.create_connection(("127.0.0.1", port), timeout=HANG_GUARD_SECONDS)
     try:
         sock.sendall(head)
         answer = b""
@@ -346,9 +345,7 @@ def _reasons(body: dict[str, Any]) -> list[Any]:
 def test_a_capacity_refusal_reaches_the_client_whole_and_ends_without_a_reset() -> None:
     """The refusal is complete and the connection ends in order, body unread."""
     agent = _HoldOpenAgent()
-    with _running_server(
-        _bridge(agent), max_concurrent_requests=1, request_read_timeout_seconds=5.0
-    ) as (_server, port):
+    with _running_server(_bridge(agent), max_concurrent_requests=1) as (_server, port):
         outcome: list[tuple[int, dict[str, Any]]] = []
         holder = threading.Thread(
             target=lambda: outcome.append(_post_message_send(port)), daemon=True
@@ -402,7 +399,7 @@ class _FailsOnRequest(BaseHTTPRequestHandler):
 
 
 def _plain_get(port: int, path: str) -> bytes:
-    sock = socket.create_connection(("127.0.0.1", port), timeout=5.0)
+    sock = socket.create_connection(("127.0.0.1", port), timeout=HANG_GUARD_SECONDS)
     try:
         sock.sendall(f"GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n".encode("ascii"))
         answer = b""
@@ -442,9 +439,7 @@ def test_a_failing_handler_is_reported_and_gives_its_slot_back(
 def test_a_capacity_refusal_to_a_client_that_already_reset_closes_the_connection() -> None:
     """The refusal cannot be written; the connection is closed and nothing is kept waiting."""
     agent = _HoldOpenAgent()
-    with _running_server(
-        _bridge(agent), max_concurrent_requests=1, request_read_timeout_seconds=5.0
-    ) as (server, port):
+    with _running_server(_bridge(agent), max_concurrent_requests=1) as (server, port):
         outcome: list[tuple[int, dict[str, Any]]] = []
         holder = threading.Thread(
             target=lambda: outcome.append(_post_message_send(port)), daemon=True
@@ -456,7 +451,7 @@ def test_a_capacity_refusal_to_a_client_that_already_reset_closes_the_connection
         listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         listener.bind(("127.0.0.1", 0))
         listener.listen(1)
-        client = socket.create_connection(listener.getsockname(), timeout=5.0)
+        client = socket.create_connection(listener.getsockname(), timeout=HANG_GUARD_SECONDS)
         accepted, address = listener.accept()
         listener.close()
         # A zero linger time makes the client's close a reset, which the accepted side then holds.
@@ -526,7 +521,7 @@ def test_incomplete_slow_body_times_out_without_long_sleep() -> None:
         max_concurrent_requests=4,
         request_read_timeout_seconds=0.35,
     ) as (_server, port):
-        sock = socket.create_connection(("127.0.0.1", port), timeout=2.0)
+        sock = socket.create_connection(("127.0.0.1", port), timeout=HANG_GUARD_SECONDS)
         try:
             # Announce 64 body bytes but send only a tiny prefix, then stall.
             headers = (

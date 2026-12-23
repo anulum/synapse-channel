@@ -22,6 +22,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 
 from a2a_server_helpers import RecordingAgent, _default_bridge, free_port
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.a2a_http import make_a2a_http_server
 from synapse_channel.a2a_server import A2ABridge
 from synapse_channel.a2a_store import A2ATaskStore
@@ -132,7 +133,9 @@ def test_mtls_client_cert_required_and_accepted(tmp_path: Path) -> None:
         # Missing client cert must fail closed
         no_client = ssl.create_default_context(cafile=str(ca))
         no_client.check_hostname = False
-        refused = http.client.HTTPSConnection("127.0.0.1", port, context=no_client, timeout=3.0)
+        refused = http.client.HTTPSConnection(
+            "127.0.0.1", port, context=no_client, timeout=HANG_GUARD_SECONDS
+        )
         try:
             refused.request("GET", "/.well-known/agent-card.json")
             refused.getresponse()
@@ -150,7 +153,9 @@ def test_mtls_client_cert_required_and_accepted(tmp_path: Path) -> None:
         with_client = ssl.create_default_context(cafile=str(ca))
         with_client.check_hostname = False
         with_client.load_cert_chain(certfile=str(client_cert), keyfile=str(client_key))
-        conn = http.client.HTTPSConnection("127.0.0.1", port, context=with_client, timeout=5.0)
+        conn = http.client.HTTPSConnection(
+            "127.0.0.1", port, context=with_client, timeout=HANG_GUARD_SECONDS
+        )
         conn.request("GET", "/.well-known/agent-card.json")
         response = conn.getresponse()
         body = response.read()

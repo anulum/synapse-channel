@@ -72,7 +72,12 @@ async def test_cli_reader_persists_independent_cursor_and_does_not_replay(
                 assert not (home / "inbox-cursor").exists()
                 save_hub_inbox_cursor(path, HubInboxCursor("foreign-hub", cursor.seq))
                 before = path.read_bytes()
-                assert await read_hub_inbox(uri=uri, identity="P/reader", home=home, timeout=5) == 1
+                assert (
+                    await read_hub_inbox(
+                        uri=uri, identity="P/reader", home=home, timeout=HANG_GUARD_SECONDS
+                    )
+                    == 1
+                )
                 refused = capsys.readouterr()
                 assert json.loads(refused.out)["available"] is False
                 assert "hub refused the durable inbox query" in refused.err
@@ -118,7 +123,9 @@ async def test_cli_reader_waits_for_its_identity_to_close_and_never_displaces_it
                     await holder.close()
 
                 leaving = asyncio.create_task(leave_soon())
-                read = await read_hub_inbox(uri=uri, identity="P/reader", home=home, timeout=5)
+                read = await read_hub_inbox(
+                    uri=uri, identity="P/reader", home=home, timeout=HANG_GUARD_SECONDS
+                )
                 await leaving
                 assert read == 0
                 page = json.loads(capsys.readouterr().out)
@@ -139,12 +146,12 @@ async def test_mcp_reads_remote_hub_using_existing_connection(
         grants = RoleGrants({"P/reviewer": frozenset({"P/reader"})})
         async with running_hub(SynapseHub(journal=journal, role_grants=grants)) as (_, uri):
             bridge = SynapseHubBridge(
-                uri=uri, name="P/reader", request_timeout=2, roles=("P/reviewer",)
+                uri=uri, name="P/reader", request_timeout=HANG_GUARD_SECONDS, roles=("P/reviewer",)
             )
             task = asyncio.create_task(bridge.agent.connect())
             publisher = await connect_agent("P/publisher", uri)
             try:
-                assert await bridge.agent.wait_until_ready(2)
+                assert await bridge.agent.wait_until_ready(HANG_GUARD_SECONDS)
                 await publisher.agent.chat("remote MCP body", target="P/reader")
                 await publisher.agent.chat("admitted role body", target="P/reviewer")
                 await fence(publisher)
@@ -279,7 +286,12 @@ async def test_legacy_published_hub_is_unavailable_without_consuming_local_feed(
             home.mkdir()
             feed = home / "feed.ndjson"
             feed.write_text("unrelated local data\n")
-            assert await read_hub_inbox(uri=uri, identity="P/reader", home=home, timeout=2) == 1
+            assert (
+                await read_hub_inbox(
+                    uri=uri, identity="P/reader", home=home, timeout=HANG_GUARD_SECONDS
+                )
+                == 1
+            )
             assert json.loads(capsys.readouterr().out)["available"] is False
             assert feed.read_text() == "unrelated local data\n"
             assert not (home / "hub-inbox-cursor").exists()
@@ -288,7 +300,7 @@ async def test_legacy_published_hub_is_unavailable_without_consuming_local_feed(
             bridge = SynapseHubBridge(uri=uri, name="P/mcp", request_timeout=0.1)
             task = asyncio.create_task(bridge.agent.connect())
             try:
-                assert await bridge.agent.wait_until_ready(2)
+                assert await bridge.agent.wait_until_ready(HANG_GUARD_SECONDS)
                 assert json.loads(await bridge.inbox())["available"] is False
                 assert not (home / "hub-inbox-cursor").exists()
             finally:

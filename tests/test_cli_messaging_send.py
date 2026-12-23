@@ -98,7 +98,7 @@ async def test_send_reports_an_identity_refusal_that_comes_after_the_welcome(
             target="all",
             message="must not count as sent",
             wait_seconds=0.0,
-            ready_timeout=5.0,
+            ready_timeout=HANG_GUARD_SECONDS,
         )
     finally:
         await stop()
@@ -122,7 +122,7 @@ async def test_send_goes_out_once_the_hub_accepts_the_sender_after_the_welcome(
             target="all",
             message="accepted",
             wait_seconds=0.0,
-            ready_timeout=5.0,
+            ready_timeout=HANG_GUARD_SECONDS,
         )
     finally:
         await stop()
@@ -281,7 +281,7 @@ async def test_send_reports_hub_at_capacity_distinctly(
                 target="all",
                 message="ping",
                 wait_seconds=0.0,
-                ready_timeout=2.0,
+                ready_timeout=HANG_GUARD_SECONDS / 30,
             )
         finally:
             await close_agents(filler)
@@ -309,7 +309,7 @@ async def test_send_reports_name_conflict_instead_of_dropping_silently(
                 target="all",
                 message="lost?",
                 wait_seconds=0.0,
-                ready_timeout=2.0,
+                ready_timeout=HANG_GUARD_SECONDS,
             )
         finally:
             await close_agents(holder)
@@ -770,7 +770,7 @@ async def test_send_require_recipient_fails_without_online_recipient(
             message="ping",
             wait_seconds=0.0,
             require_recipient=True,
-            receipt_timeout=5.0,
+            receipt_timeout=HANG_GUARD_SECONDS,
         )
 
     assert code == 1
@@ -787,7 +787,7 @@ async def test_directed_send_fails_without_online_recipient_by_default(
             target="MISSING",
             message="ping",
             wait_seconds=0.0,
-            receipt_timeout=5.0,
+            receipt_timeout=HANG_GUARD_SECONDS,
         )
 
     assert code == 1
@@ -809,7 +809,7 @@ async def test_directed_send_fails_by_default_when_only_a_stale_socket_matches(
                 target="OBSERVER",
                 message="ping",
                 wait_seconds=0.0,
-                receipt_timeout=5.0,
+                receipt_timeout=HANG_GUARD_SECONDS,
             )
         finally:
             await close_agents(observer)
@@ -965,7 +965,7 @@ async def test_unknown_send_does_not_abort_a_socket_that_is_already_gone(
             target="all",
             message="ping",
             wait_seconds=0.0,
-            ready_timeout=2.0,
+            ready_timeout=HANG_GUARD_SECONDS,
             agent_factory=Gone,
         )
     assert code == 3

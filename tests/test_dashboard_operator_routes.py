@@ -19,6 +19,7 @@ import pytest
 import synapse_channel.dashboard as dashboard_module
 import synapse_channel.dashboard_operator_writes as operator_writes_module
 from dashboard_helpers import own_origin
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.dashboard import DashboardServer, start_dashboard_server
 from synapse_channel.dashboard_operator import (
     ACCEPTED,
@@ -47,7 +48,7 @@ def _http_post(
     data = body.encode("utf-8") if isinstance(body, str) else body
     request = Request(url, data=data, headers=headers, method="POST")
     try:
-        with urlopen(request, timeout=3) as response:
+        with urlopen(request, timeout=HANG_GUARD_SECONDS) as response:
             return (
                 response.status,
                 response.headers.get_content_type(),
@@ -474,7 +475,7 @@ def _post_with_origins(
     host = str(server.server.server_address[0])
     port = int(server.server.server_address[1])
     body = json.dumps({"to": "SC-NEUROCORE", "text": "ship it"}).encode("utf-8")
-    connection = http.client.HTTPConnection(host, port, timeout=10)
+    connection = http.client.HTTPConnection(host, port, timeout=HANG_GUARD_SECONDS)
     try:
         connection.putrequest("POST", route)
         connection.putheader("Authorization", _OP_BEARER)
@@ -570,7 +571,7 @@ def test_operator_write_refuses_a_non_numeric_content_length() -> None:
         "\r\n"
     ).encode("ascii")
     try:
-        with socket.create_connection((host, port), timeout=3) as connection:
+        with socket.create_connection((host, port), timeout=HANG_GUARD_SECONDS) as connection:
             connection.sendall(raw)
             response = b""
             while True:

@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 from websockets.asyncio.client import connect
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, read_until_type, running_hub
 from synapse_channel import cli_channels
 from synapse_channel.core.hub import SynapseHub
@@ -97,8 +98,8 @@ async def test_channel_history_cli_only_returns_history_to_members(
                 command="history",
                 channel="ops",
                 label="",
-                ready_timeout=2.0,
-                response_timeout=2.0,
+                ready_timeout=HANG_GUARD_SECONDS,
+                response_timeout=HANG_GUARD_SECONDS,
                 limit=10,
             )
             member_out = capsys.readouterr().out
@@ -109,8 +110,8 @@ async def test_channel_history_cli_only_returns_history_to_members(
                 command="history",
                 channel="ops",
                 label="",
-                ready_timeout=2.0,
-                response_timeout=2.0,
+                ready_timeout=HANG_GUARD_SECONDS,
+                response_timeout=HANG_GUARD_SECONDS,
                 limit=10,
             )
             stranger_out = capsys.readouterr().out

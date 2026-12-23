@@ -82,7 +82,9 @@ async def test_long_command_excludes_successor_past_original_expiry(tmp_path: Pa
             # stops its command on an unknown answer, so a 1 s bound turned a slow
             # runner into a stopped command; this test proves exclusion, not speed.
             command = asyncio.create_task(
-                asyncio.to_thread(locked_command, uri, tmp_path, connection_timeout=10)
+                asyncio.to_thread(
+                    locked_command, uri, tmp_path, connection_timeout=HANG_GUARD_SECONDS
+                )
             )
             try:
                 await wait_started(tmp_path / "started", command)
@@ -554,7 +556,7 @@ def _isolated_factory(root: Path) -> Callable[..., SynapseAgent]:
     return build
 
 
-async def _run_supervised(proxy: str, root: Path, *, ready: float, release: float) -> int:
+async def _run_supervised(proxy: str, root: Path) -> int:
     """Run the waiting child under the real lock supervisor."""
     return await _lock(
         uri=proxy,
@@ -570,8 +572,8 @@ async def _run_supervised(proxy: str, root: Path, *, ready: float, release: floa
         paths=[],
         wait_timeout=0,
         agent_factory=_isolated_factory(root / "epochs"),
-        ready_timeout=ready,
-        release_timeout=release,
+        ready_timeout=HANG_GUARD_SECONDS,
+        release_timeout=HANG_GUARD_SECONDS,
     )
 
 
@@ -584,9 +586,9 @@ async def test_restarted_renewal_session_stops_before_mutation(
     try:
         async with running_hub(SynapseHub(default_ttl_seconds=16, journal=journal)) as (hub, uri):
             async with renewal_proxy(uri, "restarted-session") as proxy:
-                command = asyncio.create_task(_run_supervised(proxy, tmp_path, ready=3, release=3))
+                command = asyncio.create_task(_run_supervised(proxy, tmp_path))
                 await wait_started(tmp_path / "started", command)
-                code = await asyncio.wait_for(command, 20)
+                code = await asyncio.wait_for(command, HANG_GUARD_SECONDS)
                 captured = capsys.readouterr()
                 assert code == 3, captured.err
                 assert "the hub restarted or is not the hub that granted the lease" in captured.err
@@ -612,14 +614,12 @@ async def test_renewal_still_open_at_the_deadline_is_unknown(
     try:
         async with running_hub(SynapseHub(default_ttl_seconds=16, journal=journal)) as (hub, uri):
             async with renewal_proxy(uri, "stall-renewal") as proxy:
-                command = asyncio.create_task(
-                    _run_supervised(proxy, tmp_path, ready=30, release=30)
-                )
+                command = asyncio.create_task(_run_supervised(proxy, tmp_path))
                 await wait_started(tmp_path / "started", command)
                 # The hub grants this lock a 30 s lease; the supervisor stops the command
                 # STOP_ALLOWANCE (5 s) before it ends, i.e. 25 s after the grant, and then
-                # joins the child and releases. A 25 s wait left no room for that work.
-                code = await asyncio.wait_for(command, 45)
+                # joins the child and releases.
+                code = await asyncio.wait_for(command, HANG_GUARD_SECONDS)
                 captured = capsys.readouterr()
                 assert code == 3, captured.err
                 assert "no renewal answer before the lease deadline" in captured.err
@@ -660,8 +660,8 @@ async def test_a_renewal_connection_error_stops_the_owned_command(
         initial_epoch=1,
         token=None,
         agent_factory=factory,
-        ready_timeout=1.0,
-        reply_timeout=1.0,
+        ready_timeout=HANG_GUARD_SECONDS,
+        reply_timeout=HANG_GUARD_SECONDS,
     )
     loop = asyncio.get_running_loop()
     code = await supervise_locked_command(

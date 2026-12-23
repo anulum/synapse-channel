@@ -115,7 +115,7 @@ def _worker(**kwargs: Any) -> SupervisorWorker:
 
 async def _start_supervisor_agent(worker: SupervisorWorker) -> asyncio.Task[None]:
     task = asyncio.create_task(worker.agent.connect())
-    if not await worker.agent.wait_until_ready(3.0):
+    if not await worker.agent.wait_until_ready(HANG_GUARD_SECONDS):
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await task

@@ -42,7 +42,7 @@ def _message(task_id: str) -> dict[str, Any]:
 
 def _post_json(port: int, path: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     payload = json.dumps(body).encode("utf-8")
-    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5.0)
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=HANG_GUARD_SECONDS)
     try:
         connection.request(
             "POST",

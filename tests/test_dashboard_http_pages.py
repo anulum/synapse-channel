@@ -13,6 +13,7 @@ import asyncio
 import json
 from urllib.request import Request, urlopen
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.dashboard import DashboardServer, start_dashboard_server
 
@@ -23,7 +24,7 @@ def page(server: DashboardServer, path: str) -> tuple[int, dict[str, str], str]:
     request = Request(
         server.url(path), headers={"Authorization": f"Bearer {server.dashboard_token}"}
     )
-    with urlopen(request, timeout=3.0) as response:
+    with urlopen(request, timeout=HANG_GUARD_SECONDS) as response:
         return response.status, dict(response.headers), response.read().decode()
 
 
@@ -37,8 +38,8 @@ async def test_shells_and_snapshot_pages_keep_one_real_hub_identity() -> None:
             uri=uri,
             name="PAGES/observer",
             token=None,
-            ready_timeout=2.0,
-            response_timeout=2.0,
+            ready_timeout=HANG_GUARD_SECONDS,
+            response_timeout=HANG_GUARD_SECONDS,
             refresh_seconds=2,
             allow_non_loopback=False,
         )

@@ -13,6 +13,7 @@ import json
 from collections.abc import Mapping
 
 from dashboard_helpers import _authorized_get
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.dashboard import start_dashboard_server
@@ -121,8 +122,8 @@ async def test_live_hub_tasks_and_claims_reach_studio_columns_and_assets() -> No
                 uri=uri,
                 name="SYNAPSE-CHANNEL/board-columns-dashboard",
                 token=None,
-                ready_timeout=1.0,
-                response_timeout=1.0,
+                ready_timeout=HANG_GUARD_SECONDS,
+                response_timeout=HANG_GUARD_SECONDS,
                 refresh_seconds=5,
                 allow_non_loopback=False,
             )

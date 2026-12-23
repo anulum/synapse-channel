@@ -24,6 +24,7 @@ from websockets.asyncio.server import serve, unix_serve
 from websockets.exceptions import ConnectionClosed
 from websockets.sync.client import connect
 
+from hang_guard import HANG_GUARD_SECONDS
 from protected_write_socket_examples import private_unix_directory as private_unix_directory
 from protected_write_socket_examples import requires_linux_peer_credentials
 from synapse_channel.core.hub import SynapseHub
@@ -96,13 +97,13 @@ async def _status_exchange(
                 """Exchange bounded binary frames with the actual child authority server."""
                 with connect(
                     f"ws://127.0.0.1:{port}",
-                    open_timeout=2,
-                    close_timeout=2,
+                    open_timeout=HANG_GUARD_SECONDS,
+                    close_timeout=HANG_GUARD_SECONDS,
                     max_size=max_wire_bytes,
                     ping_interval=None,
                 ) as connection:
                     connection.send(request)
-                    response = connection.recv(timeout=2)
+                    response = connection.recv(timeout=HANG_GUARD_SECONDS)
                     assert type(response) is bytes
                     return response
 

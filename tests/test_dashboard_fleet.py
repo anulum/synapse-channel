@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 from urllib.request import Request, urlopen
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel import cli
 from synapse_channel.a2a_store import A2ATaskStore
@@ -34,7 +35,7 @@ def _http_get(url: str, authorization: str | None = None) -> tuple[int, str, str
     if authorization is not None:
         headers["Authorization"] = authorization
     request = Request(url, headers=headers)
-    with urlopen(request, timeout=3) as response:
+    with urlopen(request, timeout=HANG_GUARD_SECONDS) as response:
         return response.status, response.headers.get_content_type(), response.read().decode()
 
 
@@ -324,8 +325,8 @@ async def test_dashboard_http_json_includes_fleet_visibility(tmp_path: Path) -> 
                 uri=uri,
                 name="SYNAPSE-CHANNEL/dashboard",
                 token=None,
-                ready_timeout=1.0,
-                response_timeout=1.0,
+                ready_timeout=HANG_GUARD_SECONDS,
+                response_timeout=HANG_GUARD_SECONDS,
                 refresh_seconds=5,
                 allow_non_loopback=False,
                 a2a_state_file=a2a_state,

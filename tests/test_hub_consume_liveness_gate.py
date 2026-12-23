@@ -68,7 +68,7 @@ def _policy() -> AclPolicy:
 async def _start(agent: SynapseAgent) -> asyncio.Task[None]:
     """Start one real client and require a completed welcome handshake."""
     task = asyncio.create_task(agent.connect())
-    assert await agent.wait_until_ready(timeout=3.0)
+    assert await agent.wait_until_ready(timeout=HANG_GUARD_SECONDS)
     return task
 
 
@@ -202,8 +202,8 @@ async def test_socket_keepalives_cannot_hide_a_dead_letter_or_pin_forever(
             reason="heartbeat-only holder does not consume directed work",
             break_glass=False,
             token=None,
-            ready_timeout=3.0,
-            result_timeout=3.0,
+            ready_timeout=HANG_GUARD_SECONDS,
+            result_timeout=HANG_GUARD_SECONDS,
             json_output=False,
             agent_factory=operator_factory,
         )
@@ -225,8 +225,8 @@ async def test_socket_keepalives_cannot_hide_a_dead_letter_or_pin_forever(
             reason="heartbeat-only holder exceeded the governed recovery TTL",
             break_glass=False,
             token=None,
-            ready_timeout=3.0,
-            result_timeout=3.0,
+            ready_timeout=HANG_GUARD_SECONDS,
+            result_timeout=HANG_GUARD_SECONDS,
             json_output=False,
             agent_factory=operator_factory,
         )

@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.connect_failures import closed_after_ready
 from synapse_channel.core.protocol import MessageType
@@ -74,7 +75,7 @@ async def test_entering_waits_out_a_retiring_socket_and_refuses_held_or_reserved
     async with suite_hub(tmp_path) as hub:
         holder = SynapseAgent("SUITE/retiring", uri=hub.uri, verbose=False)
         connection = asyncio.create_task(holder.connect())
-        assert await holder.wait_until_ready(timeout=5.0)
+        assert await holder.wait_until_ready(timeout=HANG_GUARD_SECONDS)
         assert not await closed_after_ready(holder, timeout=5.0)
 
         async def retire() -> None:

@@ -33,7 +33,7 @@ def _pair() -> tuple[socket.socket, socket.socket]:
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     listener.bind(("127.0.0.1", 0))
     listener.listen(1)
-    client = socket.create_connection(listener.getsockname(), timeout=5.0)
+    client = socket.create_connection(listener.getsockname(), timeout=HANG_GUARD_SECONDS)
     served, _ = listener.accept()
     listener.close()
     return served, client
@@ -220,7 +220,7 @@ def test_a_real_server_ends_a_refused_request_in_order_whenever_its_body_arrives
         head = (
             f"POST /x HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Length: {body_bytes}\r\n\r\n"
         ).encode("ascii")
-        client = socket.create_connection(("127.0.0.1", port), timeout=5.0)
+        client = socket.create_connection(("127.0.0.1", port), timeout=HANG_GUARD_SECONDS)
         try:
             client.sendall(head)
             answer = _read_answer(client)
@@ -254,7 +254,7 @@ def test_closing_the_server_closes_a_connection_that_is_still_kept_open() -> Non
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     port = server.server_address[1]
-    client = socket.create_connection(("127.0.0.1", port), timeout=5.0)
+    client = socket.create_connection(("127.0.0.1", port), timeout=HANG_GUARD_SECONDS)
     try:
         client.sendall(
             f"POST /x HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Length: 64\r\n\r\n".encode(
@@ -283,7 +283,7 @@ def test_a_server_whose_closer_declines_closes_the_connection_at_once() -> None:
     thread.start()
     try:
         port = server.server_address[1]
-        client = socket.create_connection(("127.0.0.1", port), timeout=5.0)
+        client = socket.create_connection(("127.0.0.1", port), timeout=HANG_GUARD_SECONDS)
         try:
             client.sendall(
                 f"POST /x HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Length: 0\r\n\r\n".encode(

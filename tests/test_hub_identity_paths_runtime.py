@@ -227,7 +227,7 @@ def _roster_after_welcome(delay: float) -> Iterator[str]:
 
     thread = threading.Thread(target=serve_until_stopped, name="late-welcome", daemon=True)
     thread.start()
-    if not started.wait(timeout=5):
+    if not started.wait(timeout=HANG_GUARD_SECONDS):
         stop.set()
         raise AssertionError("the late welcome peer did not start")
     if errors:

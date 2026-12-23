@@ -49,7 +49,7 @@ async def _connect(root: Path, label: str, name: str, uri: str) -> AgentHandle:
         identity_key_id=identity.key_id,
     )
     handle = AgentHandle(agent, recorder, asyncio.create_task(agent.connect()))
-    assert await agent.wait_until_ready(timeout=3.0)
+    assert await agent.wait_until_ready(timeout=HANG_GUARD_SECONDS)
     await recorder.wait_for(lambda frame: frame.get("agent") == name)
     return handle
 

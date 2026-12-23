@@ -89,7 +89,7 @@ async def test_a_machine_identity_registration_is_admitted_and_pinned(tmp_path: 
     async with running_hub(hub) as (_, uri):
         kwargs = machine_identity_agent_kwargs(base=tmp_path / "machine")
         async with _agent(uri, **kwargs) as (agent, _recorder):
-            assert await agent.wait_until_ready(timeout=5.0)
+            assert await agent.wait_until_ready(timeout=HANG_GUARD_SECONDS)
             await _until(lambda: NAME in hub.clients.agent_sockets)
             assert agent.last_close_code is None
     pin = hub.identity_pins.pinned(NAME)
@@ -139,7 +139,7 @@ async def test_without_the_flag_an_unproven_registration_is_still_admitted(
     hub = SynapseHub(hub_id="proof-off", identity_pin_path=tmp_path / "pins.json")
     async with running_hub(hub) as (_, uri):
         async with _agent(uri, machine_identity=False) as (agent, _recorder):
-            assert await agent.wait_until_ready(timeout=5.0)
+            assert await agent.wait_until_ready(timeout=HANG_GUARD_SECONDS)
             await _until(lambda: NAME in hub.clients.agent_sockets)
             assert agent.last_close_code is None
 

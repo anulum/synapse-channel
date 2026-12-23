@@ -77,7 +77,7 @@ async def test_real_child_receipt_is_separate_from_settled_turn(tmp_path: Path) 
         [sys.executable, "-u", "-c", _RESPONDER],
         cwd=tmp_path,
         environment=os.environ,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     ) as child:
         receipt = await child.command("prompt", message="A read-only question")
         assert receipt["success"] is True
@@ -93,7 +93,7 @@ async def test_follow_up_settles_each_turn_before_agent_end(tmp_path: Path) -> N
         [sys.executable, "-u", "-c", _FOLLOW_UP_RESPONDER],
         cwd=tmp_path,
         environment=os.environ,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     ) as child:
         await child.command("prompt", message="First")
         await child.command("follow_up", message="Second")
@@ -109,7 +109,7 @@ async def test_full_run_waits_past_tool_turn_and_marks_refusal(tmp_path: Path) -
         [sys.executable, "-u", "-c", _TOOL_RESPONDER],
         cwd=tmp_path,
         environment=os.environ,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     ) as child:
         await child.command("prompt", message="Try a file write")
         result = await child.next_settled()
@@ -125,7 +125,7 @@ async def test_reserved_rpc_fields_cannot_replace_correlation(tmp_path: Path) ->
         [sys.executable, "-u", "-c", _RESPONDER],
         cwd=tmp_path,
         environment=os.environ,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     ) as child:
         with pytest.raises(PiRpcError, match="reserved"):
             await child.command("prompt", id="forged")
@@ -141,7 +141,7 @@ async def test_wrong_child_response_id_fails_closed(tmp_path: Path) -> None:
         [sys.executable, "-u", "-c", wrong],
         cwd=tmp_path,
         environment=os.environ,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     ) as child:
         with pytest.raises(PiRpcError, match="unknown response id"):
             await child.command("prompt", message="A question")
@@ -152,7 +152,7 @@ async def test_exited_child_cannot_leave_command_waiting(tmp_path: Path) -> None
         [sys.executable, "-u", "-c", "import sys;sys.stdin.readline()"],
         cwd=tmp_path,
         environment=os.environ,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     ) as child:
         with pytest.raises(PiRpcError, match="exited before session close"):
             await child.command("prompt", message="A question")
@@ -183,7 +183,7 @@ for row in sys.stdin.buffer:
         [sys.executable, "-u", "-c", responder],
         cwd=tmp_path,
         environment=os.environ,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     ) as running:
         with pytest.raises(PiRpcError, match="byte limit"):
             await running.command("prompt", message="x" * 70_000)
@@ -217,7 +217,7 @@ os.replace(pending,sys.argv[1])
         [sys.executable, "-u", "-c", parent, str(pid_file), str(ready)],
         cwd=tmp_path,
         environment=os.environ,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     await running.start()
     try:
@@ -291,7 +291,7 @@ async def test_cancelled_command_reaps_its_owned_child(tmp_path: Path) -> None:
         [sys.executable, "-u", "-c", sleeper],
         cwd=tmp_path,
         environment=os.environ,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     ) as child:
         pending = asyncio.create_task(child.command("prompt", message="Question"))
         await asyncio.sleep(0.05)
@@ -320,7 +320,7 @@ sys.stdin.read()
             [sys.executable, "-u", "-c", responder],
             cwd=tmp_path,
             environment=os.environ,
-            timeout=5,
+            timeout=HANG_GUARD_SECONDS,
         ) as child:
             await child.command("prompt", message="Question")
             with pytest.raises(PiRpcError, match="tool results|retry status"):
@@ -342,7 +342,7 @@ async def test_child_starts_once_and_drains_stderr(tmp_path: Path) -> None:
         [sys.executable, "-u", "-c", noisy, str(directory)],
         cwd=directory,
         environment={**os.environ, "PI_OFFLINE": "1"},
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     ) as child:
         with pytest.raises(PiRpcError, match="already started"):
             await child.start()
@@ -362,7 +362,7 @@ print(json.dumps({'type':'response','id':request['id'],
         [sys.executable, "-u", "-c", responder],
         cwd=tmp_path,
         environment=os.environ,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     ) as child:
         await child.command("prompt", message="Question")
         with pytest.raises(PiRpcError, match="exited before session close"):
@@ -383,7 +383,7 @@ time.sleep(30)
         [sys.executable, "-u", "-c", stubborn],
         cwd=tmp_path,
         environment=os.environ,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     await child.start()
     try:
@@ -411,7 +411,7 @@ time.sleep(30)
         [sys.executable, "-u", "-c", responder, str(marker)],
         cwd=tmp_path,
         environment=os.environ,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     ) as child:
         await child.command("get_state")
         for _ in range(100):
@@ -429,7 +429,7 @@ async def test_drains_refuse_to_run_before_the_child_starts(tmp_path: Path) -> N
         [sys.executable, "-c", "pass"],
         cwd=tmp_path,
         environment=os.environ,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     with pytest.raises(PiRpcError, match="stdout is unavailable"):
         await child._read_stdout()
@@ -462,7 +462,7 @@ signal.pause()
         [sys.executable, "-u", "-c", responder, str(marker)],
         cwd=tmp_path,
         environment=os.environ,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     await child.start()
     try:
@@ -509,7 +509,7 @@ os._exit(0)
         [sys.executable, "-u", "-c", holder, str(ready), str(descendant)],
         cwd=tmp_path,
         environment=os.environ,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     await child.start()
     process = child._process
@@ -556,7 +556,7 @@ time.sleep(30)
         [sys.executable, "-u", "-c", holder, str(escaped)],
         cwd=tmp_path,
         environment=os.environ,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     await child.start()
     reader = child._reader
@@ -594,7 +594,7 @@ async def test_close_without_process_groups_stops_only_the_child(
         [sys.executable, "-u", "-c", program],
         cwd=tmp_path,
         environment=os.environ,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     await child.start()
     process = child._process
@@ -614,7 +614,7 @@ async def test_close_reaps_a_child_whose_group_refuses_the_termination_signal(
         [sys.executable, "-u", "-c", "pass"],
         cwd=tmp_path,
         environment=os.environ,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     await child.start()
     process = child._process

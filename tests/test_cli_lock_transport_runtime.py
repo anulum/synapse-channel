@@ -118,7 +118,7 @@ async def test_other_release_confirmation_cannot_satisfy_cli_operation(
                         uri=proxy_uri,
                         cwd=repo,
                         env=environment,
-                        timeout=15,
+                        timeout=HANG_GUARD_SECONDS,
                     )
                 )
                 try:
@@ -255,7 +255,7 @@ async def test_unconfirmed_durable_operation_is_reported_without_false_success(
                     uri=proxy_uri,
                     cwd=repo,
                     env=environment,
-                    timeout=15,
+                    timeout=HANG_GUARD_SECONDS,
                 )
                 assert intercepted.is_set(), "the actual hub confirmation was not intercepted"
                 assert result.returncode == 3, result.output
@@ -294,7 +294,7 @@ async def test_unconfirmed_durable_operation_is_reported_without_false_success(
                         uri=hub_uri,
                         cwd=repo,
                         env=environment,
-                        timeout=15,
+                        timeout=HANG_GUARD_SECONDS,
                     )
                     assert confirmed.ok(), confirmed.output
                     receipt = json.loads(confirmed.stdout)

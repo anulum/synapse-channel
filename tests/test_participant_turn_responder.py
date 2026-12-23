@@ -170,7 +170,7 @@ async def _serving(
     responder = TurnResponder(
         inner,
         identity=_RESPONDER,
-        settings=settings or ResponderSettings(ready_timeout=1.0),
+        settings=settings or ResponderSettings(ready_timeout=HANG_GUARD_SECONDS),
         agent_factory=harness.factory,
     )
     assert responder.identity == _RESPONDER
@@ -259,7 +259,7 @@ async def test_unready_hub_ends_serve_false() -> None:
         inner,
         identity=_RESPONDER,
         channel=ParticipantChannel.PTY,
-        settings=ResponderSettings(ready_timeout=1.0),
+        settings=ResponderSettings(ready_timeout=HANG_GUARD_SECONDS),
         agent_factory=h.factory,
     )
     result = await responder.serve(stop=stop)
@@ -323,7 +323,7 @@ async def test_a_turn_request_for_this_responder_takes_one_turn() -> None:
 async def test_a_sender_outside_the_allow_list_takes_no_turn() -> None:
     harness = _Harness()
     inner = _FakeInner()
-    settings = ResponderSettings(ready_timeout=1.0, allowed_senders=("asker",))
+    settings = ResponderSettings(ready_timeout=HANG_GUARD_SECONDS, allowed_senders=("asker",))
     task, stop = await _serving(harness, inner, settings)
     assert harness.agent is not None
     await _deliver(harness.agent, sender="other", target=_RESPONDER)
@@ -362,7 +362,7 @@ async def test_a_later_window_warns_again_and_accepts_eight_more(
 ) -> None:
     clock = {"now": 1_000.0}
     settings = ResponderSettings(
-        ready_timeout=1.0,
+        ready_timeout=HANG_GUARD_SECONDS,
         max_turns=8,
         window_seconds=60.0,
         clock=lambda: clock["now"],
@@ -415,7 +415,7 @@ async def test_a_receiver_alias_takes_a_turn_only_through_the_hub() -> None:
     responder = TurnResponder(
         untouched,
         identity=identity,
-        settings=ResponderSettings(ready_timeout=1.0),
+        settings=ResponderSettings(ready_timeout=HANG_GUARD_SECONDS),
         agent_factory=harness.factory,
     )
     stop_fake = asyncio.Event()
@@ -434,7 +434,7 @@ async def test_a_receiver_alias_takes_a_turn_only_through_the_hub() -> None:
         live = TurnResponder(
             inner,
             identity=identity,
-            settings=ResponderSettings(uri=uri, ready_timeout=5.0),
+            settings=ResponderSettings(uri=uri, ready_timeout=HANG_GUARD_SECONDS),
         )
         live_task = asyncio.create_task(live.serve(stop=stop))
         asker = None
@@ -444,7 +444,7 @@ async def test_a_receiver_alias_takes_a_turn_only_through_the_hub() -> None:
             await asker.agent.chat(_request_payload(), target=alias)
             await asker.recorder.wait_for(
                 lambda item: item.get("type") == "chat" and item.get("sender") == identity,
-                timeout=5.0,
+                timeout=HANG_GUARD_SECONDS,
             )
         finally:
             if asker is not None:

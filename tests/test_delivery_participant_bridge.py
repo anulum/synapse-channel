@@ -236,7 +236,7 @@ async def test_real_opencode_bridge_denies_unapproved_shell_effect(tmp_path: Pat
                 endpoint=server.url,
                 username="opencode-test",
                 password_file=str(password_file),
-                timeout=20,
+                timeout=HANG_GUARD_SECONDS,
             )
             await _journey(
                 tmp_path,

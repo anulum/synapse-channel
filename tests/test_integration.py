@@ -99,8 +99,8 @@ async def test_hub_and_clients_full_roundtrip() -> None:
         await _await_listening(port)
         alpha_conn = asyncio.create_task(alpha.connect())
         beta_conn = asyncio.create_task(beta.connect())
-        assert await alpha.wait_until_ready(3.0)
-        assert await beta.wait_until_ready(3.0)
+        assert await alpha.wait_until_ready(HANG_GUARD_SECONDS)
+        assert await beta.wait_until_ready(HANG_GUARD_SECONDS)
         assert alpha.hub_id == "syn-itest"
 
         # A claim by ALPHA is granted and broadcast to BETA.
@@ -160,13 +160,13 @@ async def test_duplicate_name_is_rejected_end_to_end() -> None:
     try:
         await _await_listening(port)
         first_conn = asyncio.create_task(first.connect())
-        assert await first.wait_until_ready(3.0)
+        assert await first.wait_until_ready(HANG_GUARD_SECONDS)
         # Let the first registration settle so the name is taken.
         await first.chat("present", target="all")
         await asyncio.sleep(0.1)
 
         second_conn = asyncio.create_task(second.connect())
-        assert await second.wait_until_ready(3.0)
+        assert await second.wait_until_ready(HANG_GUARD_SECONDS)
         await second.chat("intruder", target="all")
         conflict = await second_rx.wait_for(lambda m: m.get("type") == "name_conflict")
         assert "already online" in conflict["payload"]
@@ -197,8 +197,8 @@ async def test_file_scope_overlap_is_rejected_end_to_end() -> None:
         await _await_listening(port)
         alpha_conn = asyncio.create_task(alpha.connect())
         beta_conn = asyncio.create_task(beta.connect())
-        assert await alpha.wait_until_ready(3.0)
-        assert await beta.wait_until_ready(3.0)
+        assert await alpha.wait_until_ready(HANG_GUARD_SECONDS)
+        assert await beta.wait_until_ready(HANG_GUARD_SECONDS)
 
         # ALPHA owns the whole src/ subtree.
         await alpha.claim("EDIT-SRC", paths=["src"])
@@ -237,7 +237,7 @@ async def test_reconnect_resume_catches_up_end_to_end() -> None:
     try:
         await _await_listening(port)
         conn = asyncio.create_task(agent.connect())
-        assert await agent.wait_until_ready(3.0)
+        assert await agent.wait_until_ready(HANG_GUARD_SECONDS)
 
         await agent.chat("one", target="all")
         await agent.chat("two", target="all")
@@ -267,7 +267,7 @@ async def test_metrics_and_health_endpoints_end_to_end() -> None:
     try:
         await _await_listening(port)
         conn = asyncio.create_task(agent.connect())
-        assert await agent.wait_until_ready(3.0)
+        assert await agent.wait_until_ready(HANG_GUARD_SECONDS)
         await agent.claim("TASK-1")
         await rx.wait_for(lambda m: m.get("type") == "claim_granted")
 
@@ -308,8 +308,8 @@ async def test_circular_wait_is_refused_end_to_end() -> None:
         await _await_listening(port)
         a_conn = asyncio.create_task(a.connect())
         b_conn = asyncio.create_task(b.connect())
-        assert await a.wait_until_ready(3.0)
-        assert await b.wait_until_ready(3.0)
+        assert await a.wait_until_ready(HANG_GUARD_SECONDS)
+        assert await b.wait_until_ready(HANG_GUARD_SECONDS)
 
         await a.claim("EDIT-SRC", paths=["src"])
         await a_rx.wait_for(

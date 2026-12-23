@@ -22,6 +22,7 @@ import pytest
 
 import synapse_channel.dashboard as dashboard_module
 from dashboard_helpers import _feeds_server, _http_get
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.dashboard import DashboardSnapshot
@@ -65,7 +66,7 @@ def test_live_transport_streams_one_authenticated_multiplexed_cycle(
         headers={"Authorization": f"Bearer {token}", "Connection": "close"},
     )
     try:
-        with urlopen(request, timeout=3) as response:
+        with urlopen(request, timeout=HANG_GUARD_SECONDS) as response:
             content_type = response.headers.get_content_type()
             buffering = response.headers.get("X-Accel-Buffering")
             frames = [json.loads(line) for line in response]
@@ -123,7 +124,7 @@ def test_live_transport_closes_cleanly_when_the_reader_disconnects(
         headers={"Authorization": f"Bearer {token}", "Connection": "close"},
     )
     try:
-        response = urlopen(request, timeout=3)
+        response = urlopen(request, timeout=HANG_GUARD_SECONDS)
         first = json.loads(response.readline())
         response.close()
     except HTTPError as exc:  # pragma: no cover - assertion aid
@@ -195,7 +196,7 @@ def test_live_transport_server_close_wakes_active_stream_promptly(
         server.url("/live.ndjson"),
         headers={"Authorization": f"Bearer {token}", "Connection": "close"},
     )
-    response = urlopen(request, timeout=3)
+    response = urlopen(request, timeout=HANG_GUARD_SECONDS)
     try:
         hello = json.loads(response.readline())
         assert hello["kind"] == "hello"

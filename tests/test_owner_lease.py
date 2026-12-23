@@ -95,7 +95,7 @@ async def test_the_agent_persists_the_grant_and_re_takes_the_name_with_it(
     async with running_hub() as (hub, uri):
         first = SynapseAgent(NAME, None, uri=uri, verbose=False, **lease_agent_kwargs(marker))
         first_task = asyncio.create_task(first.connect())
-        assert await first.wait_until_ready(timeout=3.0)
+        assert await first.wait_until_ready(timeout=HANG_GUARD_SECONDS)
         loop = asyncio.get_event_loop()
         deadline = loop.time() + HANG_GUARD_SECONDS
         while loop.time() < deadline and not load_lease(marker):
@@ -121,7 +121,7 @@ async def test_the_agent_persists_the_grant_and_re_takes_the_name_with_it(
         # ...while the owner's next process re-takes the name from the file alone.
         second = SynapseAgent(NAME, None, uri=uri, verbose=False, **lease_agent_kwargs(marker))
         second_task = asyncio.create_task(second.connect())
-        assert await second.wait_until_ready(timeout=3.0)
+        assert await second.wait_until_ready(timeout=HANG_GUARD_SECONDS)
         deadline = loop.time() + HANG_GUARD_SECONDS
         while loop.time() < deadline and hub.clients.agent_sockets.get(NAME) is None:
             await asyncio.sleep(0.01)

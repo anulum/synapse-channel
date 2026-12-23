@@ -155,7 +155,7 @@ def test_safe_opener_delivers_to_a_pinned_public_alias(
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with opener.open(req, timeout=2.0) as response:
+        with opener.open(req, timeout=HANG_GUARD_SECONDS) as response:
             transport.read_bounded(response)
 
     assert receiver.paths == ["/hook"]
@@ -174,7 +174,7 @@ def test_safe_opener_follows_a_307_redirect_and_preserves_the_post(
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
-            with opener.open(req, timeout=2.0) as response:
+            with opener.open(req, timeout=HANG_GUARD_SECONDS) as response:
                 transport.read_bounded(response)
 
     assert proxy.paths == ["/start"]
@@ -186,7 +186,9 @@ def test_safe_opener_follows_a_plain_302_redirect() -> None:
     with _Receiver() as receiver:
         with _Redirect(location=f"http://localhost:{receiver.port}/moved", code=302) as proxy:
             opener = transport.build_safe_opener(allow_local=True)
-            with opener.open(f"http://localhost:{proxy.port}/start", timeout=2.0) as response:
+            with opener.open(
+                f"http://localhost:{proxy.port}/start", timeout=HANG_GUARD_SECONDS
+            ) as response:
                 transport.read_bounded(response)
 
     assert receiver.paths == ["/moved"]
@@ -217,7 +219,7 @@ def test_authenticated_same_origin_redirect_preserves_post_and_sensitive_header(
             },
             method="POST",
         )
-        with opener.open(req, timeout=2.0) as response:
+        with opener.open(req, timeout=HANG_GUARD_SECONDS) as response:
             transport.read_bounded(response)
 
     assert endpoint.paths == ["/start", "/final"]
@@ -379,7 +381,7 @@ def test_scheme_relative_same_origin_307_is_permitted() -> None:
             headers={"Authorization": "Bearer test-only-secret"},
             method="POST",
         )
-        with opener.open(req, timeout=2.0) as response:
+        with opener.open(req, timeout=HANG_GUARD_SECONDS) as response:
             transport.read_bounded(response)
 
     assert endpoint.paths == ["/start", "/final"]
@@ -490,7 +492,7 @@ def test_a_refused_redirect_leaves_no_socket_open() -> None:
         opener = transport.build_safe_opener(allow_local=True)
         req = Request(f"{endpoint.url}/start", data=b"{}", method="POST")
         with unclosed_resources() as leaked:
-            kept = keep_failure(lambda: opener.open(req, timeout=2.0), URLError)
+            kept = keep_failure(lambda: opener.open(req, timeout=HANG_GUARD_SECONDS), URLError)
     assert kept.text == f"<urlopen error {transport.REDIRECT_LIMIT_ERROR}>"
     assert kept.http_errors == 0  # the refusal is raised in the handler, not as an HTTP error
     assert leaked == []
@@ -523,7 +525,9 @@ def test_safe_opener_ignores_environment_proxies(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setenv("http_proxy", "http://10.0.0.9:3128")
     with _Receiver() as receiver:
         opener = transport.build_safe_opener(allow_local=True)
-        with opener.open(f"http://localhost:{receiver.port}/direct", timeout=2.0) as response:
+        with opener.open(
+            f"http://localhost:{receiver.port}/direct", timeout=HANG_GUARD_SECONDS
+        ) as response:
             transport.read_bounded(response)
 
     assert receiver.paths == ["/direct"]
@@ -539,7 +543,7 @@ def test_https_pinned_connection_verifies_the_hostname(tmp_path: Path) -> None:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with opener.open(req, timeout=2.0) as response:
+        with opener.open(req, timeout=HANG_GUARD_SECONDS) as response:
             transport.read_bounded(response)
 
     assert receiver.paths == ["/secure"]
@@ -629,13 +633,15 @@ def test_remote_http_opt_in_permits_public_http_while_still_blocking_local_rebin
         monkeypatch.setattr(transport, "_open_pinned_socket", redirect_pinned_to_receiver)
 
         opener = transport.build_safe_opener(allow_local=False, allow_insecure_http=True)
-        with opener.open("http://public-allow.example/plaintext", timeout=2.0) as response:
+        with opener.open(
+            "http://public-allow.example/plaintext", timeout=HANG_GUARD_SECONDS
+        ) as response:
             transport.read_bounded(response)
 
         client = a2a_push.WebhookDeliveryClient(
             allow_local_targets=False,
             allow_insecure_http=True,
-            timeout_seconds=2.0,
+            timeout_seconds=HANG_GUARD_SECONDS,
         )
         client(
             {

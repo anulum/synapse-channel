@@ -12,6 +12,7 @@ from __future__ import annotations
 import subprocess
 import sys
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.participants.envelope import TurnRequest
 from synapse_channel.participants.headless_gemini import GeminiParticipant
 from synapse_channel.participants.process_error import (
@@ -64,7 +65,7 @@ def test_real_subprocess_stderr_does_not_cross_turn_boundary() -> None:
     participant = GeminiParticipant(
         "seat/gemini-real-process",
         binary=sys.executable,
-        timeout=5.0,
+        timeout=HANG_GUARD_SECONDS,
     )
     result = participant.run_turn(TurnRequest(topic_id="stderr-boundary", prompt="ping"))
     assert result["is_error"] is True

@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 
 import operation_attempt_scenario as scene
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
 from synapse_channel import cli_operation_seal as command
 from synapse_channel.cli import build_parser
@@ -92,7 +93,7 @@ async def _command(watcher: AgentHandle, run: Any) -> int:
     earlier = {id(frame) for frame in watcher.recorder.messages}
     code: int = await run
     await watcher.recorder.wait_for(
-        lambda frame: id(frame) not in earlier and _left(frame), timeout=scene.WAIT
+        lambda frame: id(frame) not in earlier and _left(frame), timeout=HANG_GUARD_SECONDS
     )
     return code
 

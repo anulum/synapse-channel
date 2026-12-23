@@ -64,7 +64,7 @@ def test_prompt_bound_server_serves_requests() -> None:
     try:
         port = server.server_address[1]
         with urllib.request.urlopen(  # fixed loopback test URL
-            f"http://127.0.0.1:{port}/", timeout=2.0
+            f"http://127.0.0.1:{port}/", timeout=HANG_GUARD_SECONDS
         ) as response:
             assert response.status == 200
             assert response.read() == b"ok"

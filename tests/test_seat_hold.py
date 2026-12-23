@@ -68,7 +68,11 @@ pytestmark = pytest.mark.skipif(
 )
 
 FAST = HoldTiming(
-    ready_timeout=3.0, reconnect_base=0.05, reconnect_max=0.2, ghost_window=1.0, stop_grace=3.0
+    ready_timeout=HANG_GUARD_SECONDS / 20,
+    reconnect_base=0.05,
+    reconnect_max=0.2,
+    ghost_window=1.0,
+    stop_grace=3.0,
 )
 """Short waits, so a reconnect and a ghost window fit in a test."""
 
@@ -487,7 +491,7 @@ async def test_a_busy_grpc_client_in_the_holder_never_reaches_the_agent_child(
         with grpc.insecure_channel(f"127.0.0.1:{port}") as channel:
             echo_call = channel.unary_unary("/t.Echo/Echo")
             while not stop.is_set():
-                echo_call(b"x", timeout=2.0)
+                echo_call(b"x", timeout=HANG_GUARD_SECONDS)
 
     callers = [threading.Thread(target=call_repeatedly, daemon=True) for _ in range(3)]
     for caller in callers:

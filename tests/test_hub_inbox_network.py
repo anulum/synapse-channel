@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.hub_inbox import read_hub_inbox
 from synapse_channel.hub_inbox_cursor import (
     HubInboxCursor,
@@ -117,17 +118,19 @@ async def test_untrusted_network_pages_cannot_advance_cursor(
         path = hub_inbox_cursor_path(home, uri, "P/reader")
         if mode == "cli":
             assert (
-                await read_hub_inbox(uri=uri, identity="P/reader", home=home, timeout=1, limit=1)
+                await read_hub_inbox(
+                    uri=uri, identity="P/reader", home=home, timeout=HANG_GUARD_SECONDS, limit=1
+                )
                 == 1
             )
             result = json.loads(capsys.readouterr().out)
         else:
             monkeypatch.setenv("SYN_INBOX_SOURCE", "hub")
             monkeypatch.setenv("SYN_HOME", str(home))
-            bridge = SynapseHubBridge(uri=uri, name="P/reader", request_timeout=1)
+            bridge = SynapseHubBridge(uri=uri, name="P/reader", request_timeout=HANG_GUARD_SECONDS)
             task = asyncio.create_task(bridge.agent.connect())
             try:
-                assert await bridge.agent.wait_until_ready(1)
+                assert await bridge.agent.wait_until_ready(HANG_GUARD_SECONDS)
                 result = json.loads(await bridge.inbox(limit=1))
             finally:
                 bridge.agent.running = False
@@ -223,7 +226,9 @@ async def test_explicit_start_requires_a_known_hub_and_the_requested_reply(
         path = hub_inbox_cursor_path(tmp_path, uri, "P/reader")
         if not unbound:
             save_hub_inbox_cursor(path, HubInboxCursor("review-hub", 5))
-        code = await read_hub_inbox(uri=uri, identity="P/reader", home=tmp_path, since=5, timeout=3)
+        code = await read_hub_inbox(
+            uri=uri, identity="P/reader", home=tmp_path, since=5, timeout=HANG_GUARD_SECONDS
+        )
         captured = capsys.readouterr()
         result = json.loads(captured.out)
         if unbound:

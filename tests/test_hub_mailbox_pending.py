@@ -12,6 +12,7 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, Recorder, close_agents, connect_agent, running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.hub import SynapseHub
@@ -36,7 +37,7 @@ async def _connect_mailbox_sidecar(uri: str) -> AgentHandle:
     )
     task = asyncio.create_task(agent.connect())
     handle = AgentHandle(agent=agent, recorder=recorder, task=task)
-    if not await agent.wait_until_ready(3.0):
+    if not await agent.wait_until_ready(HANG_GUARD_SECONDS):
         await handle.close()
         raise TimeoutError("mailbox sidecar did not receive the hub welcome")
     return handle

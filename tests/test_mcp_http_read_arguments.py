@@ -19,6 +19,7 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from mcp.types import TextContent
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from mcp_http_helpers import access_token, https_server, provision
 from synapse_channel.mcp.http_application import build_http_mcp_app
@@ -60,13 +61,13 @@ async def test_https_read_refuses_an_argument_outside_its_own_list(
             hub_uri=uri,
             allowed_hosts=["127.0.0.1:*"],
             allowed_origins=[],
-            operation_timeout=5,
+            operation_timeout=60.0,
         )
         async with https_server(app, tmp_path) as (url, tls):
             async with httpx2.AsyncClient(
                 verify=tls,
                 trust_env=False,
-                timeout=10,
+                timeout=HANG_GUARD_SECONDS,
                 headers={"Authorization": "Bearer " + access_token(issuer, scope="synapse:read")},
             ) as client:
                 async with streamable_http_client(url + "/mcp", http_client=client) as (

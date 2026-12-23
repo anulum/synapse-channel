@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.process_launch import spawn_async
 from synapse_channel.participants import allowance_read
 from synapse_channel.participants.allowance_read import read_live_allowance
@@ -61,22 +62,23 @@ print(json.dumps({"id": req["id"], "result": {"rateLimits": {"primary": {"usedPe
       flush=True)
 """,
     )
-    version, windows, _ = asyncio.run(read_live_allowance("codex", timeout=5))
+    version, windows, _ = asyncio.run(read_live_allowance("codex", timeout=HANG_GUARD_SECONDS))
     assert version == "1.2.3"
     assert windows[0].used_percent == 7
 
 
 @pytest.mark.parametrize(
-    ("code", "reason"),
+    ("code", "reason", "patience"),
     [
-        ("sys.exit(1)", "unavailable"),
-        ("print('x' * 1_048_577)", "invalid_response"),
-        ("time.sleep(10)", "timeout"),
+        ("sys.exit(1)", "unavailable", HANG_GUARD_SECONDS),
+        ("print('x' * 1_048_577)", "invalid_response", HANG_GUARD_SECONDS),
+        ("time.sleep(600)", "timeout", HANG_GUARD_SECONDS / 20),
     ],
 )
 def test_live_uses_bounded_cli_and_drops_native_diagnostics(
     code: str,
     reason: str,
+    patience: float,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -98,7 +100,7 @@ print("sensitive vendor diagnostic", file=sys.stderr, flush=True)
 {code}
 """,
     )
-    version, windows, failure = asyncio.run(read_live_allowance("agy", timeout=1))
+    version, windows, failure = asyncio.run(read_live_allowance("agy", timeout=patience))
     assert (version, windows, failure) == ("1.2.3", (), reason)
     assert capsys.readouterr().err == ""
 
@@ -136,7 +138,11 @@ json.loads(sys.stdin.readline())
 {response}
 """,
     )
-    assert asyncio.run(read_live_allowance("codex", timeout=5)) == ("1.2.3", (), reason)
+    assert asyncio.run(read_live_allowance("codex", timeout=HANG_GUARD_SECONDS)) == (
+        "1.2.3",
+        (),
+        reason,
+    )
 
 
 def test_missing_native_executable_reports_unavailable(
@@ -148,4 +154,8 @@ def test_missing_native_executable_reports_unavailable(
         return await spawn_async((str(tmp_path / argv[0]), *argv[1:]), **kwargs)
 
     monkeypatch.setattr(allowance_read, "spawn_async", launch)
-    assert asyncio.run(read_live_allowance("grok", timeout=5)) == (None, (), "unavailable")
+    assert asyncio.run(read_live_allowance("grok", timeout=HANG_GUARD_SECONDS)) == (
+        None,
+        (),
+        "unavailable",
+    )

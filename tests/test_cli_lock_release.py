@@ -57,9 +57,9 @@ async def main():
     agent=SynapseAgent('mutex-owner',receive,uri=sys.argv[1],verbose=False)
     listener=asyncio.create_task(agent.connect())
     try:
-        assert await agent.wait_until_ready(3)
+        assert await agent.wait_until_ready(float(sys.argv[2]))
         await agent.claim('mutex',worktree='mutex')
-        await asyncio.wait_for(granted.wait(),3)
+        await asyncio.wait_for(granted.wait(),float(sys.argv[2]))
     finally:
         agent.running=False
         listener.cancel()
@@ -222,6 +222,7 @@ async def test_child_renewal_releases_the_current_durable_epoch(tmp_path: Path) 
                 "-c",
                 _RENEW,
                 uri,
+                str(HANG_GUARD_SECONDS),
                 uri=uri,
             )
             assert result.returncode == 0, result.output
@@ -623,7 +624,7 @@ async def _lock_child(
         wait_timeout=0,
         agent_factory=_isolated_factory(root, persist=True),
         ready_timeout=ready_timeout,
-        release_timeout=3,
+        release_timeout=HANG_GUARD_SECONDS,
     )
 
 
@@ -653,7 +654,7 @@ async def _granted_lease(uri: str, root: Path, name: str, task_id: str) -> tuple
     )
     listener = asyncio.create_task(agent.connect())
     try:
-        assert await agent.wait_until_ready(3)
+        assert await agent.wait_until_ready(HANG_GUARD_SECONDS)
         await agent.claim(task_id, worktree=task_id)
         deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
         while "epoch" not in found:
@@ -681,7 +682,9 @@ async def test_unreadable_epoch_snapshot_keeps_the_claim(
     try:
         async with running_hub(SynapseHub(journal=journal)) as (hub, uri):
             async with _release_leg_proxy(uri, "bad-snapshot") as (proxy, watch):
-                code = await _lock_child(proxy, tmp_path / "epochs", ready_timeout=3)
+                code = await _lock_child(
+                    proxy, tmp_path / "epochs", ready_timeout=HANG_GUARD_SECONDS
+                )
                 captured = capsys.readouterr()
                 assert code == 3, captured.err
                 assert "lock: release unknown for 'mutex'" in captured.err
@@ -699,7 +702,9 @@ async def test_noncontinuing_claims_fall_back_to_the_granted_epoch(tmp_path: Pat
     try:
         async with running_hub(SynapseHub(journal=journal)) as (hub, uri):
             async with _release_leg_proxy(uri, "skipped-claims") as (proxy, watch):
-                code = await _lock_child(proxy, tmp_path / "epochs", ready_timeout=3)
+                code = await _lock_child(
+                    proxy, tmp_path / "epochs", ready_timeout=HANG_GUARD_SECONDS
+                )
                 assert code == 0
                 assert "mutex" not in hub.state.claims
                 assert watch["releases"] == 1
@@ -718,7 +723,9 @@ async def test_foreign_renewal_session_refuses_release_before_mutation(
     try:
         async with running_hub(SynapseHub(journal=journal)) as (hub, uri):
             async with _release_leg_proxy(uri, "foreign-session") as (proxy, watch):
-                code = await _lock_child(proxy, tmp_path / "epochs", ready_timeout=3)
+                code = await _lock_child(
+                    proxy, tmp_path / "epochs", ready_timeout=HANG_GUARD_SECONDS
+                )
                 captured = capsys.readouterr()
                 assert code == 3, captured.err
                 assert "lock: release unknown for 'mutex'" in captured.err
@@ -738,7 +745,9 @@ async def test_closed_release_welcome_leaves_the_claim_unknown(
     try:
         async with running_hub(SynapseHub(journal=journal)) as (hub, uri):
             async with _release_leg_proxy(uri, "drop-welcome") as (proxy, watch):
-                code = await _lock_child(proxy, tmp_path / "epochs", ready_timeout=2)
+                code = await _lock_child(
+                    proxy, tmp_path / "epochs", ready_timeout=HANG_GUARD_SECONDS / 30
+                )
                 captured = capsys.readouterr()
                 assert code == 3, captured.err
                 assert "lock: release unknown for 'mutex'" in captured.err
@@ -765,8 +774,8 @@ async def test_second_settle_confirms_without_replaying_the_release(tmp_path: Pa
                     initial_epoch=epoch,
                     token=None,
                     agent_factory=_isolated_factory(tmp_path / "epochs", persist=False),
-                    ready_timeout=3,
-                    reply_timeout=3,
+                    ready_timeout=HANG_GUARD_SECONDS,
+                    reply_timeout=HANG_GUARD_SECONDS,
                     pinned_epoch=True,
                     expected_hub_id=hub_id,
                     expected_session=session,
@@ -806,8 +815,8 @@ async def test_fresh_unpinned_profile_sends_the_original_epoch(tmp_path: Path) -
                     initial_epoch=epoch,
                     token=None,
                     agent_factory=_isolated_factory(tmp_path / "epochs", persist=False),
-                    ready_timeout=3,
-                    reply_timeout=3,
+                    ready_timeout=HANG_GUARD_SECONDS,
+                    reply_timeout=HANG_GUARD_SECONDS,
                     pinned_epoch=False,
                     expected_hub_id=hub_id,
                     expected_session=session,

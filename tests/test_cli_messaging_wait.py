@@ -56,7 +56,7 @@ async def test_wait_returns_on_addressed_message(capsys: pytest.CaptureFixture[s
     async with running_hub(SynapseHub()) as (_hub, uri):
         observer = await connect_agent("OBSERVER", uri)
         wait_task = asyncio.create_task(
-            cli_messaging._wait(uri=uri, name="B-rx", for_name="B", timeout=2.0)
+            cli_messaging._wait(uri=uri, name="B-rx", for_name="B", timeout=HANG_GUARD_SECONDS)
         )
         try:
             await _wait_for_presence(observer, "B-rx")
@@ -74,7 +74,7 @@ async def test_wait_neutralises_terminal_controls(capsys: pytest.CaptureFixture[
     async with running_hub(SynapseHub()) as (_hub, uri):
         observer = await connect_agent("OBSERVER", uri)
         wait_task = asyncio.create_task(
-            cli_messaging._wait(uri=uri, name="B-rx", for_name="B", timeout=2.0)
+            cli_messaging._wait(uri=uri, name="B-rx", for_name="B", timeout=HANG_GUARD_SECONDS)
         )
         try:
             await _wait_for_presence(observer, "B-rx")
@@ -95,7 +95,7 @@ async def test_wait_reports_unreachable_hub(capsys: pytest.CaptureFixture[str]) 
         uri=f"ws://127.0.0.1:{free_port()}",
         name="B",
         for_name="B",
-        timeout=1.0,
+        timeout=HANG_GUARD_SECONDS,
         ready_timeout=0.1,
     )
     assert code == 1
@@ -422,7 +422,7 @@ async def test_wait_wakes_on_a_held_role(capsys: pytest.CaptureFixture[str]) -> 
                 uri=uri,
                 name="proj-claude-rx",
                 for_name="proj/claude",
-                timeout=2.0,
+                timeout=HANG_GUARD_SECONDS,
                 directed_only=True,
                 roles=("proj/coordinator",),
             )
@@ -534,7 +534,7 @@ async def test_wait_directed_only_wakes_on_named(capsys: pytest.CaptureFixture[s
                 uri=uri,
                 name="B-rx",
                 for_name="B",
-                timeout=2.0,
+                timeout=HANG_GUARD_SECONDS,
                 directed_only=True,
             )
         )
@@ -589,7 +589,7 @@ async def test_wait_directed_only_wakes_on_ceo() -> None:
                 uri=uri,
                 name="B-rx",
                 for_name="B",
-                timeout=2.0,
+                timeout=HANG_GUARD_SECONDS,
                 directed_only=True,
             )
         )
@@ -611,7 +611,7 @@ async def test_wait_directed_only_wakes_on_priority_broadcast() -> None:
                 uri=uri,
                 name="B-rx",
                 for_name="B",
-                timeout=2.0,
+                timeout=HANG_GUARD_SECONDS,
                 directed_only=True,
             )
         )
@@ -636,7 +636,7 @@ async def test_pane_bridge_ignores_global_priority_wakes_then_accepts_exact_targ
                 uri=uri,
                 name="B-pane-rx",
                 for_name="B",
-                timeout=2.0,
+                timeout=HANG_GUARD_SECONDS,
                 directed_only=True,
                 poll_interval=0.01,
                 wake_capability=WAKE_PANE_BRIDGE,
@@ -671,7 +671,7 @@ async def test_pane_bridge_ignores_a_cross_project_glob_then_accepts_its_project
                 uri=uri,
                 name="P/seat-rx",
                 for_name="P/seat",
-                timeout=2.0,
+                timeout=HANG_GUARD_SECONDS,
                 directed_only=True,
                 poll_interval=0.01,
                 wake_capability=WAKE_PANE_BRIDGE,
@@ -729,7 +729,7 @@ async def test_wait_jitters_on_broadcast() -> None:
                 uri=uri,
                 name="B-rx",
                 for_name="B",
-                timeout=2.0,
+                timeout=HANG_GUARD_SECONDS,
                 directed_only=True,
                 wake_jitter=5.0,
                 jitter_func=_rec,
@@ -760,7 +760,7 @@ async def test_wait_no_jitter_on_directed_wake() -> None:
                 uri=uri,
                 name="B-rx",
                 for_name="B",
-                timeout=2.0,
+                timeout=HANG_GUARD_SECONDS,
                 wake_jitter=5.0,
                 jitter_func=_rec,
             )
@@ -926,7 +926,7 @@ async def test_wait_mailbox_replays_a_gap_message_and_persists_the_cursor(
             uri=uri,
             name="BOB-rx",
             for_name="BOB",
-            timeout=2.0,
+            timeout=HANG_GUARD_SECONDS,
             directed_only=True,
             mailbox=True,
             mailbox_cursor_path=cursor,
@@ -950,7 +950,7 @@ async def test_wait_mailbox_resumes_from_the_persisted_cursor(tmp_path: Path) ->
             uri=uri,
             name="BOB-rx",
             for_name="BOB",
-            timeout=2.0,
+            timeout=HANG_GUARD_SECONDS,
             directed_only=True,
             mailbox=True,
             mailbox_cursor_path=cursor,
@@ -997,7 +997,7 @@ async def test_wait_marks_an_era_old_replayed_directed_message_as_stale(
             uri=uri,
             name="BOB-rx",
             for_name="BOB",
-            timeout=2.0,
+            timeout=HANG_GUARD_SECONDS,
             directed_only=True,
             mailbox=True,
             mailbox_cursor_path=tmp_path / "cursor",
@@ -1017,7 +1017,7 @@ async def test_wait_surfaces_a_fresh_directed_message_without_a_marker(
     async with running_hub(SynapseHub()) as (_hub, uri):
         observer = await connect_agent("OBSERVER", uri)
         wait_task = asyncio.create_task(
-            cli_messaging._wait(uri=uri, name="BOB-rx", for_name="BOB", timeout=2.0)
+            cli_messaging._wait(uri=uri, name="BOB-rx", for_name="BOB", timeout=HANG_GUARD_SECONDS)
         )
         try:
             await _wait_for_presence(observer, "BOB-rx")
@@ -1045,7 +1045,7 @@ async def test_wait_persists_the_granted_lease_and_the_owner_re_arms_with_it(
                 uri=uri,
                 name="B-rx",
                 for_name="B",
-                timeout=5.0,
+                timeout=HANG_GUARD_SECONDS,
                 poll_interval=0.01,
                 owner_lease_path=lease_file,
             )
@@ -1069,7 +1069,7 @@ async def test_wait_persists_the_granted_lease_and_the_owner_re_arms_with_it(
             uri=uri,
             name="B-rx",
             for_name="B",
-            timeout=5.0,
+            timeout=HANG_GUARD_SECONDS,
             poll_interval=0.01,
             owner_lease_path=tmp_path / "someone-else",
         )
@@ -1084,7 +1084,7 @@ async def test_wait_persists_the_granted_lease_and_the_owner_re_arms_with_it(
                 uri=uri,
                 name="B-rx",
                 for_name="B",
-                timeout=5.0,
+                timeout=HANG_GUARD_SECONDS,
                 poll_interval=0.01,
                 owner_lease_path=lease_file,
             )
@@ -1118,7 +1118,7 @@ async def test_wait_zero_config_machine_identity_pins_and_protects_the_waiter(
                 uri=uri,
                 name="B-rx",
                 for_name="B",
-                timeout=5.0,
+                timeout=HANG_GUARD_SECONDS,
                 poll_interval=0.01,
                 identity_key_path=machine_a.get("identity_key_path"),
                 identity_key_id=str(machine_a.get("identity_key_id", "")),
@@ -1136,7 +1136,7 @@ async def test_wait_zero_config_machine_identity_pins_and_protects_the_waiter(
             uri=uri,
             name="B-rx",
             for_name="B",
-            timeout=5.0,
+            timeout=HANG_GUARD_SECONDS,
             poll_interval=0.01,
             identity_key_path=machine_b.get("identity_key_path"),
             identity_key_id=str(machine_b.get("identity_key_id", "")),
@@ -1150,7 +1150,7 @@ async def test_wait_zero_config_machine_identity_pins_and_protects_the_waiter(
                 uri=uri,
                 name="B-rx",
                 for_name="B",
-                timeout=5.0,
+                timeout=HANG_GUARD_SECONDS,
                 poll_interval=0.01,
                 identity_key_path=machine_a.get("identity_key_path"),
                 identity_key_id=str(machine_a.get("identity_key_id", "")),
@@ -1206,7 +1206,7 @@ async def test_wait_without_takeover_never_displaces_a_live_holder(
                     uri=uri,
                     name="X-rx",
                     for_name="X",
-                    timeout=5.0,
+                    timeout=HANG_GUARD_SECONDS,
                     poll_interval=0.01,
                     takeover=False,
                 ),
@@ -1232,10 +1232,15 @@ async def test_wait_without_takeover_reports_a_conflict_before_readiness_as_live
     """
     async with _refusing_peer("name conflict") as (uri, takeovers):
         without = await cli_messaging._wait(
-            uri=uri, name="X-rx", for_name="X", timeout=0.0, ready_timeout=2.0, takeover=False
+            uri=uri,
+            name="X-rx",
+            for_name="X",
+            timeout=0.0,
+            ready_timeout=HANG_GUARD_SECONDS / 30,
+            takeover=False,
         )
         with_takeover = await cli_messaging._wait(
-            uri=uri, name="X-rx", for_name="X", timeout=0.0, ready_timeout=2.0
+            uri=uri, name="X-rx", for_name="X", timeout=0.0, ready_timeout=HANG_GUARD_SECONDS / 30
         )
     assert without == 6
     assert with_takeover == 5
@@ -1246,7 +1251,12 @@ async def test_wait_without_takeover_never_reads_a_reserved_name_as_live() -> No
     """A reserved name can never register, so it is not a live holder."""
     async with _refusing_peer("reserved identity") as (uri, _):
         code = await cli_messaging._wait(
-            uri=uri, name="X-rx", for_name="X", timeout=0.0, ready_timeout=2.0, takeover=False
+            uri=uri,
+            name="X-rx",
+            for_name="X",
+            timeout=0.0,
+            ready_timeout=HANG_GUARD_SECONDS / 30,
+            takeover=False,
         )
     assert code == 5
 
@@ -1328,7 +1338,12 @@ async def test_a_wait_with_takeover_or_a_refused_name_writes_no_registered_line(
         holder = await connect_agent("Z-rx", uri)
         try:
             code = await cli_messaging._wait(
-                uri=uri, name="Z-rx", for_name="Z", timeout=2.0, poll_interval=0.01, takeover=False
+                uri=uri,
+                name="Z-rx",
+                for_name="Z",
+                timeout=HANG_GUARD_SECONDS,
+                poll_interval=0.01,
+                takeover=False,
             )
         finally:
             await close_agents(holder)

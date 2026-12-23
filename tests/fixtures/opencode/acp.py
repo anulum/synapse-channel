@@ -18,6 +18,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import IO, Any
 
+from hang_guard import HANG_GUARD_SECONDS
+
 _INITIALIZE_PARAMS = {
     "protocolVersion": 1,
     "clientCapabilities": {"_meta": {"terminal-auth": True}},
@@ -86,7 +88,7 @@ def acp_initialize(
     try:
         stdin.write(json.dumps(request) + "\n")
         stdin.flush()
-        line = responses.get(timeout=30)
+        line = responses.get(timeout=HANG_GUARD_SECONDS)
         stdin.close()
         process.wait(timeout=10)
         stderr = stderr_stream.read()
@@ -164,7 +166,7 @@ def _exchange_acp_prompt(
     stdin.flush()
     for _ in range(256):
         try:
-            message = json.loads(responses.get(timeout=45))
+            message = json.loads(responses.get(timeout=HANG_GUARD_SECONDS))
         except queue.Empty as exc:
             raise AssertionError(f"OpenCode ACP {method} timed out") from exc
         if not isinstance(message, dict):

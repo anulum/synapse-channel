@@ -38,7 +38,7 @@ def request(
 ) -> tuple[int, dict[str, str], bytes]:
     headers = {} if token is None else {"Authorization": f"Bearer {token}"}
     try:
-        response = urlopen(Request(server.url(path), headers=headers), timeout=5)
+        response = urlopen(Request(server.url(path), headers=headers), timeout=HANG_GUARD_SECONDS)
     except HTTPError as error:
         response = error
     with response:
@@ -338,8 +338,8 @@ async def test_real_hub_claim_observations(tmp_path: Path, large: bool) -> None:
                 uri=uri,
                 name="host-test-dashboard",
                 token=None,
-                ready_timeout=1,
-                response_timeout=1,
+                ready_timeout=HANG_GUARD_SECONDS,
+                response_timeout=HANG_GUARD_SECONDS,
                 refresh_seconds=2,
                 allow_non_loopback=False,
                 dashboard_token=TOKEN,

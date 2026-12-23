@@ -15,6 +15,7 @@ from urllib.request import Request, urlopen
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.dashboard import DashboardServer, start_dashboard_server
@@ -45,8 +46,8 @@ def _server(hub_uri: str, *, operator: bool) -> DashboardServer:
         uri=hub_uri,
         name="SYNAPSE-CHANNEL/dashboard",
         token=None,
-        ready_timeout=1.0,
-        response_timeout=1.0,
+        ready_timeout=HANG_GUARD_SECONDS,
+        response_timeout=HANG_GUARD_SECONDS,
         refresh_seconds=5,
         allow_non_loopback=False,
         dashboard_token=None,
@@ -59,7 +60,7 @@ def _get_status(url: str, *, authorization: str | None = None) -> int:
     if authorization is not None:
         headers["Authorization"] = authorization
     try:
-        with urlopen(Request(url, headers=headers), timeout=3) as response:
+        with urlopen(Request(url, headers=headers), timeout=HANG_GUARD_SECONDS) as response:
             return int(response.status)
     except HTTPError as exc:
         with exc:
@@ -72,7 +73,9 @@ def _post_status(url: str, *, authorization: str | None = None) -> int:
         headers["Authorization"] = authorization
     body = json.dumps({"to": "x", "text": "hi"}).encode("utf-8")
     try:
-        with urlopen(Request(url, data=body, headers=headers, method="POST"), timeout=3) as resp:
+        with urlopen(
+            Request(url, data=body, headers=headers, method="POST"), timeout=HANG_GUARD_SECONDS
+        ) as resp:
             return int(resp.status)
     except HTTPError as exc:
         with exc:

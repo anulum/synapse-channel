@@ -25,6 +25,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import AnyHttpUrl
 from starlette.applications import Starlette
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from mcp_http_helpers import access_token, https_server, write_policy
 from mcp_server_helpers import start_bridge
@@ -99,7 +100,7 @@ async def test_mutations_need_operator_and_token_authority(
             async with https_server(build_policy_app(path, handle.bridge), tmp_path) as (url, tls):
                 async with httpx2.AsyncClient(
                     verify=tls,
-                    timeout=5,
+                    timeout=HANG_GUARD_SECONDS,
                     trust_env=False,
                     headers={"Authorization": "Bearer " + token},
                 ) as client:
@@ -149,7 +150,7 @@ async def test_a_reduced_bearer_cannot_reuse_the_scope_the_session_began_with(
             async with https_server(build_policy_app(path, handle.bridge), tmp_path) as (url, tls):
                 async with httpx2.AsyncClient(
                     verify=tls,
-                    timeout=5,
+                    timeout=HANG_GUARD_SECONDS,
                     trust_env=False,
                     headers={"Authorization": "Bearer " + first},
                 ) as client:
@@ -188,7 +189,9 @@ async def test_a_renewed_bearer_keeps_the_session_after_the_first_one_expired(
         handle = await start_bridge(uri, name="ALPHA/alice")
         try:
             async with https_server(build_policy_app(path, handle.bridge), tmp_path) as (url, tls):
-                async with httpx2.AsyncClient(verify=tls, timeout=5, trust_env=False) as client:
+                async with httpx2.AsyncClient(
+                    verify=tls, timeout=HANG_GUARD_SECONDS, trust_env=False
+                ) as client:
                     # The short-lived bearer is issued here, when the hub, the bridge
                     # and the server already run, so their start does not use it up.
                     expiry = int(time.time()) + 4
@@ -233,7 +236,7 @@ async def test_foreign_authenticated_subject_cannot_use_a_bound_seat(tmp_path: P
             async with https_server(build_policy_app(path, handle.bridge), tmp_path) as (url, tls):
                 async with httpx2.AsyncClient(
                     verify=tls,
-                    timeout=5,
+                    timeout=HANG_GUARD_SECONDS,
                     trust_env=False,
                     headers={"Authorization": "Bearer " + access_token(key, sub="bob")},
                 ) as client:

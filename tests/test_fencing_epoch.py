@@ -27,6 +27,7 @@ import pytest
 
 from cli_processes_helpers import _hub_ns
 from cli_processes_hub_helpers import _close_runner
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import (
     AgentHandle,
     Recorder,
@@ -266,7 +267,7 @@ async def _process(name: str, uri: str, root: Path, *, persist: bool = True) -> 
         lease_epoch_root=root,
     )
     handle = AgentHandle(agent=agent, recorder=recorder, task=asyncio.create_task(agent.connect()))
-    assert await agent.wait_until_ready(3.0)
+    assert await agent.wait_until_ready(HANG_GUARD_SECONDS)
     return handle
 
 

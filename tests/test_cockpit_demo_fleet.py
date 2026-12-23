@@ -312,7 +312,9 @@ async def test_a_confirmation_that_arrives_later_ends_the_wait() -> None:
     inbox = fleet.Inbox()
     await inbox({"type": "ledger_task_posted", "task": {"task_id": "HARBOUR-102"}})
     waiting = asyncio.create_task(
-        inbox.wait_for(fleet._confirms("ledger_task_posted", "HARBOUR-101"), timeout=5)
+        inbox.wait_for(
+            fleet._confirms("ledger_task_posted", "HARBOUR-101"), timeout=HANG_GUARD_SECONDS
+        )
     )
     await asyncio.sleep(0.01)
     assert not waiting.done()

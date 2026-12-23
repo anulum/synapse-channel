@@ -87,7 +87,7 @@ async def _agent(
     )
     task = asyncio.create_task(agent.connect())
     try:
-        assert await agent.wait_until_ready(8.0)
+        assert await agent.wait_until_ready(HANG_GUARD_SECONDS)
         yield agent, frames
     finally:
         agent.running = False

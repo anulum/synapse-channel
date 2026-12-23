@@ -23,6 +23,7 @@ import operation_attempt_scenario as scene
 import synapse_channel.dashboard as dashboard_module
 import synapse_channel.dashboard_operator_writes as operator_writes_module
 from dashboard_helpers import own_origin
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.core.acl import OPERATION_STOP, AclPolicy, AclRule
 from synapse_channel.core.hub import SynapseHub
@@ -69,7 +70,7 @@ def _server(
     *,
     uri: str = "ws://hub.invalid",
     operator_name: str | None = None,
-    relay_timeout: float = 2.0,
+    relay_timeout: float = HANG_GUARD_SECONDS,
 ) -> DashboardServer:
     """Start an armed dashboard against ``uri`` whose relay waits ``relay_timeout`` seconds."""
     return start_dashboard_server(
@@ -199,7 +200,7 @@ async def test_a_dashboard_stop_is_journaled_as_a_socket_stop(tmp_path: Path) ->
     store = EventStore(tmp_path / "hub.db")
     try:
         async with running_hub(SynapseHub(journal=store)) as (_hub, uri):
-            server = _server(uri=uri, operator_name="H/operator", relay_timeout=_LIVE_HUB_TIMEOUT)
+            server = _server(uri=uri, operator_name="H/operator", relay_timeout=HANG_GUARD_SECONDS)
             try:
                 url = server.url("/operation/stop")
                 first_status, first_body = await _posted(url, _FIELDS)
@@ -256,7 +257,7 @@ async def test_an_enforcing_hub_refuses_a_dashboard_stop_without_the_grant(
             _hub,
             uri,
         ):
-            server = _server(uri=uri, operator_name="H/operator", relay_timeout=_LIVE_HUB_TIMEOUT)
+            server = _server(uri=uri, operator_name="H/operator", relay_timeout=HANG_GUARD_SECONDS)
             try:
                 status, body = await _posted(server.url("/operation/stop"), _FIELDS)
             finally:

@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.core.agent_liveness import deaf_mark, format_reaction_age
 from synapse_channel.core.hub import SynapseHub
@@ -244,7 +245,11 @@ async def test_a_real_seat_that_claimed_and_left_reads_active_not_listening() ->
         await claimer.recorder.wait_for(lambda message: message.get("type") == "claim_granted")
         await close_agents(claimer)
         snapshot = await fetch_dashboard_snapshot(
-            uri=uri, name="SEATS/observer", token=None, ready_timeout=2.0, response_timeout=2.0
+            uri=uri,
+            name="SEATS/observer",
+            token=None,
+            ready_timeout=HANG_GUARD_SECONDS,
+            response_timeout=HANG_GUARD_SECONDS,
         )
 
     seats = {row["identity"]: row for row in snapshot.to_dict()["fleet"]["seats"]}
@@ -347,11 +352,19 @@ async def test_a_real_hub_s_judgement_reaches_each_seat() -> None:
         quiet = await connect_agent("SEATS/quiet", uri)
         await asyncio.sleep(1.5)  # past the hub's window, without a reaction
         deaf = await fetch_dashboard_snapshot(
-            uri=uri, name="SEATS/observer", token=None, ready_timeout=2.0, response_timeout=2.0
+            uri=uri,
+            name="SEATS/observer",
+            token=None,
+            ready_timeout=HANG_GUARD_SECONDS,
+            response_timeout=HANG_GUARD_SECONDS,
         )
         waiter = await connect_agent("SEATS/quiet-rx", uri)
         armed = await fetch_dashboard_snapshot(
-            uri=uri, name="SEATS/observer", token=None, ready_timeout=2.0, response_timeout=2.0
+            uri=uri,
+            name="SEATS/observer",
+            token=None,
+            ready_timeout=HANG_GUARD_SECONDS,
+            response_timeout=HANG_GUARD_SECONDS,
         )
         await close_agents(quiet, waiter)
 

@@ -37,6 +37,7 @@ from tools.protected_runtime_probe.native_provenance import (
 )
 
 from _platform_caps import requires_packaged_python312
+from hang_guard import HANG_GUARD_SECONDS
 
 _SOURCE = Path(__file__).resolve().parents[1]
 _DEPENDENCY = Path(websockets.__file__).parent
@@ -66,7 +67,7 @@ def native_wheel(tmp_path_factory: pytest.TempPathFactory) -> Path:
     filename = pin["filename"]
     assert isinstance(filename, str)
     path = directory / filename
-    with urllib.request.urlopen(pin["source_url"], timeout=20) as response:
+    with urllib.request.urlopen(pin["source_url"], timeout=HANG_GUARD_SECONDS) as response:
         raw = response.read(8 * 1024 * 1024)
     assert len(raw) == pin["size_bytes"]
     assert hashlib.sha256(raw).hexdigest() == pin["sha256"]
@@ -387,7 +388,7 @@ def instrumentation_library(tmp_path_factory: pytest.TempPathFactory) -> tuple[P
     else:
         pin = json.loads(_LOCK.read_bytes())["coverage"]
         artifact = directory / pin["filename"]
-        with urllib.request.urlopen(pin["source_url"], timeout=20) as response:
+        with urllib.request.urlopen(pin["source_url"], timeout=HANG_GUARD_SECONDS) as response:
             artifact.write_bytes(response.read(8 * 1024 * 1024 + 1))
     wheel = capture_instrumentation_wheel(_LOCK, artifact)
     library = directory / "library"

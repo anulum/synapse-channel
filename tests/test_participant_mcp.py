@@ -121,7 +121,9 @@ def _seat(h: _Harness) -> McpParticipant:
     return McpParticipant(
         _PEER,
         sender_identity=_SENDER,
-        settings=RelaySettings(ready_timeout=1.0, reply_timeout=1.0, freetext_grace=0.05),
+        settings=RelaySettings(
+            ready_timeout=HANG_GUARD_SECONDS, reply_timeout=HANG_GUARD_SECONDS, freetext_grace=0.05
+        ),
         agent_factory=h.factory,
     )
 

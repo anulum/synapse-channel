@@ -133,7 +133,7 @@ async def test_waiting_same_identity_yields_the_name_for_renewal_and_release(
                 str(finish),
                 uri=uri,
                 env=environment,
-                timeout=25,
+                timeout=HANG_GUARD_SECONDS,
             )
         )
         contender = None
@@ -156,7 +156,7 @@ async def test_waiting_same_identity_yields_the_name_for_renewal_and_release(
                     str(second),
                     uri=uri,
                     env=environment,
-                    timeout=25,
+                    timeout=HANG_GUARD_SECONDS,
                 )
             )
             await asyncio.sleep(6.5)

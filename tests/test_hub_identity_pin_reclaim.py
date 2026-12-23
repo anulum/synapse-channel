@@ -70,7 +70,7 @@ def _policy(*targets: str) -> AclPolicy:
 async def _start(agent: SynapseAgent) -> asyncio.Task[None]:
     """Start ``agent`` and require a completed hub welcome."""
     task = asyncio.create_task(agent.connect())
-    assert await agent.wait_until_ready(timeout=3.0)
+    assert await agent.wait_until_ready(timeout=HANG_GUARD_SECONDS)
     return task
 
 
@@ -160,8 +160,8 @@ async def test_normal_reclaim_waits_for_the_ownership_ttl_then_allows_repin(
             reason="recover wedged holder",
             break_glass=False,
             token=None,
-            ready_timeout=3.0,
-            result_timeout=3.0,
+            ready_timeout=HANG_GUARD_SECONDS,
+            result_timeout=HANG_GUARD_SECONDS,
             json_output=False,
             agent_factory=operator_factory,
         )
@@ -178,8 +178,8 @@ async def test_normal_reclaim_waits_for_the_ownership_ttl_then_allows_repin(
             reason="recover wedged holder",
             break_glass=False,
             token=None,
-            ready_timeout=3.0,
-            result_timeout=3.0,
+            ready_timeout=HANG_GUARD_SECONDS,
+            result_timeout=HANG_GUARD_SECONDS,
             json_output=False,
             agent_factory=operator_factory,
         )
@@ -464,8 +464,8 @@ async def test_an_operator_cannot_reclaim_its_own_connection(
             reason="remove my own pin",
             break_glass=True,
             token=None,
-            ready_timeout=3.0,
-            result_timeout=3.0,
+            ready_timeout=HANG_GUARD_SECONDS,
+            result_timeout=HANG_GUARD_SECONDS,
             json_output=False,
             agent_factory=factory,
         )
@@ -514,8 +514,8 @@ async def test_a_reason_past_the_limit_is_refused_before_the_pin_changes(
             reason="x" * (MAX_PIN_RECLAIM_REASON_LENGTH + 1),
             break_glass=True,
             token=None,
-            ready_timeout=3.0,
-            result_timeout=3.0,
+            ready_timeout=HANG_GUARD_SECONDS,
+            result_timeout=HANG_GUARD_SECONDS,
             json_output=False,
             agent_factory=factory,
         )
@@ -535,8 +535,8 @@ async def test_a_reason_past_the_limit_is_refused_before_the_pin_changes(
             reason="y" * MAX_PIN_RECLAIM_REASON_LENGTH,
             break_glass=True,
             token=None,
-            ready_timeout=3.0,
-            result_timeout=3.0,
+            ready_timeout=HANG_GUARD_SECONDS,
+            result_timeout=HANG_GUARD_SECONDS,
             json_output=False,
             agent_factory=factory,
         )
@@ -584,8 +584,8 @@ async def test_reclaim_without_a_journal_keeps_the_pin(
             reason="recover wedged holder",
             break_glass=True,
             token=None,
-            ready_timeout=3.0,
-            result_timeout=3.0,
+            ready_timeout=HANG_GUARD_SECONDS,
+            result_timeout=HANG_GUARD_SECONDS,
             json_output=False,
             agent_factory=factory,
         )
@@ -632,8 +632,8 @@ async def test_an_unpinned_operator_cannot_reclaim(
             reason="recover wedged holder",
             break_glass=True,
             token=None,
-            ready_timeout=3.0,
-            result_timeout=3.0,
+            ready_timeout=HANG_GUARD_SECONDS,
+            result_timeout=HANG_GUARD_SECONDS,
             json_output=False,
             agent_factory=factory,
         )

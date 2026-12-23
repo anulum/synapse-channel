@@ -178,7 +178,7 @@ async def test_a_listening_connection_is_closed_once_its_key_expires(tmp_path: P
         )
         task = asyncio.create_task(agent.connect())
         try:
-            assert await agent.wait_until_ready(timeout=5.0)
+            assert await agent.wait_until_ready(timeout=HANG_GUARD_SECONDS)
             # It sends nothing more; the periodic re-check alone must close it.
             await _until(lambda: agent.last_close_code is not None)
         finally:

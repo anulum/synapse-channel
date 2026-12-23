@@ -34,7 +34,7 @@ def test_real_https_webhook_receiver_accepts_push_with_local_validation_policy(
         client = a2a_push.WebhookDeliveryClient(
             allow_local_targets=True,
             ca_file=str(certfile),
-            timeout_seconds=2.0,
+            timeout_seconds=HANG_GUARD_SECONDS,
         )
         client(
             {
@@ -66,7 +66,7 @@ def test_real_reverse_proxy_redirect_preserves_post_to_https_receiver(
             client = a2a_push.WebhookDeliveryClient(
                 allow_local_targets=True,
                 ca_file=str(certfile),
-                timeout_seconds=2.0,
+                timeout_seconds=HANG_GUARD_SECONDS,
             )
             client(
                 {
@@ -98,7 +98,7 @@ def test_real_authenticated_cross_port_redirect_is_refused_before_second_receive
             client = a2a_push.WebhookDeliveryClient(
                 allow_local_targets=True,
                 ca_file=str(certfile),
-                timeout_seconds=2.0,
+                timeout_seconds=HANG_GUARD_SECONDS,
             )
             with pytest.raises(URLError, match="must not cross origins"):
                 client(

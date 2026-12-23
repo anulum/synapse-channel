@@ -13,6 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.persistence import EventStore
@@ -91,7 +92,11 @@ async def test_a_real_release_with_evidence_is_the_one_receipt_on_the_dashboard(
         await alice.agent.claim("T-2")
         await alice.agent.release("T-2")  # no evidence: no receipt
         snapshot = await fetch_dashboard_snapshot(
-            uri=uri, name="P/observer", token=None, ready_timeout=2.0, response_timeout=2.0
+            uri=uri,
+            name="P/observer",
+            token=None,
+            ready_timeout=HANG_GUARD_SECONDS,
+            response_timeout=HANG_GUARD_SECONDS,
         )
         await close_agents(alice)
 
@@ -119,7 +124,11 @@ async def test_a_journalled_keyed_release_writes_the_receipt_through_its_draft(
         await alice.agent.claim("T-1")
         await alice.agent.release("T-1", evidence=["pytest -q"], idem_key="release-T-1")
         snapshot = await fetch_dashboard_snapshot(
-            uri=uri, name="P/observer", token=None, ready_timeout=2.0, response_timeout=2.0
+            uri=uri,
+            name="P/observer",
+            token=None,
+            ready_timeout=HANG_GUARD_SECONDS,
+            response_timeout=HANG_GUARD_SECONDS,
         )
         await close_agents(alice)
     stored = [event.payload for event in journal.iter_events(kinds=("ledger_progress",))]

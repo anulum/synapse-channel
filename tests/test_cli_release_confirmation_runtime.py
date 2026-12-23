@@ -20,6 +20,7 @@ from typing import Any
 import pytest
 
 from cli_e2e_helpers import CliResult, git_repo, git_run, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.core.acl import CLAIM, AclPolicy, AclRule
 from synapse_channel.core.hub import SynapseHub
@@ -116,7 +117,7 @@ class UnrelatedErrorReleaseReplyHub(LostReleaseReplyHub):
 
 async def command(repo: Path, uri: str, *args: str) -> CliResult:
     """Invoke the actual candidate CLI with a bounded subprocess lifetime."""
-    return await asyncio.to_thread(run_cli, *args, uri=uri, cwd=repo, timeout=8)
+    return await asyncio.to_thread(run_cli, *args, uri=uri, cwd=repo, timeout=HANG_GUARD_SECONDS)
 
 
 _SETUP_REPLY_TIMEOUT = "10"

@@ -15,6 +15,7 @@ from urllib.error import HTTPError
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from http_server_helpers import LocalHttpResponder, keep_failure
 from synapse_channel.core.http_response import (
     DEFAULT_RESPONSE_LIMIT,
@@ -31,7 +32,9 @@ def test_http_fetch_requires_explicit_cleartext_permission() -> None:
         with pytest.raises(ValueError, match="https"):
             fetch_http_bounded(server.url, timeout=1)
         assert server.requests == []
-        assert fetch_http_bounded(server.url, timeout=1, allow_http=True) == b"answer"
+        assert (
+            fetch_http_bounded(server.url, timeout=HANG_GUARD_SECONDS, allow_http=True) == b"answer"
+        )
         assert len(server.requests) == 1
 
 
@@ -59,7 +62,10 @@ def test_http_fetch_follows_local_http_redirect_and_closes_refusal() -> None:
             body=b"", status=307, response_headers={"Location": destination.url}
         ) as redirect:
             failure = keep_failure(
-                lambda: fetch_http_bounded(redirect.url, timeout=1, allow_http=True), HTTPError
+                lambda: fetch_http_bounded(
+                    redirect.url, timeout=HANG_GUARD_SECONDS, allow_http=True
+                ),
+                HTTPError,
             )
             assert failure.http_errors == 1 and failure.open_http_errors == 0
             assert len(redirect.requests) == len(destination.requests) == 1
@@ -154,7 +160,9 @@ def test_bounded_read_error_is_a_value_error() -> None:
 def test_framed_reader_validates_byte_limit_before_consuming_input() -> None:
     """Reject an invalid limit before reading, then accept the exact six-byte response."""
     with LocalHttpResponder(body=b"answer") as server:
-        with closing(HTTPConnection("127.0.0.1", server.port, timeout=5)) as connection:
+        with closing(
+            HTTPConnection("127.0.0.1", server.port, timeout=HANG_GUARD_SECONDS)
+        ) as connection:
             connection.request("GET", "/")
             with connection.getresponse() as response:
                 with pytest.raises(ValueError, match="nonnegative"):

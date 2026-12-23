@@ -20,6 +20,7 @@ from collections.abc import Callable
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.dashboard import DashboardServer, start_dashboard_server
@@ -35,7 +36,7 @@ def _get(
         headers["If-None-Match"] = etag
     request = Request(server.url(path), headers=headers)
     try:
-        with urlopen(request, timeout=10) as response:
+        with urlopen(request, timeout=HANG_GUARD_SECONDS) as response:
             return response.status, dict(response.headers), response.read()
     except HTTPError as exc:
         with exc:
@@ -81,8 +82,8 @@ def _dashboard(uri: str) -> DashboardServer:
         uri=uri,
         name="UNCHANGED/observer",
         token=None,
-        ready_timeout=2.0,
-        response_timeout=2.0,
+        ready_timeout=HANG_GUARD_SECONDS,
+        response_timeout=HANG_GUARD_SECONDS,
         refresh_seconds=1,
         allow_non_loopback=False,
         dashboard_token=TOKEN,

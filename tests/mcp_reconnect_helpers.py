@@ -16,6 +16,7 @@ import json
 from mcp import ClientSession
 from mcp.types import TextContent
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.hub import SynapseHub
 
 
@@ -36,7 +37,7 @@ async def wait_for_identity(
     """Require real status snapshots and registration within one finite deadline."""
     loop = asyncio.get_running_loop()
     started = loop.time()
-    while loop.time() - started < 10:
+    while loop.time() - started < HANG_GUARD_SECONDS:
         result = await session.call_tool("synapse_status", {})
         if not result.is_error and len(result.content) == 1:
             block = result.content[0]

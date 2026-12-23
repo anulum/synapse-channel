@@ -45,7 +45,7 @@ def _original_artifact(directory: Path, name: str) -> Path:
     supplied = os.environ.get("SYNAPSE_INSTRUMENTATION_WHEEL") if name == "coverage" else None
     artifact = Path(supplied) if supplied else directory / pin["filename"]
     if not supplied:
-        with urllib.request.urlopen(pin["source_url"], timeout=20) as response:
+        with urllib.request.urlopen(pin["source_url"], timeout=HANG_GUARD_SECONDS) as response:
             artifact.write_bytes(response.read(8 * 1024 * 1024 + 1))
     raw = artifact.read_bytes()
     assert len(raw) == pin["size_bytes"]

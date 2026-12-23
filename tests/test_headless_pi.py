@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.participants.envelope import TurnRequest
 from synapse_channel.participants.headless_pi import (
     PiClaimBinding,
@@ -74,7 +75,7 @@ async def test_turn_and_resume_use_private_same_session(tmp_path: Path) -> None:
         model="ollama/local",
         binary=str(_binary(tmp_path)),
         session_dir=directory,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert participant.health().available
     assert participant.identity == "project/pi"
@@ -101,7 +102,7 @@ async def test_invalid_resume_and_public_session_dir_fail_closed(tmp_path: Path)
         model="ollama/local",
         binary=str(_binary(tmp_path)),
         session_dir=directory,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     invalid = await participant.take_turn(
         TurnRequest(topic_id="topic", prompt="Question", resume_session="../../foreign")
@@ -119,7 +120,7 @@ async def test_unknown_resume_id_does_not_create_a_new_session(tmp_path: Path) -
         model="ollama/local",
         binary=str(_binary(tmp_path)),
         session_dir=tmp_path / "sessions",
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     result = await participant.take_turn(
         TurnRequest(topic_id="topic", prompt="Question", resume_session=str(uuid.uuid4()))
@@ -150,7 +151,7 @@ async def test_guarded_turn_requires_exact_loaded_extension(
         binary=str(_binary(tmp_path)),
         session_dir=directory,
         claim_binding=binding,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     success = await participant.take_turn(TurnRequest(topic_id="topic", prompt="Question"))
     assert not success["is_error"]
@@ -219,7 +220,7 @@ async def test_resume_rejects_symlink_and_public_session_file(tmp_path: Path) ->
         model="local",
         binary=str(_binary(tmp_path)),
         session_dir=directory,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     denied = await participant.take_turn(
         TurnRequest(topic_id="topic", prompt="Question", resume_session=token)
@@ -257,7 +258,7 @@ async def test_guarded_turn_refuses_writable_extension_and_wrong_session(
         binary=str(binary),
         session_dir=tmp_path / "sessions",
         claim_binding=binding,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     denied = await participant.take_turn(TurnRequest(topic_id="topic", prompt="Question"))
     assert denied["is_error"] and "extension and hub URI" in denied["reason"]
@@ -283,7 +284,7 @@ async def test_resume_rejects_alias_id_and_session_directory_link(tmp_path: Path
         model="local",
         binary=str(_binary(tmp_path)),
         session_dir=directory,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     token = str(uuid.uuid4())
     aliased = await participant.take_turn(
@@ -331,7 +332,7 @@ async def test_guarded_turn_passes_exact_token_reference(tmp_path: Path) -> None
         binary=str(binary),
         session_dir=tmp_path / "sessions",
         claim_binding=binding,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     result = await participant.take_turn(TurnRequest(topic_id="topic", prompt="Question"))
     assert result["is_error"] is False
@@ -354,7 +355,7 @@ async def test_guarded_turn_passes_exact_token_reference(tmp_path: Path) -> None
             extension=extension,
             token_file=inside,
         ),
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     refused = await unsafe.take_turn(TurnRequest(topic_id="topic", prompt="Question"))
     assert refused["is_error"] and "outside the repository" in refused["reason"]
@@ -387,7 +388,7 @@ async def test_guarded_turn_rejects_public_or_nonfile_hub_token(tmp_path: Path) 
                 extension=extension,
                 token_file=candidate,
             ),
-            timeout=5,
+            timeout=HANG_GUARD_SECONDS,
         )
         denied = await participant.take_turn(TurnRequest(topic_id="topic", prompt="Question"))
         assert denied["is_error"] and "owner-private" in denied["reason"]

@@ -22,6 +22,7 @@ import pytest
 import synapse_channel.dashboard as dashboard_module
 from cli_e2e_helpers import run_cli
 from dashboard_helpers import own_origin
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.dashboard import DashboardServer, start_dashboard_server
 from synapse_channel.dashboard_access import (
     DashboardAccessPolicy,
@@ -105,7 +106,7 @@ def _request(
         method = "POST"
     request = Request(server.url(path), data=data, headers=headers, method=method)
     try:
-        with urlopen(request, timeout=3) as response:
+        with urlopen(request, timeout=HANG_GUARD_SECONDS) as response:
             return response.status, dict(response.headers.items()), response.read().decode()
     except HTTPError as exc:
         with exc:

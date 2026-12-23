@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 from websockets.asyncio.client import connect
 
 from dashboard_helpers import _authorized_get, _feeds_server, _http_get
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_until_type, running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.dashboard import (
@@ -258,8 +259,8 @@ async def test_fetch_dashboard_snapshot_carries_agent_roles_from_who() -> None:
                 uri=uri,
                 name="SYNAPSE-CHANNEL/dashboard",
                 token=None,
-                ready_timeout=1.0,
-                response_timeout=1.0,
+                ready_timeout=HANG_GUARD_SECONDS,
+                response_timeout=HANG_GUARD_SECONDS,
             )
     assert snapshot.agent_roles["proj/holder"] == ["proj/coordinator"]
     assert snapshot.to_dict()["agent_roles"]["proj/holder"] == ["proj/coordinator"]
@@ -322,7 +323,9 @@ def _raw_get(server: DashboardServer, path: str) -> tuple[int, str | None]:
     """GET ``path`` as a browser navigation does: no bearer, no redirect followed."""
     address = urlsplit(server.url("/"))
     assert address.hostname is not None and address.port is not None
-    connection = http.client.HTTPConnection(address.hostname, address.port, timeout=5)
+    connection = http.client.HTTPConnection(
+        address.hostname, address.port, timeout=HANG_GUARD_SECONDS
+    )
     try:
         connection.request("GET", path, headers={"Host": address.netloc})
         response = connection.getresponse()
@@ -355,7 +358,9 @@ def test_the_root_redirect_keeps_an_encoded_line_break_encoded(tmp_path: Path) -
     server = _feeds_server(cockpit_dist=dist, dashboard_token="secret")
     address = urlsplit(server.url("/"))
     assert address.hostname is not None and address.port is not None
-    connection = http.client.HTTPConnection(address.hostname, address.port, timeout=5)
+    connection = http.client.HTTPConnection(
+        address.hostname, address.port, timeout=HANG_GUARD_SECONDS
+    )
     try:
         connection.request(
             "GET", "/?lang=sk%0D%0ASet-Cookie:%20pwned=1", headers={"Host": address.netloc}

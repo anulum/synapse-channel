@@ -82,7 +82,9 @@ def instrumented_content(tmp_path_factory: pytest.TempPathFactory) -> dict[str, 
         wheel = Path(supplied)
     else:
         wheel = tmp_path_factory.mktemp("original-wheel") / lock["coverage"]["filename"]
-        with urllib.request.urlopen(lock["coverage"]["source_url"], timeout=15) as stream:
+        with urllib.request.urlopen(
+            lock["coverage"]["source_url"], timeout=HANG_GUARD_SECONDS
+        ) as stream:
             wheel.write_bytes(stream.read(8 * 1024 * 1024 + 1))
     content = {
         "probe/protected_runtime_probe/native-dependencies.lock.json": _LOCK.read_bytes(),

@@ -61,7 +61,6 @@ def passes(thread, event, process, words, path, run, limit):
     subprocess.run(["x"], timeout=60)
     subprocess.run(["x"])
     subprocess.Popen(["x"])
-    run(["x"], timeout=5)
     event.wait(0.5)
     event.wait(True)
     thread.join()
@@ -138,9 +137,16 @@ async def waits(hub):
     until = asyncio.get_running_loop().time() + 3.0
     while hub.busy and asyncio.get_running_loop().time() < until:
         await asyncio.sleep(0.01)
+
+def counts_up(look, clock):
+    started = clock.monotonic()
+    while clock.monotonic() - started < 10:
+        if look():
+            return clock.monotonic() - started
+    raise AssertionError("nothing came")
 """
     found = [(limit.kind, limit.seconds) for limit in limits_in(_written(tmp_path, text))]
-    assert sorted(found) == [("loop", 3.0), ("loop", 5.0), ("loop", 8.0)]
+    assert sorted(found) == [("loop", 3.0), ("loop", 5.0), ("loop", 8.0), ("loop", 10.0)]
 
 
 def test_a_watch_a_wall_clock_and_an_unused_deadline_are_no_waiting_loops(tmp_path: Path) -> None:
@@ -168,6 +174,17 @@ def watches(seen, look, request, store):
     earlier = time.monotonic() - 5
     while not look():
         assert time.monotonic() > earlier
+    while time.monotonic() - earlier < 4:
+        seen.append(look())
+    while time.monotonic() - earlier < HANG_GUARD_SECONDS:
+        if look():
+            break
+    while time.monotonic() - earlier > 4:
+        if look():
+            break
+    while len(seen) - 5 < 4:
+        if look():
+            break
 """
     assert list(limits_in(_written(tmp_path, text))) == []
 
@@ -199,6 +216,9 @@ def sleeps(clock, seconds=7, count=8, long=60, poll=0.1):
     clock.wait(timeout=poll)
     clock.wait(timeout=count + 1)
 
+def opens(connect, patience=3, tries=2):
+    connect("hub", ready_timeout=patience, retries=tries)
+
 def test_calls(check, sock, process, sleeper):
     until(check, seconds=9)
     until(check)
@@ -214,7 +234,7 @@ def test_calls(check, sock, process, sleeper):
 def test_a_limit_stated_for_a_waiting_function_of_the_tests_is_counted(tmp_path: Path) -> None:
     """Its default and what a test hands to it count; a number that ends in no wait does not."""
     found = [(limit.kind, limit.seconds) for limit in limits_in(_written(tmp_path, HELPERS))]
-    assert sorted(found) == [("helper", second) for second in (4.0, 5.0, 6.0, 9.0, 11.0, 13.0)]
+    assert sorted(found) == [("helper", second) for second in (3.0, 4.0, 5.0, 6.0, 9.0, 11.0, 13.0)]
 
 
 def test_a_limit_for_an_imported_waiting_function_is_counted_too(tmp_path: Path) -> None:
@@ -233,6 +253,69 @@ def test_calls(check):
     assert list(limits_in(path)) == []
     counted = [limit.seconds for limit in limits_of(tmp_path) if limit.path == path]
     assert counted == [3.0, 4.0]
+
+
+def test_a_limit_that_any_other_call_takes_by_its_name_is_counted(tmp_path: Path) -> None:
+    """A client, a socket or the package waits too; data, polls and expected expiries do not."""
+    text = """
+import subprocess
+import pytest
+from hang_guard import HANG_GUARD_SECONDS
+OPEN = 6
+
+def until(check, timeout):
+    check.wait(timeout)
+
+def test_calls(client, connect, check, limit):
+    client.get("/", timeout=2)
+    connect("hub", open_timeout=OPEN, read_timeout=7.5)
+    connect(
+        "hub",
+        ready_timeout=8,
+    )
+    until(check, timeout=9)
+    client.get("/", timeout=HANG_GUARD_SECONDS)
+    client.get("/", timeout=limit)
+    client.get("/", timeout=0.2)
+    client.get("/", timeout=60)
+    client.get("/", timeout_ms=5, seconds=5, **{"timeout": 5})
+    client.get("/", read_timeout_seconds=4)
+    raise subprocess.TimeoutExpired("x", timeout=5)
+    with pytest.raises(TimeoutError):
+        client.get("/", timeout=3)
+    assert connect("hub", timeout=3) is None
+"""
+    found = [
+        (limit.kind, limit.line, limit.seconds) for limit in limits_in(_written(tmp_path, text))
+    ]
+    assert found == [
+        ("helper", 17, 9.0),
+        ("keyword", 11, 2.0),
+        ("keyword", 12, 6.0),
+        ("keyword", 12, 7.5),
+        ("keyword", 15, 8.0),
+        ("keyword", 23, 4.0),
+    ]
+
+
+def test_a_missed_wait_that_raises_an_error_is_counted(tmp_path: Path) -> None:
+    """Such a wait must succeed; one that the test only looks at may expire."""
+    text = """
+async def test_calls(event, agent, stop):
+    if not event.wait(2):
+        raise AssertionError("the peer did not start")
+    if not event.wait(timeout=3):
+        stop.set()
+        raise AssertionError("the peer did not start")
+    if not await agent.wait_until_ready(4):
+        return
+    if not event.wait(5):
+        stop.set()
+    assert await agent.wait_until_ready(6)
+    assert not await agent.wait_until_ready(7)
+"""
+    found = [limit.seconds for limit in limits_in(_written(tmp_path, text))]
+    assert sorted(found) == [2.0, 3.0, 6.0]
 
 
 def test_a_handler_that_follows_the_wait_or_catches_something_else_excuses_nothing(
@@ -274,7 +357,10 @@ def test_the_ceiling_must_equal_the_count_in_both_directions() -> None:
     [
         ("[ceilings", "cannot read"),
         ("[other]\n", "no [ceilings] table"),
-        ("[ceilings]\nsleep = 1\n", "'sleep' is not one of process, wait, loop, helper, client"),
+        (
+            "[ceilings]\nsleep = 1\n",
+            "'sleep' is not one of process, wait, loop, helper, keyword, client",
+        ),
         ("[ceilings]\nwait = 0\n", "wait must have a positive integer ceiling"),
         ("[ceilings]\nwait = true\n", "wait must have a positive integer ceiling"),
     ],
@@ -367,4 +453,9 @@ def test_the_guard_grows_with_the_load_of_the_host_and_never_shrinks() -> None:
     assert hang_guard_seconds(8.0, 8) == 60.0
     assert hang_guard_seconds(24.0, 8) == 180.0
     assert hang_guard_seconds(3.0, 0) == 180.0
-    assert HANG_GUARD_SECONDS >= 60.0
+    assert 60.0 <= HANG_GUARD_SECONDS <= 240.0
+
+
+def test_the_guard_stays_below_the_longest_limit_that_the_commands_accept() -> None:
+    assert hang_guard_seconds(32.0, 8) == 240.0
+    assert hang_guard_seconds(800.0, 8) == 240.0

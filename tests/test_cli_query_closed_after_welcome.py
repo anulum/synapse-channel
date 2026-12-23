@@ -75,10 +75,10 @@ async def test_a_request_after_the_hub_closed_reports_the_close_not_a_traceback(
                 transform=lambda data: data,
                 agent_factory=lambda *a, **k: SynapseAgent(*a, machine_identity=False, **k),
                 attempts=3,
-                ready_timeout=5.0,
+                ready_timeout=HANG_GUARD_SECONDS,
                 suppress_identity_refusal=False,
             ),
-            timeout=15.0,
+            timeout=HANG_GUARD_SECONDS,
         )
     out = capsys.readouterr()
     assert (code, identity_refused) == (1, True)

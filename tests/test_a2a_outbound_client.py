@@ -161,7 +161,7 @@ def test_outbound_client_discover_send_get_twice() -> None:
     )
     server, port = _serve(bridge)
     endpoint = f"http://127.0.0.1:{port}"
-    client = A2AOutboundClient(endpoint, timeout=5.0)
+    client = A2AOutboundClient(endpoint, timeout=HANG_GUARD_SECONDS)
     receipts = []
     try:
         for index in (1, 2):

@@ -16,16 +16,10 @@ from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
+from hang_guard import HANG_GUARD_SECONDS
+
 if TYPE_CHECKING:
     from synapse_channel.dashboard import DashboardServer
-
-_READ_TIMEOUT_SECONDS = 30
-"""How long one GET may wait before the test fails as hung.
-
-The tests assert what a response says, never how fast it came. A server's cold
-first request on a host at load 15 took over 3 seconds, so this is a guard
-against a hang, not a latency budget.
-"""
 
 
 def own_origin(url: str) -> str:
@@ -39,7 +33,7 @@ def _http_get(url: str, *, authorization: str | None = None) -> tuple[int, str, 
         headers["Authorization"] = authorization
     request = Request(url, headers=headers)
     try:
-        with urlopen(request, timeout=_READ_TIMEOUT_SECONDS) as response:
+        with urlopen(request, timeout=HANG_GUARD_SECONDS) as response:
             return (
                 response.status,
                 response.headers.get_content_type(),

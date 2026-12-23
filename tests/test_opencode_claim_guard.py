@@ -11,6 +11,7 @@ from typing import cast
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from invalid_arguments import invalid_arguments
 from synapse_channel import opencode_claim_guard
 from synapse_channel.file_claim_guard import GuardVerdict, MutationRequest
@@ -113,7 +114,7 @@ async def test_evaluator_converts_malformed_input_to_denial() -> None:
         identity="seat/one",
         uri="ws://unused",
         token=None,
-        timeout=1.0,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert verdict.allowed is False
     assert "not valid JSON" in verdict.reason
@@ -136,7 +137,7 @@ async def test_valid_event_delegates_to_provider_neutral_guard(
         identity="seat/one",
         uri="ws://unused",
         token=None,
-        timeout=1.0,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert verdict.allowed is True
     assert captured["provider"] == "OpenCode"

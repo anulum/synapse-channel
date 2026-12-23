@@ -21,6 +21,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from mcp_http_helpers import access_token, https_server, provision
 from synapse_channel.core.hub import SynapseHub
@@ -81,7 +82,7 @@ async def test_https_owned_reader_closes_capped_board_gap_without_expanding_gran
                 hub_uri=uri,
                 allowed_hosts=["127.0.0.1:*"],
                 allowed_origins=[],
-                operation_timeout=5,
+                operation_timeout=60.0,
             )
             async with https_server(app, tmp_path) as (url, tls):
                 async with AsyncExitStack() as stack:
@@ -90,7 +91,7 @@ async def test_https_owned_reader_closes_capped_board_gap_without_expanding_gran
                         client = await stack.enter_async_context(
                             httpx2.AsyncClient(
                                 verify=tls,
-                                timeout=10,
+                                timeout=HANG_GUARD_SECONDS,
                                 trust_env=False,
                                 headers={
                                     "Authorization": "Bearer " + access_token(issuer, sub=subject)

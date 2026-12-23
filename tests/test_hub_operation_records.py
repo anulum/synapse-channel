@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
 from synapse_channel.core.acl import CLAIM, MESSAGE, OPERATION_EVIDENCE, AclPolicy, AclRule
 from synapse_channel.core.aef_canonical import canonical_json
@@ -56,7 +57,7 @@ async def _record(handle: AgentHandle, **fields: Any) -> dict[str, Any]:
         lambda frame: (
             frame.get("type") == MessageType.OPERATION_RECORD_RESULT and id(frame) not in earlier
         ),
-        timeout=15.0,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 

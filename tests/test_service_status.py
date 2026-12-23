@@ -41,7 +41,7 @@ from synapse_channel.service_status import (
 from synapse_channel.tmux_server import TmuxServerPlacement
 from synapse_channel.waker_commands import run_waker_command
 
-_RUNNER = partial(run_waker_command, timeout=30.0)
+_RUNNER = partial(run_waker_command, timeout=HANG_GUARD_SECONDS)
 _NO_TMUX = TmuxServerPlacement(None, None)
 
 

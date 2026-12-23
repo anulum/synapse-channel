@@ -20,6 +20,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from http_server_helpers import LocalHttpResponder
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, free_port, running_hub
 from synapse_channel.client.chat_backends import OpenAIChatClient, RuleBasedClient
@@ -62,7 +63,7 @@ _worker = partial(SynapseLLMWorker, name="ALPHA", provider="rule")
 
 async def _start_worker_agent(worker: SynapseLLMWorker) -> asyncio.Task[None]:
     task = asyncio.create_task(worker.agent.connect())
-    if not await worker.agent.wait_until_ready(3.0):
+    if not await worker.agent.wait_until_ready(HANG_GUARD_SECONDS):
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await task

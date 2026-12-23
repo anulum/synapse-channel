@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
 from synapse_channel import cli, cli_messaging
 from synapse_channel.cli_messaging_wait import _load_dispatch_card
@@ -138,7 +139,7 @@ async def test_wait_registers_persistent_card_for_seat(tmp_path: Path) -> None:
                 uri=uri,
                 name="PROJ/kimi-3dcd-rx",
                 for_name="PROJ/kimi-3dcd",
-                timeout=2.0,
+                timeout=HANG_GUARD_SECONDS,
                 capability_card_path=card_path,
             )
         )
@@ -212,7 +213,7 @@ async def test_wait_with_failing_advertise_stays_up(
                         uri=uri,
                         name="PROJ/seat-1-rx",
                         for_name="PROJ/seat-1",
-                        timeout=4.0,
+                        timeout=HANG_GUARD_SECONDS,
                         agent_factory=signed_agent,
                         capability_card_path=card_path,
                     )

@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
 from synapse_channel.core.at_rest_keys import generate_key_file
 from synapse_channel.core.feed import payload_sha256
@@ -33,7 +34,7 @@ async def _reply(handle: AgentHandle, msg_type: str, reply_type: str, **fields: 
     await handle.agent.send_message(msg_type, target="System", request_id=request_id, **fields)
     return await handle.recorder.wait_for(
         lambda m: m.get("type") == reply_type and m.get("request_id") == request_id,
-        timeout=10.0,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 

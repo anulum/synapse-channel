@@ -132,7 +132,7 @@ def request(
     headers: dict[str, str] | None = None,
 ) -> tuple[int, dict[str, Any]]:
     """Send one real HTTP request and decode its complete JSON response."""
-    client = HTTPConnection("127.0.0.1", server.server_port, timeout=3.0)
+    client = HTTPConnection("127.0.0.1", server.server_port, timeout=HANG_GUARD_SECONDS)
     try:
         client.request(
             method, path, body=body, headers={"Content-Type": "application/json", **(headers or {})}
@@ -194,7 +194,9 @@ def test_declared_oversized_body_is_refused_without_waiting_for_its_bytes() -> N
 def test_peer_body_eof_is_refused_as_incomplete_without_creating_a_task() -> None:
     """An actual peer half-close cannot dispatch an incomplete body."""
     with edge() as (bridge, server):
-        with socket.create_connection(("127.0.0.1", server.server_port), timeout=3.0) as client:
+        with socket.create_connection(
+            ("127.0.0.1", server.server_port), timeout=HANG_GUARD_SECONDS
+        ) as client:
             client.sendall(
                 (
                     "POST /message:send HTTP/1.1\r\n"

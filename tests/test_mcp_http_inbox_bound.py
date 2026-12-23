@@ -21,6 +21,7 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from mcp.types import CallToolResult, TextContent
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from mcp_http_helpers import access_token, https_server, operation_meta, provision
 from synapse_channel.core.hub import SynapseHub
@@ -179,7 +180,7 @@ async def test_large_message_over_https_is_named_and_the_reader_moves_on(tmp_pat
                 hub_uri=uri,
                 allowed_hosts=["127.0.0.1:*"],
                 allowed_origins=[],
-                operation_timeout=10,
+                operation_timeout=60.0,
                 request_bytes=1048576,
             )
             async with https_server(app, tmp_path) as (url, tls), AsyncExitStack() as stack:
@@ -188,7 +189,7 @@ async def test_large_message_over_https_is_named_and_the_reader_moves_on(tmp_pat
                     client = await stack.enter_async_context(
                         httpx2.AsyncClient(
                             verify=tls,
-                            timeout=20,
+                            timeout=HANG_GUARD_SECONDS,
                             trust_env=False,
                             headers={
                                 "Authorization": "Bearer "

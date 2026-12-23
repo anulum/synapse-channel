@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel import cli_messaging, cli_messaging_send
 from synapse_channel.core.directed_delivery_liveness import (
@@ -176,7 +177,7 @@ async def test_a_directed_send_without_a_recipient_leaves_a_file_record(
             target="OTHER/missing",
             message="please review",
             wait_seconds=0.0,
-            receipt_timeout=5.0,
+            receipt_timeout=HANG_GUARD_SECONDS,
             on_refusal=cli_messaging_send.undelivered_hook(
                 str(tmp_path),
                 target="OTHER/missing",
@@ -212,7 +213,7 @@ async def test_without_a_records_folder_the_send_writes_nothing(
             target="OTHER/missing",
             message="m",
             wait_seconds=0.0,
-            receipt_timeout=5.0,
+            receipt_timeout=HANG_GUARD_SECONDS,
         )
     assert code == 1
     assert not any(tmp_path.iterdir())

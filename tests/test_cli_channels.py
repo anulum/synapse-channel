@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel import cli, cli_channels
 from synapse_channel.client.agent import SynapseAgent
@@ -114,8 +115,8 @@ async def test_channel_cli_create_then_list_against_real_hub(
             command="create",
             channel="release",
             label="Release",
-            ready_timeout=2.0,
-            response_timeout=2.0,
+            ready_timeout=HANG_GUARD_SECONDS,
+            response_timeout=HANG_GUARD_SECONDS,
         )
         assert created == 0
         assert "created channel 'release'" in capsys.readouterr().out
@@ -127,8 +128,8 @@ async def test_channel_cli_create_then_list_against_real_hub(
             command="list",
             channel="",
             label="",
-            ready_timeout=2.0,
-            response_timeout=2.0,
+            ready_timeout=HANG_GUARD_SECONDS,
+            response_timeout=HANG_GUARD_SECONDS,
         )
         assert listed == 0
         assert "release" in capsys.readouterr().out
@@ -182,8 +183,8 @@ async def test_channel_cli_join_and_leave_against_real_hub(
             command="create",
             channel="ops",
             label="",
-            ready_timeout=2.0,
-            response_timeout=2.0,
+            ready_timeout=HANG_GUARD_SECONDS,
+            response_timeout=HANG_GUARD_SECONDS,
         )
         capsys.readouterr()
         invited = await cli_channels._run_channel_command(
@@ -194,8 +195,8 @@ async def test_channel_cli_join_and_leave_against_real_hub(
             channel="ops",
             label="",
             invitee="bob",
-            ready_timeout=2.0,
-            response_timeout=2.0,
+            ready_timeout=HANG_GUARD_SECONDS,
+            response_timeout=HANG_GUARD_SECONDS,
         )
         assert invited == 0
         capsys.readouterr()
@@ -206,8 +207,8 @@ async def test_channel_cli_join_and_leave_against_real_hub(
             command="join",
             channel="ops",
             label="",
-            ready_timeout=2.0,
-            response_timeout=2.0,
+            ready_timeout=HANG_GUARD_SECONDS,
+            response_timeout=HANG_GUARD_SECONDS,
         )
         assert joined == 0
         assert "joined 'ops'" in capsys.readouterr().out
@@ -218,8 +219,8 @@ async def test_channel_cli_join_and_leave_against_real_hub(
             command="leave",
             channel="ops",
             label="",
-            ready_timeout=2.0,
-            response_timeout=2.0,
+            ready_timeout=HANG_GUARD_SECONDS,
+            response_timeout=HANG_GUARD_SECONDS,
         )
         assert left == 0
         assert "left 'ops'" in capsys.readouterr().out
@@ -236,8 +237,8 @@ async def test_cmd_channel_dispatches_through_real_hub(capsys: pytest.CaptureFix
             uri=uri,
             name="alice",
             token=None,
-            ready_timeout=2.0,
-            response_timeout=2.0,
+            ready_timeout=HANG_GUARD_SECONDS,
+            response_timeout=HANG_GUARD_SECONDS,
         )
         # _cmd_channel wraps the runner in asyncio.run; call it off the loop.
         import asyncio

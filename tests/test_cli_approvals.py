@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.cli_approvals import _emit_approval, add_parsers
 from synapse_channel.core.approvals import (
@@ -205,7 +206,7 @@ async def test_emit_approval_reports_name_conflict_instead_of_dropping(tmp_path:
                 state="requested",
                 reason="",
                 token=None,
-                ready_timeout=2.0,
+                ready_timeout=HANG_GUARD_SECONDS,
             )
         finally:
             await close_agents(holder)

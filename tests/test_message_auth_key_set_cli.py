@@ -57,7 +57,7 @@ async def _claim(uri: str, sender: str, key_id: str, secret: str, task: str) -> 
     )
     connection = asyncio.create_task(agent.connect())
     try:
-        assert await agent.wait_until_ready(5.0)
+        assert await agent.wait_until_ready(HANG_GUARD_SECONDS)
         await agent.claim(task, worktree="/repo", paths=[task])
         answer = await recorder.wait_for(lambda m: m.get("type") in _ANSWERS)
     finally:
@@ -75,7 +75,7 @@ async def _answer(recorder: Recorder, number: int) -> dict[str, Any]:
     def answers() -> list[dict[str, Any]]:
         return [m for m in recorder.messages if m.get("type") in _ANSWERS]
 
-    await recorder.wait_for(lambda _message: len(answers()) >= number, timeout=5.0)
+    await recorder.wait_for(lambda _message: len(answers()) >= number, timeout=HANG_GUARD_SECONDS)
     return answers()[number - 1]
 
 
@@ -90,7 +90,7 @@ def _rows(db_path: Path, *kinds: str) -> list[tuple[str, dict[str, Any]]]:
 
 def _applied_rows(db_path: Path) -> int:
     """Count applied key-set rows the running hub has already committed."""
-    connection = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=1.0)
+    connection = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=HANG_GUARD_SECONDS)
     try:
         row = connection.execute(
             "SELECT COUNT(*) FROM events WHERE kind = ?",
@@ -256,7 +256,7 @@ async def test_a_captured_frame_stays_refused_after_its_key_is_removed_and_resto
         connection = asyncio.create_task(agent.connect())
         verdicts: list[str] = []
         try:
-            assert await agent.wait_until_ready(5.0)
+            assert await agent.wait_until_ready(HANG_GUARD_SECONDS)
             assert agent.connection is not None
             write_secret(tmp_path, "other", "secret-other")
             sets = (

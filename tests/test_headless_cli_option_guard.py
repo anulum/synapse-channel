@@ -18,6 +18,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.participants.envelope import (
     TurnRequest,
     TurnResult,
@@ -255,7 +256,7 @@ async def test_pi_participant_refuses_remote_model_override_and_flag_like_model(
         model="ollama/local",
         binary=str(binary),
         session_dir=tmp_path / "sessions",
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     override = await pinned.take_turn(
         TurnRequest(topic_id="t", prompt="hi", model="provider/expensive")
@@ -269,7 +270,7 @@ async def test_pi_participant_refuses_remote_model_override_and_flag_like_model(
         model="",
         binary=str(binary),
         session_dir=tmp_path / "sessions2",
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
     )
     flag_model = await unpinned.take_turn(
         TurnRequest(topic_id="t", prompt="hi", model="--extension")
@@ -342,7 +343,7 @@ async def test_turn_responder_strips_untrusted_remote_model_before_inner_turn() 
     responder = TurnResponder(
         inner,
         identity="peer/r",
-        settings=ResponderSettings(ready_timeout=1.0),
+        settings=ResponderSettings(ready_timeout=HANG_GUARD_SECONDS),
         agent_factory=_factory,
     )
     stop = asyncio.Event()

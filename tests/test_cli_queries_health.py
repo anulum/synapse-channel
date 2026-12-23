@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import free_port, running_hub
 from synapse_channel import cli_queries
 from synapse_channel.core.auth import TokenAuthenticator
@@ -80,14 +81,16 @@ async def test_health_signs_its_registration_for_an_identity_bound_hub(tmp_path:
             identity_key_path=str(key_path),
             identity_key_id="health-1",
         )
-        unsigned = await cli_queries._health(uri=uri, token="probe-token", ready_timeout=1.0)
+        unsigned = await cli_queries._health(
+            uri=uri, token="probe-token", ready_timeout=HANG_GUARD_SECONDS / 60
+        )
         wrong_name = await cli_queries._health(
             uri=uri,
             name="OTHER",
             token="probe-token",
             identity_key_path=str(key_path),
             identity_key_id="health-1",
-            ready_timeout=1.0,
+            ready_timeout=HANG_GUARD_SECONDS / 60,
         )
     assert (signed, unsigned, wrong_name) == (0, 1, 1)
 

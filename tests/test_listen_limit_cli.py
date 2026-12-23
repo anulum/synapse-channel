@@ -13,6 +13,7 @@ import asyncio
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import connect_agent, running_hub
 from synapse_channel.cli import main
 
@@ -47,7 +48,8 @@ async def test_probe_reports_immediate_shutdown() -> None:
         try:
             probe = asyncio.create_task(_listen(uri, 0))
             await observer.recorder.wait_for(
-                lambda m: m.get("agent") == "WATCH" and m.get("event") == "joined", timeout=15
+                lambda m: m.get("agent") == "WATCH" and m.get("event") == "joined",
+                timeout=HANG_GUARD_SECONDS,
             )
         finally:
             await observer.close()
@@ -63,7 +65,8 @@ async def test_filtered_limit_stops_after_matching_messages(
         try:
             task = asyncio.create_task(_listen(uri, 2, "--for", "BOB"))
             await sender.recorder.wait_for(
-                lambda m: m.get("agent") == "WATCH" and m.get("event") == "joined", timeout=15
+                lambda m: m.get("agent") == "WATCH" and m.get("event") == "joined",
+                timeout=HANG_GUARD_SECONDS,
             )
             await sender.agent.chat("other", target="CAROL")
             await sender.agent.chat("first", target="BOB")
@@ -91,7 +94,8 @@ async def test_default_listener_reports_loss_after_presence(
                 asyncio.to_thread(main, ["listen", "--name", "WATCH", "--uri", uri])
             )
             await observer.recorder.wait_for(
-                lambda m: m.get("agent") == "WATCH" and m.get("event") == "joined", timeout=15
+                lambda m: m.get("agent") == "WATCH" and m.get("event") == "joined",
+                timeout=HANG_GUARD_SECONDS,
             )
             newcomer = await connect_agent("NEW", uri)
             await newcomer.close()

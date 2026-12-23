@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.cli import build_parser
 from synapse_channel.core.spend_epoch import sign_owner_revocation
@@ -462,7 +463,7 @@ async def test_wire_verify_round_trip_non_grantee_refusal_and_query_exit_parity(
 
         # Non-granted peer gets uniform {"found": False} without reaching the ledger.
         non_grantee = await request_spend(
-            "verify", v_doc, uri=uri, local_id=FOLLOWER, signer=spare, timeout=5.0
+            "verify", v_doc, uri=uri, local_id=FOLLOWER, signer=spare, timeout=HANG_GUARD_SECONDS
         )
         assert non_grantee == {"found": False}
 

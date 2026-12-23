@@ -217,7 +217,7 @@ def test_grpc_tls_and_mtls_profiles_fail_closed_and_accept_trusted_clients(
                 f"127.0.0.1:{tls_port}",
                 _send_payload("plain-refused"),
                 bearer_token="profile-token",
-                timeout_seconds=1.0,
+                timeout_seconds=HANG_GUARD_SECONDS,
             )
         )
         assert plain_error.code().name == "UNAVAILABLE"
@@ -255,7 +255,7 @@ def test_grpc_tls_and_mtls_profiles_fail_closed_and_accept_trusted_clients(
                 _send_payload("mtls-missing"),
                 channel_credentials=no_client_cert,
                 bearer_token="profile-token",
-                timeout_seconds=1.0,
+                timeout_seconds=HANG_GUARD_SECONDS,
             )
         )
         assert missing_error.code().name == "UNAVAILABLE"
@@ -274,7 +274,7 @@ def test_grpc_tls_and_mtls_profiles_fail_closed_and_accept_trusted_clients(
                 _send_payload("mtls-untrusted"),
                 channel_credentials=untrusted_mtls,
                 bearer_token="profile-token",
-                timeout_seconds=1.0,
+                timeout_seconds=HANG_GUARD_SECONDS,
             )
         )
         assert untrusted_error.code().name == "UNAVAILABLE"
@@ -391,7 +391,7 @@ def test_grpc_requires_bounded_deadline_and_rejects_oversized_input() -> None:
         too_large = _rpc_error(
             lambda: raw_send(
                 _send_payload("too-large", "x" * 512),
-                timeout=10.0,
+                timeout=HANG_GUARD_SECONDS,
             )
         )
         assert too_large.code().name == "RESOURCE_EXHAUSTED"
@@ -402,7 +402,7 @@ def test_grpc_requires_bounded_deadline_and_rejects_oversized_input() -> None:
             request_serializer=lambda _value: nested,
             response_deserializer=lambda raw: json.loads(raw),
         )
-        too_deep = _rpc_error(lambda: deep_send({}, timeout=10.0))
+        too_deep = _rpc_error(lambda: deep_send({}, timeout=HANG_GUARD_SECONDS))
         assert too_deep.code().name == "INTERNAL"
         assert "deserializing request" in too_deep.details()
         assert "nested" not in too_deep.details()
@@ -446,6 +446,7 @@ def test_grpc_response_limit_and_duplicate_bearer_fail_before_disclosure() -> No
         policy=A2AGrpcPolicy(
             bearer_token="one",
             max_send_message_bytes=128,
+            max_rpc_seconds=2 * HANG_GUARD_SECONDS,
         ),
     )
     time.sleep(0.05)
@@ -459,7 +460,7 @@ def test_grpc_response_limit_and_duplicate_bearer_fail_before_disclosure() -> No
         duplicate = _rpc_error(
             lambda: send(
                 _send_payload("duplicate"),
-                timeout=1.0,
+                timeout=HANG_GUARD_SECONDS,
                 metadata=(
                     ("authorization", "Bearer one"),
                     ("authorization", "Bearer one"),
@@ -473,7 +474,7 @@ def test_grpc_response_limit_and_duplicate_bearer_fail_before_disclosure() -> No
         oversized = _rpc_error(
             lambda: send(
                 _send_payload("large"),
-                timeout=1.0,
+                timeout=HANG_GUARD_SECONDS,
                 metadata=(("authorization", "Bearer one"),),
             )
         )
@@ -539,7 +540,9 @@ def test_grpc_admission_recovers_and_internal_errors_are_value_free() -> None:
                     f"first RPC never entered: {first}"
                 )
                 exhausted = _rpc_error(
-                    lambda: _send_with_client(address, _send_payload("second"), timeout_seconds=5.0)
+                    lambda: _send_with_client(
+                        address, _send_payload("second"), timeout_seconds=HANG_GUARD_SECONDS
+                    )
                 )
                 assert exhausted.code().name == "RESOURCE_EXHAUSTED"
                 assert not first.done(), "the competing call must overlap the first RPC"
@@ -603,7 +606,7 @@ async def test_grpc_admission_recovers_after_client_deadline_expiry() -> None:
         agent = HangingAgent(uri)
         runtime = SynapseAgentRuntime(agent, operation_timeout_seconds=1.0)
         clients.push_async_callback(asyncio.to_thread, runtime.stop)
-        assert await asyncio.to_thread(runtime.start, ready_timeout=3.0)
+        assert await asyncio.to_thread(runtime.start, ready_timeout=HANG_GUARD_SECONDS)
         bridge = A2ABridge(
             agent=agent,
             agent_card={"name": "grpc-bridge"},
@@ -649,7 +652,7 @@ async def test_grpc_admission_recovers_after_client_deadline_expiry() -> None:
                 peer.agent.name,
             )
         finally:
-            assert await asyncio.to_thread(server.stop(grace=0).wait, timeout=3.0)
+            assert await asyncio.to_thread(server.stop(grace=0).wait, timeout=HANG_GUARD_SECONDS)
             await asyncio.to_thread(thread.join, 3.0)
             assert not thread.is_alive()
 

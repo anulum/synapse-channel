@@ -197,7 +197,7 @@ def test_unrecognised_conformance_selectors_fall_through_over_http() -> None:
         bridge.allowed_authorities = (f"127.0.0.1:{server.server_port}",)
         thread = threading.Thread(target=server.serve_forever)
         thread.start()
-        client = HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+        client = HTTPConnection("127.0.0.1", server.server_port, timeout=HANG_GUARD_SECONDS)
         try:
             body = _send_body(_tck_message_id("artifact-text"))
             body["message"]["metadata"] = {"a2aScenario": "unrecognised"}

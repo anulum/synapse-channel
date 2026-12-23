@@ -368,7 +368,9 @@ async def test_real_repository_names_a_hub_that_closes_after_welcome(
     repo = git_repo(tmp_path / "repo")
     monkeypatch.chdir(repo)
     async with _hub_that_closes_after_welcome() as uri:
-        rc = await run_git_release(uri=uri, name="me", trigger="commit", ready_timeout=1.0)
+        rc = await run_git_release(
+            uri=uri, name="me", trigger="commit", ready_timeout=HANG_GUARD_SECONDS
+        )
         release = capsys.readouterr()
         assert rc == RELEASE_UNREACHABLE_EXIT_CODE
         assert "Could not reach hub" not in release.out
@@ -389,7 +391,7 @@ async def test_real_repository_names_a_hub_that_closes_after_welcome(
             paths=[],
             wait_timeout=0,
             ready_timeout=1.0,
-            release_timeout=1.0,
+            release_timeout=HANG_GUARD_SECONDS,
         )
         locked = capsys.readouterr()
     assert code == 1

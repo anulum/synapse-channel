@@ -581,7 +581,7 @@ async def test_waiting_cli_retries_after_actual_owner_release(tmp_path: Path) ->
                 str(marker),
                 uri=uri,
                 cwd=repo,
-                timeout=15,
+                timeout=HANG_GUARD_SECONDS,
             )
         )
         try:

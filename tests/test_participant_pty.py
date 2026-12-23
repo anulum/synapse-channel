@@ -181,7 +181,9 @@ async def test_turn_is_relayed_and_woken_through_the_pane(tmp_path: Path) -> Non
     seat = PtyParticipant(
         config=_config(tmp_path),
         sender_identity=_SENDER,
-        settings=RelaySettings(ready_timeout=1.0, reply_timeout=1.0, freetext_grace=0.05),
+        settings=RelaySettings(
+            ready_timeout=HANG_GUARD_SECONDS, reply_timeout=HANG_GUARD_SECONDS, freetext_grace=0.05
+        ),
         agent_factory=h.factory,
         tmux_runner=h.tmux_runner,
     )
@@ -209,7 +211,9 @@ async def test_ensure_session_false_skips_session_start(tmp_path: Path) -> None:
     seat = PtyParticipant(
         config=_config(tmp_path),
         sender_identity=_SENDER,
-        settings=RelaySettings(ready_timeout=1.0, reply_timeout=1.0, freetext_grace=0.05),
+        settings=RelaySettings(
+            ready_timeout=HANG_GUARD_SECONDS, reply_timeout=HANG_GUARD_SECONDS, freetext_grace=0.05
+        ),
         agent_factory=h.factory,
         tmux_runner=h.tmux_runner,
         ensure_session=False,
@@ -243,7 +247,7 @@ async def test_tmux_deadline_returns_a_correlated_turn_error(
         seat = PtyParticipant(
             config=replace(_config(tmp_path), tmux_bin=sys.executable),
             sender_identity=_SENDER,
-            settings=RelaySettings(uri=uri, ready_timeout=5.0, reply_timeout=0.1),
+            settings=RelaySettings(uri=uri, ready_timeout=HANG_GUARD_SECONDS, reply_timeout=0.1),
         )
         result = await seat.take_turn(request)
 

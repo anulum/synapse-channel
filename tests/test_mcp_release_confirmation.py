@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from mcp_server_helpers import BridgeHandle
 from synapse_channel.client.agent import SynapseAgent
@@ -39,11 +40,14 @@ async def test_native_release_outside_http_keeps_its_original_fence_without_inve
     """The provisioned client still performs its native lifecycle outside an HTTP call."""
     async with running_hub(SynapseHub(require_fencing_epoch=True)) as (hub, uri):
         bridge = SynapseHubBridge(
-            uri=uri, name="ALPHA/native", agent_factory=HttpHubAgent, request_timeout=2
+            uri=uri,
+            name="ALPHA/native",
+            agent_factory=HttpHubAgent,
+            request_timeout=HANG_GUARD_SECONDS,
         )
         handle = BridgeHandle(bridge, asyncio.create_task(bridge.agent.connect()))
         try:
-            assert await bridge.agent.wait_until_ready(3)
+            assert await bridge.agent.wait_until_ready(HANG_GUARD_SECONDS)
             assert "claim granted" in await bridge.claim("ALPHA/native-task", task_only=True)
             request = bridge.agent.prepare_release("ALPHA/native-task")
             assert "idem_key" not in request

@@ -111,7 +111,7 @@ def test_cleanup_kills_a_real_group_that_ignores_sigterm(tmp_path: Path) -> None
     terminate_isolated_process_group(
         process,
         term_timeout=0.05,
-        kill_timeout=5.0,
+        kill_timeout=HANG_GUARD_SECONDS,
         poll_interval=0.01,
     )
 

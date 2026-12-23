@@ -73,7 +73,7 @@ class _WriterContention:
                 connection.execute("BEGIN IMMEDIATE")
                 self.locked.set()
                 try:
-                    if not self.entered.wait(4):
+                    if not self.entered.wait(HANG_GUARD_SECONDS):
                         raise AssertionError("the hub did not attempt its admission transaction")
                     self.stop.wait(max(0, self.deadline + 0.1 - time.time()))
                     self.released_at = time.time()

@@ -27,6 +27,7 @@ from fixtures.protected_runtime_image import (
     materialize_instrumentation_view,
     samsung_backing_or_refusal,
 )
+from hang_guard import HANG_GUARD_SECONDS
 
 _SOURCE = Path(__file__).resolve().parents[1]
 _LOCK = _SOURCE / "tools/protected_runtime_probe/native-dependencies.lock.json"
@@ -314,7 +315,7 @@ def admitted_view(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, str] 
     pin = json.loads(_LOCK.read_bytes())["coverage"]
     artifact = Path(supplied) if supplied else directory / pin["filename"]
     if not supplied:
-        with urllib.request.urlopen(pin["source_url"], timeout=20) as response:
+        with urllib.request.urlopen(pin["source_url"], timeout=HANG_GUARD_SECONDS) as response:
             artifact.write_bytes(response.read(8 * 1024 * 1024 + 1))
     return materialize_instrumentation_view(
         _SOURCE, Path(websockets.__file__).parent, directory, artifact

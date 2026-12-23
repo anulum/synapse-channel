@@ -65,7 +65,7 @@ def http_json(
     version: str | None = None,
 ) -> tuple[int, dict[str, Any]]:
     """Use the actual HTTP edge without blocking the hub's event loop."""
-    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=HANG_GUARD_SECONDS)
     try:
         connection.request(
             method,
@@ -451,7 +451,7 @@ async def test_real_http_sse_and_task_subscription_preserve_scoped_outcomes(tmp_
 
         def stream(path: str, body: dict[str, Any]) -> list[dict[str, Any]]:
             """Read one complete bounded SSE response from the actual HTTP server."""
-            connection = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+            connection = http.client.HTTPConnection("127.0.0.1", port, timeout=HANG_GUARD_SECONDS)
             try:
                 connection.request(
                     "POST",

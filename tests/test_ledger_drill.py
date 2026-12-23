@@ -26,6 +26,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli_ledger, ledger_drill
 from synapse_channel.core import process_launch
 from synapse_channel.ledger_drill import (
@@ -321,7 +322,9 @@ def test_a_port_is_open_only_while_something_listens() -> None:
 
 
 def test_the_real_runner_and_spawner_keep_output(tmp_path: Path) -> None:
-    done = run_text([sys.executable, "-c", "print('ok')"], env={"PATH": "/bin"}, timeout=30)
+    done = run_text(
+        [sys.executable, "-c", "print('ok')"], env={"PATH": "/bin"}, timeout=HANG_GUARD_SECONDS
+    )
     assert (done.returncode, done.stdout) == (0, "ok\n")
     log = tmp_path / "hub.log"
     process = spawn_hub([sys.executable, "-c", "print('listening')"], env={}, log=log)

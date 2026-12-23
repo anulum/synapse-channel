@@ -15,6 +15,7 @@ from typing import Any, cast
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, free_port, running_hub
 from synapse_channel import cli_messaging
 from synapse_channel.cli_messaging_types import AgentFactory
@@ -245,7 +246,7 @@ async def test_listen_exits_with_configuration_refusal(
     async with running_hub(SynapseHub()) as (_hub, uri):
         holder = await connect_agent("DUP", uri)
         try:
-            code = await cli_messaging._listen(uri=uri, name=name, ready_timeout=3.0)
+            code = await cli_messaging._listen(uri=uri, name=name, ready_timeout=HANG_GUARD_SECONDS)
         finally:
             await close_agents(holder)
 
@@ -295,7 +296,7 @@ async def test_listen_exits_nonzero_when_hub_closes_mid_stream(
     code = await cli_messaging._listen(
         uri="ws://unused",
         name="L",
-        ready_timeout=1.0,
+        ready_timeout=HANG_GUARD_SECONDS,
         agent_factory=cast("AgentFactory", _DiesAfterReady),
     )
     assert code == expected

@@ -15,6 +15,7 @@ from collections.abc import Iterator
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.dashboard import DashboardServer, start_dashboard_server
 
 
@@ -31,7 +32,7 @@ def _request(
     path — a request without a ``Host`` — can be exercised; a tuple sends one
     ``Host`` line per value, in order.
     """
-    connection = http.client.HTTPConnection(server.host, server.port, timeout=3)
+    connection = http.client.HTTPConnection(server.host, server.port, timeout=HANG_GUARD_SECONDS)
     try:
         connection.putrequest(method, path, skip_host=True, skip_accept_encoding=True)
         hosts = (host_header,) if isinstance(host_header, str) else host_header or ()

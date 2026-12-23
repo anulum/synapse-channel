@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from _platform_caps import requires_proc
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.waker_commands import command_timeout, run_waker_command
 
 
@@ -32,7 +33,7 @@ def test_capture_and_checked_exit_use_real_process() -> None:
         "-c",
         "import sys; print('out'); print('err', file=sys.stderr); sys.exit(4)",
     ]
-    result = run_waker_command(args, capture_output=True, text=True, timeout=3)
+    result = run_waker_command(args, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS)
     assert (result.returncode, result.stdout, result.stderr) == (4, "out\n", "err\n")
     with pytest.raises(subprocess.CalledProcessError) as failure:
         run_waker_command(args, capture_output=True, text=True, check=True, timeout=3)

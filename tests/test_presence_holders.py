@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel import cli_doctor
 from synapse_channel.cli_doctor_mailbox import DoctorRoster, doctor_roster_from_snapshot
@@ -229,13 +230,19 @@ async def test_a_real_holder_started_by_listen_is_presence_on_who_and_the_dashbo
         hub_id="presence-holders", warn_stale_recipients=True, recipient_liveness_window=1.0
     )
     async with running_hub(hub) as (_, uri):
-        holder = asyncio.create_task(_listen(uri=uri, name="SEATS-presence", ready_timeout=2.0))
+        holder = asyncio.create_task(
+            _listen(uri=uri, name="SEATS-presence", ready_timeout=HANG_GUARD_SECONDS)
+        )
         quiet = await connect_agent("SEATS/quiet", uri)
         away = await connect_agent("SEATS/away-rx", uri, wake_capability="passive")
         older = await connect_agent("OLD-presence", uri)  # an older package's holder: direct
         await asyncio.sleep(1.5)  # past the hub's window, without a reaction
         snapshot = await fetch_dashboard_snapshot(
-            uri=uri, name="SEATS/observer", token=None, ready_timeout=2.0, response_timeout=2.0
+            uri=uri,
+            name="SEATS/observer",
+            token=None,
+            ready_timeout=HANG_GUARD_SECONDS,
+            response_timeout=HANG_GUARD_SECONDS,
         )
         capsys.readouterr()
         assert await _who(uri=uri, name="SEATS/who-probe", ready_timeout=2.0) == 0

@@ -13,6 +13,7 @@ from collections import UserString
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from http_server_helpers import LocalHttpResponder, keep_failure, unclosed_resources
 from hub_e2e_helpers import free_port
 from synapse_channel import sanitize_text
@@ -78,7 +79,7 @@ def test_generate_returns_sanitised_content() -> None:
             api_key="k",
             model="m",
             base_url=f"{server.url}/v1",
-            timeout_seconds=3.0,
+            timeout_seconds=HANG_GUARD_SECONDS,
         )
 
         assert client.generate(system_prompt="s", user_prompt="u") == "hello world"
@@ -101,7 +102,7 @@ def test_generate_raises_on_http_error() -> None:
             api_key="k",
             model="m",
             base_url=f"{server.url}/v1",
-            timeout_seconds=3.0,
+            timeout_seconds=HANG_GUARD_SECONDS,
         )
         with pytest.raises(RuntimeError, match="HTTP 500"):
             client.generate(system_prompt="s", user_prompt="u")
@@ -110,7 +111,9 @@ def test_generate_raises_on_http_error() -> None:
 def test_generate_error_does_not_echo_untrusted_body() -> None:
     """A provider's error body may contain secrets and is never user-facing."""
     with LocalHttpResponder(body=b"private-response-token", status=401) as server:
-        client = OpenAIChatClient(api_key="k", model="m", base_url=server.url, timeout_seconds=3.0)
+        client = OpenAIChatClient(
+            api_key="k", model="m", base_url=server.url, timeout_seconds=HANG_GUARD_SECONDS
+        )
         with pytest.raises(RuntimeError) as captured:
             client.generate(system_prompt="s", user_prompt="u")
     assert "private-response-token" not in str(captured.value)
@@ -119,7 +122,9 @@ def test_generate_error_does_not_echo_untrusted_body() -> None:
 def test_a_refused_generate_leaves_no_socket_open() -> None:
     """A kept backend error holds no open socket: the HTTP error is closed first."""
     with LocalHttpResponder(body=b"busy", status=503) as server:
-        client = OpenAIChatClient(api_key="k", model="m", base_url=server.url, timeout_seconds=3.0)
+        client = OpenAIChatClient(
+            api_key="k", model="m", base_url=server.url, timeout_seconds=HANG_GUARD_SECONDS
+        )
         with unclosed_resources() as leaked:
             kept = keep_failure(
                 lambda: client.generate(system_prompt="s", user_prompt="u"), RuntimeError
@@ -134,7 +139,7 @@ def test_generate_raises_on_connection_error() -> None:
         api_key="k",
         model="m",
         base_url=f"http://127.0.0.1:{free_port()}/v1",
-        timeout_seconds=3.0,
+        timeout_seconds=HANG_GUARD_SECONDS,
     )
     with pytest.raises(RuntimeError, match="connection error"):
         client.generate(system_prompt="s", user_prompt="u")
@@ -146,7 +151,7 @@ def test_generate_raises_on_unexpected_shape() -> None:
             api_key="k",
             model="m",
             base_url=f"{server.url}/v1",
-            timeout_seconds=3.0,
+            timeout_seconds=HANG_GUARD_SECONDS,
         )
         with pytest.raises(RuntimeError, match="parse error"):
             client.generate(system_prompt="s", user_prompt="u")

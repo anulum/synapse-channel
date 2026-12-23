@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 
 import operation_attempt_scenario as scene
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
 from synapse_channel import cli_operation_seal as seal_command
 from synapse_channel import cli_operation_stop as stop_command
@@ -179,7 +180,7 @@ async def _opened(
         # has seen this connection leave, or that connect is refused as a live holder.
         try:
             for name in names:
-                await observer.recorder.wait_for(_left(name), timeout=scene.WAIT)
+                await observer.recorder.wait_for(_left(name), timeout=HANG_GUARD_SECONDS)
         finally:
             await close_agents(observer)
     return opened
@@ -203,7 +204,7 @@ async def _command(watcher: AgentHandle, run: Any) -> int:
             and frame.get("event") == "left"
             and frame.get("agent") == RECOVERY
         ),
-        timeout=scene.WAIT,
+        timeout=HANG_GUARD_SECONDS,
     )
     return code
 
@@ -236,8 +237,8 @@ async def test_a_reported_attempt_is_sealed_anyway_and_the_late_effect_is_refuse
                         message_type=MessageType.OPERATION_STOP,
                         fields=fields,
                         token=None,
-                        ready_timeout=scene.WAIT,
-                        result_timeout=scene.WAIT,
+                        ready_timeout=HANG_GUARD_SECONDS,
+                        result_timeout=HANG_GUARD_SECONDS,
                         json_output=False,
                     ),
                 )
@@ -1104,7 +1105,7 @@ async def _command_as(watcher: AgentHandle, actor: str, run: Any) -> int:
             and frame.get("event") == "left"
             and frame.get("agent") == actor
         ),
-        timeout=scene.WAIT,
+        timeout=HANG_GUARD_SECONDS,
     )
     return code
 
@@ -1129,8 +1130,8 @@ async def test_a_second_stopper_seals_what_a_standing_stop_listed_under_its_sequ
                         message_type=MessageType.OPERATION_STOP,
                         fields={"scope": SCOPE, "reason": "operator a", "idem_key": "s1"},
                         token=None,
-                        ready_timeout=scene.WAIT,
-                        result_timeout=scene.WAIT,
+                        ready_timeout=HANG_GUARD_SECONDS,
+                        result_timeout=HANG_GUARD_SECONDS,
                         json_output=False,
                     ),
                 )
@@ -1144,8 +1145,8 @@ async def test_a_second_stopper_seals_what_a_standing_stop_listed_under_its_sequ
                         message_type=MessageType.OPERATION_STOP,
                         fields={"scope": SCOPE, "reason": "operator a check", "idem_key": "s1b"},
                         token=None,
-                        ready_timeout=scene.WAIT,
-                        result_timeout=scene.WAIT,
+                        ready_timeout=HANG_GUARD_SECONDS,
+                        result_timeout=HANG_GUARD_SECONDS,
                         json_output=False,
                     ),
                 )
@@ -1279,7 +1280,7 @@ async def test_two_concurrent_stop_and_seal_runs_keep_one_seal_one_read_back_and
 
     async def barrier_seal_in_git(*a: Any, **kw: Any) -> str:
         synced_attempt_state(a[5], a[3]["attempt_id"])
-        await asyncio.wait_for(both_saw_open.wait(), timeout=scene.WAIT)
+        await asyncio.wait_for(both_saw_open.wait(), timeout=HANG_GUARD_SECONDS)
         return await original_seal_in_git(*a, **kw)
 
     monkeypatch.setattr(command, "_seal_in_git", barrier_seal_in_git)
@@ -1333,8 +1334,8 @@ async def test_when_the_executor_marker_lands_between_state_and_seal_read_back_i
                         message_type=MessageType.OPERATION_STOP,
                         fields={"scope": SCOPE, "reason": "operator a", "idem_key": "s1"},
                         token=None,
-                        ready_timeout=scene.WAIT,
-                        result_timeout=scene.WAIT,
+                        ready_timeout=HANG_GUARD_SECONDS,
+                        result_timeout=HANG_GUARD_SECONDS,
                         json_output=False,
                     ),
                 )

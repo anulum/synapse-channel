@@ -294,7 +294,9 @@ def test_https_agent_card_reachable_through_native_tls(tmp_path: Path) -> None:
         client_ctx.check_hostname = False
         client_ctx.verify_mode = ssl.CERT_NONE
         # Prefer http.client so the test does not depend on urllib SSL context wiring.
-        conn = http.client.HTTPSConnection("127.0.0.1", port, context=client_ctx, timeout=5.0)
+        conn = http.client.HTTPSConnection(
+            "127.0.0.1", port, context=client_ctx, timeout=HANG_GUARD_SECONDS
+        )
         try:
             conn.request(
                 "GET",

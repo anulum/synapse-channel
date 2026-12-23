@@ -97,7 +97,7 @@ def launch_view(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, str] | 
     )["coverage"]
     artifact = Path(supplied) if supplied else directory / pin["filename"]
     if not supplied:
-        with urllib.request.urlopen(pin["source_url"], timeout=20) as response:
+        with urllib.request.urlopen(pin["source_url"], timeout=HANG_GUARD_SECONDS) as response:
             artifact.write_bytes(response.read(8 * 1024 * 1024 + 1))
     return materialize_instrumentation_view(
         _SOURCE, Path(websockets.__file__).parent, directory, artifact

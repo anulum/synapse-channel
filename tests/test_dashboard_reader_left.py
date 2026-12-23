@@ -49,7 +49,9 @@ def test_a_reader_that_left_mid_body_ends_the_response_quietly(
     try:
         address = urlsplit(server.url("/"))
         assert address.hostname is not None and address.port is not None
-        with socket.create_connection((address.hostname, address.port), timeout=5.0) as reader:
+        with socket.create_connection(
+            (address.hostname, address.port), timeout=HANG_GUARD_SECONDS
+        ) as reader:
             reader.sendall(
                 f"GET /cockpit/app.js HTTP/1.1\r\nHost: {address.netloc}\r\n\r\n".encode()
             )

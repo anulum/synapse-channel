@@ -39,7 +39,7 @@ async def _holder(name: str, uri: str, *, since_seq: int) -> AgentHandle:
         mailbox_since_seq=since_seq,
     )
     handle = AgentHandle(agent=agent, recorder=recorder, task=asyncio.create_task(agent.connect()))
-    if not await agent.wait_until_ready(3.0):
+    if not await agent.wait_until_ready(HANG_GUARD_SECONDS):
         await handle.close()
         raise TimeoutError(f"{name} did not receive the hub welcome")
     return handle

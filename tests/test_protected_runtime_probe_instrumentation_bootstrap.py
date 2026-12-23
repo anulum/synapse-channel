@@ -26,6 +26,7 @@ from fixtures.protected_runtime_image import (
     materialize_instrumented_packet,
     samsung_backing_or_refusal,
 )
+from hang_guard import HANG_GUARD_SECONDS
 
 _SOURCE = Path(__file__).resolve().parents[1]
 _WORKFLOW = """import json,os,shlex,subprocess,sys
@@ -64,7 +65,7 @@ def _artifact(directory: Path, name: str) -> Path:
     supplied = os.environ.get("SYNAPSE_INSTRUMENTATION_WHEEL") if name == "coverage" else None
     path = Path(supplied) if supplied else directory / pin["filename"]
     if not supplied:
-        with urllib.request.urlopen(pin["source_url"], timeout=20) as response:
+        with urllib.request.urlopen(pin["source_url"], timeout=HANG_GUARD_SECONDS) as response:
             path.write_bytes(response.read(8 * 1024 * 1024 + 1))
     raw = path.read_bytes()
     assert len(raw) == pin["size_bytes"] and hashlib.sha256(raw).hexdigest() == pin["sha256"]

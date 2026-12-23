@@ -94,8 +94,8 @@ async def test_golden_path_journal_names_one_claim(tmp_path: Path) -> None:
         alpha_conn = asyncio.create_task(alpha.connect())
         beta_conn = asyncio.create_task(beta.connect())
         try:
-            assert await alpha.wait_until_ready(5.0)
-            assert await beta.wait_until_ready(5.0)
+            assert await alpha.wait_until_ready(HANG_GUARD_SECONDS)
+            assert await beta.wait_until_ready(HANG_GUARD_SECONDS)
             await alpha.claim(
                 _TASK,
                 worktree=scope.worktree,

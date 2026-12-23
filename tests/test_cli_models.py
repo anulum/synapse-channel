@@ -164,7 +164,7 @@ async def test_installed_catalogue_reaches_the_live_participant_transport(
                 "catalogue-seat",
                 model="gpt-5.2",
                 endpoint=f"http://127.0.0.1:{server.server_port}/api/generate",
-                timeout=5,
+                timeout=HANG_GUARD_SECONDS,
             )
             candidate = ModelCandidate(
                 "catalogue-seat",

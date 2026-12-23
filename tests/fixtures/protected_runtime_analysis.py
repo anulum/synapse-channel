@@ -230,7 +230,7 @@ def materialize_unsupported_collector_inputs(
     supplied = os.environ.get("SYNAPSE_UNSUPPORTED_INSTRUMENTATION_WHEEL")
     artifact = Path(supplied) if supplied else directory / _UNSUPPORTED_FILENAME
     if not supplied:
-        with urllib.request.urlopen(_UNSUPPORTED_URL, timeout=20) as response:
+        with urllib.request.urlopen(_UNSUPPORTED_URL, timeout=HANG_GUARD_SECONDS) as response:
             artifact.write_bytes(response.read(8 * 1024 * 1024 + 1))
         artifact.chmod(0o444)
     raw = artifact.read_bytes()

@@ -20,6 +20,7 @@ from typing import Any, TypeVarTuple
 import pytest
 from websockets.exceptions import ConnectionClosed
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.attachment_store import AttachmentStore
 from synapse_channel.core.auth import TokenAuthenticator
 from synapse_channel.core.capability import CapabilityRegistry
@@ -155,7 +156,7 @@ def _connection(
     clients: HubClientRegistry,
     *,
     authenticator: TokenAuthenticator | None = None,
-    auth_timeout: float = 5.0,
+    auth_timeout: float = HANG_GUARD_SECONDS,
     rate_limiter: RateLimiter | None = None,
     capabilities: CapabilityRegistry | None = None,
     router: _Router | None = None,

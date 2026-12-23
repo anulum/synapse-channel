@@ -225,7 +225,7 @@ def _dependency_wheel(source: Path, directory: Path) -> Path:
     filename = pin["filename"]
     assert isinstance(filename, str)
     wheel = directory / filename
-    with urllib.request.urlopen(pin["source_url"], timeout=20) as response:
+    with urllib.request.urlopen(pin["source_url"], timeout=HANG_GUARD_SECONDS) as response:
         content = response.read(8 * 1024 * 1024)
     assert len(content) == pin["size_bytes"]
     assert hashlib.sha256(content).hexdigest() == pin["sha256"]

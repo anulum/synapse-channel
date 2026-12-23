@@ -224,7 +224,9 @@ def test_provider_builder_uses_real_registered_driver(
         return OllamaApiParticipant(identity, model=model, timeout=timeout, endpoint=endpoint)
 
     monkeypatch.setitem(PROVIDERS, "ollama-api", builder)
-    invoke = build_provider_invoke("ollama-api", identity="owner", model="fixture", timeout=3)
+    invoke = build_provider_invoke(
+        "ollama-api", identity="owner", model="fixture", timeout=HANG_GUARD_SECONDS
+    )
     assert propose_claim("repair auth", invoke=invoke).task == "repair"
     assert len(requests) == 1
 
@@ -253,7 +255,7 @@ def test_abstained_real_process_turn_is_not_a_proposal(tmp_path: Path) -> None:
         return CodexParticipant(**kwargs, runner=runner)
 
     invoke = build_provider_invoke(
-        "codex", identity="owner", model="", timeout=3, participant_builder=builder
+        "codex", identity="owner", model="", timeout=HANG_GUARD_SECONDS, participant_builder=builder
     )
     with pytest.raises(ProposalError, match="no proposal"):
         propose_claim("repair", invoke=invoke)

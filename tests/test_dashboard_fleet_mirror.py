@@ -55,7 +55,7 @@ def request(
             Request(
                 server.url(path), headers=({"Authorization": f"Bearer {token}"} if token else {})
             ),
-            timeout=5,
+            timeout=HANG_GUARD_SECONDS,
         )
     except HTTPError as exc:
         response = exc
@@ -202,7 +202,7 @@ def test_atomic_replacement_with_concurrent_http_readers(tmp_path: Path) -> None
     write(export, first)
     write(grants, {"version": 1, "observers": ["compatibility"]})
     server = serve(export, grants)
-    barrier = threading.Barrier(5, timeout=5)
+    barrier = threading.Barrier(5, timeout=HANG_GUARD_SECONDS)
     rounds = 16
 
     def publish() -> None:

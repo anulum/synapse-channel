@@ -21,6 +21,7 @@ from typing import Any
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from websockets.asyncio.client import connect
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import Recorder, read_json, read_until_type, running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.acl import (
@@ -499,7 +500,7 @@ async def test_python_agent_attachment_entry_point_reaches_secure_hub(tmp_path: 
             )
             task = asyncio.create_task(agent.connect())
             try:
-                assert await agent.wait_until_ready(3)
+                assert await agent.wait_until_ready(HANG_GUARD_SECONDS)
                 assert agent.hub_protocol_version == WIRE_PROTOCOL_VERSION
                 await agent.send_attachment(
                     MessageType.ATTACHMENT_BEGIN,

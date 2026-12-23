@@ -31,7 +31,7 @@ def _request_json(
     body: dict[str, Any] | None = None,
 ) -> tuple[int, dict[str, Any]]:
     """Send one authenticated request to the real stdlib A2A server."""
-    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=2.0)
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=HANG_GUARD_SECONDS)
     raw = json.dumps(body).encode("utf-8") if body is not None else None
     headers = {"Authorization": "Bearer bridge-secret"}
     if raw is not None:

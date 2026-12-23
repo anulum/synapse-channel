@@ -30,6 +30,7 @@ import operation_attempt_scenario as scene
 import operation_report_store as journal_helpers
 import synapse_channel.dashboard_approval_decide as decide_module
 from dashboard_helpers import own_origin
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.client.agent import MessageCallback, SynapseAgent
 from synapse_channel.core.approvals import APPROVAL_NOTE_KIND, format_approval_note
@@ -546,8 +547,8 @@ def _dashboard(uri: str, store: Path, **access: Any) -> DashboardServer:
         uri=uri,
         name="DASH",
         token=None,
-        ready_timeout=2.0,
-        response_timeout=2.0,
+        ready_timeout=HANG_GUARD_SECONDS / 30,
+        response_timeout=HANG_GUARD_SECONDS / 30,
         refresh_seconds=5,
         allow_non_loopback=False,
         operator=True,
@@ -569,7 +570,7 @@ def _post(server: DashboardServer, bearer: str, body: dict[str, object]) -> tupl
         method="POST",
     )
     try:
-        with urlopen(request, timeout=15) as response:
+        with urlopen(request, timeout=HANG_GUARD_SECONDS) as response:
             return response.status, response.read().decode("utf-8")
     except HTTPError as exc:
         with exc:

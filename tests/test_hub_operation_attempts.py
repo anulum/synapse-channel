@@ -21,6 +21,7 @@ from typing import Any
 import pytest
 
 import operation_attempt_scenario as scene
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
 from synapse_channel.core.acl import CLAIM, Target
 from synapse_channel.core.execution_outcome import OutcomeState
@@ -415,7 +416,7 @@ async def test_a_verification_never_lands_between_the_reading_and_the_answer(
         kinds = [kind for kind, _ in kwargs["events"]]
         assert kinds == [EventKind.OPERATION_ATTEMPT_ANSWERED], kinds
         entered.set()
-        release.wait(timeout=scene.WAIT)
+        release.wait(timeout=HANG_GUARD_SECONDS)
         return commit(**kwargs)
 
     registered, go, running = asyncio.Event(), asyncio.Event(), asyncio.Event()
@@ -437,11 +438,11 @@ async def test_a_verification_never_lands_between_the_reading_and_the_answer(
                 looked = asyncio.create_task(
                     scene.record(seats.checker, **scene.verification("observed", "verified"))
                 )
-                await asyncio.wait_for(registered.wait(), scene.WAIT)
+                await asyncio.wait_for(registered.wait(), HANG_GUARD_SECONDS)
                 request = asyncio.create_task(scene.attempt(seats.worker, epoch, digest, "k1"))
-                await asyncio.to_thread(entered.wait, scene.WAIT)
+                await asyncio.to_thread(entered.wait, HANG_GUARD_SECONDS)
                 go.set()
-                await asyncio.wait_for(running.wait(), scene.WAIT)
+                await asyncio.wait_for(running.wait(), HANG_GUARD_SECONDS)
                 await asyncio.sleep(0.05)
                 release.set()
                 opened, verified = await request, await looked

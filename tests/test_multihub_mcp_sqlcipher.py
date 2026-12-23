@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import connect_agent, running_hub
 from mcp_server_helpers import seed_task, start_bridge
 from synapse_channel import cli
@@ -239,7 +240,7 @@ async def route_bridge() -> AsyncIterator[SynapseHubBridge]:
                     and msg.get("agent") == "PACKAGER"
                 )
             )
-            handle = await start_bridge(uri, request_timeout=3.0)
+            handle = await start_bridge(uri, request_timeout=HANG_GUARD_SECONDS)
             try:
                 yield handle.bridge
             finally:

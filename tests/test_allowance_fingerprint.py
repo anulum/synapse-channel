@@ -20,6 +20,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core import allowance_fingerprint
 from synapse_channel.core.allowance_fingerprint import (
     AllowanceFingerprintError,
@@ -324,7 +325,9 @@ class TestReaderIdentity:
         _claude_config(tmp_path, _signed_in())
         environ = {"CLAUDE_CONFIG_DIR": str(tmp_path)}
         for reader in ("claude-statusline", "claude-stream"):
-            parts, _ = asyncio.run(reader_identity(reader, environ=environ, timeout=1))
+            parts, _ = asyncio.run(
+                reader_identity(reader, environ=environ, timeout=HANG_GUARD_SECONDS)
+            )
             assert parts == ("account:" + _ACCOUNT, "organization:" + _ORGANISATION)
 
     def test_codex_success_failure_and_timeout(self) -> None:
@@ -341,7 +344,7 @@ class TestReaderIdentity:
             return {}
 
         parts, _ = asyncio.run(
-            reader_identity("codex", environ={}, timeout=1, codex_account=answer)
+            reader_identity("codex", environ={}, timeout=HANG_GUARD_SECONDS, codex_account=answer)
         )
         assert parts == ("type:chatgpt", "email:a@b.invalid", "workspace:none")
         for failing in (refuse, stall):
@@ -352,7 +355,7 @@ class TestReaderIdentity:
     @pytest.mark.parametrize("reader", ["agy", "grok"])
     def test_unverified_readers_are_unsupported(self, reader: Any) -> None:
         """Readers whose sign-in source is not verified give no identity."""
-        assert asyncio.run(reader_identity(reader, environ={}, timeout=1)) == (
+        assert asyncio.run(reader_identity(reader, environ={}, timeout=HANG_GUARD_SECONDS)) == (
             None,
             "identity_unsupported",
         )
@@ -364,7 +367,9 @@ class TestReaderIdentity:
             raise AssertionError("the account must not be read without a key")
 
         assert asyncio.run(
-            sign_in_fingerprint("codex", None, environ={}, timeout=1, codex_account=forbidden)
+            sign_in_fingerprint(
+                "codex", None, environ={}, timeout=HANG_GUARD_SECONDS, codex_account=forbidden
+            )
         ) == (None, "no_fingerprint_key")
 
     def test_a_fingerprint_or_the_reason_there_is_none(
@@ -374,7 +379,10 @@ class TestReaderIdentity:
         _claude_config(tmp_path, _signed_in())
         fingerprint, reason = asyncio.run(
             sign_in_fingerprint(
-                "claude-statusline", _KEY, environ={"CLAUDE_CONFIG_DIR": str(tmp_path)}, timeout=1
+                "claude-statusline",
+                _KEY,
+                environ={"CLAUDE_CONFIG_DIR": str(tmp_path)},
+                timeout=HANG_GUARD_SECONDS,
             )
         )
         assert reason is None
@@ -382,7 +390,9 @@ class TestReaderIdentity:
             _KEY, "anthropic", ("account:" + _ACCOUNT, "organization:" + _ORGANISATION)
         )
         monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "signed-out"))
-        assert asyncio.run(sign_in_fingerprint("claude-stream", _KEY, timeout=1)) == (
+        assert asyncio.run(
+            sign_in_fingerprint("claude-stream", _KEY, timeout=HANG_GUARD_SECONDS)
+        ) == (
             None,
             "identity_unavailable",
         )

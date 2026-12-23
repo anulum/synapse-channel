@@ -195,7 +195,7 @@ def test_simultaneous_reservation_has_exactly_one_winner(tmp_path: Path) -> None
     plan = _plan()
     authorization = _authorization(plan)
     directory = tmp_path / "ledger"
-    barrier = threading.Barrier(2, timeout=5.0)
+    barrier = threading.Barrier(2, timeout=HANG_GUARD_SECONDS)
 
     def reserve(ledger: SetupAuthorizationLedger) -> str:
         barrier.wait()
@@ -244,7 +244,7 @@ def test_cross_process_reservation_has_exactly_one_nonce_winner(tmp_path: Path) 
             process.join(timeout=HANG_GUARD_SECONDS)
 
     assert [process.exitcode for process in processes] == [0, 0]
-    assert sorted(results.get(timeout=5.0) for _ in processes) == [
+    assert sorted(results.get(timeout=HANG_GUARD_SECONDS) for _ in processes) == [
         "authorization_replayed",
         "reserved",
     ]

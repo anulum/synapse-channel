@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel import SynapseHub
 from synapse_channel.core.at_rest_keys import generate_key_file
@@ -64,7 +65,7 @@ def _http_document(url: str, token: str) -> tuple[int, dict[str, object]]:
     """Read one real authenticated dashboard response, including refusals."""
     address = urlsplit(url)
     assert address.hostname is not None
-    connection = HTTPConnection(address.hostname, address.port, timeout=5.0)
+    connection = HTTPConnection(address.hostname, address.port, timeout=HANG_GUARD_SECONDS)
     try:
         path = address.path + ("?" + address.query if address.query else "")
         connection.request("GET", path, headers={"Authorization": "Bearer " + token})
@@ -101,8 +102,8 @@ async def test_authenticated_metrics_and_merkle_use_selected_store_key(
                 uri=uri,
                 name="dashboard-feed-test-reader",
                 token=None,
-                ready_timeout=1.0,
-                response_timeout=1.0,
+                ready_timeout=HANG_GUARD_SECONDS,
+                response_timeout=HANG_GUARD_SECONDS,
                 refresh_seconds=0,
                 allow_non_loopback=False,
                 reliability_db=db,

@@ -64,8 +64,8 @@ async def test_large_board_reaches_native_client_and_dashboard() -> None:
                 uri=uri,
                 name="large-dashboard-reader",
                 token=None,
-                ready_timeout=3,
-                response_timeout=3,
+                ready_timeout=HANG_GUARD_SECONDS,
+                response_timeout=HANG_GUARD_SECONDS,
             )
             assert len(snapshot.board["tasks"]) == TASK_COUNT
             assert "large-board-owner" in snapshot.online_agents
@@ -91,8 +91,8 @@ async def test_large_board_reaches_packaged_cli_and_authenticated_http(tmp_path:
                 uri=uri,
                 name="large-http-reader",
                 token=None,
-                ready_timeout=3,
-                response_timeout=3,
+                ready_timeout=HANG_GUARD_SECONDS,
+                response_timeout=HANG_GUARD_SECONDS,
                 refresh_seconds=5,
                 allow_non_loopback=False,
             )

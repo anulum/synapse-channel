@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.participants.pi_process import PiRpcProcess
 from synapse_channel.participants.pi_rpc import PiRpcError
 
@@ -48,7 +49,10 @@ for row in sys.stdin.buffer:
 
 def _child(script: str, tmp_path: Path) -> PiRpcProcess:
     return PiRpcProcess(
-        [sys.executable, "-u", "-c", script], cwd=tmp_path, environment=os.environ, timeout=5
+        [sys.executable, "-u", "-c", script],
+        cwd=tmp_path,
+        environment=os.environ,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 

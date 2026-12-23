@@ -20,6 +20,7 @@ from typing import Any
 import pytest
 
 import operation_attempt_scenario as scene
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel import cli_operation
 from synapse_channel.cli import build_parser
@@ -1248,7 +1249,7 @@ async def test_all_verifier_surfaces_emit_v2_when_attempt_is_known(
         subject=SUBJECT,
         grants_path=world.grants,
         journal=world.journal,
-        timeout=30.0,
+        timeout=HANG_GUARD_SECONDS,
         attempt_id=ATTEMPT_1,
     )
     assert c_v2.verifier == COMPONENT_VERIFIER

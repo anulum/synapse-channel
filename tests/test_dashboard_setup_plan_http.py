@@ -22,6 +22,7 @@ import pytest
 
 import setup_plan_fixture as fixture
 import synapse_channel.dashboard_setup_http as setup_http
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.dashboard import DashboardServer
 from synapse_channel.dashboard_access import (
     DashboardAccessPolicy,
@@ -434,7 +435,7 @@ def _post(server: DashboardServer, token: str | None, *, origin: str | None) -> 
         headers["Origin"] = origin
     request = Request(server.url(SETUP_PLAN_PATH), data=_body(), headers=headers, method="POST")
     try:
-        with urlopen(request, timeout=10) as response:
+        with urlopen(request, timeout=HANG_GUARD_SECONDS) as response:
             return response.status, response.read().decode("utf-8")
     except HTTPError as error:
         with error:

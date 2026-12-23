@@ -21,6 +21,7 @@ from typing import Any, cast
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel import cli
 from synapse_channel.cli_messaging_wait import UNREADABLE_CURSOR_EXIT_CODE, _note_anchor, _wait
@@ -88,7 +89,7 @@ async def test_since_zero_replays_mail_sent_before_the_first_arm(
                 uri=uri,
                 name=f"{SEAT}-rx",
                 for_name=SEAT,
-                timeout=5.0,
+                timeout=HANG_GUARD_SECONDS,
                 directed_only=True,
                 mailbox=True,
                 mailbox_cursor_path=cursor,
@@ -137,7 +138,7 @@ async def test_an_unreadable_cursor_stops_before_connect(tmp_path: Path, capsys:
         uri="ws://127.0.0.1:9",
         name=f"{SEAT}-rx",
         for_name=SEAT,
-        timeout=5.0,
+        timeout=HANG_GUARD_SECONDS,
         mailbox=True,
         mailbox_cursor_path=cursor,
     )

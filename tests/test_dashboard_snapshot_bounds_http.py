@@ -26,6 +26,7 @@ import pytest
 
 import synapse_channel.dashboard as dashboard_module
 from dashboard_helpers import _feeds_server
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.dashboard import DashboardServer, DashboardSnapshot
 from synapse_channel.dashboard_live_transport import snapshot_fingerprint
 
@@ -94,7 +95,7 @@ def _get(
         headers["If-None-Match"] = etag
     request = Request(server.url(path), headers=headers)
     try:
-        with urlopen(request, timeout=5) as response:
+        with urlopen(request, timeout=HANG_GUARD_SECONDS) as response:
             return response.status, dict(response.headers), response.read()
     except HTTPError as exc:
         with exc:

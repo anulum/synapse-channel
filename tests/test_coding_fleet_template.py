@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import SynapseHub, cli, cli_new
 from synapse_channel.coding_fleet import run_coding_agents_demo
 from synapse_channel.coding_fleet_template import create_coding_fleet
@@ -194,7 +195,7 @@ async def test_coding_fleet_probe_leaves_logger_levels_untouched_on_both_exits()
     ws_logger.setLevel(logging.WARNING)
     server, uri = await demo_runtime._start_local_hub(SynapseHub(hub_id="probe-levels"), 0)
     try:
-        await demo_runtime._await_listening(int(uri.rsplit(":", 1)[1]), timeout=3.0)
+        await demo_runtime._await_listening(int(uri.rsplit(":", 1)[1]), timeout=HANG_GUARD_SECONDS)
         assert ws_logger.level == logging.WARNING
         with pytest.raises(TimeoutError, match="did not start listening"):
             await demo_runtime._await_listening(0, timeout=0.05)

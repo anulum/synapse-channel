@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 
 from cli_e2e_helpers import CliResult, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, Recorder, close_agents, connect_agent, running_hub
 from synapse_channel.cli_messaging_send import _send
 from synapse_channel.client.agent import SynapseAgent
@@ -67,7 +68,7 @@ async def send(uri: str, *, required: bool, timeout: str = "0.05") -> CliResult:
     ]
     if required:
         args.append("--require-recipient")
-    return await asyncio.to_thread(run_cli, *args, uri=uri, timeout=8)
+    return await asyncio.to_thread(run_cli, *args, uri=uri, timeout=HANG_GUARD_SECONDS)
 
 
 @pytest.mark.parametrize("required", [False, True])
@@ -154,7 +155,7 @@ async def test_invalid_exchange_deadline_fails_before_connecting_or_sending(
                 "--target=RECIPIENT",
                 f"--receipt-timeout={timeout}",
                 uri=uri,
-                timeout=8,
+                timeout=HANG_GUARD_SECONDS,
             )
             assert result.returncode == 1, result.output
             assert "invalid receipt timeout" in result.stdout
@@ -221,7 +222,7 @@ async def test_later_mailbox_ack_preserves_original_negative_and_deferred_receip
             agent = SynapseAgent("RECIPIENT", recorder, uri=uri, verbose=False, mailbox=True)
             receiver = AgentHandle(agent, recorder, asyncio.create_task(agent.connect()))
             try:
-                assert await agent.wait_until_ready(timeout=3)
+                assert await agent.wait_until_ready(timeout=HANG_GUARD_SECONDS)
                 await receiver.recorder.wait_for(lambda row: row.get("payload") == "outcome-marker")
                 sender = await connect_agent("SENDER", uri)
                 try:
@@ -261,7 +262,7 @@ async def test_repeated_target_flags_deliver_to_every_named_recipient(tmp_path: 
                     "--receipt-timeout=2",
                     "--require-recipient",
                     uri=uri,
-                    timeout=8,
+                    timeout=HANG_GUARD_SECONDS,
                 )
                 assert result.returncode == 0, result.output
                 for name, handle in (("RECIPIENT-A", first), ("RECIPIENT-B", second)):

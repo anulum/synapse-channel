@@ -21,6 +21,12 @@ from __future__ import annotations
 import os
 
 _IDLE_HOST_SECONDS = 60.0
+_LONGEST_SECONDS = 240.0
+"""The commands of the package refuse a time limit above five minutes.
+
+A test hands this guard to them as such a limit, so the guard stays below that. The bound
+belongs to the program, not to the host.
+"""
 
 
 def hang_guard_seconds(load: float, processors: int) -> float:
@@ -36,9 +42,11 @@ def hang_guard_seconds(load: float, processors: int) -> float:
     Returns
     -------
     float
-        Sixty seconds, times the tasks per processor when there is more than one.
+        Sixty seconds, times the tasks per processor when there is more than one,
+        up to four minutes.
     """
-    return _IDLE_HOST_SECONDS * max(1.0, load / max(1, processors))
+    guard = _IDLE_HOST_SECONDS * max(1.0, load / max(1, processors))
+    return min(guard, _LONGEST_SECONDS)
 
 
 def _load() -> float:

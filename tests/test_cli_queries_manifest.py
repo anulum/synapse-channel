@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import (
     AgentHandle,
     Recorder,
@@ -141,7 +142,7 @@ async def test_signed_worker_card_verifies_on_real_hub(tmp_path: Path) -> None:
         task = asyncio.create_task(agent.connect())
         handle = AgentHandle(agent=agent, recorder=recorder, task=task)
         try:
-            assert await agent.wait_until_ready(timeout=3.0)
+            assert await agent.wait_until_ready(timeout=HANG_GUARD_SECONDS)
             await agent.advertise(description="signed", task_classes=["code"])
             advertised = await recorder.wait_for(
                 lambda message: message.get("type") == "capability_advertised"

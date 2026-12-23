@@ -171,7 +171,10 @@ def test_the_child_timeout_outlasts_the_holders_final_word() -> None:
 
 async def test_a_child_that_cannot_be_started_is_a_named_code(tmp_path: Path) -> None:
     code, detail = await run_child(
-        [sys.executable, "-c", "pass"], env={}, cwd=str(tmp_path / "gone"), timeout=30.0
+        [sys.executable, "-c", "pass"],
+        env={},
+        cwd=str(tmp_path / "gone"),
+        timeout=HANG_GUARD_SECONDS,
     )
     assert code == CHILD_NOT_STARTED_EXIT_CODE == 127
     assert detail.startswith("the child could not be started: ")
@@ -184,7 +187,10 @@ async def test_the_exit_code_and_output_of_a_child_are_returned(tmp_path: Path) 
         "print(os.environ['ONLY'], file=sys.stderr); sys.exit(70)"
     )
     code, output = await run_child(
-        [sys.executable, "-c", script], env={"ONLY": "x"}, cwd=str(tmp_path), timeout=30.0
+        [sys.executable, "-c", script],
+        env={"ONLY": "x"},
+        cwd=str(tmp_path),
+        timeout=HANG_GUARD_SECONDS,
     )
     assert code == 70 and output.splitlines() == [str(tmp_path), "x"]
 

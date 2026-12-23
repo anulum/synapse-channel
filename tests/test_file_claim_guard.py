@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 
 from cli_e2e_helpers import git_repo, git_run
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.claim_state import ClaimStateError, fetch_state_snapshot
 from synapse_channel.codex_claim_guard import evaluate_hook_event
@@ -335,7 +336,7 @@ async def test_snapshot_refuses_a_batch_spanning_replaced_worktrees(
                 == 0
             )
         snapshot = await fetch_state_snapshot(
-            uri=uri, requester="batch-reader", token=None, timeout=5.0
+            uri=uri, requester="batch-reader", token=None, timeout=HANG_GUARD_SECONDS
         )
         original = resolve_repository_targets(request, provider="codex")
         assert decide_targets_from_snapshot(snapshot, identity="seat/one", targets=original).allowed
@@ -388,7 +389,7 @@ async def test_invalid_git_context_records_a_bounded_denial(
                 identity="seat/one",
                 uri=uri,
                 token=token,
-                timeout=5.0,
+                timeout=30.0,
             )
     assert not verdict.allowed
     assert verdict.reason_code == "GUARD_TARGET_INVALID"
@@ -419,7 +420,7 @@ async def test_live_owner_scope_and_task_lifecycle(
         )
         assert result == 0
         snapshot = await fetch_state_snapshot(
-            uri=uri, requester="lease-reader", token=None, timeout=5.0
+            uri=uri, requester="lease-reader", token=None, timeout=HANG_GUARD_SECONDS
         )
         display = RepositoryTarget(target.root, target.branch, target.relative_path)
         assert decide_targets_from_snapshot(snapshot, identity="owner", targets=(display,)).allowed
@@ -429,7 +430,12 @@ async def test_live_owner_scope_and_task_lifecycle(
         async def evaluate(identity: str) -> GuardVerdict:
             """Request a fresh live decision after each lease transition."""
             return await evaluate_mutation_request(
-                request, provider="codex", identity=identity, uri=uri, token=None, timeout=5.0
+                request,
+                provider="codex",
+                identity=identity,
+                uri=uri,
+                token=None,
+                timeout=HANG_GUARD_SECONDS,
             )
 
         assert (await evaluate("owner")).allowed
@@ -464,7 +470,7 @@ async def test_provider_cannot_query_with_an_unencodable_call_id(
     )
     async with running_hub() as (_, uri):
         verdict = await evaluate_hook_event(
-            event, identity="owner", uri=uri, token="guard-test", timeout=5.0
+            event, identity="owner", uri=uri, token="guard-test", timeout=HANG_GUARD_SECONDS
         )
     assert not verdict.allowed
     assert verdict.reason == "Claim requester identifiers must be valid UTF-8."

@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import SynapseAgent, SynapseHub
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.release_verification import (
@@ -57,7 +58,7 @@ async def test_started_demo_hub_answers_the_listening_probe() -> None:
     try:
         port = int(uri.rsplit(":", 1)[1])
         assert port > 0
-        await _await_listening(port, timeout=5.0)
+        await _await_listening(port, timeout=HANG_GUARD_SECONDS)
         assert not server.done()
     finally:
         await _stop(server)
@@ -142,7 +143,7 @@ async def test_inbox_returns_a_later_match_and_times_out_without_one() -> None:
         inbox.wait_for(
             lambda message: message.get("type") == "late",
             start=len(inbox.messages),
-            timeout=1.0,
+            timeout=HANG_GUARD_SECONDS,
         )
     )
     await arrive_late()
@@ -195,7 +196,7 @@ async def test_live_hub_records_a_milestone_denies_an_unclaimed_edit_and_grades_
     agent = SynapseAgent("DEMO", inbox, uri=uri, verbose=False, machine_identity=False)
     connection = asyncio.create_task(agent.connect())
     try:
-        await agent.wait_until_ready(3.0)
+        await agent.wait_until_ready(HANG_GUARD_SECONDS)
         await agent.post_task("TASK", title="Record the handoff")
         await _post_story(agent, inbox, task_id="TASK", text="milestone recorded")
         assert any(
@@ -234,7 +235,7 @@ async def test_live_hub_records_a_milestone_denies_an_unclaimed_edit_and_grades_
             git_head=state.head,
             git_tree=state.tree,
             cwd=workspace,
-            command_timeout_seconds=30.0,
+            command_timeout_seconds=HANG_GUARD_SECONDS,
         )
         assert receipt["known_failures"] == []
         graded = await _release_with_receipt(agent, inbox, "TASK", receipt)

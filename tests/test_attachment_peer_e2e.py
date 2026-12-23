@@ -25,6 +25,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from websockets.asyncio.client import connect
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import _await_listening, free_port, read_until_type, running_hub
 from multihub_tls_helpers import certificate_authority, issue_identity
 from synapse_channel.core.acl import ATTACHMENT_READ, AclPolicy, AclRule
@@ -186,7 +187,7 @@ async def _ask(source: Source, uri: str, action: str = "info", **fields: Any) ->
         digest=fields.pop("digest", DIGEST),
         signer=fields.pop("signer", source.signer),
         token="test-token",
-        timeout=3,
+        timeout=HANG_GUARD_SECONDS,
         **fields,
     )
 

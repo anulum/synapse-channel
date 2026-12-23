@@ -20,6 +20,7 @@ import pytest
 import synapse_channel.dashboard as dashboard_module
 from dashboard_bounds_helpers import seeded_snapshot
 from dashboard_helpers import _feeds_server
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.dashboard import DashboardServer, DashboardSnapshot
 from synapse_channel.dashboard_bounds import bound_snapshot
 from synapse_channel.dashboard_headline import HEADLINE_KEYS, build_headline
@@ -173,7 +174,7 @@ def _json(server: DashboardServer, path: str) -> dict[str, Any]:
     request = Request(
         server.url(path), headers={"Authorization": f"Bearer {TOKEN}", "Connection": "close"}
     )
-    with urlopen(request, timeout=10) as response:
+    with urlopen(request, timeout=HANG_GUARD_SECONDS) as response:
         document = json.loads(response.read())
     assert isinstance(document, dict)
     return document

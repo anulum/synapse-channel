@@ -192,9 +192,9 @@ async def _hold_identity_briefly(
     for _ in range(20):
         holder = SynapseAgent(name, uri=uri, verbose=False)
         connection = asyncio.create_task(holder.connect())
-        if await holder.wait_until_ready(timeout=5.0) and not await closed_after_ready(
-            holder, timeout=5.0
-        ):
+        if await holder.wait_until_ready(
+            timeout=HANG_GUARD_SECONDS
+        ) and not await closed_after_ready(holder, timeout=5.0):
             break
         holder.running = False
         connection.cancel()

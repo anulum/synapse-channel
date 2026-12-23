@@ -26,6 +26,7 @@ from mcp.types.version import LATEST_HANDSHAKE_VERSION
 from pydantic import AnyHttpUrl
 from starlette.applications import Starlette
 
+from hang_guard import HANG_GUARD_SECONDS
 from mcp_http_helpers import access_token, https_server, write_policy
 from synapse_channel.mcp.http_auth import HttpTokenVerifier
 
@@ -98,7 +99,7 @@ async def test_invalid_identity_refused_over_https(
     write_policy(policy_file, key)
     async with https_server(sdk_app(policy_file), tmp_path) as (url, tls):
         async with httpx2.AsyncClient(
-            base_url=url, verify=tls, timeout=5, trust_env=False
+            base_url=url, verify=tls, timeout=HANG_GUARD_SECONDS, trust_env=False
         ) as client:
             if claim in {"exp_offset", "iat_offset"}:
                 assert isinstance(value, int)
@@ -124,7 +125,7 @@ async def test_authentication_and_live_revocation(
     write_policy(policy_file, key)
     async with https_server(sdk_app(policy_file), tmp_path) as (url, tls):
         async with httpx2.AsyncClient(
-            base_url=url, verify=tls, timeout=5, trust_env=False
+            base_url=url, verify=tls, timeout=HANG_GUARD_SECONDS, trust_env=False
         ) as client:
             assert (await initialize(client, None)).status_code == 401
             token = access_token(key)
@@ -165,7 +166,7 @@ async def test_bad_signatures_headers_and_policy_changes(tmp_path: Path) -> None
     ]
     async with https_server(sdk_app(policy_file), tmp_path) as (url, tls):
         async with httpx2.AsyncClient(
-            base_url=url, verify=tls, timeout=5, trust_env=False
+            base_url=url, verify=tls, timeout=HANG_GUARD_SECONDS, trust_env=False
         ) as client:
             for invalid in invalid_tokens:
                 assert (await initialize(client, invalid)).status_code == 401

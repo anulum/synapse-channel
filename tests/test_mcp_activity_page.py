@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 from websockets.asyncio.server import ServerConnection, serve
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from invalid_arguments import invalid_arguments
 from synapse_channel.core.hub import SynapseHub
@@ -46,7 +47,7 @@ async def connected_bridge(
     )
     task = asyncio.create_task(bridge.agent.connect())
     try:
-        assert await bridge.agent.wait_until_ready(3)
+        assert await bridge.agent.wait_until_ready(HANG_GUARD_SECONDS)
         yield bridge
     finally:
         bridge.agent.running = False

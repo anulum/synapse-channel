@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -57,8 +58,8 @@ async def test_snapshot_http_refuses_busy_identity_without_unbounded_queue() -> 
             uri=f"ws://127.0.0.1:{port}",
             name="busy-snapshot-test",
             token=None,
-            ready_timeout=2.0,
-            response_timeout=1.0,
+            ready_timeout=HANG_GUARD_SECONDS / 30,
+            response_timeout=HANG_GUARD_SECONDS / 60,
             refresh_seconds=1,
             allow_non_loopback=False,
         )
@@ -130,8 +131,8 @@ async def test_dashboard_snapshot_fetches_real_hub_state() -> None:
                 uri=uri,
                 name="SYNAPSE-CHANNEL/dashboard",
                 token=None,
-                ready_timeout=1.0,
-                response_timeout=1.0,
+                ready_timeout=HANG_GUARD_SECONDS,
+                response_timeout=HANG_GUARD_SECONDS,
             )
         finally:
             await close_agents(handle)
@@ -152,8 +153,8 @@ async def test_dashboard_snapshot_carries_the_hub_pinning_tag() -> None:
             uri=uri,
             name="SYNAPSE-CHANNEL/dashboard",
             token=None,
-            ready_timeout=1.0,
-            response_timeout=1.0,
+            ready_timeout=HANG_GUARD_SECONDS,
+            response_timeout=HANG_GUARD_SECONDS,
         )
 
     assert snapshot.hub_version == __version__
@@ -213,8 +214,8 @@ async def test_dashboard_http_server_serves_real_html_and_json() -> None:
             uri=uri,
             name="SYNAPSE-CHANNEL/dashboard",
             token=None,
-            ready_timeout=1.0,
-            response_timeout=1.0,
+            ready_timeout=HANG_GUARD_SECONDS,
+            response_timeout=HANG_GUARD_SECONDS,
             refresh_seconds=5,
             allow_non_loopback=False,
         )
@@ -267,8 +268,8 @@ async def test_dashboard_http_server_serves_the_studio_reference_css_and_feed(
             uri=uri,
             name="SYNAPSE-CHANNEL/dashboard",
             token=None,
-            ready_timeout=1.0,
-            response_timeout=1.0,
+            ready_timeout=HANG_GUARD_SECONDS,
+            response_timeout=HANG_GUARD_SECONDS,
             refresh_seconds=5,
             allow_non_loopback=False,
             reliability_db=db,
@@ -304,7 +305,9 @@ async def test_dashboard_http_server_serves_the_studio_reference_css_and_feed(
     assert command_type == "text/html"
     assert "Coordination clock" in command_body
     assert "/studio.json" in command_body
-    assert '"snapshotTimeoutMs":6000' in command_body
+    # the browser waits four seconds longer than both limits of the server
+    browser_limit = math.ceil((2 * HANG_GUARD_SECONDS + 4.0) * 1000)
+    assert f'"snapshotTimeoutMs":{browser_limit}' in command_body
     assert "/events.json" in command_body
     assert 'id="cc-livefeed-list"' in command_body
     assert 'aria-label="Studio navigation"' in command_body
@@ -423,8 +426,8 @@ async def test_dashboard_http_server_requires_dashboard_bearer_token() -> None:
             uri=uri,
             name="SYNAPSE-CHANNEL/dashboard",
             token=None,
-            ready_timeout=1.0,
-            response_timeout=1.0,
+            ready_timeout=HANG_GUARD_SECONDS,
+            response_timeout=HANG_GUARD_SECONDS,
             refresh_seconds=5,
             allow_non_loopback=False,
             dashboard_token="viewer",
@@ -505,7 +508,9 @@ async def test_dashboard_http_server_rejects_unknown_paths() -> None:
 def _response_headers(url: str) -> dict[str, str]:
     """Return the response headers for ``url``, whatever the HTTP status."""
     try:
-        with urlopen(Request(url, headers={"Connection": "close"}), timeout=3) as response:
+        with urlopen(
+            Request(url, headers={"Connection": "close"}), timeout=HANG_GUARD_SECONDS
+        ) as response:
             return {k: v for k, v in response.headers.items()}
     except HTTPError as exc:
         with exc:
@@ -577,12 +582,12 @@ async def test_dashboard_studio_json_includes_observed_fleet_from_live_peer() ->
                 uri=uri,
                 name="SYNAPSE-CHANNEL/dashboard",
                 token=None,
-                ready_timeout=2.0,
-                response_timeout=3.0,
+                ready_timeout=HANG_GUARD_SECONDS,
+                response_timeout=HANG_GUARD_SECONDS,
                 refresh_seconds=5,
                 allow_non_loopback=False,
                 observed_peers=(ObservedPeerSpec(hub_id="soak-peer", uri=peer_uri),),
-                observed_timeout=3.0,
+                observed_timeout=HANG_GUARD_SECONDS,
             )
             try:
                 status, content_type, body = await asyncio.to_thread(

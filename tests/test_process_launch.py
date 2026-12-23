@@ -163,9 +163,9 @@ def test_a_run_needs_a_positive_finite_timeout(timeout: float) -> None:
 def test_standard_input_is_closed_unless_input_is_given() -> None:
     """The default child sees an empty, closed standard input."""
     reader = _python("import sys; sys.stdout.write(repr(sys.stdin.read()))")
-    closed = launch.run(reader, timeout=30, stdout=launch.PIPE, text=True)
+    closed = launch.run(reader, timeout=HANG_GUARD_SECONDS, stdout=launch.PIPE, text=True)
     assert closed.stdout == "''"
-    fed = launch.run(reader, timeout=30, input=b"fed", stdout=launch.PIPE)
+    fed = launch.run(reader, timeout=HANG_GUARD_SECONDS, input=b"fed", stdout=launch.PIPE)
     assert fed.stdout == b"'fed'"
 
 
@@ -173,7 +173,12 @@ def test_text_mode_uses_the_given_codec_and_error_handler() -> None:
     """Undecodable output follows the caller's ``errors``."""
     writer = _python("import sys; sys.stdout.buffer.write(b'ok\\xff')")
     result = launch.run(
-        writer, timeout=30, stdout=launch.PIPE, text=True, encoding="utf-8", errors="replace"
+        writer,
+        timeout=HANG_GUARD_SECONDS,
+        stdout=launch.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     assert result.stdout == "ok�"
 
@@ -191,7 +196,7 @@ def test_check_raises_for_a_failed_child_and_streams_can_merge() -> None:
     assert failed.value.returncode == 3
     merged = launch.run(
         _python("import sys; sys.stderr.write('E'); sys.stderr.flush(); print('O')"),
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
         stdout=launch.PIPE,
         stderr=launch.STDOUT,
         text=True,
@@ -204,7 +209,7 @@ def test_the_child_gets_the_given_environment_and_directory(tmp_path: Path) -> N
     environment = {"PROBE_VALUE": "seen", "SYSTEMROOT": os.environ.get("SYSTEMROOT", "")}
     result = launch.run(
         _python("import os; print(os.environ['PROBE_VALUE'], os.getcwd(), sep='|')"),
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
         stdout=launch.PIPE,
         text=True,
         env=environment,

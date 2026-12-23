@@ -244,7 +244,7 @@ async def test_actor_cancellation_keeps_recovery_commit_and_publication_consiste
     def stage(name: str) -> None:
         if name == "before_commit":
             loop.call_soon_threadsafe(entered.set)
-            if not release.wait(5):
+            if not release.wait(HANG_GUARD_SECONDS):
                 raise TimeoutError("test did not release commit")
             if fail:
                 raise OSError("actor commit failure")

@@ -448,7 +448,7 @@ def test_a_failing_component_and_an_unstartable_one_are_recorded(world: World) -
         subject="PROJECT/seat",
         grants_path=world.grants,
         journal=world.journal,
-        timeout=30.0,
+        timeout=HANG_GUARD_SECONDS,
     )
 
     assert (failed.state, failed.returncode) == ("confirmed_failed", 4)
@@ -725,7 +725,7 @@ def test_production_runs_only_on_a_signed_current_bundle(world: World) -> None:
         subject="PROJECT/seat",
         grants_path=world.grants,
         journal=world.journal,
-        timeout=30.0,
+        timeout=HANG_GUARD_SECONDS,
     )
     start = read_record(run_directory(world.journal, "prod-1"), "start.json")
 
@@ -954,7 +954,7 @@ def test_every_new_journal_directory_is_synced_before_the_component_runs(
         subject="PROJECT/seat",
         grants_path=world.grants,
         journal=journal,
-        timeout=30.0,
+        timeout=HANG_GUARD_SECONDS,
     )
 
     def inode(path: Path) -> tuple[int, int]:

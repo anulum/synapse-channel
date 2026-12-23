@@ -302,7 +302,7 @@ async def connect_agent(
     task = asyncio.create_task(agent.connect())
     handle = AgentHandle(agent=agent, recorder=recorder, task=task)
     with watch_stall(f"connect_agent {name} welcome"):
-        ready = await agent.wait_until_ready(3.0)
+        ready = await agent.wait_until_ready(HANG_GUARD_SECONDS)
     if not ready:
         await handle.close()
         raise TimeoutError(f"agent {name} did not receive hub welcome")

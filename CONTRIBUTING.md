@@ -557,15 +557,17 @@ installed authority, migration exclusion or recovery custody.
   zero; the check fails until you do. The commit hook and the lint job run it.
 - **Time limits in tests.** A wait for something that must happen takes
   `HANG_GUARD_SECONDS` from `tests/hang_guard.py`, which grows with the load of
-  the host. A number of your own passes on an idle machine and fails sound code
+  the host up to four minutes; the commands refuse a limit above five. A number of your own passes on an idle machine and fails sound code
   on a busy one. State one only where the time is what you test, or where the
   wait has to expire. `python -m tools.check_test_time_limits` counts the fixed
   limits that are left and compares them with `tools/test_time_limits.toml`; a
   new one fails, and a repair lowers the ceiling in the same commit. This holds
-  for a loop with its own `deadline = time.monotonic() + …` too, and for a
-  number that a waiting function of the tests has as its default or gets from a
-  test. Add `--list process`, `--list wait`, `--list loop` or `--list helper` to
-  see them. The tests of all
+  for a loop with its own `deadline = time.monotonic() + …` or
+  `clock() - started < …` too, for a number
+  that a waiting function of the tests has as its default or gets from a test,
+  and for one that any other call takes as `timeout=` or `…_timeout_seconds=`. Add
+  `--list process`, `--list wait`, `--list loop`, `--list helper` or
+  `--list keyword` to see them. The tests of all
   clients take `HANG_GUARD_MS` or `onThisHost(…)` from
   `clients/cockpit/test/hostTime.ts` for the same reason; `--list client` names
   the exceptions. The editor's integration tests are compiled on their own and

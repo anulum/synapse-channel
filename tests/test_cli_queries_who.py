@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
 from synapse_channel import cli, cli_queries
 from synapse_channel.client.agent import SynapseAgent
@@ -462,7 +463,7 @@ async def test_who_recovers_from_a_stale_subject_pin_without_replacing_it(
     async with running_hub(SynapseHub(identity_pin_path=pins)) as (hub, uri):
         owner = SynapseAgent(name, None, uri=uri, verbose=False, **machine_a)
         owner_task = asyncio.create_task(owner.connect())
-        assert await owner.wait_until_ready(3.0)
+        assert await owner.wait_until_ready(HANG_GUARD_SECONDS)
         for _ in range(60):
             if hub.identity_pins.pinned(name) is not None:
                 break
@@ -478,7 +479,7 @@ async def test_who_recovers_from_a_stale_subject_pin_without_replacing_it(
 
         peer = SynapseAgent("PEER", None, uri=uri, verbose=False)
         peer_task = asyncio.create_task(peer.connect())
-        assert await peer.wait_until_ready(3.0)
+        assert await peer.wait_until_ready(HANG_GUARD_SECONDS)
         try:
             code = await cli_queries._who(uri=uri, name=name)
         finally:
