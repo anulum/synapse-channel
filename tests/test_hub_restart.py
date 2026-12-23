@@ -63,6 +63,8 @@ _RUNNER = partial(run_waker_command, timeout=HANG_GUARD_SECONDS)
 _BIND_ATTEMPTS = 5
 SETTLE_SECONDS = HANG_GUARD_SECONDS / 10
 """The settle time of a restart after which a dependent stays down: it is used in full."""
+PROBE_SECONDS = HANG_GUARD_SECONDS / 30
+"""The time of one probe: one that starts before the hub listens uses it in full."""
 # A test process killed before its finaliser runs (SIGTERM or SIGKILL from a
 # runner or a supervisor) never stops its units; systemd stops each one after
 # this many seconds instead. No test here runs a unit for more than a few minutes.
@@ -210,7 +212,7 @@ class OwnedFleet:
         return f"ws://127.0.0.1:{self.port}"
 
     def answers(self) -> bool:
-        return hub_answers(uri=self.uri, token=None, ready_timeout=HANG_GUARD_SECONDS)
+        return hub_answers(uri=self.uri, token=None, ready_timeout=PROBE_SECONDS)
 
     def _run(self, name: str, properties: list[str], command: list[str]) -> str:
         unit = f"synapse-test-{self.tag}-{name}.service"
