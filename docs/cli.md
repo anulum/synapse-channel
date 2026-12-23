@@ -1209,12 +1209,22 @@ must answer state queries for binding and continuity checks.
 A restarted or replaced hub changes the renewal
 session: the command stops and cleanup remains unknown without mutating restored
 claims. Explicit renewal refusal returns `1`; transport loss, missing or malformed
-replies return `3`. The stop line on stderr names the cause in parentheses: the hub
-refused the renewal, did not accept the renewal connection, restarted or is not the
+replies return `3`.
+
+A renewal connection that the hub does not accept, for example on an overloaded host,
+does not stop the command at once. Nothing was sent, and a hub that keeps its journal
+gives the lock to nobody else before the last confirmed lease ends, so the connection is
+tried again until the deadline of that lease. The first connection to a restarted hub
+stops the command, so a hub without a journal should not guard a critical lock. A
+renewal that was sent and stays without a clear answer is never repeated.
+
+The stop line on stderr names the cause in parentheses: the hub
+refused the renewal, restarted or is not the
 hub that granted the lease, sent no answer, sent an answer that did not continue the
 lease, gave no answer before the lease deadline, or the deadline passed before a
 renewal could start (this process was delayed, for example by a paused or overloaded
-host). The owned command is stopped and joined before release. Renewal
+host). At the deadline it also counts the connections that the hub did not accept since
+the last renewal. The owned command is stopped and joined before release. Renewal
 and cleanup remain bound to the original hub, session and continuous ownership anchor, ignoring unrelated
 or corrupted epoch-cache entries. A child's ordinary renewal can advance the
 fencing epoch; teardown reads a correlated authoritative snapshot and accepts

@@ -180,12 +180,10 @@ async def test_transport_loss_stops_owned_command_with_unknown_outcome(tmp_path:
         await wait_started(tmp_path / "started", command)
         await context.__aexit__(None, None, None)
         closed = True
-        result = await asyncio.wait_for(command, 12)
+        result = await asyncio.wait_for(command, HANG_GUARD_SECONDS)
         assert result.returncode == 3, result.output
-        assert (
-            "lease unknown for 'supervised' (the hub did not accept the renewal connection)"
-            in result.stderr
-        )
+        assert "lease unknown for 'supervised' (" in result.stderr
+        assert "; connections the hub did not accept: " in result.stderr
         assert "CHILD_FINISHED" not in result.stdout
         assert hub.state.claims["supervised"].owner == "lock-owner"
     finally:
@@ -293,7 +291,7 @@ async def renewal_proxy(
     acquired = asyncio.Event()
     saved_grant: dict[str, object] | None = None
     connections = 0
-    post_grant = {"seen": False, "welcomes": 0}
+    post_grant = {"seen": False, "welcomes": 0, "refused": 0}
 
     async def handle(socket: ServerConnection) -> None:
         nonlocal connections
@@ -302,6 +300,9 @@ async def renewal_proxy(
             if gate is not None:
                 gate.touch()
             await asyncio.sleep(2)
+        if fault == "refuse-renewals" and post_grant["seen"] and post_grant["refused"] < 2:
+            post_grant["refused"] += 1
+            return
         async with connect(uri) as upstream:
 
             async def inbound() -> None:
@@ -456,17 +457,18 @@ async def test_real_wire_loss_and_legacy_admission(tmp_path: Path, fault: str) -
                 if fault == "legacy":
                     assert "supervised" not in hub.state.claims
                 unknown_reasons = {
-                    "drop": "the hub sent no renewal answer",
-                    "drop-state": "the hub did not accept the renewal connection",
-                    "invalid-renewal": "the hub's renewal answer did not continue this lease",
-                    "wrong-anchor": "the hub's renewal answer did not continue this lease",
+                    "drop": "(the hub sent no renewal answer)",
+                    "drop-state": "; connections the hub did not accept: ",
+                    "invalid-renewal": "(the hub's renewal answer did not continue this lease)",
+                    "wrong-anchor": "(the hub's renewal answer did not continue this lease)",
                     "boolean-renewal-epoch": (
-                        "the hub's renewal answer did not continue this lease"
+                        "(the hub's renewal answer did not continue this lease)"
                     ),
                 }
                 if fault in unknown_reasons:
                     reason = unknown_reasons[fault]
-                    assert f"lease unknown for 'supervised' ({reason})" in result.stderr
+                    assert "lease unknown for 'supervised' (" in result.stderr
+                    assert reason in result.stderr
                     assert "CHILD_FINISHED" not in result.stdout
             finally:
                 (tmp_path / "finish").touch()
@@ -556,7 +558,9 @@ def _isolated_factory(root: Path) -> Callable[..., SynapseAgent]:
     return build
 
 
-async def _run_supervised(proxy: str, root: Path) -> int:
+async def _run_supervised(
+    proxy: str, root: Path, *, ready_timeout: float = HANG_GUARD_SECONDS
+) -> int:
     """Run the waiting child under the real lock supervisor."""
     return await _lock(
         uri=proxy,
@@ -572,9 +576,40 @@ async def _run_supervised(proxy: str, root: Path) -> int:
         paths=[],
         wait_timeout=0,
         agent_factory=_isolated_factory(root / "epochs"),
-        ready_timeout=HANG_GUARD_SECONDS,
+        ready_timeout=ready_timeout,
         release_timeout=HANG_GUARD_SECONDS,
     )
+
+
+async def test_refused_renewal_connections_are_tried_again_while_the_lease_lasts(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Two refused connections cost the owned command nothing; the third renews its lease."""
+    command: asyncio.Task[int] | None = None
+    try:
+        async with running_hub(SynapseHub(default_ttl_seconds=600)) as (hub, uri):
+            async with renewal_proxy(uri, "refuse-renewals") as proxy:
+                # A refused connection uses up its whole readiness budget, so this one is
+                # a tenth of the guard: long enough for the host, short enough for two.
+                command = asyncio.create_task(
+                    _run_supervised(proxy, tmp_path, ready_timeout=HANG_GUARD_SECONDS / 10)
+                )
+                await wait_started(tmp_path / "started", command)
+                granted = hub.state.claims["supervised"].lease_expires_at
+                deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
+                while hub.state.claims["supervised"].lease_expires_at == granted:
+                    assert not command.done(), capsys.readouterr().err
+                    assert asyncio.get_running_loop().time() < deadline
+                    await asyncio.sleep(0.05)
+                (tmp_path / "finish").touch()
+                assert await asyncio.wait_for(command, HANG_GUARD_SECONDS) == 0
+                assert "lease unknown" not in capsys.readouterr().err
+                assert "supervised" not in hub.state.claims
+    finally:
+        (tmp_path / "finish").touch()
+        if command is not None and not command.done():
+            command.cancel()
+            await asyncio.gather(command, return_exceptions=True)
 
 
 async def test_restarted_renewal_session_stops_before_mutation(

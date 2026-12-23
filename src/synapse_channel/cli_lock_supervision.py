@@ -13,7 +13,7 @@ import asyncio
 import sys
 import uuid
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, NamedTuple
 
 from synapse_channel.cli_lock_release import LockRelease, display_hub_uri
 from synapse_channel.client.agent import SynapseAgent
@@ -98,14 +98,35 @@ def _renewal_reply(
     )
 
 
-async def renew_lock(
-    profile: LockRelease, *, hub_id: str, session: str
-) -> tuple[int, float | None, str]:
+class RenewalVerdict(NamedTuple):
+    """What one attempt to renew a lease has shown.
+
+    Attributes
+    ----------
+    code : int
+        Zero for a renewed lease, one for a lost one, three for an unknown one.
+    duration : float | None
+        Renewed lease duration in seconds, ``None`` without a renewal.
+    reason : str
+        Why the lease is lost or unknown, in a few words; empty when renewed.
+    connected : bool, default=True
+        Whether the hub accepted the connection of this attempt. Without one no
+        renewal was sent, so the last confirmed lease stands and may be tried again.
+    """
+
+    code: int
+    duration: float | None
+    reason: str
+    connected: bool = True
+
+
+async def renew_lock(profile: LockRelease, *, hub_id: str, session: str) -> RenewalVerdict:
     """Return a correlated renewal verdict without ever issuing a fresh acquisition.
 
     The same authenticated name is bound briefly, without takeover. A restarted
-    hub has a different welcome session and is refused before mutation. Unknown
-    replies are never retried; the supervisor stops its command instead.
+    hub has a different welcome session and is refused before mutation. A renewal
+    that was sent and has no clear answer is never retried; the supervisor stops
+    its command instead.
 
     Parameters
     ----------
@@ -118,9 +139,9 @@ async def renew_lock(
 
     Returns
     -------
-    tuple[int, float | None, str]
-        The verdict (zero renewed, one lost, three unknown), the renewed lease
-        duration, and for a lost or unknown lease the reason in a few words.
+    RenewalVerdict
+        The exit code with the renewed duration or the reason, and whether the
+        hub accepted the connection at all.
     """
     welcome: dict[str, Any] = {}
 
@@ -135,10 +156,14 @@ async def renew_lock(
     )
     listener = await profile.register_owner(agent)
     if listener is None:
-        return 3, None, "the hub did not accept the renewal connection"
+        return RenewalVerdict(
+            3, None, "the hub did not accept the renewal connection", connected=False
+        )
     try:
         if agent.hub_id != hub_id or welcome.get("lock_renewal_session") != session:
-            return 3, None, "the hub restarted or is not the hub that granted the lease"
+            return RenewalVerdict(
+                3, None, "the hub restarted or is not the hub that granted the lease"
+            )
         renewal_id = uuid.uuid4().hex
         reply = await profile.exchange(
             lambda data: _renewal_reply(data, profile, hub_id, renewal_id),
@@ -154,17 +179,68 @@ async def renew_lock(
             ),
         )
         if reply is None:
-            return 3, None, "the hub sent no renewal answer"
+            return RenewalVerdict(3, None, "the hub sent no renewal answer")
         if reply.get("type") == MessageType.CLAIM_DENIED:
-            return 1, None, "the hub refused the renewal"
+            return RenewalVerdict(1, None, "the hub refused the renewal")
         duration = lease_duration(reply)
         if not claim_continues(reply, profile.name, profile.initial_epoch) or duration is None:
-            return 3, None, "the hub's renewal answer did not continue this lease"
-        return 0, duration, ""
+            return RenewalVerdict(3, None, "the hub's renewal answer did not continue this lease")
+        return RenewalVerdict(0, duration, "")
     finally:
         agent.running = False
         listener.cancel()
         await asyncio.gather(listener, return_exceptions=True)
+
+
+def _deadline_reason(reason: str, refused: int) -> str:
+    """Add the number of refused connections since the last renewal to a stop reason."""
+    return f"{reason}; connections the hub did not accept: {refused}" if refused else reason
+
+
+async def _keep_lease(
+    profile: LockRelease,
+    *,
+    hub_id: str,
+    session: str,
+    duration: float,
+    acquired_at: float,
+) -> tuple[int, str]:
+    """Renew the lease until it is lost or unknown, and return the exit code and reason.
+
+    A connection that the hub did not accept is tried again until the deadline of the
+    last confirmed lease: nothing was sent, and a hub that keeps its journal gives the
+    lock to nobody else before that lease ends. A restarted hub shows itself on the first
+    connection it accepts. Every other uncertain outcome is final.
+    """
+    loop = asyncio.get_running_loop()
+    allowance = duration
+    deadline = acquired_at + allowance - STOP_ALLOWANCE
+    refused = 0
+    while True:
+        await asyncio.sleep(min(5.0, allowance / 3.0, max(0.0, deadline - loop.time())))
+        started = loop.time()
+        remaining = deadline - started
+        if remaining <= 0:
+            return 3, _deadline_reason(
+                "the renewal deadline passed before a renewal could start", refused
+            )
+        try:
+            verdict = await asyncio.wait_for(
+                renew_lock(profile, hub_id=hub_id, session=session), remaining
+            )
+        except TimeoutError:
+            return 3, _deadline_reason("no renewal answer before the lease deadline", refused)
+        except OSError as exc:
+            return 3, f"the renewal connection failed ({type(exc).__name__})"
+        if not verdict.connected:
+            refused += 1
+            continue
+        if verdict.code:
+            return verdict.code, verdict.reason
+        assert verdict.duration is not None
+        refused = 0
+        allowance = verdict.duration
+        deadline = started + allowance - STOP_ALLOWANCE
 
 
 async def supervise_locked_command(
@@ -201,44 +277,22 @@ async def supervise_locked_command(
     int
         Normal child status, one for explicit ownership loss, three for uncertainty.
     """
-    loop = asyncio.get_running_loop()
-
-    async def monitor() -> tuple[int, str]:
-        """Renew before expiry without extending authority on an uncertain response.
-
-        A stop returns its code with the reason, so the stop message can say
-        whether the hub, the connection or this process's own delay was the cause.
-        """
-        allowance = duration
-        deadline = acquired_at + allowance - STOP_ALLOWANCE
-        while True:
-            await asyncio.sleep(min(5.0, allowance / 3.0, max(0.0, deadline - loop.time())))
-            started = loop.time()
-            remaining = deadline - started
-            if remaining <= 0:
-                return 3, "the renewal deadline passed before a renewal could start"
-            try:
-                code, renewed, reason = await asyncio.wait_for(
-                    renew_lock(profile, hub_id=hub_id, session=session), remaining
-                )
-            except TimeoutError:
-                return 3, "no renewal answer before the lease deadline"
-            except OSError as exc:
-                return 3, f"the renewal connection failed ({type(exc).__name__})"
-            if code:
-                return code, reason
-            assert renewed is not None
-            allowance = renewed
-            deadline = started + allowance - STOP_ALLOWANCE
-
-    if acquired_at + duration - STOP_ALLOWANCE <= loop.time():
+    if acquired_at + duration - STOP_ALLOWANCE <= asyncio.get_running_loop().time():
         print(
             "lock: acquired lease has insufficient remaining lifetime; no command started",
             file=sys.stderr,
         )
         return 3
     child = asyncio.ensure_future(runner(command))
-    watcher = asyncio.create_task(monitor())
+    watcher = asyncio.create_task(
+        _keep_lease(
+            profile,
+            hub_id=hub_id,
+            session=session,
+            duration=duration,
+            acquired_at=acquired_at,
+        )
+    )
     try:
         done, _ = await asyncio.wait((child, watcher), return_when=asyncio.FIRST_COMPLETED)
         if watcher in done:

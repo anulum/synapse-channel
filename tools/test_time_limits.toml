@@ -12,7 +12,7 @@
 # reaching zero loses its entry. The aim is an empty table.
 
 [ceilings]
-wait = 86
+wait = 85
 loop = 24
 helper = 4
 keyword = 135

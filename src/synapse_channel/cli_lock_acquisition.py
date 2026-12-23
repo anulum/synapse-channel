@@ -264,17 +264,16 @@ class LockAcquisition:
             return 3
         if self.repeated:
             self.claimed_at = asyncio.get_running_loop().time()
-            code, duration, reason = await renew_lock(
-                self.profile, hub_id=self.agent.hub_id, session=self.session
-            )
-            if code:
+            verdict = await renew_lock(self.profile, hub_id=self.agent.hub_id, session=self.session)
+            if verdict.code:
                 print(
                     f"lock: the recovered lease for '{self.profile.task_id}' was not confirmed "
-                    f"({reason}); no command started",
+                    f"({verdict.reason}); no command started",
                     file=sys.stderr,
                 )
-                return code
-            assert duration is not None
+                return verdict.code
+            assert verdict.duration is not None
+            duration = verdict.duration
         return AcquiredLease(self.session, duration, self.claimed_at)
 
     def refusal(self, reason: str) -> str:
