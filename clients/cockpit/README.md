@@ -477,7 +477,8 @@ loopback HTTP cache; independent standalone scans have distinct observation
 IDs. `--tmux-socket` selects an existing local socket without starting a server.
 The snapshot cache is memory-only, keyed by disclosure grants and refreshed at
 most once per second. The UI polls every two seconds while mounted, expires
-stale rows and clears detail on access failure. It never stores host metadata
+stale rows and clears detail on access failure. The text of the filter stays
+while an answer is late; a lost grant or another credential clears it. It never stores host metadata
 in browser storage. Bounded or unavailable scans do not prove process absence.
 The panel follows the cockpit's English, Slovak, German, Spanish and French
 language selection without resetting its filter. Wire status values and exact

@@ -25,6 +25,11 @@ const messages: Record<Status, MessageKey> = {
   stale: "host.stale",
 };
 
+/** Whether the feed shows rows now or can show them again without a change of access. */
+function keepsFilter(status: Status): boolean {
+  return status === "live" || status === "stale" || status === "unavailable";
+}
+
 /** Whole-second `<days>d HH:MM:SS` or `HH:MM:SS`; digits stay locale-neutral for scanning a dense roster. */
 export function formatRuntime(seconds: number): string {
   const whole = Math.max(0, Math.floor(seconds));
@@ -73,7 +78,11 @@ function ContextCopy({ value, expiresAt }: {
   </div>;
 }
 
-/** Poll the separately granted live feed; errors and access changes discard all rows. */
+/**
+ * Poll the separately granted live feed. Every error and every change of access discards all
+ * rows. The filter is what the reader typed, not an observation: a late answer leaves it in
+ * place, and only a feed without access, or another credential, clears it.
+ */
 export function HostSessions({ revision }: { readonly revision: number }): JSX.Element {
   const { t, locale } = useCockpitI18n();
   const [state, setState] = useState<State>({ status: "loading", observation: null });
@@ -108,19 +117,13 @@ export function HostSessions({ revision }: { readonly revision: number }): JSX.E
       if (expiry !== undefined) clearTimeout(expiry);
       setState(result);
       const observation = result.observation;
-      if (observation === null) setQuery("");
+      if (!keepsFilter(result.status)) setQuery("");
       if (observation !== null) {
         const remaining = observation.valid_for_seconds * 1000 -
           Math.max(0, Date.now() - observation.observed_at * 1000);
-        if (remaining <= 0) {
-          setState({ status: "stale", observation: null });
-          setQuery("");
-        }
+        if (remaining <= 0) setState({ status: "stale", observation: null });
         else expiry = setTimeout(() => {
-          if (active) {
-            setState({ status: "stale", observation: null });
-            setQuery("");
-          }
+          if (active) setState({ status: "stale", observation: null });
         }, remaining);
       }
       next = setTimeout(() => void poll(), 2000);
@@ -141,10 +144,12 @@ export function HostSessions({ revision }: { readonly revision: number }): JSX.E
     <h2>{t("host.title")}</h2>
     <ScopeTag scoped={false} />
     <p role="status">{t(messages[visible.status])}</p>
-    {observation !== null && <>
+    {observation !== null &&
       <p>{t("host.observed", { time: new Date(observation.observed_at * 1000).toLocaleTimeString(locale), status: observation.process_status })}
-        {" · "}<ObservationAge observedAt={observation.observed_at} /></p>
-      <label>{t("host.filter")}<input value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+        {" · "}<ObservationAge observedAt={observation.observed_at} /></p>}
+    {keepsFilter(visible.status) &&
+      <label>{t("host.filter")}<input value={query} onChange={(event) => setQuery(event.target.value)} /></label>}
+    {observation !== null && <>
       {rows.length === 0 && <p>{t(query ? "host.noMatches" : observation.process_status === "complete"
         ? "host.empty" : "host.incomplete")}</p>}
       {rows.map((row) => <details key={row.reference} onKeyDown={(event) => {

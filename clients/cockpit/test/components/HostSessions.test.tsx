@@ -101,8 +101,9 @@ it("renders real metadata, filters it and clears it after live grant revocation"
   expect(summary?.textContent).not.toContain("runtime unknown");
   const user = userEvent.setup();
   await user.type(screen.getByRole("textbox", { name: "Filter processes" }), "no-such-process");
-  expect(screen.getByText("No matching rows.")).toBeTruthy();
+  await screen.findByText("No matching rows.", {}, { timeout: OBSERVATION_HANG_GUARD_MS });
   await user.clear(screen.getByRole("textbox", { name: "Filter processes" }));
+  await screen.findByText(/^Observation age: \d+ s$/, {}, { timeout: OBSERVATION_HANG_GUARD_MS });
   const control = document.querySelector("summary") as HTMLElement;
   await user.click(control);
   expect(document.querySelector("details")?.open).toBe(true);
@@ -133,6 +134,27 @@ it("asks again after an answer that takes too long, and then shows the observati
   }
   await screen.findByText("Read-only host observation", {}, { timeout: OBSERVATION_HANG_GUARD_MS });
   expect(document.querySelector("summary")?.textContent).toContain("PID");
+});
+it("keeps the filter that is being typed when an answer is late", async () => {
+  unlockCockpit(token);
+  render(<HostSessions revision={1} />);
+  await screen.findByText("Read-only host observation", {}, { timeout: OBSERVATION_HANG_GUARD_MS });
+  const user = userEvent.setup();
+  const filter = screen.getByRole("textbox", { name: "Filter processes" }) as HTMLInputElement;
+  await user.type(filter, "no-such");
+  child.kill("SIGSTOP");
+  try {
+    await waitFor(() => expect(screen.queryByText("Read-only host observation")).toBeNull(),
+      { timeout: OBSERVATION_HANG_GUARD_MS });
+    expect(document.querySelector("summary")).toBeNull();
+    expect(document.activeElement).toBe(filter);
+    await user.keyboard("-process");
+  } finally {
+    child.kill("SIGCONT");
+  }
+  await screen.findByText("No matching rows.", {}, { timeout: OBSERVATION_HANG_GUARD_MS });
+  expect(screen.getByRole("textbox", { name: "Filter processes" })).toBe(filter);
+  expect(filter.value).toBe("no-such-process");
 });
 it("formats runtime as a whole-second clock with a day prefix past 24 h", () => {
   expect(formatRuntime(0)).toBe("00:00:00");
@@ -180,7 +202,7 @@ it.each(SUPPORTED_LOCALES)("renders the real feed in %s with translated controls
   expect(screen.getByRole("region", { name: formatMessage(locale, "host.title") })).toBeTruthy();
   const user = userEvent.setup();
   await user.type(screen.getByRole("textbox", { name: formatMessage(locale, "host.filter") }), "no-match");
-  expect(screen.getByText(formatMessage(locale, "host.noMatches"))).toBeTruthy();
+  await screen.findByText(formatMessage(locale, "host.noMatches"), {}, { timeout: OBSERVATION_HANG_GUARD_MS });
   expect(document.documentElement.lang).toBe(locale);
 });
 
@@ -197,7 +219,7 @@ it("language changes retain the active filter and observation", async () => {
   const user = userEvent.setup();
   await user.type(screen.getByRole("textbox", { name: "Filter processes" }), "no-match");
   await user.click(screen.getByRole("button", { name: "Slovenčina" }));
+  await screen.findByText(formatMessage("sk", "host.noMatches"), {}, { timeout: OBSERVATION_HANG_GUARD_MS });
   expect(screen.getByText(formatMessage("sk", "host.live"))).toBeTruthy();
-  expect(screen.getByText(formatMessage("sk", "host.noMatches"))).toBeTruthy();
   expect((screen.getByRole("textbox", { name: formatMessage("sk", "host.filter") }) as HTMLInputElement).value).toBe("no-match");
 });
