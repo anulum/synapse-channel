@@ -1307,13 +1307,22 @@ repository security advisory when its fix is released. Each advisory carries:
   lifecycle documents name.
 
 The fixing release also carries the advisory as a CSAF document beside its VEX
-document, covered by `SHA256SUMS` and the release's provenance. CSAF 2.0 is the
-ratified OASIS Standard and has no CVSS v4.0 or SSVC fields, so until CSAF 2.1
-is approved the document carries the CVSS v4.0 vector and the SSVC decision in
-its notes, beside the CVSS v3.1 score CSAF 2.0 can hold; it moves to CSAF 2.1's
-own fields once that version is an OASIS Standard. The VEX document covers the
-shipped dependencies, so a vulnerability in SYNAPSE CHANNEL itself is stated by
-its advisory and CSAF document. No advisory has been published so far.
+document, covered by `SHA256SUMS` and the release's provenance. The document is
+made from a reviewed entry in
+[`.github/security-advisories.json`](.github/security-advisories.json), which
+states the CVSS vectors and the four SSVC points; the release build works out the
+CVSS v3.1 score and the SSVC decision itself, and refuses an entry or a document
+that the published schemas do not accept. The document is named
+`synapse-channel-ghsa-xxxx-xxxx-xxxx.json` after its advisory.
+
+CSAF 2.0 is the ratified OASIS Standard and has no CVSS v4.0 or SSVC fields, so
+until CSAF 2.1 is approved the document carries the CVSS v4.0 vector and the
+SSVC decision in its notes, beside the CVSS v3.1 score CSAF 2.0 can hold; it
+moves to CSAF 2.1's own fields once that version is an OASIS Standard. The VEX
+document covers the shipped dependencies, so a vulnerability in SYNAPSE CHANNEL
+itself is stated by its advisory and CSAF document. No advisory has been
+published so far, so the register is empty and no release carries such a
+document yet.
 
 ## Release SBOM, VEX and lifecycle documents
 

@@ -309,6 +309,8 @@ module = [
   # separate client environment (tools/interop_a2a_client.py).
   "a2a.*",
   "httpx",
+  # Its stubs are a package of their own; only release tools and tests use it.
+  "jsonschema",
   "websockets.*",
   "tiktoken",
   "pysqlcipher3",

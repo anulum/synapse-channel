@@ -21,12 +21,13 @@ repos:
     hooks:
       # The vendored cockpit build is generated, and CI checks it byte for byte against
       # a fresh build (tools/vendor_cockpit_build.py --check): no fixer may rewrite it.
+      # The schemas of OASIS and FIRST stay byte for byte as they were published.
       - id: trailing-whitespace
         stages: [pre-commit]
-        exclude: ^src/synapse_channel/dashboard_assets/cockpit/
+        exclude: ^(src/synapse_channel/dashboard_assets/cockpit/|vendor/)
       - id: end-of-file-fixer
         stages: [pre-commit]
-        exclude: ^src/synapse_channel/dashboard_assets/cockpit/
+        exclude: ^(src/synapse_channel/dashboard_assets/cockpit/|vendor/)
       - id: check-yaml
         stages: [pre-commit]
       - id: check-toml

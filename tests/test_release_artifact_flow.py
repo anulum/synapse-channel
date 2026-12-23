@@ -9,9 +9,12 @@
 
 from __future__ import annotations
 
+import re
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 import yaml
+from tools.build_release_csaf import csaf_filename
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RELEASE_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "release.yml"
@@ -56,9 +59,13 @@ def test_publish_and_release_reuse_one_digest_verified_artifact() -> None:
     assert build.index("tools/capability_manifest.py --check") < build.index(recipe)
     assert "--output-reproducible" in build
     assert (
-        "sha256sum -- *.whl *.tar.gz *-sbom.cdx.json *-vex.cdx.json *-cle.json > SHA256SUMS"
-        in build
+        "sha256sum -- *.whl *.tar.gz *-sbom.cdx.json *-vex.cdx.json *-cle.json "
+        '"${advisories[@]}" > SHA256SUMS' in build
     )
+    # The advisories' file names come from the tool, so the pattern has to match them.
+    pattern = re.search(r"-name '(synapse-channel-ghsa-[^']+)'", build)
+    assert pattern is not None
+    assert fnmatchcase(csaf_filename("SYNAPSE-CHANNEL-GHSA-2345-6789-cfgh"), pattern[1])
     for document in ("sbom.cdx.json", "vex.cdx.json", "cle.json"):
         assert f"release-artifact/synapse-channel-${{GITHUB_REF_NAME}}-{document}" in build
     # pip leaves the SBOM environment before it is described; the finisher, the VEX
@@ -67,6 +74,9 @@ def test_publish_and_release_reuse_one_digest_verified_artifact() -> None:
     assert ".sbom-venv/bin/python -m pip uninstall --yes pip" in build
     assert build.index("tools/finish_release_sbom.py") < build.index("tools/build_release_vex.py")
     assert build.index("tools/build_release_cle.py") < build.index("> SHA256SUMS")
+    assert build.index("tools/build_release_csaf.py") < build.index("> SHA256SUMS")
+    assert "--register .github/security-advisories.json" in build
+    assert "--schemas vendor/csaf-2.0" in build
     assert "--analyses .github/vex-analyses.json" in build
     assert "JsonStrictValidator(SchemaVersion.V1_6)" in build
     assert "sha256sum --check --strict" in build.split("ECMA-428 CLE", 1)[1]
