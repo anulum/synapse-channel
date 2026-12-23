@@ -8,9 +8,10 @@ Contact: www.anulum.li | protoscience@anulum.li
 SYNAPSE CHANNEL — news fragment
 -->
 
-**On Windows, the hub's store, its checkpoints, its backups and the relay log are closed
-to other accounts.** They were created with a file mode, which Windows ignores: in a
-folder that other accounts may read, they could read every message. In a user's own
+**On Windows, the hub's store, its checkpoints, its backups, the relay log, the saved
+state of the A2A bridge, seat registrations and work-state packets are closed to other
+accounts.** They were created with a file mode, which Windows ignores: in a
+folder that other accounts may read, they could read them too. In a user's own
 profile folder nothing was open. The next start of the hub closes an existing store;
 an older backup or relay log in a shared folder keeps its access list, so restrict or
 delete it. On Linux and macOS nothing changes.

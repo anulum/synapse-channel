@@ -27,6 +27,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.private_file import open_private_file
 from synapse_channel.core.protocol import loads_document
 
 SCHEMA = "native-seat-registration-v1"
@@ -111,7 +112,7 @@ def register(
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     stem = f"{_UNSAFE.sub('-', entry.native_session)[:80]}__{moment.strftime('%Y%m%dT%H%M%S%fZ')}"
     path = directory / f"{stem}__{secrets.token_hex(4)}.json"
-    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    descriptor = open_private_file(path)
     with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
         json.dump({"schema": SCHEMA, **asdict(entry)}, handle, ensure_ascii=False, indent=1)
         handle.write("\n")

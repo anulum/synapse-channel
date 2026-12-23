@@ -48,14 +48,31 @@ def close_private_file(path: str | Path) -> None:
         _CLOSE(path)
 
 
-def create_private_file(path: str | Path) -> None:
-    """Create ``path`` empty and closed to other accounts, before anything is written.
+def open_private_file(path: str | Path) -> int:
+    """Create ``path`` closed to other accounts and return a descriptor to write it.
 
     Parameters
     ----------
     path : str | Path
         File to create. An existing file is left untouched and ends in a
         ``FileExistsError``; any other failure to create it in an ``OSError``.
+
+    Returns
+    -------
+    int
+        Descriptor open for writing; the caller closes it.
     """
-    os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     close_private_file(path)
+    return descriptor
+
+
+def create_private_file(path: str | Path) -> None:
+    """Create ``path`` empty and closed to other accounts, before anything is written.
+
+    Parameters
+    ----------
+    path : str | Path
+        File to create, as in :func:`open_private_file`.
+    """
+    os.close(open_private_file(path))

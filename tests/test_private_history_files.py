@@ -19,11 +19,15 @@ from pathlib import Path
 import pytest
 
 from native_access_support import shared_folder
+from synapse_channel import cli
+from synapse_channel.a2a_store import A2ATaskStore
+from synapse_channel.core.at_rest_counter import PersistentMessageCounter
 from synapse_channel.core.backup_manifest import create_backup
 from synapse_channel.core.merkle_checkpoint import MerkleCheckpointStore, checkpoint_path_for
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.relay import append_jsonl, trim_jsonl_tail
 from synapse_channel.core.secure_path import assert_owner_only_file_path
+from synapse_channel.native_seat_register import register
 
 
 @pytest.fixture
@@ -80,3 +84,29 @@ def test_a_relay_log_stays_closed_to_others_when_it_is_trimmed(shared: Path) -> 
     trim_jsonl_tail(log, 1)
 
     _assert_closed(log)
+
+
+def test_the_state_of_a_bridge_is_closed_to_others(shared: Path) -> None:
+    state = shared / "a2a.json"
+    A2ATaskStore(state).put({"id": "t1", "contextId": "c1", "status": {"state": "submitted"}})
+
+    _assert_closed(state)
+
+
+def test_the_message_count_of_a_key_is_closed_to_others(shared: Path) -> None:
+    sidecar = shared / "key.count"
+    PersistentMessageCounter(sidecar).increment()
+
+    _assert_closed(sidecar)
+
+
+def test_a_seat_registration_is_closed_to_others(shared: Path) -> None:
+    _assert_closed(register(shared, native_session="session-1", seat="project/seat"))
+
+
+def test_a_packet_of_work_state_is_closed_to_others(shared: Path) -> None:
+    packet = shared / "packet.json"
+
+    assert cli.main(["work-state", "build", "--task", "T1", "--out", str(packet)]) == 0
+
+    _assert_closed(packet)

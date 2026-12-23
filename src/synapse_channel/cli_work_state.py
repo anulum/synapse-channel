@@ -23,6 +23,7 @@ import sys
 from pathlib import Path
 
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
+from synapse_channel.core.private_file import open_private_file
 from synapse_channel.work_state import WorkStateError, build_packet, load_packet, verify_packet
 
 
@@ -44,7 +45,7 @@ def _build(args: argparse.Namespace) -> int:
         claims=claims,
     )
     text = json.dumps(packet, indent=2, sort_keys=True) + "\n"
-    descriptor = os.open(args.out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    descriptor = open_private_file(args.out)
     with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
         handle.write(text)
     return 0

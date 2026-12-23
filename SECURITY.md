@@ -518,8 +518,8 @@ runs the command and the system account. On every platform the file is closed
 before its first byte is written, and a file system that cannot restrict it to
 one account, such as FAT, gets no secret. The files of `synapse export` and its plain
 SQLite copy get the same access list on Windows, and so do the hub's store with its
-`-wal` and `-shm` files, its checkpoints, its backups and the relay log. These last
-ones are closed where the file system can do it: on FAT they stay open. SQLite makes
+`-wal` and `-shm` files, its checkpoints, its backups, the relay log, the saved state
+of the A2A bridge, seat registrations and work-state packets. These last ones are closed where the file system can do it: on FAT they stay open. SQLite makes
 its side files itself, so for a moment they have the access list of their folder.
 Keep the store in a folder that only your account may read.
 

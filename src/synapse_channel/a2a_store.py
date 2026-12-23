@@ -24,6 +24,7 @@ from synapse_channel.a2a_outcome import observed_task
 from synapse_channel.a2a_push_delivery import PushDeliveryAttempt
 from synapse_channel.a2a_validation import TERMINAL_TASK_STATES
 from synapse_channel.core.numeric_coercion import safe_float
+from synapse_channel.core.private_file import close_private_file
 from synapse_channel.core.protocol import MAX_DOCUMENT_DEPTH, exceeds_json_depth, loads_document
 from synapse_channel.execution_outcome import OutcomeState
 
@@ -86,11 +87,11 @@ def _write_state(path: Path, payload: str) -> None:
     """Write serialized A2A state to ``path``."""
     flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
     fd = os.open(path, flags, STATE_FILE_MODE)
+    close_private_file(path)
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
         handle.write(payload)
         handle.flush()
         os.fsync(handle.fileno())
-    _restrict_state_file(path)
 
 
 def _fsync_parent(path: Path) -> None:
@@ -104,12 +105,6 @@ def _fsync_parent(path: Path) -> None:
             os.fsync(fd)
         finally:
             os.close(fd)
-
-
-def _restrict_state_file(path: Path) -> None:
-    """Restrict an A2A state file path to owner-only access when supported."""
-    with suppress(OSError):
-        path.chmod(STATE_FILE_MODE)
 
 
 class A2ATaskStore:
@@ -311,13 +306,13 @@ class A2ATaskStore:
         }
         try:
             self._state_writer(tmp_path, _encode_state(payload))
-            _restrict_state_file(tmp_path)
+            close_private_file(tmp_path)
             tmp_path.replace(self._storage_path)
-            _restrict_state_file(self._storage_path)
+            close_private_file(self._storage_path)
             _fsync_parent(self._storage_path)
         except Exception:
             if tmp_path.exists():
-                _restrict_state_file(tmp_path)
+                close_private_file(tmp_path)
             raise
 
     def put(self, task: JsonMap) -> JsonMap:
