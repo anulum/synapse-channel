@@ -24,6 +24,11 @@ jobs:
   lean:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # leanchecker 4.36 replays each module in its own task and unmaps the module's
+      # files at the end, while another task may still read them: about one run in
+      # twenty crashed. With one thread the tasks run one after the other.
+      LEAN_NUM_THREADS: "1"
     steps:
       - name: Harden the runner (egress audit)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
