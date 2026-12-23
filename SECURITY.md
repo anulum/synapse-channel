@@ -512,6 +512,12 @@ Paths Synapse creates for itself stay owner-only: new directories are created
 lock and replacement files, hub token files, owner-only grants files, and every
 protected-write object and root.
 
+On Windows these modes restrict nobody. A new file for a key or a token is made
+there with a protected access list of its own, which admits only the account that
+runs the command and the system account. On every platform the file is closed
+before its first byte is written, and a file system that cannot restrict it to
+one account, such as FAT, gets no secret.
+
 ### Runtime evidence map
 
 The following controls are shipped, but most are opt-in and none turns the
@@ -529,6 +535,7 @@ tests named here are the repository evidence for that boundary.
 | TLS and trusted peers | `--tls-certfile --tls-keyfile` enables native WSS. The library ships mutual-TLS server contexts and certificate-pin peer bundles used by guarded multi-hub paths. | `tests/test_hub_tls.py`, `tests/test_multihub_federation.py`, `tests/test_multihub_serving.py` | The packaged hub CLI does not expose a client-CA option, so native WSS alone is server TLS, not mutual TLS. |
 | Federation | `--federation-store`, `--federation-observe-only`, and `--federation-offer` compose with `federation import/list/revoke/rotate/offer/fetch` and deny-by-default frame/peer gates. | `tests/test_hub_federation_frame_path.py`, `tests/test_federation_lifecycle.py`, `tests/test_federation_rotation.py` | Trust remains an explicit out-of-band operator decision; there is no automatic trust distribution or external federation certification. |
 | Data protection | `--db-key-file` enables SQLCipher for the live event store (**required off loopback**: a plaintext `--db` bound off loopback is refused unless `--insecure-plaintext-at-rest` is set); the encryption profile covers whole-file envelopes (the key lifecycle — generation, derivation, wrapping, rewrap and file checks — is owned by `core/at_rest_keys.py`, the byte-format contract by `core/at_rest_format.py`, and artefact encryption under the profile guards by `core/at_rest.py`, with no change in algorithm, parameter, format or refusal, pinned by the format tests); `send/listen --encrypt-key-file` protects selected chat bodies; private channels restrict audience. | `tests/test_hub_sqlcipher_e2e.py`, `tests/test_at_rest.py`, `tests/test_at_rest_format_and_keys.py`, `tests/test_at_rest_guard.py`, `tests/test_e2ee_channels_runtime.py`, `tests/test_private_channel_runtime.py` | Body/profile encryption and loopback stores remain opt-in. They do not protect hub RAM, compromised endpoints, or routing metadata. |
+| Offline root key | `synapse identity role-key` and `synapse identity root` make role keys, a root key that exists only as three shares, the certificates of the roles and a signed list of revoked keys ([root key ceremony](docs/root-key-ceremony.md)). A live ceremony refuses a machine with a network route or swap. | `tests/test_root_ceremony.py` | The hub does not read these certificates, and nothing delivers the list of revoked keys. A role key is a file that every program of the same account can read. Two holders of a share can restore the root key together. |
 | Trust evidence | `synapse trust-graph` projects the durable event log into provenance-linked evidence edges. | `tests/test_cli_trust_graph.py`, `tests/test_trust_graph.py` | It does not rank agents, authorise execution, or implement the planned owner-annotation workflow. |
 
 When that boundary is crossed, the proportionate controls are:

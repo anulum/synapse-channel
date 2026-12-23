@@ -102,7 +102,6 @@ def test_the_hub_accepts_the_row_key_that_it_made(
 
 def test_private_signing_keys_are_closed_to_others(shared: Path) -> None:
     """The commands that make key pairs protect the private half."""
-    pytest.importorskip("cryptography")
     create_role_key(shared / "role", "release", 1, scope="*", days=1, trial=True)
     key, trust = shared / "aef.key", shared / "aef.trust"
     assert main(["aef", "pq-key", "new", "--out", str(key), "--trust-out", str(trust)]) == 0
@@ -162,7 +161,6 @@ def test_a_secret_goes_into_a_file_that_was_never_open_to_others(
     write: Callable[[Path], object],
 ) -> None:
     """The opening that takes the secret makes the file, or finds it empty and closed."""
-    pytest.importorskip("cryptography")
     openings: list[str] = []
 
     def look(event: str, args: tuple[object, ...]) -> None:
@@ -206,7 +204,6 @@ def test_a_file_with_a_second_name_gets_no_secret(
     shared: Path, watch: Callable[[Callable[[str, tuple[object, ...]], None]], None]
 ) -> None:
     """A name that somebody else gave to the new file would keep the key alive."""
-    pytest.importorskip("cryptography")
     target, second = shared / "key", shared / "second"
 
     def link(_event: str, _args: tuple[object, ...]) -> None:

@@ -32,8 +32,6 @@ from synapse_channel.core.message_auth import sign_legacy_event_frame
 if TYPE_CHECKING:
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-"""Owner-only permissions for a private identity key file."""
-
 
 class IdentityKeyError(SynapseError, ValueError):
     """Raised when an identity key cannot be generated, written, or loaded."""

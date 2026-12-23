@@ -54,9 +54,9 @@ from synapse_channel.core.secret_files import read_secret_file
 SUITE_ED25519 = "ed25519"
 SUITE_HYBRID = "ed25519+ml-dsa-65/v1"
 SUITES = (SUITE_ED25519, SUITE_HYBRID)
+"""Every suite name this module knows."""
 MAX_DOMAIN_BYTES = 255
 """The longest domain in UTF-8 bytes; it is the ML-DSA context limit, applied to every suite."""
-"""Every suite name this module knows."""
 
 COMPOSITE_LABEL = b"SYNAPSE-COMPOSITE-SIG-v1"
 KEY_FILE_FORMAT = "synapse-signature-key-v1"
