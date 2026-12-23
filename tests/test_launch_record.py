@@ -337,8 +337,11 @@ def test_the_image_is_the_program_that_runs_even_after_its_file_was_replaced(
     copy.write_bytes(Path(os.path.realpath(sys.executable)).read_bytes())
     copy.chmod(0o700)
     original = _sha256(copy)
+    # The copy lies outside its installation, and not every build of Python finds its library
+    # from there. Without this the copy could end before its identity is read.
+    home = {**os.environ, "PYTHONHOME": sys.base_prefix}
     process = subprocess.Popen(
-        [str(copy), "-c", "import sys; sys.stdin.read()"], stdin=subprocess.PIPE
+        [str(copy), "-c", "import sys; sys.stdin.read()"], stdin=subprocess.PIPE, env=home
     )
     try:
         before = process_identity(process.pid)
