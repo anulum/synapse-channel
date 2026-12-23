@@ -25,13 +25,13 @@ def _generate(args: argparse.Namespace) -> dict[str, object]:
         raise ValueError("incomplete dry run")
     if any((args.sender, args.key_id, args.private_out, args.trust, args.expires_at is not None)):
         raise ValueError("mixed enrolment and rehearsal options")
-    from cryptography.exceptions import UnsupportedAlgorithm
+    from cryptography.exceptions import InternalError, UnsupportedAlgorithm
 
     try:
         return create(Path(args.out), args.role, args.epoch)
-    # §8: the pinned CI wheels ship ML-DSA with OpenSSL >= 3.5. Only a
-    # backend exposing the API without the algorithm can raise this here.
-    except UnsupportedAlgorithm as exc:
+    # A backend without the algorithm raises the first; an OpenSSL configuration
+    # that does not offer it, such as FIPS-only without that provider, the second.
+    except (UnsupportedAlgorithm, InternalError) as exc:
         raise ImportError("missing ML-DSA backend") from exc
 
 
@@ -46,7 +46,10 @@ def run_rehearsal(args: argparse.Namespace) -> int:
         else:
             result = _generate(args)
     except ImportError:
-        print("Hybrid rehearsal requires cryptography with ML-DSA and OpenSSL 3.5 or later.")
+        print(
+            "Hybrid rehearsal requires cryptography with ML-DSA and OpenSSL 3.5 or later, "
+            "configured to offer Ed25519 and ML-DSA."
+        )
         return 2
     except (ValueError, OSError, OverflowError) as exc:
         print(f"identity {args.identity_command} error: {terminal_text(exc)}")

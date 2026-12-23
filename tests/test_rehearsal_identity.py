@@ -16,7 +16,7 @@ import os
 import stat
 import subprocess
 import sys
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 import pytest
@@ -268,6 +268,61 @@ sys.exit(run_rehearsal(args))
     )
     assert child.returncode == 2
     assert b"requires cryptography" in child.stdout
+    assert not target.exists()
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        (lambda args: [*args, "--key-id", "k1"], "mixed enrolment and rehearsal options"),
+        (lambda args: args[:-1], "incomplete dry run"),
+    ],
+    ids=["with-an-enrolment-option", "without-dry-run"],
+)
+def test_a_rehearsal_takes_exactly_its_own_options(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    change: Callable[[list[str]], list[str]],
+    reason: str,
+) -> None:
+    target = tmp_path / "dry-run-mixed"
+
+    assert _run(*change(_args(target))) == 2
+
+    assert reason in capsys.readouterr().out
+    assert not target.exists()
+
+
+@linux_scratch
+def test_an_openssl_configuration_without_the_algorithms_is_reported(tmp_path: Path) -> None:
+    """OpenSSL is told to offer approved algorithms only, from a provider that is not loaded."""
+    target = tmp_path / "dry-run-refused"
+    configuration = tmp_path / "openssl.cnf"
+    configuration.write_text(
+        "openssl_conf = start\n"
+        "[start]\nproviders = loaded\nalg_section = rules\n"
+        "[loaded]\ndefault = active\n"
+        "[active]\nactivate = 1\n"
+        "[rules]\ndefault_properties = fips=yes\n",
+        encoding="utf-8",
+    )
+    child = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys; from synapse_channel.cli import main; sys.exit(main(sys.argv[1:]))",
+            "identity",
+            *_args(target),
+        ],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "OPENSSL_CONF": str(configuration)},
+        check=False,
+    )
+
+    assert child.returncode == 2, child.stderr
+    assert "requires cryptography with ML-DSA" in child.stdout
+    assert "Traceback" not in child.stderr
     assert not target.exists()
 
 
