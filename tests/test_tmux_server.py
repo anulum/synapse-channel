@@ -95,6 +95,7 @@ class Rig:
             for variable in ("PYTHONPATH", "TMUX_TMPDIR")
             if os.environ.get(variable)
         ]
+        self.units.append(unit)
         completed = subprocess.run(
             [
                 "systemd-run",
@@ -114,7 +115,6 @@ class Rig:
             check=False,
         )
         assert completed.returncode == 0, completed.stderr
-        self.units.append(unit)
         return unit
 
     def plain_start(self) -> str:

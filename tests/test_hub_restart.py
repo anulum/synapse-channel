@@ -216,6 +216,7 @@ class OwnedFleet:
 
     def _run(self, name: str, properties: list[str], command: list[str]) -> str:
         unit = f"synapse-test-{self.tag}-{name}.service"
+        self.units.append(unit)
         completed = subprocess.run(
             [
                 "systemd-run",
@@ -232,7 +233,6 @@ class OwnedFleet:
             check=False,
         )
         assert completed.returncode == 0, completed.stderr
-        self.units.append(unit)
         return unit
 
     def _hub_error_path(self) -> Path:
