@@ -254,6 +254,9 @@ jobs:
 
   deploy:
     needs: build
+    # A push skips the two archive jobs, and GitHub then skips every later job whose
+    # condition calls no status function, although build itself has succeeded.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       pages: write

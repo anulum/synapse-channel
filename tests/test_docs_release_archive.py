@@ -110,6 +110,12 @@ def test_docs_and_release_workflows_separate_authority_and_pin_mike() -> None:
     assert jobs["build"]["permissions"] == {"contents": "read"}
     assert jobs["deploy"]["permissions"] == {"pages": "write", "id-token": "write"}
 
+    # Both archive jobs are skipped on a push. A job after them runs only when its
+    # condition calls a status function; without one the site was built and never published.
+    assert jobs["deploy"]["needs"] == "build"
+    assert jobs["deploy"]["if"] == "${{ !cancelled() && needs.build.result == 'success' }}"
+    assert "always() && !cancelled()" in jobs["build"]["if"]
+
     write_steps = "\n".join(str(step.get("run", "")) for step in jobs["write-archive"]["steps"])
     assert "pip install" not in write_steps
     assert "tools/docs_release_archive.py apply-bundle" in write_steps
