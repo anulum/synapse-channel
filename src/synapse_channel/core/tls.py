@@ -25,6 +25,7 @@ from synapse_channel.core.secret_files import (
     read_regular_file_bytes,
     read_secret_file,
 )
+from synapse_channel.core.secure_path import open_new_owner_only_file
 
 
 class HubTLSConfigError(SynapseError, ValueError):
@@ -54,9 +55,8 @@ def _require_certificate_pin_support() -> None:
 
 
 def _write_private_tls_material(path: Path, material: bytes) -> None:
-    """Write one mode-0600, create-new TLS staging file."""
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_CLOEXEC", 0)
-    descriptor = os.open(path, flags, 0o600)
+    """Write one new TLS staging file for this account alone."""
+    descriptor = open_new_owner_only_file(path, strict=True)
     try:
         view = memoryview(material)
         written = 0

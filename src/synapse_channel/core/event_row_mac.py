@@ -59,6 +59,7 @@ from synapse_channel.core.event_row_mac_ring import (
     v1_row_mac_digest,
 )
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
+from synapse_channel.core.secure_path import open_new_owner_only_file
 
 ROW_MAC_KEY_SUFFIX = ".rowmac.key"
 """Suffix of the key file placed beside the event store (``<db>.rowmac.key``)."""
@@ -305,9 +306,7 @@ def load_or_create_row_mac_key(
     key = RowMacKey(key=secrets.token_bytes(_KEY_BYTES), since_seq=max(0, current_max_seq))
     line = f"{_KEY_HEADER} {key.since_seq} {base64.b64encode(key.key).decode('ascii')}\n"
     try:
-        descriptor = os.open(
-            target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600
-        )
+        descriptor = open_new_owner_only_file(target, strict=True)
     except OSError as exc:
         raise RowMacError(f"cannot create row-authentication key {target}: {exc}") from exc
     with os.fdopen(descriptor, "w", encoding="ascii") as handle:

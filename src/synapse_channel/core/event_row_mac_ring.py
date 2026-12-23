@@ -46,6 +46,7 @@ from typing import Any, Literal, TypeGuard
 
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.protocol import loads_document
+from synapse_channel.core.secure_path import open_new_owner_only_file
 
 ROW_MAC_DOMAIN = b"SYNAPSE-CHANNEL:EVENT-ROW-MAC:v1\x00"
 """Domain separator prepended to every v1 row MAC input."""
@@ -541,15 +542,14 @@ def _fsync_directory(directory: Path) -> None:
 
 
 def save_row_mac_ring(path: str | Path, ring: RowMacRing) -> Path:
-    """Atomically write ``ring`` to ``path`` as owner-only ``0600`` with fsync."""
+    """Atomically write ``ring`` to ``path`` for this account alone, with fsync."""
     target = Path(path)
     if target.is_symlink():
         raise RowMacError(f"refusing to replace symlink row-authentication key {target}")
     encoded = ring.to_json_text().encode("utf-8")
     tmp_path = target.parent / f".{target.name}.{secrets.token_hex(8)}.tmp"
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
     try:
-        fd = os.open(tmp_path, flags, 0o600)
+        fd = open_new_owner_only_file(tmp_path, strict=True)
     except OSError as exc:
         raise RowMacError(f"cannot write row-authentication ring {target}: {exc}") from exc
     try:

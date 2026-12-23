@@ -707,6 +707,7 @@ jobs:
           tests/test_opencode_windows_native.py
           tests/test_operation_record_types.py
           tests/test_ordinary_claim_scope.py
+          tests/test_owner_only_output.py
           tests/test_parent_binding.py
           tests/test_path_identity.py
           tests/test_path_identity_inode_reuse.py
@@ -715,6 +716,7 @@ jobs:
           tests/test_private_dir.py
           tests/test_read_owner_only_file_bytes.py
           tests/test_result_verification.py
+          tests/test_root_ceremony.py
           tests/test_secret_files.py
           tests/test_secure_path.py
           tests/test_secure_path_reparse.py

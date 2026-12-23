@@ -16,6 +16,7 @@ and birth-descriptor helpers remain internal to Core.
 from __future__ import annotations
 
 import ctypes
+import errno
 from collections.abc import Iterator
 from contextlib import contextmanager
 from ctypes import wintypes
@@ -23,6 +24,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from synapse_channel.core.secure_path import (
+    SecurePathCreateError,
     SecurePathError,
     WindowsAce,
     evaluate_windows_owner_only_policy,
@@ -571,8 +573,9 @@ def windows_create_owner_only_file(target: Path) -> bool:
             err = _last_error()
             if err in (ERROR_FILE_EXISTS, ERROR_ALREADY_EXISTS):
                 return False
-            raise SecurePathError(
-                f"cannot create owner-only file {target} via CreateFileW (error {err})"
+            raise SecurePathCreateError(
+                errno.EACCES,
+                f"cannot create owner-only file {target} via CreateFileW (error {err})",
             )
     try:
         return True

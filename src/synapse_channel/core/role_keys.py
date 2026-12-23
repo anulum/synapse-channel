@@ -108,7 +108,7 @@ def create_role_key(
             serialization.PrivateFormat.PKCS8,
             serialization.NoEncryption(),
         )
-        write_new_owner_only_text(folder / f"{name}.key.pem", pem.decode("ascii"))
+        write_new_owner_only_text(folder / f"{name}.key.pem", pem.decode("ascii"), secret=True)
     write_new_owner_only_text(folder / REQUEST_FILE, json.dumps(envelope, indent=2) + "\n")
     return key.stem
 

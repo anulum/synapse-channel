@@ -50,10 +50,10 @@ from synapse_channel.core.signature_suite import (
 )
 
 
-def _write(path: str, text: str) -> str | None:
+def _write(path: str, text: str, *, secret: bool = False) -> str | None:
     """Write a new owner-only file; return an error line, or ``None``."""
     try:
-        write_new_owner_only_text(path, text)
+        write_new_owner_only_text(path, text, secret=secret)
     except OSError as exc:
         return f"error: cannot write {path}: {exc.strerror}"
     return None
@@ -66,8 +66,11 @@ def _cmd_pq_key_new(args: argparse.Namespace) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     trust = trust_document(key, log_ids=tuple(args.log_id))
-    for path, text in ((args.out, key_document(key)), (args.trust_out, trust)):
-        if (problem := _write(path, text)) is not None:
+    for path, text, secret in (
+        (args.out, key_document(key), True),
+        (args.trust_out, trust, False),
+    ):
+        if (problem := _write(path, text, secret=secret)) is not None:
             print(problem, file=sys.stderr)
             return 2
     print(

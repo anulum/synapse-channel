@@ -20,6 +20,7 @@ When the platform cannot prove the floor, helpers raise rather than pretend.
 from __future__ import annotations
 
 import ctypes
+import errno
 import os
 import stat
 import sys
@@ -86,6 +87,16 @@ class SecurePathError(SynapseError, ValueError):
     """Raised when a path cannot be proven owner-only on this platform."""
 
     code = "secure_path"
+
+
+class SecurePathCreateError(OSError, SecurePathError):
+    """Raised when Windows refuses to create an owner-only file.
+
+    It is an ``OSError`` too, so callers that report a file they could not write
+    need no second case for Windows.
+    """
+
+    code = "secure_path_create"
 
 
 @dataclass(frozen=True, slots=True)
@@ -216,6 +227,40 @@ def create_owner_only_file(path: str | Path) -> bool:
     os.close(descriptor)
     apply_owner_only_file(target)
     return True
+
+
+def open_new_owner_only_file(path: str | Path, *, strict: bool) -> int:
+    """Create ``path`` for this account alone and return a descriptor to write it.
+
+    The mode of :func:`os.open` protects nothing on Windows, where a new file takes
+    over the access list of its folder. There the file is always created with an
+    access list of its own.
+
+    Parameters
+    ----------
+    path : str | Path
+        File to create.
+    strict : bool
+        Refuse a POSIX file system that cannot restrict a file, such as FAT. Every
+        file that holds a secret needs this.
+
+    Returns
+    -------
+    int
+        Descriptor open for writing; the caller closes it.
+
+    Raises
+    ------
+    FileExistsError
+        If ``path`` exists; it is left untouched.
+    """
+    target = Path(path)
+    flags = os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+    if not (strict or _WINDOWS):
+        return os.open(target, flags | os.O_CREAT | os.O_EXCL, 0o600)
+    if not create_owner_only_file(target):
+        raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), str(target))
+    return os.open(target, flags)
 
 
 def apply_owner_only_dir(path: str | Path) -> None:
