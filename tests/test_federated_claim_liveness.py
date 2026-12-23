@@ -29,6 +29,7 @@ from websockets.asyncio.client import ClientConnection
 
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, connect_agent, read_until_type, running_hub, send_json
+from self_signed_support import write_peer_certificate
 from synapse_channel.core.claim_holder_presence import HOLDER_OFFLINE_ACTOR
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.multihub_claim_wire import (
@@ -39,7 +40,7 @@ from synapse_channel.core.multihub_claim_wire import (
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
 from test_federation_serving_binds_the_object import _A, _claim, _owner, _policy
-from test_hub_operator_relay import _connect, _write_peer_cert
+from test_hub_operator_relay import _connect
 
 _WINDOW = 0.4
 _PEER = "peer"
@@ -82,7 +83,7 @@ async def _sweep_by_local_claim(agent: AgentHandle, task_id: str) -> None:
 
 def _owner_hub(tmp_path: Path, *, journal: EventStore | None = None) -> SynapseHub:
     """Return the owner of ALPHA, trusting the peer to forward ALPHA claims, with a short window."""
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     return _owner(
         _policy(pin, der, trusted=_A, scope=[("claim", _A)]),
         journal=journal,

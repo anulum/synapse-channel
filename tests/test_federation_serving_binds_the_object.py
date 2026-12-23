@@ -28,6 +28,7 @@ from pathlib import Path
 import pytest
 
 from hub_e2e_helpers import read_until_type, running_hub, send_json
+from self_signed_support import write_peer_certificate
 from synapse_channel.core.dead_letter_forwarding import FORWARDING_FIELD, forwarding_notice
 from synapse_channel.core.federation import FederationBundle, FederationPeer, ScopeGrant
 from synapse_channel.core.hub import SynapseHub
@@ -47,7 +48,7 @@ from synapse_channel.core.operator_relay_wire import (
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.tls import MTLSPeerTrustBundle, MTLSTrustedPeer
-from test_hub_operator_relay import _connect, _write_peer_cert
+from test_hub_operator_relay import _connect
 
 _A, _B, _C = "ALPHA", "BRAVO", "CHARLIE"
 _OWNER = "syn-owner"
@@ -167,7 +168,7 @@ async def _forward(uri: str, request: ClaimForwardRequest) -> bool:
 
 async def test_a_relayed_release_frees_only_a_claim_in_its_namespace(tmp_path: Path) -> None:
     """A peer scoped to release in ALPHA cannot free BRAVO's claim by naming ALPHA."""
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     hub = _owner(_policy(pin, der, trusted=_A, scope=[("release", _A)]))
     async with running_hub(hub) as (_, uri):
         assert await _relay(uri, _release(_A, "tB")) is False
@@ -193,7 +194,7 @@ async def test_a_forwarded_claim_is_bound_to_its_namespace_and_task(
     tmp_path: Path, claimant: str, task_id: str, body_task: str
 ) -> None:
     """A forwarded claim stated for ALPHA claims only its own task, for an ALPHA claimant."""
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     hub = _owner(_policy(pin, der, trusted=_A, scope=[("claim", _A)]))
     async with running_hub(hub) as (_, uri):
         granted = await _forward(uri, _claim(_A, task_id, claimant=claimant, body_task=body_task))
@@ -205,7 +206,7 @@ async def test_a_forwarded_claim_is_bound_to_its_namespace_and_task(
 
 async def test_a_peer_trusted_for_another_namespace_is_refused(tmp_path: Path) -> None:
     """A peer trusted only for CHARLIE is refused in ALPHA, though its scope lists ALPHA."""
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     policy = _policy(pin, der, trusted=_C, scope=[("release", _A), ("claim", _A)])
     hub = _owner(policy)
     async with running_hub(hub) as (_, uri):
@@ -219,7 +220,7 @@ async def test_a_peer_trusted_for_another_namespace_is_refused(tmp_path: Path) -
 
 async def test_a_contested_namespace_is_not_served(tmp_path: Path) -> None:
     """A namespace another hub is observed to assert is refused on the serving side."""
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     policy = _policy(pin, der, trusted=_A, scope=[("release", _A), ("claim", _A)])
     hub = _owner(policy, asserting=lambda namespace: ("syn-contender",) if namespace == _A else ())
     async with running_hub(hub) as (_, uri):
@@ -233,7 +234,7 @@ async def test_a_contested_namespace_is_not_served(tmp_path: Path) -> None:
 
 async def test_a_dead_letter_pointer_is_authorised_for_its_namespace(tmp_path: Path) -> None:
     """A peer trusted only for CHARLIE cannot report a dead letter for an ALPHA seat."""
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     store = EventStore(tmp_path / "events.db")
     hub = _owner(_policy(pin, der, trusted=_C, scope=[]), journal=store)
     async with running_hub(hub) as (_, uri):
@@ -265,7 +266,7 @@ async def test_a_dead_letter_pointer_is_authorised_for_its_namespace(tmp_path: P
 
 async def test_a_claim_forward_needs_the_claim_scope(tmp_path: Path) -> None:
     """A peer trusted for ALPHA whose scope grants only ``read`` there forwards no claim."""
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     hub = _owner(_policy(pin, der, trusted=_A, scope=[("read", _A)]))
     async with running_hub(hub) as (_, uri):
         granted = await _forward(uri, _claim(_A, "tA7", claimant=f"{_A}/alice", body_task="tA7"))
@@ -280,7 +281,7 @@ async def test_the_claims_one_peer_forwards_share_one_quota_bucket(tmp_path: Pat
     forwards to that peer's bucket. With a cap of one, a second alias from the same peer is
     refused, and the first claim stands.
     """
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     hub = _owner(_policy(pin, der, trusted=_A, scope=[("claim", _A)]))
     hub.state.max_claims_per_agent = 1
     async with running_hub(hub) as (_, uri):
@@ -301,7 +302,7 @@ async def test_an_abandoned_claim_of_another_namespace_is_freed_only_for_its_nam
     decides a forwarded claim. A forward stated for ALPHA must be refused before that
     release can hand it BRAVO's task; a forward from BRAVO itself may take it over.
     """
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     policy = _policy(pin, der, trusted=_A, also_trusted=(_B,), scope=[("claim", _A), ("claim", _B)])
     hub = _owner(policy, lease_offline_ttl=0.05)
     hub.state.claim(f"{_B}/sleeper", "tX", paths=("bravo/x.py",))

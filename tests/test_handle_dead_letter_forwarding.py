@@ -9,20 +9,19 @@ from __future__ import annotations
 
 import asyncio
 import ssl
-import subprocess
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
 import pytest
-from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 from websockets.asyncio.client import ClientConnection, connect
 
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_json, read_until_type, running_hub, send_json
 from multihub_tls_helpers import certificate_authority, issue_identity
+from self_signed_support import write_peer_certificate
 from synapse_channel.core.dead_letter_forwarding import FORWARDING_FIELD, forwarding_notice
 from synapse_channel.core.dead_letter_forwarding_transport import forward_dead_letter
 from synapse_channel.core.federation import FederationBundle, FederationPeer, ScopeGrant
@@ -58,39 +57,6 @@ def _pointer(target: str = _TARGET, count: int = 2) -> dict[str, Any]:
 
 
 # --- serving over real sockets -----------------------------------------------------------
-
-
-def _write_peer_cert(tmp_path: Path) -> tuple[str, bytes]:
-    """Write a self-signed peer certificate; return its pin and live DER bytes."""
-    tmp_path.mkdir(parents=True, exist_ok=True)
-    certfile = tmp_path / "peer-cert.pem"
-    keyfile = tmp_path / "peer-key.pem"
-    subprocess.run(
-        [
-            "openssl",
-            "req",
-            "-x509",
-            "-newkey",
-            "rsa:2048",
-            "-nodes",
-            "-days",
-            "1",
-            "-subj",
-            "/CN=peer-edge",
-            "-keyout",
-            str(keyfile),
-            "-out",
-            str(certfile),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    pin = certificate_sha256_pin(certfile)
-    der = x509.load_pem_x509_certificate(certfile.read_bytes()).public_bytes(
-        serialization.Encoding.DER
-    )
-    return pin, der
 
 
 def _serving_policy(
@@ -147,7 +113,7 @@ async def _connect(
 
 
 async def test_an_authorised_forwarding_is_recorded_and_broadcast(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     store = EventStore(tmp_path / "events.db")
     hub = SynapseHub(
         hub_id=_OWNER,
@@ -184,7 +150,7 @@ async def test_the_real_transport_reaches_a_running_owner_hub(tmp_path: Path) ->
     # The default connector over a real socket: forward_dead_letter carries the pointer to a
     # running owner hub, which authorises, journals, and broadcasts it — proving the whole wire path
     # end to end without a mutual-TLS handshake.
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     store = EventStore(tmp_path / "events.db")
     hub = SynapseHub(
         hub_id=_OWNER,
@@ -207,7 +173,7 @@ async def test_the_real_transport_reaches_a_running_owner_hub(tmp_path: Path) ->
 
 
 async def test_a_forwarding_from_an_unauthorised_peer_is_dropped(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     store = EventStore(tmp_path / "events.db")
     # The policy trusts "peer"; an unknown sender is not authorised to forward.
     hub = SynapseHub(

@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import socket
 import ssl
-import subprocess
 import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -23,6 +22,7 @@ import pytest
 
 from hang_guard import HANG_GUARD_SECONDS
 from http_server_helpers import keep_failure, unclosed_resources
+from self_signed_support import write_self_signed
 from synapse_channel import safe_webhook_transport as transport
 
 
@@ -205,7 +205,7 @@ def test_authenticated_same_origin_redirect_preserves_post_and_sensitive_header(
     code: int,
 ) -> None:
     """Keep an authenticated POST and its exact credential on one HTTP(S) origin."""
-    certfile, keyfile = _localhost_cert(tmp_path) if tls else (None, None)
+    certfile, keyfile = write_self_signed(tmp_path) if tls else (None, None)
     with _Redirect(location="/final", code=code, certfile=certfile, keyfile=keyfile) as endpoint:
         opener = transport.build_safe_opener(
             allow_local=True, ca_file=str(certfile) if certfile else None
@@ -307,7 +307,7 @@ def test_sensitive_header_never_crosses_hostname_on_the_same_port(header_name: s
 @pytest.mark.parametrize("header_name", ["Authorization", "Webhook-Signature"])
 def test_authenticated_http_to_https_redirect_is_refused(tmp_path: Path, header_name: str) -> None:
     """Changing scheme creates a different credential authority even with TLS."""
-    certfile, keyfile = _localhost_cert(tmp_path)
+    certfile, keyfile = write_self_signed(tmp_path)
     with _Receiver(certfile=certfile, keyfile=keyfile) as receiver:
         with _Redirect(location=f"{receiver.url}/upgraded", code=307) as proxy:
             opener = transport.build_safe_opener(allow_local=True, ca_file=str(certfile))
@@ -329,7 +329,7 @@ def test_https_to_http_redirect_is_always_refused(
     tmp_path: Path,
     authenticated: bool,
 ) -> None:
-    certfile, keyfile = _localhost_cert(tmp_path)
+    certfile, keyfile = write_self_signed(tmp_path)
     headers = {"Authorization": "Bearer test-only-secret"} if authenticated else {}
     with _Receiver() as receiver:
         with _Redirect(
@@ -426,7 +426,7 @@ def test_each_redirect_refusal_keeps_its_status_and_reason(
     location = "/final"
     always_redirect = False
     if kind == "downgrade":
-        certfile, keyfile = _localhost_cert(tmp_path)
+        certfile, keyfile = write_self_signed(tmp_path)
         ca_file = str(certfile)
         headers = {"Authorization": "Bearer test-only-secret"}
     elif kind == "cross-origin":
@@ -534,7 +534,7 @@ def test_safe_opener_ignores_environment_proxies(monkeypatch: pytest.MonkeyPatch
 
 
 def test_https_pinned_connection_verifies_the_hostname(tmp_path: Path) -> None:
-    certfile, keyfile = _localhost_cert(tmp_path)
+    certfile, keyfile = write_self_signed(tmp_path)
     with _Receiver(certfile=certfile, keyfile=keyfile) as receiver:
         opener = transport.build_safe_opener(allow_local=True, ca_file=str(certfile))
         req = Request(
@@ -800,32 +800,3 @@ def free_port() -> int:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         return int(sock.getsockname()[1])
-
-
-def _localhost_cert(tmp_path: Path) -> tuple[Path, Path]:
-    certfile = tmp_path / "cert.pem"
-    keyfile = tmp_path / "key.pem"
-    subprocess.run(
-        [
-            "openssl",
-            "req",
-            "-x509",
-            "-newkey",
-            "rsa:2048",
-            "-nodes",
-            "-days",
-            "1",
-            "-subj",
-            "/CN=localhost",
-            "-addext",
-            "subjectAltName=DNS:localhost,IP:127.0.0.1",
-            "-keyout",
-            str(keyfile),
-            "-out",
-            str(certfile),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    return certfile, keyfile

@@ -15,7 +15,6 @@ import contextlib
 import json
 import socket
 import ssl
-import subprocess
 from collections.abc import Coroutine
 from pathlib import Path
 from typing import Any
@@ -27,6 +26,7 @@ from websockets.asyncio.client import connect as ws_connect
 
 from cli_processes_helpers import _hub_ns
 from hang_guard import HANG_GUARD_SECONDS
+from self_signed_support import write_self_signed
 from synapse_channel import cli, cli_processes
 from synapse_channel.client import agent_lifecycle
 from synapse_channel.client.agent import SynapseAgent
@@ -285,36 +285,6 @@ def free_port() -> int:
         return int(probe.getsockname()[1])
 
 
-def _write_self_signed_cert(tmp_path: Path) -> tuple[Path, Path]:
-    """Write a one-day self-signed localhost certificate pair with openssl."""
-    certfile = tmp_path / "hub-cert.pem"
-    keyfile = tmp_path / "hub-key.pem"
-    subprocess.run(
-        [
-            "openssl",
-            "req",
-            "-x509",
-            "-newkey",
-            "rsa:2048",
-            "-nodes",
-            "-days",
-            "1",
-            "-subj",
-            "/CN=localhost",
-            "-addext",
-            "subjectAltName=DNS:localhost,IP:127.0.0.1",
-            "-keyout",
-            str(keyfile),
-            "-out",
-            str(certfile),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    return certfile, keyfile
-
-
 def _write_e2e_acl_policy(tmp_path: Path) -> Path:
     """Write a deny-by-default policy that grants the E2E client its one chat.
 
@@ -410,7 +380,7 @@ def test_cmd_hub_secure_serves_a_real_wss_identity_client_end_to_end(
     self-signed test certificate cannot chain to a system root); every other
     element is the production surface.
     """
-    certfile, keyfile = _write_self_signed_cert(tmp_path)
+    certfile, keyfile = write_self_signed(tmp_path)
     private_key = Ed25519PrivateKey.generate()
     key_path = tmp_path / "e2e-agent-key.pem"
     key_path.write_bytes(

@@ -10,7 +10,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
-import subprocess
 from collections.abc import AsyncIterator, Sequence
 from contextlib import AbstractAsyncContextManager
 from pathlib import Path
@@ -20,6 +19,7 @@ import pytest
 from websockets.exceptions import ConnectionClosed
 
 from hub_e2e_helpers import _await_listening, free_port, running_hub
+from self_signed_support import write_self_signed
 from synapse_channel.core.federation import FederationPeer, ScopeGrant
 from synapse_channel.core.federation_fetch import (
     FederationFetchError,
@@ -50,36 +50,6 @@ def _wire(frame: dict[str, Any]) -> str:
 def _offer_frame(material: FederationPeer = _MATERIAL) -> str:
     """Build a serialised federation-offer reply frame."""
     return _wire({"type": MessageType.FEDERATION_OFFER, **encode_federation_offer(material)})
-
-
-def _write_self_signed_cert(tmp_path: Path) -> tuple[Path, Path]:
-    """Write a localhost self-signed certificate pair for WSS fetch tests."""
-    certfile = tmp_path / "hub-cert.pem"
-    keyfile = tmp_path / "hub-key.pem"
-    subprocess.run(
-        [
-            "openssl",
-            "req",
-            "-x509",
-            "-newkey",
-            "rsa:2048",
-            "-nodes",
-            "-days",
-            "1",
-            "-subj",
-            "/CN=localhost",
-            "-addext",
-            "subjectAltName=DNS:localhost,IP:127.0.0.1",
-            "-keyout",
-            str(keyfile),
-            "-out",
-            str(certfile),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    return certfile, keyfile
 
 
 class _FakeSocket:
@@ -286,7 +256,7 @@ async def test_a_real_unconfigured_hub_refuses_the_fetch() -> None:
 async def test_pinned_fetch_accepts_a_self_signed_wss_peer(tmp_path: Path) -> None:
     offer = tmp_path / "offer.json"
     offer.write_text(json.dumps(peer_to_dict(_MATERIAL)), encoding="utf-8")
-    certfile, keyfile = _write_self_signed_cert(tmp_path)
+    certfile, keyfile = write_self_signed(tmp_path)
     server_context = build_server_ssl_context(certfile=certfile, keyfile=keyfile)
     pin = certificate_sha256_pin(certfile)
     hub = SynapseHub(hub_id="syn-pinned", federation_offer_path=offer)
@@ -310,7 +280,7 @@ async def test_pinned_fetch_accepts_a_self_signed_wss_peer(tmp_path: Path) -> No
 async def test_pinned_fetch_rejects_a_mismatched_certificate_pin(tmp_path: Path) -> None:
     offer = tmp_path / "offer.json"
     offer.write_text(json.dumps(peer_to_dict(_MATERIAL)), encoding="utf-8")
-    certfile, keyfile = _write_self_signed_cert(tmp_path)
+    certfile, keyfile = write_self_signed(tmp_path)
     server_context = build_server_ssl_context(certfile=certfile, keyfile=keyfile)
     hub = SynapseHub(hub_id="syn-pinned", federation_offer_path=offer)
     port = free_port()

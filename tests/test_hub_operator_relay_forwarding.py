@@ -8,15 +8,13 @@
 from __future__ import annotations
 
 import sqlite3
-import subprocess
 from pathlib import Path
 from typing import Any
 
-from cryptography import x509
-from cryptography.hazmat.primitives import serialization
 from websockets.asyncio.client import ClientConnection, connect
 
 from hub_e2e_helpers import read_until_type, running_hub, send_json
+from self_signed_support import write_peer_certificate
 from synapse_channel.core.acl import AclPolicy, AclRule
 from synapse_channel.core.federation import FederationBundle, FederationPeer, ScopeGrant
 from synapse_channel.core.hub import SynapseHub
@@ -35,7 +33,7 @@ from synapse_channel.core.peer_token import PeerToken
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.state import TaskClaim
-from synapse_channel.core.tls import MTLSPeerTrustBundle, MTLSTrustedPeer, certificate_sha256_pin
+from synapse_channel.core.tls import MTLSPeerTrustBundle, MTLSTrustedPeer
 
 _NAMESPACE = "OWNED"
 _OWNER = "syn-owner"
@@ -331,39 +329,6 @@ async def test_a_locally_owned_relay_is_not_forwarded_but_reaches_the_serving_ha
 # --- real two-hub relay: a live origin hub relays to a live owning hub --------------------
 
 
-def _write_peer_cert(tmp_path: Path) -> tuple[str, bytes]:
-    """Write a self-signed certificate for the origin hub; return its pin and live DER bytes."""
-    tmp_path.mkdir(parents=True, exist_ok=True)
-    certfile = tmp_path / "edge-cert.pem"
-    keyfile = tmp_path / "edge-key.pem"
-    subprocess.run(
-        [
-            "openssl",
-            "req",
-            "-x509",
-            "-newkey",
-            "rsa:2048",
-            "-nodes",
-            "-days",
-            "1",
-            "-subj",
-            "/CN=syn-edge",
-            "-keyout",
-            str(keyfile),
-            "-out",
-            str(certfile),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    pin = certificate_sha256_pin(certfile)
-    der = x509.load_pem_x509_certificate(certfile.read_bytes()).public_bytes(
-        serialization.Encoding.DER
-    )
-    return pin, der
-
-
 def _owner_serving_policy(pin: str, der: bytes) -> MultiHubServingPolicy:
     """Build the owner's policy trusting the origin hub to relay a *release* in the namespace."""
     return MultiHubServingPolicy(
@@ -399,7 +364,7 @@ def _owner_serving_policy(pin: str, der: bytes) -> MultiHubServingPolicy:
 
 
 async def test_a_live_origin_hub_relays_a_release_to_a_live_owning_hub(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     owner = SynapseHub(
         hub_id=_OWNER,
         namespace_ownership=NamespaceOwnership(owners={_NAMESPACE: _OWNER}, local_hub_id=_OWNER),
@@ -426,7 +391,7 @@ async def test_a_live_edge_refuses_an_ungranted_agent_and_the_owner_keeps_its_cl
     tmp_path: Path,
 ) -> None:
     """An edge never lends its federation identity to a local agent that holds no grant."""
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     owner = SynapseHub(
         hub_id=_OWNER,
         namespace_ownership=NamespaceOwnership(owners={_NAMESPACE: _OWNER}, local_hub_id=_OWNER),

@@ -12,7 +12,6 @@ import contextlib
 import json
 import logging
 import ssl
-import subprocess
 from collections.abc import AsyncIterator, Sequence
 from contextlib import AbstractAsyncContextManager
 from pathlib import Path
@@ -30,6 +29,7 @@ from websockets.exceptions import (
 )
 
 from hub_e2e_helpers import _await_listening, free_port, read_until_type, running_hub, send_json
+from self_signed_support import write_peer_certificate, write_self_signed
 from synapse_channel.core.clock_skew import ClockSkew
 from synapse_channel.core.federation import FederationBundle, FederationPeer, ScopeGrant
 from synapse_channel.core.multihub_federation import MultiHubAuthorisation
@@ -489,33 +489,7 @@ async def test_network_fetcher_pulls_a_real_hubs_log(tmp_path: Any) -> None:
     store = EventStore(tmp_path / "events.db")
     from synapse_channel.core.hub import SynapseHub
 
-    certfile = tmp_path / "peer-cert.pem"
-    keyfile = tmp_path / "peer-key.pem"
-    subprocess.run(
-        [
-            "openssl",
-            "req",
-            "-x509",
-            "-newkey",
-            "rsa:2048",
-            "-nodes",
-            "-days",
-            "1",
-            "-subj",
-            "/CN=peer",
-            "-keyout",
-            str(keyfile),
-            "-out",
-            str(certfile),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    pin = certificate_sha256_pin(certfile)
-    der = x509.load_pem_x509_certificate(certfile.read_bytes()).public_bytes(
-        serialization.Encoding.DER
-    )
+    pin, der = write_peer_certificate(tmp_path)
     hub = SynapseHub(
         hub_id="syn-peer",
         journal=store,
@@ -547,36 +521,6 @@ async def test_fetch_fails_closed_on_a_deeply_nested_reply() -> None:
 # --- pinned TLS pull ------------------------------------------------------------------------
 
 
-def _write_self_signed_cert(tmp_path: Path) -> tuple[Path, Path]:
-    """Write a localhost self-signed certificate pair for WSS pull tests."""
-    certfile = tmp_path / "hub-cert.pem"
-    keyfile = tmp_path / "hub-key.pem"
-    subprocess.run(
-        [
-            "openssl",
-            "req",
-            "-x509",
-            "-newkey",
-            "rsa:2048",
-            "-nodes",
-            "-days",
-            "1",
-            "-subj",
-            "/CN=localhost",
-            "-addext",
-            "subjectAltName=DNS:localhost,IP:127.0.0.1",
-            "-keyout",
-            str(keyfile),
-            "-out",
-            str(certfile),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    return certfile, keyfile
-
-
 async def _seed_chats_tls(uri: str, certfile: Path, count: int) -> None:
     """Write ``count`` chat events onto a TLS hub over a CA-trusting client connection."""
     client_context = ssl.create_default_context(cafile=str(certfile))
@@ -590,7 +534,7 @@ async def _seed_chats_tls(uri: str, certfile: Path, count: int) -> None:
 
 async def test_pinned_pull_accepts_a_self_signed_wss_peer(tmp_path: Path) -> None:
     """The pinned connector pulls a self-signed TLS hub's log end to end by pin alone."""
-    certfile, keyfile = _write_self_signed_cert(tmp_path)
+    certfile, keyfile = write_self_signed(tmp_path)
     server_context = build_server_ssl_context(certfile=certfile, keyfile=keyfile)
     pin = certificate_sha256_pin(certfile)
     store = EventStore(tmp_path / "events.db")
@@ -626,8 +570,8 @@ async def test_pinned_pull_presents_client_identity_to_optional_ca_policy(tmp_pa
     """The operable serving policy and outbound connector complete a real mTLS pull."""
     (tmp_path / "server").mkdir()
     (tmp_path / "client").mkdir()
-    server_cert, server_key = _write_self_signed_cert(tmp_path / "server")
-    client_cert, client_key = _write_self_signed_cert(tmp_path / "client")
+    server_cert, server_key = write_self_signed(tmp_path / "server")
+    client_cert, client_key = write_self_signed(tmp_path / "client")
     client_cert.chmod(0o600)
     client_key.chmod(0o600)
     server_context = build_server_ssl_context(
@@ -675,7 +619,7 @@ async def test_pinned_pull_presents_client_identity_to_optional_ca_policy(tmp_pa
 
 async def test_pinned_pull_rejects_a_mismatched_certificate_pin(tmp_path: Path) -> None:
     """A wrong pin fails the pull closed before any snapshot frame is trusted."""
-    certfile, keyfile = _write_self_signed_cert(tmp_path)
+    certfile, keyfile = write_self_signed(tmp_path)
     server_context = build_server_ssl_context(certfile=certfile, keyfile=keyfile)
     pin = certificate_sha256_pin(certfile)
     store = EventStore(tmp_path / "events.db")
@@ -765,7 +709,7 @@ async def test_network_fetcher_captures_resets_and_guards_last_journal_instance(
 ) -> None:
     """Capture live JournalInstance, reset on omission, and fail closed on bad wire."""
     # 1. Live hub -> network_fetcher on both non-empty and empty caught-up pages.
-    certfile, keyfile = _write_self_signed_cert(tmp_path)
+    certfile, keyfile = write_self_signed(tmp_path)
     server_context = build_server_ssl_context(certfile=certfile, keyfile=keyfile)
     pin = certificate_sha256_pin(certfile)
     store = EventStore(tmp_path / "live.db")

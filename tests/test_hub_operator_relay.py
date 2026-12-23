@@ -7,15 +7,13 @@
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
 import pytest
-from cryptography import x509
-from cryptography.hazmat.primitives import serialization
 from websockets.asyncio.client import ClientConnection, connect
 
 from hub_e2e_helpers import read_until_type, running_hub, send_json
+from self_signed_support import write_peer_certificate
 from synapse_channel.core.federation import FederationBundle, FederationPeer, ScopeGrant
 from synapse_channel.core.handlers import operator_relay as relay_handlers
 from synapse_channel.core.hub import SynapseHub
@@ -33,7 +31,6 @@ from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.tls import (
     MTLSPeerTrustBundle,
     MTLSTrustedPeer,
-    certificate_sha256_pin,
 )
 
 _REQUEST = MessageType.OPERATOR_RELAY_REQUEST
@@ -43,39 +40,6 @@ _ACTING = "syn-a"
 _DOMAIN = "domain-b"
 _KEY = "SYNAPSE-CHANNEL:main:2026-06"
 _HOLDER = "SYNAPSE-CHANNEL/holder"
-
-
-def _write_peer_cert(tmp_path: Path) -> tuple[str, bytes]:
-    """Write a self-signed peer certificate; return its pin and live DER bytes."""
-    tmp_path.mkdir(parents=True, exist_ok=True)
-    certfile = tmp_path / "peer-cert.pem"
-    keyfile = tmp_path / "peer-key.pem"
-    subprocess.run(
-        [
-            "openssl",
-            "req",
-            "-x509",
-            "-newkey",
-            "rsa:2048",
-            "-nodes",
-            "-days",
-            "1",
-            "-subj",
-            "/CN=peer-b",
-            "-keyout",
-            str(keyfile),
-            "-out",
-            str(certfile),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    pin = certificate_sha256_pin(certfile)
-    der = x509.load_pem_x509_certificate(certfile.read_bytes()).public_bytes(
-        serialization.Encoding.DER
-    )
-    return pin, der
 
 
 def _serving_policy(
@@ -247,7 +211,7 @@ async def _relay_frame(
 
 
 async def test_applies_a_relayed_release_and_audits_it(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     journal = EventStore(tmp_path / "events.db")
     hub = _acting_hub(policy=_serving_policy(pin, der), ownership=_owns(), journal=journal)
     hub.state.claim(_HOLDER, "t1")
@@ -279,7 +243,7 @@ async def test_applies_a_relayed_release_and_audits_it(tmp_path: Path) -> None:
 async def test_keyed_relay_replays_exact_verdict_after_restart_and_conflicts_fail_closed(
     tmp_path: Path,
 ) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     db = tmp_path / "keyed-events.db"
     journal = EventStore(db)
     hub = _acting_hub(policy=_serving_policy(pin, der), ownership=_owns(), journal=journal)
@@ -316,7 +280,7 @@ async def test_keyed_relay_replays_exact_verdict_after_restart_and_conflicts_fai
 async def test_keyed_relay_reauthorises_before_replaying_a_committed_verdict(
     tmp_path: Path,
 ) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     db = tmp_path / "reauthorise.db"
     journal = EventStore(db)
     hub = _acting_hub(policy=_serving_policy(pin, der), ownership=_owns(), journal=journal)
@@ -327,7 +291,7 @@ async def test_keyed_relay_reauthorises_before_replaying_a_committed_verdict(
     assert applied.applied is True
     journal.close()
 
-    _stranger_pin, stranger_der = _write_peer_cert(tmp_path / "stranger")
+    _stranger_pin, stranger_der = write_peer_certificate(tmp_path / "stranger")
     reopened = EventStore(db)
     restarted = _acting_hub(
         policy=_serving_policy(pin, stranger_der),
@@ -345,7 +309,7 @@ async def test_keyed_relay_reauthorises_before_replaying_a_committed_verdict(
 async def test_keyed_relay_does_not_cross_an_authorized_principal_change(
     tmp_path: Path,
 ) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     db = tmp_path / "principal-change.db"
     journal = EventStore(db)
     hub = _acting_hub(policy=_serving_policy(pin, der), ownership=_owns(), journal=journal)
@@ -399,7 +363,7 @@ async def test_relay_journal_failure_restores_claim_and_commits_no_partial_row(
 
 
 async def test_refuses_a_relay_without_a_reason_when_the_hub_requires_one(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     hub = _acting_hub(
         policy=_serving_policy(pin, der), ownership=_owns(), require_relay_reason=True
     )
@@ -414,7 +378,7 @@ async def test_refuses_a_relay_without_a_reason_when_the_hub_requires_one(tmp_pa
 
 
 async def test_notifies_the_hubs_own_agents_that_the_lease_was_revoked(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     hub = _acting_hub(policy=_serving_policy(pin, der), ownership=_owns())
     hub.state.claim(_HOLDER, "t1")
     async with running_hub(hub) as (_, uri):
@@ -429,7 +393,7 @@ async def test_notifies_the_hubs_own_agents_that_the_lease_was_revoked(tmp_path:
 async def test_an_authorised_release_of_an_unclaimed_task_is_a_no_op(
     tmp_path: Path, idem_key: str
 ) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     journal = EventStore(tmp_path / "events.db")
     hub = _acting_hub(policy=_serving_policy(pin, der), ownership=_owns(), journal=journal)
     async with running_hub(hub) as (_, uri):
@@ -472,8 +436,8 @@ async def test_refuses_a_relay_when_no_serving_policy_is_configured() -> None:
 
 
 async def test_refuses_a_relay_from_an_untrusted_certificate(tmp_path: Path) -> None:
-    pin, _trusted = _write_peer_cert(tmp_path)
-    _other_pin, stranger_der = _write_peer_cert(tmp_path / "other")
+    pin, _trusted = write_peer_certificate(tmp_path)
+    _other_pin, stranger_der = write_peer_certificate(tmp_path / "other")
     hub = _acting_hub(policy=_serving_policy(pin, stranger_der), ownership=_owns())
     hub.state.claim(_HOLDER, "t1")
     async with running_hub(hub) as (_, uri):
@@ -490,7 +454,7 @@ async def test_refuses_a_relay_when_this_hub_cannot_prove_it_owns_the_namespace(
     # refuses fail-closed: a hub that cannot prove it authoritatively owns the namespace never
     # applies a relayed release. (A remote-owned namespace is instead intercepted by the gate
     # and forwarded or refused there — see test_hub_operator_relay_forwarding.)
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     hub = _acting_hub(policy=_serving_policy(pin, der), ownership=None)
     hub.state.claim(_HOLDER, "t1")
     async with running_hub(hub) as (_, uri):
@@ -501,7 +465,7 @@ async def test_refuses_a_relay_when_this_hub_cannot_prove_it_owns_the_namespace(
 
 
 async def test_refuses_an_unregistered_action(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     hub = _acting_hub(policy=_serving_policy(pin, der), ownership=_owns())
     async with running_hub(hub) as (_, uri):
         result = await _relay(uri, _request(action="delete-everything"))
@@ -510,7 +474,7 @@ async def test_refuses_an_unregistered_action(tmp_path: Path) -> None:
 
 
 async def test_a_malformed_relay_request_is_answered_with_an_error(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     hub = _acting_hub(policy=_serving_policy(pin, der), ownership=_owns())
     async with running_hub(hub) as (_, uri):
         async with await _connect(uri, "peer") as ws:
@@ -531,7 +495,7 @@ async def test_a_malformed_relay_request_is_answered_with_an_error(tmp_path: Pat
 async def test_two_person_relay_records_pending_then_applies_on_a_second_operator(
     tmp_path: Path,
 ) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     journal = EventStore(tmp_path / "events.db")
     hub = _acting_hub(
         policy=_serving_policy_with_distinct_approver(pin, der),
@@ -575,7 +539,7 @@ async def test_two_person_relay_records_pending_then_applies_on_a_second_operato
 async def test_keyed_two_person_release_commits_once_and_replays_after_restart(
     tmp_path: Path,
 ) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     db = tmp_path / "keyed-two-person.db"
     journal = EventStore(db)
     hub = _acting_hub(
@@ -623,7 +587,7 @@ async def test_keyed_two_person_release_commits_once_and_replays_after_restart(
 async def test_keyed_pending_replays_exactly_and_can_complete_after_restart(
     tmp_path: Path,
 ) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     db = tmp_path / "pending-restart.db"
     journal = EventStore(db)
     hub = _acting_hub(
@@ -782,7 +746,7 @@ async def test_keyed_completed_quorum_audits_an_unclaimed_noop(tmp_path: Path) -
 async def test_two_person_relay_pending_without_a_journal_does_not_audit(tmp_path: Path) -> None:
     # A hub with no journal still records the pending request in memory and answers pending,
     # it simply writes no audit event (there is nowhere to write it).
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     hub = _acting_hub(
         policy=_serving_policy(pin, der),
         ownership=_owns(),
@@ -800,7 +764,7 @@ async def test_two_person_relay_pending_without_a_journal_does_not_audit(tmp_pat
 async def test_two_person_relay_refuses_alias_approval_from_the_same_principal(
     tmp_path: Path,
 ) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     journal = EventStore(tmp_path / "events.db")
     hub = _acting_hub(
         policy=_serving_policy(pin, der, aliases=("peer-alias",)),

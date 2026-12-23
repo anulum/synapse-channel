@@ -7,15 +7,13 @@
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 from typing import Any
 
-from cryptography import x509
-from cryptography.hazmat.primitives import serialization
 from websockets.asyncio.client import ClientConnection, connect
 
 from hub_e2e_helpers import read_until_type, running_hub, send_json
+from self_signed_support import write_peer_certificate
 from synapse_channel.core.federation import FederationBundle, FederationPeer, ScopeGrant
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.multihub_claim_transport import ClaimForwardError, ClaimForwardPeer
@@ -24,7 +22,7 @@ from synapse_channel.core.multihub_serving import MultiHubServingGrant, MultiHub
 from synapse_channel.core.namespace_ownership import NamespaceOwnership
 from synapse_channel.core.peer_token import PeerToken
 from synapse_channel.core.protocol import MessageType
-from synapse_channel.core.tls import MTLSPeerTrustBundle, MTLSTrustedPeer, certificate_sha256_pin
+from synapse_channel.core.tls import MTLSPeerTrustBundle, MTLSTrustedPeer
 
 _NAMESPACE = "OWNED"
 _OWNER = "syn-owner"
@@ -191,39 +189,6 @@ async def test_a_locally_owned_claim_still_grants_without_forwarding() -> None:
 # --- real two-hub forwarding: a live edge hub forwards to a live owning hub ---------------
 
 
-def _write_peer_cert(tmp_path: Path) -> tuple[str, bytes]:
-    """Write a self-signed certificate for the edge hub; return its pin and live DER bytes."""
-    tmp_path.mkdir(parents=True, exist_ok=True)
-    certfile = tmp_path / "edge-cert.pem"
-    keyfile = tmp_path / "edge-key.pem"
-    subprocess.run(
-        [
-            "openssl",
-            "req",
-            "-x509",
-            "-newkey",
-            "rsa:2048",
-            "-nodes",
-            "-days",
-            "1",
-            "-subj",
-            "/CN=syn-edge",
-            "-keyout",
-            str(keyfile),
-            "-out",
-            str(certfile),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    pin = certificate_sha256_pin(certfile)
-    der = x509.load_pem_x509_certificate(certfile.read_bytes()).public_bytes(
-        serialization.Encoding.DER
-    )
-    return pin, der
-
-
 def _owner_serving_policy(pin: str, der: bytes) -> MultiHubServingPolicy:
     """Build the owner's serving policy trusting the edge hub under ``pin`` off any socket."""
     return MultiHubServingPolicy(
@@ -259,7 +224,7 @@ def _owner_serving_policy(pin: str, der: bytes) -> MultiHubServingPolicy:
 
 
 async def test_a_live_edge_hub_forwards_a_claim_to_a_live_owning_hub(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     owner = SynapseHub(
         hub_id=_OWNER,
         namespace_ownership=NamespaceOwnership(owners={_NAMESPACE: _OWNER}, local_hub_id=_OWNER),
@@ -283,7 +248,7 @@ async def test_a_live_edge_hub_forwards_a_claim_to_a_live_owning_hub(tmp_path: P
 
 async def test_a_configured_connector_carries_the_live_forward(tmp_path: Path) -> None:
     """A peer's own connector opens the socket to the owner; the default is not used."""
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     owner = SynapseHub(
         hub_id=_OWNER,
         namespace_ownership=NamespaceOwnership(owners={_NAMESPACE: _OWNER}, local_hub_id=_OWNER),

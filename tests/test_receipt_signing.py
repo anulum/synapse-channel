@@ -18,12 +18,14 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import stat
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from native_access_support import expose
 from synapse_channel.core.aef_verdict import AefVerdictCode
 from synapse_channel.core.receipt_signing import (
     KEY_ID_HEX_CHARS,
@@ -167,11 +169,13 @@ def test_load_signing_key_refuses_world_readable_without_key_material(tmp_path: 
         "-----BEGIN PRIVATE KEY-----\nmust-not-appear\n-----END PRIVATE KEY-----\n",
         encoding="utf-8",
     )
-    path.chmod(0o644)
+    expose(path, 0o644)
     with pytest.raises(ReceiptSigningError, match="cannot read receipt-signing key") as excinfo:
         load_receipt_signing_key(path)
     assert "must-not-appear" not in str(excinfo.value)
-    assert "chmod 600" in str(excinfo.value)
+    assert "must be owner-only" in str(excinfo.value)
+    if os.name == "posix":
+        assert "chmod 600" in str(excinfo.value)
 
 
 def test_load_verification_key_reports_a_missing_file(tmp_path: Path) -> None:

@@ -7,9 +7,9 @@
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
+from self_signed_support import write_self_signed
 from synapse_channel.core.federation import (
     AUTHORISED,
     FederationBundle,
@@ -36,34 +36,6 @@ _DOMAIN = "domain-b"
 _NAMESPACE = "SYNAPSE-CHANNEL"
 _KEY = "SYNAPSE-CHANNEL:main:2026-06"
 _SCOPE = (ScopeGrant(verb="read", namespace=_NAMESPACE),)
-
-
-def _write_cert(tmp_path: Path) -> Path:
-    """Write a self-signed certificate the way the TLS tests do, and return its path."""
-    certfile = tmp_path / "peer-cert.pem"
-    keyfile = tmp_path / "peer-key.pem"
-    subprocess.run(
-        [
-            "openssl",
-            "req",
-            "-x509",
-            "-newkey",
-            "rsa:2048",
-            "-nodes",
-            "-days",
-            "1",
-            "-subj",
-            "/CN=peer-b",
-            "-keyout",
-            str(keyfile),
-            "-out",
-            str(certfile),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    return certfile
 
 
 def _credential(certfile: Path) -> MultiHubPeerCredential:
@@ -111,7 +83,7 @@ def _mtls(pin: str, *, certificate_pins: frozenset[str] | None = None) -> MTLSPe
 
 
 def test_authorises_a_fully_granted_peer(tmp_path: Path) -> None:
-    certfile = _write_cert(tmp_path)
+    certfile = write_self_signed(tmp_path)[0]
     pin = certificate_sha256_pin(certfile)
     decision = authorise_multihub_pull(
         federation=_federation(pin), mtls=_mtls(pin), credential=_credential(certfile), now=0.0
@@ -133,7 +105,7 @@ def test_unloadable_certificate_fails_closed(tmp_path: Path) -> None:
 
 
 def test_federation_denial_is_reported(tmp_path: Path) -> None:
-    certfile = _write_cert(tmp_path)
+    certfile = write_self_signed(tmp_path)[0]
     pin = certificate_sha256_pin(certfile)
     federation = _federation(pin, namespaces=frozenset({"OTHER"}))
     decision = authorise_multihub_pull(
@@ -144,7 +116,7 @@ def test_federation_denial_is_reported(tmp_path: Path) -> None:
 
 
 def test_mtls_failure_is_reported_when_federation_allows(tmp_path: Path) -> None:
-    certfile = _write_cert(tmp_path)
+    certfile = write_self_signed(tmp_path)[0]
     pin = certificate_sha256_pin(certfile)
     wrong_pin = "sha256:" + ("0" * 64)
     decision = authorise_multihub_pull(
@@ -158,7 +130,7 @@ def test_mtls_failure_is_reported_when_federation_allows(tmp_path: Path) -> None
 
 
 def test_signature_gate_can_refuse(tmp_path: Path) -> None:
-    certfile = _write_cert(tmp_path)
+    certfile = write_self_signed(tmp_path)[0]
     pin = certificate_sha256_pin(certfile)
     decision = authorise_multihub_pull(
         federation=_federation(pin),
@@ -172,7 +144,7 @@ def test_signature_gate_can_refuse(tmp_path: Path) -> None:
 
 
 def test_acl_gate_can_refuse(tmp_path: Path) -> None:
-    certfile = _write_cert(tmp_path)
+    certfile = write_self_signed(tmp_path)[0]
     pin = certificate_sha256_pin(certfile)
     decision = authorise_multihub_pull(
         federation=_federation(pin),
@@ -189,7 +161,7 @@ def test_acl_gate_can_refuse(tmp_path: Path) -> None:
 
 
 def test_authorise_peer_accepts_a_pin_directly(tmp_path: Path) -> None:
-    certfile = _write_cert(tmp_path)
+    certfile = write_self_signed(tmp_path)[0]
     pin = certificate_sha256_pin(certfile)
     decision = authorise_multihub_peer(
         federation=_federation(pin),
@@ -206,7 +178,7 @@ def test_authorise_peer_accepts_a_pin_directly(tmp_path: Path) -> None:
 
 
 def test_authorise_peer_reports_mtls_pin_mismatch(tmp_path: Path) -> None:
-    certfile = _write_cert(tmp_path)
+    certfile = write_self_signed(tmp_path)[0]
     pin = certificate_sha256_pin(certfile)
     wrong_pin = "sha256:" + ("0" * 64)
     decision = authorise_multihub_peer(
@@ -226,7 +198,7 @@ def test_authorise_peer_reports_mtls_pin_mismatch(tmp_path: Path) -> None:
 
 
 def test_peer_authoriser_binds_a_zero_argument_gate(tmp_path: Path) -> None:
-    certfile = _write_cert(tmp_path)
+    certfile = write_self_signed(tmp_path)[0]
     pin = certificate_sha256_pin(certfile)
     gate = peer_authoriser(
         federation=_federation(pin),
@@ -238,7 +210,7 @@ def test_peer_authoriser_binds_a_zero_argument_gate(tmp_path: Path) -> None:
 
 
 def test_peer_authoriser_re_evaluates_expiry_per_call(tmp_path: Path) -> None:
-    certfile = _write_cert(tmp_path)
+    certfile = write_self_signed(tmp_path)[0]
     pin = certificate_sha256_pin(certfile)
     clock = {"now": 50.0}
     gate = peer_authoriser(

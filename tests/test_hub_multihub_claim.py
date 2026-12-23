@@ -7,15 +7,13 @@
 
 from __future__ import annotations
 
-import subprocess
 from dataclasses import replace
 from pathlib import Path
 
-from cryptography import x509
-from cryptography.hazmat.primitives import serialization
 from websockets.asyncio.client import ClientConnection, connect
 
 from hub_e2e_helpers import read_until_type, running_hub, send_json
+from self_signed_support import write_peer_certificate
 from synapse_channel.core.federation import FederationBundle, FederationPeer, ScopeGrant
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import EventKind, record_chat
@@ -33,7 +31,6 @@ from synapse_channel.core.state_models import TaskClaim
 from synapse_channel.core.tls import (
     MTLSPeerTrustBundle,
     MTLSTrustedPeer,
-    certificate_sha256_pin,
 )
 
 _RESULT = MessageType.MULTIHUB_CLAIM_REQUEST
@@ -42,39 +39,6 @@ _NAMESPACE = "SYNAPSE-CHANNEL"
 _OWNER = "syn-a"
 _DOMAIN = "domain-b"
 _KEY = "SYNAPSE-CHANNEL:main:2026-06"
-
-
-def _write_peer_cert(tmp_path: Path) -> tuple[str, bytes]:
-    """Write a self-signed peer certificate; return its pin and live DER bytes."""
-    tmp_path.mkdir(parents=True, exist_ok=True)
-    certfile = tmp_path / "peer-cert.pem"
-    keyfile = tmp_path / "peer-key.pem"
-    subprocess.run(
-        [
-            "openssl",
-            "req",
-            "-x509",
-            "-newkey",
-            "rsa:2048",
-            "-nodes",
-            "-days",
-            "1",
-            "-subj",
-            "/CN=peer-b",
-            "-keyout",
-            str(keyfile),
-            "-out",
-            str(certfile),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    pin = certificate_sha256_pin(certfile)
-    der = x509.load_pem_x509_certificate(certfile.read_bytes()).public_bytes(
-        serialization.Encoding.DER
-    )
-    return pin, der
 
 
 def _serving_policy(
@@ -176,7 +140,7 @@ def _request(task_id: str = "t1", claimant: str = "SYNAPSE-CHANNEL/alice") -> Cl
 
 
 async def test_grants_a_forwarded_claim_for_an_owned_namespace(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     hub = _owning_hub(policy=_serving_policy(pin, der), ownership=_owns())
     async with running_hub(hub) as (_, uri):
         result = await _forward(uri, _request())
@@ -189,7 +153,7 @@ async def test_grants_a_forwarded_claim_for_an_owned_namespace(tmp_path: Path) -
 
 
 async def test_relayed_grant_echoes_the_requested_task(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     hub = _owning_hub(policy=_serving_policy(pin, der), ownership=_owns())
     async with running_hub(hub) as (_, uri):
         result = await _forward(uri, _request(task_id="build-7"))
@@ -211,7 +175,7 @@ def _age(hub: SynapseHub, task_id: str, seconds: float) -> TaskClaim:
 
 async def test_a_forwarded_re_claim_renews_the_lease_like_a_direct_one(tmp_path: Path) -> None:
     """A repeat from the lease holder renews it: a fresh epoch and a later expiry, journalled."""
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     journal = EventStore(tmp_path / "owner.db")
     hub = _owning_hub(policy=_serving_policy(pin, der), ownership=_owns(), journal=journal)
     async with running_hub(hub) as (_, uri):
@@ -236,7 +200,7 @@ async def test_a_forwarded_re_claim_is_refused_once_the_peer_loses_its_claim_sco
     tmp_path: Path,
 ) -> None:
     """The serving check runs before a renewal, so a peer without the claim scope renews nothing."""
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     hub = _owning_hub(policy=_serving_policy(pin, der), ownership=_owns())
     async with running_hub(hub) as (_, uri):
         first = await _forward(uri, _request())
@@ -254,7 +218,7 @@ async def test_a_forwarded_re_claim_is_refused_once_another_hub_owns_the_namespa
     tmp_path: Path,
 ) -> None:
     """A renewal needs this hub to own the namespace still; a moved namespace renews nothing."""
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     hub = _owning_hub(policy=_serving_policy(pin, der), ownership=_owns())
     async with running_hub(hub) as (_, uri):
         first = await _forward(uri, _request())
@@ -271,7 +235,7 @@ async def test_a_forwarded_re_claim_is_refused_once_another_hub_owns_the_namespa
 
 
 async def test_stale_forwarded_claim_retry_reapplies_the_grant(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     hub = _owning_hub(policy=_serving_policy(pin, der), ownership=_owns())
     async with running_hub(hub) as (_, uri):
         first = await _forward(uri, _request())
@@ -287,7 +251,7 @@ async def test_stale_forwarded_claim_retry_reapplies_the_grant(tmp_path: Path) -
 
 
 async def test_refuses_a_second_claim_on_a_held_task(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     hub = _owning_hub(policy=_serving_policy(pin, der), ownership=_owns())
     async with running_hub(hub) as (_, uri):
         first = await _forward(uri, _request(claimant="SYNAPSE-CHANNEL/alice"))
@@ -309,8 +273,8 @@ async def test_refuses_a_claim_when_no_serving_policy_is_configured() -> None:
 
 
 async def test_refuses_a_claim_from_an_untrusted_certificate(tmp_path: Path) -> None:
-    pin, _trusted = _write_peer_cert(tmp_path)
-    _other_pin, stranger_der = _write_peer_cert(tmp_path / "other")
+    pin, _trusted = write_peer_certificate(tmp_path)
+    _other_pin, stranger_der = write_peer_certificate(tmp_path / "other")
     # The peer is pinned to ``pin`` but the live socket presents a different certificate.
     hub = _owning_hub(policy=_serving_policy(pin, stranger_der), ownership=_owns())
     async with running_hub(hub) as (_, uri):
@@ -320,7 +284,7 @@ async def test_refuses_a_claim_from_an_untrusted_certificate(tmp_path: Path) -> 
 
 
 async def test_refuses_a_claim_when_the_hub_governs_no_namespace(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     hub = _owning_hub(policy=_serving_policy(pin, der), ownership=None)
     async with running_hub(hub) as (_, uri):
         result = await _forward(uri, _request())
@@ -329,7 +293,7 @@ async def test_refuses_a_claim_when_the_hub_governs_no_namespace(tmp_path: Path)
 
 
 async def test_refuses_a_claim_for_a_namespace_owned_by_another_hub(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     remote = NamespaceOwnership(owners={_NAMESPACE: "syn-elsewhere"}, local_hub_id=_OWNER)
     hub = _owning_hub(policy=_serving_policy(pin, der), ownership=remote)
     async with running_hub(hub) as (_, uri):
@@ -339,7 +303,7 @@ async def test_refuses_a_claim_for_a_namespace_owned_by_another_hub(tmp_path: Pa
 
 
 async def test_a_malformed_claim_request_is_answered_with_an_error(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     hub = _owning_hub(policy=_serving_policy(pin, der), ownership=_owns())
     async with running_hub(hub) as (_, uri):
         async with await _connect(uri, "peer") as ws:
@@ -359,7 +323,7 @@ async def test_a_malformed_claim_request_is_answered_with_an_error(tmp_path: Pat
 
 async def test_a_hub_needing_journal_recovery_grants_no_forwarded_claim(tmp_path: Path) -> None:
     """A forwarded claim is a mutation: refused while replay has quarantined corrupt rows."""
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     store = _corrupted_store(tmp_path / "owner.db")
     try:
         hub = _owning_hub(policy=_serving_policy(pin, der), ownership=_owns(), journal=store)
@@ -375,7 +339,7 @@ async def test_a_hub_needing_journal_recovery_grants_no_forwarded_claim(tmp_path
 
 async def test_an_unauthorised_peer_is_not_told_the_recovery_state(tmp_path: Path) -> None:
     """The peer check comes first, so a stranger learns nothing about the journal."""
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     store = _corrupted_store(tmp_path / "owner.db")
     try:
         policy = _serving_policy(pin, der, sender="someone-else")

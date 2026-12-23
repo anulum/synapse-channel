@@ -32,6 +32,7 @@ from synapse_channel.core.policy_signing import (
     sign_policy_document,
     verify_policy_document,
 )
+from synapse_channel.core.secure_path import assert_owner_only_file_path
 
 _POLICY: dict[str, Any] = {
     "version": 1,
@@ -259,7 +260,7 @@ def test_cli_sign_and_verify_round_trip_without_replacing_files(
         )
         == 0
     )
-    assert out.stat().st_mode & 0o777 == 0o600
+    assert_owner_only_file_path(out, purpose="signed policy")
     assert json.loads(source.read_text(encoding="utf-8")) == _POLICY
     assert (
         cli.main(

@@ -17,6 +17,7 @@ from typing import cast
 import pytest
 from typeguard import TypeCheckError
 
+from self_signed_support import write_self_signed
 from synapse_channel.core.clock_skew import ClockSkew
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.multihub_fold import fold_observed_state
@@ -206,38 +207,13 @@ async def test_pinned_observed_peer_pulls_a_self_signed_tls_hub(tmp_path: Path) 
     The right pin folds the peer reachable; a wrong pin fails that peer closed as an
     unreachable advisory row naming the mismatch, never an exception.
     """
-    import subprocess
 
     from hub_e2e_helpers import _await_listening, free_port
     from synapse_channel.core.hub import SynapseHub
     from synapse_channel.core.persistence import EventStore
     from synapse_channel.core.tls import build_server_ssl_context, certificate_sha256_pin
 
-    certfile = tmp_path / "hub-cert.pem"
-    keyfile = tmp_path / "hub-key.pem"
-    subprocess.run(
-        [
-            "openssl",
-            "req",
-            "-x509",
-            "-newkey",
-            "rsa:2048",
-            "-nodes",
-            "-days",
-            "1",
-            "-subj",
-            "/CN=localhost",
-            "-addext",
-            "subjectAltName=DNS:localhost,IP:127.0.0.1",
-            "-keyout",
-            str(keyfile),
-            "-out",
-            str(certfile),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
+    certfile, keyfile = write_self_signed(tmp_path)
     store = EventStore(tmp_path / "events.db")
     hub = SynapseHub(hub_id="syn-pinned", journal=store)
     port = free_port()

@@ -23,6 +23,7 @@ import pytest
 from cli_processes_helpers import _hub_ns
 from cli_processes_hub_helpers import _close_runner
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
+from native_access_support import expose
 from synapse_channel import cli, cli_processes
 from synapse_channel.core.event_row_mac import (
     RowMacAuthenticator,
@@ -139,7 +140,7 @@ def test_a_malformed_key_file_is_refused(tmp_path: Path, content: str) -> None:
 def test_a_readable_by_others_or_lost_or_uncreatable_key_is_refused(tmp_path: Path) -> None:
     path = tmp_path / "key"
     load_or_create_row_mac_key(path, current_max_seq=0, log_has_macs=False)
-    path.chmod(0o644)
+    expose(path, 0o644)
     with pytest.raises(RowMacError, match="cannot read"):
         load_or_create_row_mac_key(path, current_max_seq=0, log_has_macs=False)
     with pytest.raises(RowMacError, match="key .* is missing"):

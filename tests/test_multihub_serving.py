@@ -7,13 +7,13 @@
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 from typing import Any
 
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 
+from self_signed_support import write_self_signed
 from synapse_channel.core.federation import (
     AUTHORISED,
     FederationBundle,
@@ -38,35 +38,6 @@ _NAMESPACE = "SYNAPSE-CHANNEL"
 _KEY = "SYNAPSE-CHANNEL:main:2026-06"
 _SENDER = "peer-b"
 _SCOPE = (ScopeGrant(verb="read", namespace=_NAMESPACE),)
-
-
-def _write_cert(tmp_path: Path) -> Path:
-    """Write a self-signed certificate and return its path."""
-    tmp_path.mkdir(parents=True, exist_ok=True)
-    certfile = tmp_path / "peer-cert.pem"
-    keyfile = tmp_path / "peer-key.pem"
-    subprocess.run(
-        [
-            "openssl",
-            "req",
-            "-x509",
-            "-newkey",
-            "rsa:2048",
-            "-nodes",
-            "-days",
-            "1",
-            "-subj",
-            "/CN=peer-b",
-            "-keyout",
-            str(keyfile),
-            "-out",
-            str(certfile),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    return certfile
 
 
 def _der(certfile: Path) -> bytes:
@@ -184,7 +155,7 @@ def test_default_certificate_source_is_the_live_reader() -> None:
 
 
 def test_authorises_a_trusted_peer(tmp_path: Path) -> None:
-    certfile = _write_cert(tmp_path)
+    certfile = write_self_signed(tmp_path)[0]
     pin = certificate_sha256_pin(certfile)
     decision = _policy(pin, _der(certfile)).authorise(sender=_SENDER, websocket=object())
     assert decision.allowed
@@ -194,7 +165,7 @@ def test_authorises_a_trusted_peer(tmp_path: Path) -> None:
 
 
 def test_verified_principal_is_stable_across_sender_aliases(tmp_path: Path) -> None:
-    certfile = _write_cert(tmp_path)
+    certfile = write_self_signed(tmp_path)[0]
     pin = certificate_sha256_pin(certfile)
     base = _policy(pin, _der(certfile))
     grant = base.grants[_SENDER]
@@ -214,8 +185,8 @@ def test_verified_principal_is_stable_across_sender_aliases(tmp_path: Path) -> N
 
 
 def test_verified_principal_survives_certificate_rotation(tmp_path: Path) -> None:
-    first_cert = _write_cert(tmp_path / "first")
-    second_cert = _write_cert(tmp_path / "second")
+    first_cert = write_self_signed(tmp_path / "first")[0]
+    second_cert = write_self_signed(tmp_path / "second")[0]
     first_pin = certificate_sha256_pin(first_cert)
     second_pin = certificate_sha256_pin(second_cert)
 
@@ -227,7 +198,7 @@ def test_verified_principal_survives_certificate_rotation(tmp_path: Path) -> Non
 
 
 def test_verified_principal_survives_signing_key_rotation(tmp_path: Path) -> None:
-    certfile = _write_cert(tmp_path)
+    certfile = write_self_signed(tmp_path)[0]
     pin = certificate_sha256_pin(certfile)
     rotated_key = "SYNAPSE-CHANNEL:main:2026-07"
     federation = FederationBundle(
@@ -270,7 +241,7 @@ def test_verified_principal_survives_signing_key_rotation(tmp_path: Path) -> Non
 
 
 def test_refuses_a_sender_without_a_grant(tmp_path: Path) -> None:
-    certfile = _write_cert(tmp_path)
+    certfile = write_self_signed(tmp_path)[0]
     pin = certificate_sha256_pin(certfile)
     decision = _policy(pin, _der(certfile)).authorise(sender="stranger", websocket=object())
     assert not decision.allowed
@@ -279,7 +250,7 @@ def test_refuses_a_sender_without_a_grant(tmp_path: Path) -> None:
 
 
 def test_refuses_a_connection_with_no_certificate(tmp_path: Path) -> None:
-    certfile = _write_cert(tmp_path)
+    certfile = write_self_signed(tmp_path)[0]
     pin = certificate_sha256_pin(certfile)
     decision = _policy(pin, None).authorise(sender=_SENDER, websocket=object())
     assert not decision.allowed
@@ -287,7 +258,7 @@ def test_refuses_a_connection_with_no_certificate(tmp_path: Path) -> None:
 
 
 def test_refuses_an_unparsable_certificate(tmp_path: Path) -> None:
-    certfile = _write_cert(tmp_path)
+    certfile = write_self_signed(tmp_path)[0]
     pin = certificate_sha256_pin(certfile)
     decision = _policy(pin, b"not a certificate").authorise(sender=_SENDER, websocket=object())
     assert not decision.allowed
@@ -295,8 +266,8 @@ def test_refuses_an_unparsable_certificate(tmp_path: Path) -> None:
 
 
 def test_refuses_a_live_certificate_the_policy_does_not_pin(tmp_path: Path) -> None:
-    certfile = _write_cert(tmp_path)
-    other = _write_cert(tmp_path / "other")
+    certfile = write_self_signed(tmp_path)[0]
+    other = write_self_signed(tmp_path / "other")[0]
     pin = certificate_sha256_pin(certfile)
     # The peer is trusted for ``certfile``'s pin but presents ``other``'s certificate live, so
     # the live pin is rejected — by the federation layer first, which the reason ladder reports.
@@ -306,7 +277,7 @@ def test_refuses_a_live_certificate_the_policy_does_not_pin(tmp_path: Path) -> N
 
 
 def test_refuses_when_federation_does_not_grant_the_namespace(tmp_path: Path) -> None:
-    certfile = _write_cert(tmp_path)
+    certfile = write_self_signed(tmp_path)[0]
     pin = certificate_sha256_pin(certfile)
     federation = _federation(pin, namespaces=frozenset({"OTHER"}))
     policy = _policy(pin, _der(certfile), federation=federation)
@@ -316,7 +287,7 @@ def test_refuses_when_federation_does_not_grant_the_namespace(tmp_path: Path) ->
 
 
 def test_clock_is_sampled_per_request(tmp_path: Path) -> None:
-    certfile = _write_cert(tmp_path)
+    certfile = write_self_signed(tmp_path)[0]
     pin = certificate_sha256_pin(certfile)
     federation = FederationBundle(
         [

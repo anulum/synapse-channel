@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 import socket
 import ssl
-import subprocess
 import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -22,6 +21,7 @@ from urllib.error import URLError
 import pytest
 
 from hang_guard import HANG_GUARD_SECONDS
+from self_signed_support import write_self_signed
 from synapse_channel import a2a_push
 from synapse_channel.a2a_http_protocol import HTTP_JSON_MEDIA_TYPE
 
@@ -29,7 +29,7 @@ from synapse_channel.a2a_http_protocol import HTTP_JSON_MEDIA_TYPE
 def test_real_https_webhook_receiver_accepts_push_with_local_validation_policy(
     tmp_path: Path,
 ) -> None:
-    certfile, keyfile = _write_localhost_cert(tmp_path)
+    certfile, keyfile = write_self_signed(tmp_path)
     with _WebhookReceiver(certfile=certfile, keyfile=keyfile) as receiver:
         client = a2a_push.WebhookDeliveryClient(
             allow_local_targets=True,
@@ -60,7 +60,7 @@ def test_real_https_webhook_receiver_accepts_push_with_local_validation_policy(
 def test_real_reverse_proxy_redirect_preserves_post_to_https_receiver(
     tmp_path: Path,
 ) -> None:
-    certfile, keyfile = _write_localhost_cert(tmp_path)
+    certfile, keyfile = write_self_signed(tmp_path)
     with _WebhookReceiver(certfile=certfile, keyfile=keyfile) as receiver:
         with _RedirectProxy(location=f"{receiver.url}/proxied") as proxy:
             client = a2a_push.WebhookDeliveryClient(
@@ -88,7 +88,7 @@ def test_real_reverse_proxy_redirect_preserves_post_to_https_receiver(
 def test_real_authenticated_cross_port_redirect_is_refused_before_second_receiver(
     tmp_path: Path,
 ) -> None:
-    certfile, keyfile = _write_localhost_cert(tmp_path)
+    certfile, keyfile = write_self_signed(tmp_path)
     with _WebhookReceiver(certfile=certfile, keyfile=keyfile) as receiver:
         with _RedirectProxy(
             location=f"{receiver.url}/must-not-arrive",
@@ -271,32 +271,3 @@ def free_port() -> int:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         return int(sock.getsockname()[1])
-
-
-def _write_localhost_cert(tmp_path: Path) -> tuple[Path, Path]:
-    certfile = tmp_path / "webhook-cert.pem"
-    keyfile = tmp_path / "webhook-key.pem"
-    subprocess.run(
-        [
-            "openssl",
-            "req",
-            "-x509",
-            "-newkey",
-            "rsa:2048",
-            "-nodes",
-            "-days",
-            "1",
-            "-subj",
-            "/CN=localhost",
-            "-addext",
-            "subjectAltName=DNS:localhost,IP:127.0.0.1",
-            "-keyout",
-            str(keyfile),
-            "-out",
-            str(certfile),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    return certfile, keyfile

@@ -40,6 +40,7 @@ from synapse_channel.core.receipt_signing import (
     generate_receipt_signing_key,
     load_receipt_signing_key,
 )
+from synapse_channel.core.secure_path import assert_owner_only_file_path
 
 _NOW_MS = 1_783_941_000_000
 
@@ -85,8 +86,10 @@ def test_round_trip_matches_the_source_with_plain_sqlite(tmp_path: Path) -> None
     out = tmp_path / "export"
     manifest = export_store(db, out, row_key=load_row_mac_key(key_path))
 
-    assert out.stat().st_mode & 0o777 == 0o700
-    assert all((out / name).stat().st_mode & 0o777 == 0o600 for name in os.listdir(out))
+    if os.name == "posix":
+        assert out.stat().st_mode & 0o777 == 0o700
+    for name in os.listdir(out):
+        assert_owner_only_file_path(out / name, purpose="exported file")
     source = EventStore(db)
     try:
         stored = list(source.iter_events())
@@ -100,7 +103,7 @@ def test_round_trip_matches_the_source_with_plain_sqlite(tmp_path: Path) -> None
 
     plain = tmp_path / "history.sqlite"
     export_to_sqlite(out, plain)
-    assert plain.stat().st_mode & 0o777 == 0o600
+    assert_owner_only_file_path(plain, purpose="plain copy")
     connection = sqlite3.connect(plain)
     try:
         seqs = [row[0] for row in connection.execute("SELECT seq FROM events ORDER BY seq")]
@@ -223,7 +226,7 @@ def test_bytes_and_odd_timestamps_are_kept_exactly(tmp_path: Path) -> None:
 
 
 def _rewrite(out: Path, name: str, text: str, *, fix_digest: bool) -> None:
-    (out / name).write_text(text, "utf-8")
+    (out / name).write_text(text, "utf-8", newline="\n")
     if fix_digest:
         manifest = json.loads((out / "MANIFEST.json").read_text("utf-8"))
         manifest["files"][name] = hashlib.sha256(text.encode("utf-8")).hexdigest()

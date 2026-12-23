@@ -8,16 +8,14 @@
 from __future__ import annotations
 
 import inspect
-import subprocess
 import time
 from pathlib import Path
 from typing import Any
 
-from cryptography import x509
-from cryptography.hazmat.primitives import serialization
 from websockets.asyncio.client import ClientConnection, connect
 
 from hub_e2e_helpers import read_until_type, running_hub, send_json
+from self_signed_support import write_peer_certificate
 from synapse_channel.core import multihub_serving
 from synapse_channel.core.federation import FederationBundle, FederationPeer, ScopeGrant
 from synapse_channel.core.hub import SynapseHub
@@ -38,7 +36,6 @@ from synapse_channel.core.state_models import TaskClaim
 from synapse_channel.core.tls import (
     MTLSPeerTrustBundle,
     MTLSTrustedPeer,
-    certificate_sha256_pin,
 )
 
 _SNAPSHOT = MessageType.MULTIHUB_LOG_SNAPSHOT
@@ -58,39 +55,6 @@ def test_public_api_docs_match_the_fail_closed_default() -> None:
     assert "A hub with no policy configured also refuses every peer" in collapsed_module_docs
     assert "serves every peer" not in hub_docs
     assert "serves as before" not in collapsed_module_docs
-
-
-def _write_peer_cert(tmp_path: Path) -> tuple[str, bytes]:
-    """Write a self-signed peer certificate; return its pin and live DER bytes."""
-    tmp_path.mkdir(parents=True, exist_ok=True)
-    certfile = tmp_path / "peer-cert.pem"
-    keyfile = tmp_path / "peer-key.pem"
-    subprocess.run(
-        [
-            "openssl",
-            "req",
-            "-x509",
-            "-newkey",
-            "rsa:2048",
-            "-nodes",
-            "-days",
-            "1",
-            "-subj",
-            "/CN=peer-b",
-            "-keyout",
-            str(keyfile),
-            "-out",
-            str(certfile),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    pin = certificate_sha256_pin(certfile)
-    der = x509.load_pem_x509_certificate(certfile.read_bytes()).public_bytes(
-        serialization.Encoding.DER
-    )
-    return pin, der
 
 
 def _serving_policy(pin: str, der: bytes, *, sender: str = "peer") -> MultiHubServingPolicy:
@@ -158,7 +122,7 @@ async def _pull(uri: str, **request: Any) -> LogSnapshot:
 
 
 async def test_serves_the_whole_log_from_the_zero_cursor(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     store = EventStore(tmp_path / "events.db")
     hub = SynapseHub(
         hub_id="syn-a", journal=store, multihub_serving_policy=_serving_policy(pin, der)
@@ -174,7 +138,7 @@ async def test_serves_the_whole_log_from_the_zero_cursor(tmp_path: Path) -> None
 
 
 async def test_respects_the_batch_limit(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     store = EventStore(tmp_path / "events.db")
     hub = SynapseHub(
         hub_id="syn-a", journal=store, multihub_serving_policy=_serving_policy(pin, der)
@@ -189,7 +153,7 @@ async def test_respects_the_batch_limit(tmp_path: Path) -> None:
 
 
 async def test_serves_only_events_past_the_cursor(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     store = EventStore(tmp_path / "events.db")
     hub = SynapseHub(
         hub_id="syn-a", journal=store, multihub_serving_policy=_serving_policy(pin, der)
@@ -204,7 +168,7 @@ async def test_serves_only_events_past_the_cursor(tmp_path: Path) -> None:
 
 
 async def test_empty_batch_does_not_move_the_cursor(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     store = EventStore(tmp_path / "events.db")
     hub = SynapseHub(
         hub_id="syn-a", journal=store, multihub_serving_policy=_serving_policy(pin, der)
@@ -222,7 +186,7 @@ async def test_empty_batch_does_not_move_the_cursor(tmp_path: Path) -> None:
 
 
 async def test_hub_without_a_journal_serves_an_empty_snapshot(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     hub = SynapseHub(hub_id="syn-a", multihub_serving_policy=_serving_policy(pin, der))
     async with running_hub(hub) as (_, uri):
         snapshot = await _pull(uri, after_seq=5)
@@ -233,7 +197,7 @@ async def test_hub_without_a_journal_serves_an_empty_snapshot(tmp_path: Path) ->
 
 
 async def test_a_malformed_request_is_answered_with_an_empty_snapshot(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     store = EventStore(tmp_path / "events.db")
     hub = SynapseHub(
         hub_id="syn-a", journal=store, multihub_serving_policy=_serving_policy(pin, der)
@@ -264,7 +228,7 @@ async def test_a_hub_without_a_policy_refuses_every_peer(tmp_path: Path) -> None
 
 
 async def test_a_trusted_peer_is_served_under_a_serving_policy(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     store = EventStore(tmp_path / "events.db")
     hub = SynapseHub(
         hub_id="syn-a", journal=store, multihub_serving_policy=_serving_policy(pin, der)
@@ -282,8 +246,8 @@ async def test_a_trusted_peer_is_served_under_a_serving_policy(tmp_path: Path) -
 
 
 async def test_an_untrusted_certificate_is_refused_with_an_empty_snapshot(tmp_path: Path) -> None:
-    pin, _trusted = _write_peer_cert(tmp_path)
-    _other_pin, stranger_der = _write_peer_cert(tmp_path / "other")
+    pin, _trusted = write_peer_certificate(tmp_path)
+    _other_pin, stranger_der = write_peer_certificate(tmp_path / "other")
     # The peer is pinned to ``pin`` but the live socket presents a different certificate.
     policy = _serving_policy(pin, stranger_der)
     store = EventStore(tmp_path / "events.db")
@@ -299,7 +263,7 @@ async def test_an_untrusted_certificate_is_refused_with_an_empty_snapshot(tmp_pa
 
 
 async def test_a_sender_without_a_grant_is_refused(tmp_path: Path) -> None:
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     # The policy grants a different sender, so the requesting "peer" has no grant.
     policy = _serving_policy(pin, der, sender="someone-else")
     store = EventStore(tmp_path / "events.db")
@@ -316,7 +280,7 @@ async def test_a_sender_without_a_grant_is_refused(tmp_path: Path) -> None:
 
 async def test_a_served_claim_carries_only_its_public_fields(tmp_path: Path) -> None:
     """A peer pulls a claim's public fields; the hub's own journal keeps the private accounting."""
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     store = EventStore(tmp_path / "events.db")
     now = time.time()
     claim = TaskClaim(
@@ -351,7 +315,7 @@ async def test_a_withheld_kind_arrives_as_its_stub_and_an_operation_without_its_
     tmp_path: Path,
 ) -> None:
     """Over a real socket: principals stay home, the log stays contiguous, Fleet's fields arrive."""
-    pin, der = _write_peer_cert(tmp_path)
+    pin, der = write_peer_certificate(tmp_path)
     store = EventStore(tmp_path / "events.db")
     relay = {"approver_principal": "op:alice", "requester_principal": "op:bob", "relay": "r1"}
     store.append(EventKind.OPERATOR_RELAY, relay)
