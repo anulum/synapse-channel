@@ -17,6 +17,7 @@ import pytest
 
 from claim_outcome_helpers import ClaimProxy, claim_proxy
 from cli_e2e_helpers import git_repo
+from hang_guard import HUB_ANSWER_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.git.gitclaim import run_git_claim
@@ -110,7 +111,7 @@ async def test_confirmation_without_disk_store_filters_unrelated_rows(
                     task_id="T",
                     paths=["a.py"],
                     auto_release_on="manual",
-                    reply_timeout=0.1,
+                    reply_timeout=HUB_ANSWER_SECONDS,
                     agent_factory=partial(SynapseAgent, persist_lease_epochs=False),
                 )
                 == 0

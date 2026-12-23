@@ -77,7 +77,7 @@ async def test_every_tool_and_resource_wrapper_dispatches(tmp_path: Path) -> Non
     store.append(EventKind.FINDING, {"statement": "MCP memory recall"}, ts=1.0)
     store.close()
     async with running_hub() as (hub, uri):
-        handle = await start_bridge(uri, request_timeout=0.5)
+        handle = await start_bridge(uri)
         handle.bridge.inbox_reader = McpFeedInbox(
             handle.bridge.name,
             feed_path=tmp_path / "missing-feed.ndjson",

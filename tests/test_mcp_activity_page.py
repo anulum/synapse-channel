@@ -19,7 +19,7 @@ from typing import Any
 import pytest
 from websockets.asyncio.server import ServerConnection, serve
 
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, HUB_ANSWER_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from invalid_arguments import invalid_arguments
 from synapse_channel.core.hub import SynapseHub
@@ -41,7 +41,7 @@ async def connected_bridge(
     bridge = SynapseHubBridge(
         uri=uri,
         name="ALPHA/worker",
-        request_timeout=0.3,
+        request_timeout=HUB_ANSWER_SECONDS,
         inbox_feed=feed,
         inbox_cursor=cursor,
     )

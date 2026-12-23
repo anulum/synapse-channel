@@ -56,3 +56,8 @@ def _load() -> float:
 
 HANG_GUARD_SECONDS = hang_guard_seconds(_load(), os.cpu_count() or 1)
 """The guard for this host at the start of the test run."""
+HUB_ANSWER_SECONDS = HANG_GUARD_SECONDS / 30
+"""The time in which a live hub answers one request on this host.
+
+A test that also waits for a reply that never comes spends this time, not the whole guard.
+"""

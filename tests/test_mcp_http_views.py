@@ -229,7 +229,7 @@ class _SilentRosterHub(SynapseHub):
 async def test_project_status_without_a_roster_counts_no_mailbox() -> None:
     """A lost roster leaves the names of the state and an unavailable count."""
     async with running_hub(_SilentRosterHub(hub_id="silent-roster")) as (_, uri):
-        bridge = await start_bridge(uri, name="ALPHA/remote", request_timeout=0.25)
+        bridge = await start_bridge(uri, name="ALPHA/remote")
         try:
             degraded = json.loads(await ProjectMcpViews(bridge.bridge, "ALPHA").status())
         finally:

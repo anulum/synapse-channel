@@ -16,6 +16,7 @@ from mcp.types import CallToolResult
 
 from claim_outcome_helpers import ClaimProxy, claim_proxy
 from cli_e2e_helpers import git_repo
+from hang_guard import HUB_ANSWER_SECONDS
 from hub_e2e_helpers import running_hub
 from mcp_server_helpers import start_bridge
 from synapse_channel.mcp.server import build_mcp_server
@@ -32,20 +33,22 @@ async def test_mcp_recovers_lost_grant_then_confirms_without_renewal(
         async with claim_proxy(proxy) as uri:
             handle = await start_bridge(uri, request_timeout=0.01)
             try:
-                result = await handle.bridge.git_claim("T", ["a.py"], reply_timeout=0.1)
+                result = await handle.bridge.git_claim(
+                    "T", ["a.py"], reply_timeout=HUB_ANSWER_SECONDS
+                )
                 assert "claim confirmed" in result
                 before = hub.state.claims["T"].as_dict()
                 result = await handle.bridge.git_claim(
                     "T",
                     ["a.py"],
-                    reply_timeout=0.1,
+                    reply_timeout=HUB_ANSWER_SECONDS,
                     confirm_only=True,
                 )
                 assert "claim confirmed" in result
                 assert hub.state.claims["T"].as_dict() == before
                 assert proxy.requests.count("claim") == 1
                 assert handle.bridge.agent.lease_epochs["T"] == before["epoch"]
-                handle.bridge.request_timeout = 0.5
+                handle.bridge.request_timeout = HUB_ANSWER_SECONDS
                 assert "with receipt" in await handle.bridge.release("T")
             finally:
                 await handle.close()
@@ -79,12 +82,18 @@ async def test_registered_mcp_tool_exposes_read_only_confirmation(
         try:
             server = build_mcp_server(handle.bridge)
             await server.call_tool(
-                "synapse_git_claim", {"task_id": "T", "paths": ["a.py"], "reply_timeout": 0.5}
+                "synapse_git_claim",
+                {"task_id": "T", "paths": ["a.py"], "reply_timeout": HUB_ANSWER_SECONDS},
             )
             before = hub.state.claims["T"].as_dict()
             confirmed = await server.call_tool(
                 "synapse_git_claim",
-                {"task_id": "T", "paths": ["a.py"], "reply_timeout": 0.5, "confirm_only": True},
+                {
+                    "task_id": "T",
+                    "paths": ["a.py"],
+                    "reply_timeout": HUB_ANSWER_SECONDS,
+                    "confirm_only": True,
+                },
             )
             assert isinstance(confirmed, CallToolResult)
             assert "claim confirmed" in str(confirmed) and not confirmed.is_error

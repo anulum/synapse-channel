@@ -16,6 +16,7 @@ import pytest
 
 from claim_outcome_helpers import ClaimProxy, claim_proxy
 from cli_e2e_helpers import git_repo, run_cli
+from hang_guard import HUB_ANSWER_SECONDS
 from hub_e2e_helpers import free_port, running_hub
 from synapse_channel.git.gitclaim import run_git_claim
 
@@ -36,7 +37,7 @@ async def test_lost_grant_is_confirmed_without_reclaim(
                 task_id="T",
                 paths=["a.py"],
                 auto_release_on="manual",
-                reply_timeout=0.1,
+                reply_timeout=HUB_ANSWER_SECONDS,
             )
         assert result == 0
         assert "confirmed live claim" in capsys.readouterr().out

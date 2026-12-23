@@ -264,7 +264,7 @@ async def _query_bridge(
     async with running_hub(hub) as (_, uri):
         if with_task:
             await seed_task(uri, "T1", "Build")
-        handle = await start_bridge(uri, request_timeout=0.25)
+        handle = await start_bridge(uri)
         try:
             hub.snapshots.clear()
             yield handle.bridge, hub.snapshots
