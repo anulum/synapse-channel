@@ -59,8 +59,8 @@ def test_publish_and_release_reuse_one_digest_verified_artifact() -> None:
     assert build.index("tools/capability_manifest.py --check") < build.index(recipe)
     assert "--output-reproducible" in build
     assert (
-        "sha256sum -- *.whl *.tar.gz *-sbom.cdx.json *-vex.cdx.json *-cle.json "
-        '"${advisories[@]}" > SHA256SUMS' in build
+        "sha256sum -- *.whl *.tar.gz *-sbom.cdx.json *-vex.cdx.json *-cle.json \\\n"
+        '            *-ro-crate-metadata.json "${advisories[@]}" > SHA256SUMS' in build
     )
     # The advisories' file names come from the tool, so the pattern has to match them.
     pattern = re.search(r"-name '(synapse-channel-ghsa-[^']+)'", build)
@@ -74,7 +74,12 @@ def test_publish_and_release_reuse_one_digest_verified_artifact() -> None:
     assert ".sbom-venv/bin/python -m pip uninstall --yes pip" in build
     assert build.index("tools/finish_release_sbom.py") < build.index("tools/build_release_vex.py")
     assert build.index("tools/build_release_cle.py") < build.index("> SHA256SUMS")
-    assert build.index("tools/build_release_csaf.py") < build.index("> SHA256SUMS")
+    # The description of the release covers every other document, so it comes last.
+    assert (
+        build.index("tools/build_release_csaf.py")
+        < build.index("tools/build_ro_crate.py release")
+        < build.index("> SHA256SUMS")
+    )
     assert "--register .github/security-advisories.json" in build
     assert "--schemas vendor/csaf-2.0" in build
     assert "--analyses .github/vex-analyses.json" in build

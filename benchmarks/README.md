@@ -14,6 +14,17 @@ JSON files under `results/` record their named fixtures and available host/sourc
 metadata. A result's figures qualify that recorded profile; the presence of a
 script or JSON file does not establish a fresh run of a current build.
 
+## `ro-crate-metadata.json`: what is here, for machines
+
+This RO-Crate 1.3 document lists every script and every kept result with its size
+and its SHA-256 digest, and names the script that made each result. The digest of a
+script is that of its present state; an older result can come from an earlier one.
+Write the document again after a change here, or the tests fail:
+
+```bash
+python -m tools.build_ro_crate benchmarks --date YYYY-MM-DD
+```
+
 ## `repeated_runs.py`: how certain is a result?
 
 Most results here come from one run, which cannot show how far the next one

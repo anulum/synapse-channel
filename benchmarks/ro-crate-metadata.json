@@ -1,0 +1,1041 @@
+{
+  "@context": "https://w3id.org/ro/crate/1.3/context",
+  "@graph": [
+    {
+      "@id": "ro-crate-metadata.json",
+      "@type": "CreativeWork",
+      "conformsTo": {
+        "@id": "https://w3id.org/ro/crate/1.3"
+      },
+      "about": {
+        "@id": "./"
+      }
+    },
+    {
+      "@id": "./",
+      "@type": "Dataset",
+      "name": "SYNAPSE CHANNEL benchmarks and their results",
+      "description": "The benchmark scripts of SYNAPSE CHANNEL and the results kept from them. A result holds for the host and the load that it names, and it can come from an earlier state of its script than the one described here. docs/benchmarks.md explains the methods and the limits.",
+      "datePublished": "2026-12-23",
+      "mentions": [
+        {
+          "@id": "#run-a2a_bridge_benchmark"
+        },
+        {
+          "@id": "#run-causality_graph_benchmark"
+        },
+        {
+          "@id": "#run-coding_fleet_benchmark"
+        },
+        {
+          "@id": "#run-contract_conflict_benchmark"
+        },
+        {
+          "@id": "#run-coordination_handlers_benchmark"
+        },
+        {
+          "@id": "#run-coordination_wire_benchmark"
+        },
+        {
+          "@id": "#run-external_surfaces_benchmark"
+        },
+        {
+          "@id": "#run-frame_signature_benchmark"
+        },
+        {
+          "@id": "#run-frame_signature_key_set_benchmark"
+        },
+        {
+          "@id": "#run-hot_path_profile"
+        },
+        {
+          "@id": "#run-native_message_record_benchmark"
+        },
+        {
+          "@id": "#run-relay_token_benchmark"
+        },
+        {
+          "@id": "#run-repeated/a2a_bridge_benchmark"
+        },
+        {
+          "@id": "#run-repeated/coding_fleet_benchmark"
+        },
+        {
+          "@id": "#run-repeated/contract_conflict_benchmark"
+        },
+        {
+          "@id": "#run-repeated/coordination_wire_benchmark"
+        },
+        {
+          "@id": "#run-repeated/scalability_benchmark"
+        },
+        {
+          "@id": "#run-repeated/sustained_write_benchmark"
+        },
+        {
+          "@id": "#run-repeated/verified_completion_benchmark"
+        },
+        {
+          "@id": "#run-routing_benchmark"
+        },
+        {
+          "@id": "#run-scalability_benchmark"
+        },
+        {
+          "@id": "#run-sustained_write_benchmark"
+        },
+        {
+          "@id": "#run-verified_completion_benchmark"
+        }
+      ],
+      "license": {
+        "@id": "https://spdx.org/licenses/AGPL-3.0-or-later"
+      },
+      "author": {
+        "@id": "https://orcid.org/0009-0009-3560-0851"
+      },
+      "publisher": {
+        "@id": "https://www.anulum.li"
+      },
+      "hasPart": [
+        {
+          "@id": "a2a_bridge_benchmark.py"
+        },
+        {
+          "@id": "authenticated_write_benchmark.py"
+        },
+        {
+          "@id": "causality_graph_benchmark.py"
+        },
+        {
+          "@id": "coding_fleet_benchmark.py"
+        },
+        {
+          "@id": "contract_conflict_benchmark.py"
+        },
+        {
+          "@id": "coordination_handlers_benchmark.py"
+        },
+        {
+          "@id": "coordination_wire_benchmark.py"
+        },
+        {
+          "@id": "external_surfaces_benchmark.py"
+        },
+        {
+          "@id": "fault_effects_benchmark.py"
+        },
+        {
+          "@id": "frame_signature_benchmark.py"
+        },
+        {
+          "@id": "hot_path_profile.py"
+        },
+        {
+          "@id": "native_message_record_benchmark.py"
+        },
+        {
+          "@id": "relay_token_benchmark.py"
+        },
+        {
+          "@id": "repeated_runs.py"
+        },
+        {
+          "@id": "routing_benchmark.py"
+        },
+        {
+          "@id": "scalability_benchmark.py"
+        },
+        {
+          "@id": "sustained_write_benchmark.py"
+        },
+        {
+          "@id": "verified_completion_benchmark.py"
+        },
+        {
+          "@id": "results/a2a_bridge_benchmark.json"
+        },
+        {
+          "@id": "results/a2a_event_snapshots.json"
+        },
+        {
+          "@id": "results/causality_graph_benchmark.json"
+        },
+        {
+          "@id": "results/coding_fleet_benchmark.json"
+        },
+        {
+          "@id": "results/contract_conflict_benchmark.json"
+        },
+        {
+          "@id": "results/coordination_handlers_benchmark.json"
+        },
+        {
+          "@id": "results/coordination_wire_benchmark.json"
+        },
+        {
+          "@id": "results/external_surfaces_benchmark.json"
+        },
+        {
+          "@id": "results/frame_signature_benchmark.json"
+        },
+        {
+          "@id": "results/frame_signature_key_set_benchmark.json"
+        },
+        {
+          "@id": "results/hot_path_profile.json"
+        },
+        {
+          "@id": "results/native_message_record_benchmark.json"
+        },
+        {
+          "@id": "results/relay_token_benchmark.json"
+        },
+        {
+          "@id": "results/repeated/a2a_bridge_benchmark.json"
+        },
+        {
+          "@id": "results/repeated/coding_fleet_benchmark.json"
+        },
+        {
+          "@id": "results/repeated/contract_conflict_benchmark.json"
+        },
+        {
+          "@id": "results/repeated/coordination_wire_benchmark.json"
+        },
+        {
+          "@id": "results/repeated/scalability_benchmark.json"
+        },
+        {
+          "@id": "results/repeated/sustained_write_benchmark.json"
+        },
+        {
+          "@id": "results/repeated/verified_completion_benchmark.json"
+        },
+        {
+          "@id": "results/routing_benchmark.json"
+        },
+        {
+          "@id": "results/scalability_benchmark.json"
+        },
+        {
+          "@id": "results/sustained_write_benchmark.json"
+        },
+        {
+          "@id": "results/verified_completion_benchmark.json"
+        }
+      ]
+    },
+    {
+      "@id": "a2a_bridge_benchmark.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "a2a_bridge_benchmark.py",
+      "description": "Measure local Agent2Agent bridge operation costs.",
+      "encodingFormat": "text/x-python",
+      "contentSize": "8033",
+      "sha256": "ef7c8d9f7978bae0b2a9479392489ed6c6d58a9072ccd1d24483d20e8ca824d4",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "authenticated_write_benchmark.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "authenticated_write_benchmark.py",
+      "description": "Measure real row-authenticated writes, including MAC-index maintenance.",
+      "encodingFormat": "text/x-python",
+      "contentSize": "3138",
+      "sha256": "097da3172a1e53b080bc66dcd319ec82525e6b2dfe6bab07b238f3a937ba82e6",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "causality_graph_benchmark.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "causality_graph_benchmark.py",
+      "description": "Measure ``build_causal_graph`` against an exhaustive contention scan.",
+      "encodingFormat": "text/x-python",
+      "contentSize": "8054",
+      "sha256": "379404e817ac998d33ef24998dc01961311a01e19c7e39d22c10f80740ebe97e",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "coding_fleet_benchmark.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "coding_fleet_benchmark.py",
+      "description": "Measure a deterministic five-agent coding fleet over the real state model.",
+      "encodingFormat": "text/x-python",
+      "contentSize": "11806",
+      "sha256": "e3937c815b02b2c7116eaa17ae92800bd52290f8fdd358003dbfbbea5e4c1daf",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "contract_conflict_benchmark.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "contract_conflict_benchmark.py",
+      "description": "Count caught, missed and falsely blocked contract conflicts.",
+      "encodingFormat": "text/x-python",
+      "contentSize": "14122",
+      "sha256": "0dfcba612df3ff093a763a193d4606d2eda60574638789aa498f122ad14bc16f",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "coordination_handlers_benchmark.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "coordination_handlers_benchmark.py",
+      "description": "Measure real two-client chat receipts and keyed lease lifecycles on loopback.",
+      "encodingFormat": "text/x-python",
+      "contentSize": "9894",
+      "sha256": "ba06ce54058df8189b2235b8312dd835f917826613a831912d850ba44f89037b",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "coordination_wire_benchmark.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "coordination_wire_benchmark.py",
+      "description": "Measure the current JSON wire on fixed, non-secret coordination frames.",
+      "encodingFormat": "text/x-python",
+      "contentSize": "6765",
+      "sha256": "4ad6ed38a09d058e18b185df634c7934d31c0772cce79c65d3b783fa651b83a6",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "external_surfaces_benchmark.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "external_surfaces_benchmark.py",
+      "description": "Measure three external surfaces on loopback through their public entry points.",
+      "encodingFormat": "text/x-python",
+      "contentSize": "13229",
+      "sha256": "69081d1f4e1184cf5f8371c93d2291909f77f5095d0d620ad7a0b1f745d2c101",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "fault_effects_benchmark.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "fault_effects_benchmark.py",
+      "description": "Measure what happens to the outside world when agents meet faults, mode by mode.",
+      "encodingFormat": "text/x-python",
+      "contentSize": "50119",
+      "sha256": "b6d6ef4123806ff0a0160f16100a328c0fcd4112265ee893c69b9d61c4e9e304",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "frame_signature_benchmark.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "frame_signature_benchmark.py",
+      "description": "Measure what ``--require-signed-frames`` costs per frame and per claim.",
+      "encodingFormat": "text/x-python",
+      "contentSize": "16130",
+      "sha256": "90b47f3d6b1e018e3af68b90f0f17cde0cffeb88d6d4da443d1274d2493b84e5",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "hot_path_profile.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "hot_path_profile.py",
+      "description": "Profile the claim-grant and mailbox hot paths, stage by stage.",
+      "encodingFormat": "text/x-python",
+      "contentSize": "7604",
+      "sha256": "0f382ff99a8b3e5f81d41ccabcd68414e2853300171cd821001be4826ab906ff",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "native_message_record_benchmark.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "native_message_record_benchmark.py",
+      "description": "Measure what one ``native_message_record`` costs, in the parser and through a hub.",
+      "encodingFormat": "text/x-python",
+      "contentSize": "12685",
+      "sha256": "d04ac5195565477748823d997f1e5e5e1df74d972afdfdc080bee7cb711fc5a7",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "relay_token_benchmark.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "relay_token_benchmark.py",
+      "description": "Measure how much the lite relay encoding shrinks a channel feed.",
+      "encodingFormat": "text/x-python",
+      "contentSize": "10714",
+      "sha256": "5d35ba494d91b5e6785500a56e36ef6cd41296df7489952406fe8abca7d0dbf2",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "repeated_runs.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "repeated_runs.py",
+      "description": "Repeat one committed harness and state the uncertainty of every number it measures.",
+      "encodingFormat": "text/x-python",
+      "contentSize": "6719",
+      "sha256": "f4d019a79db6046f9df0effdd2cdb27f84d35e19de71b0bcb927803943b13617",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "routing_benchmark.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "routing_benchmark.py",
+      "description": "Measure the task-class router's decisions on a fixed prompt set.",
+      "encodingFormat": "text/x-python",
+      "contentSize": "5036",
+      "sha256": "d657a994e52da399857b14fa3ccb44fa0111219d7c601d18cbae134d7ed2c067",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "scalability_benchmark.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "scalability_benchmark.py",
+      "description": "Profile how lease expiry and event replay scale with the work the hub holds.",
+      "encodingFormat": "text/x-python",
+      "contentSize": "17447",
+      "sha256": "c4808e276644bbab93d202136b492343f69c11058424f543fb34b1830b6d874f",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "sustained_write_benchmark.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "sustained_write_benchmark.py",
+      "description": "Profile the durable event store under sustained write load.",
+      "encodingFormat": "text/x-python",
+      "contentSize": "9288",
+      "sha256": "adcf5296f774be0a955786e1265d6d7e3ddec4237c248ec000c59d680236a9e3",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "verified_completion_benchmark.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "verified_completion_benchmark.py",
+      "description": "Measure the gap between a worker outcome report and ``verify-result file``.",
+      "encodingFormat": "text/x-python",
+      "contentSize": "10364",
+      "sha256": "4b0f05c1644ab313d5201ef6df1e3b520e803f68ff49102d7ee92cffec572277",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
+      "@id": "results/a2a_bridge_benchmark.json",
+      "@type": "File",
+      "name": "a2a_bridge_benchmark.json",
+      "description": "Result of a2a_bridge_benchmark.py.",
+      "encodingFormat": "application/json",
+      "contentSize": "4404",
+      "sha256": "21d81d0bb9ad13300da90d378106e18a75137b0e8528b3c09392d802f651f00f"
+    },
+    {
+      "@id": "results/a2a_event_snapshots.json",
+      "@type": "File",
+      "name": "a2a_event_snapshots.json",
+      "description": "Result without a kept script.",
+      "encodingFormat": "application/json",
+      "contentSize": "38563",
+      "sha256": "65cd9b550661917bab1e12ebf57c8539b1d3a0194491456b3cbefa91bc9b2a20"
+    },
+    {
+      "@id": "results/causality_graph_benchmark.json",
+      "@type": "File",
+      "name": "causality_graph_benchmark.json",
+      "description": "Result of causality_graph_benchmark.py.",
+      "encodingFormat": "application/json",
+      "contentSize": "901",
+      "sha256": "f11e244419fab4f541d14c28a34ba7280945e6c6b262dbcc05c1b4fe5529603c"
+    },
+    {
+      "@id": "results/coding_fleet_benchmark.json",
+      "@type": "File",
+      "name": "coding_fleet_benchmark.json",
+      "description": "Result of coding_fleet_benchmark.py.",
+      "encodingFormat": "application/json",
+      "contentSize": "7380",
+      "sha256": "8feaacce5e50fa66e198d6b417f17496e82e539e80a7e67a0d853d14003f0da2"
+    },
+    {
+      "@id": "results/contract_conflict_benchmark.json",
+      "@type": "File",
+      "name": "contract_conflict_benchmark.json",
+      "description": "Result of contract_conflict_benchmark.py.",
+      "encodingFormat": "application/json",
+      "contentSize": "3994",
+      "sha256": "127f4c2a508051c02837ace54d3dc8225ca02554b3da1564a0591af2c85821b8"
+    },
+    {
+      "@id": "results/coordination_handlers_benchmark.json",
+      "@type": "File",
+      "name": "coordination_handlers_benchmark.json",
+      "description": "Result of coordination_handlers_benchmark.py.",
+      "encodingFormat": "application/json",
+      "contentSize": "65539",
+      "sha256": "4a7640a558273ec882144fbedf71cbd802c85bc86b863ff647d62c4be83367b5"
+    },
+    {
+      "@id": "results/coordination_wire_benchmark.json",
+      "@type": "File",
+      "name": "coordination_wire_benchmark.json",
+      "description": "Result of coordination_wire_benchmark.py.",
+      "encodingFormat": "application/json",
+      "contentSize": "1627",
+      "sha256": "6891f1d58fe2d54afce8d890dc9b3552dbea8c5b01c17edab67347c77c10b5c7"
+    },
+    {
+      "@id": "results/external_surfaces_benchmark.json",
+      "@type": "File",
+      "name": "external_surfaces_benchmark.json",
+      "description": "Result of external_surfaces_benchmark.py.",
+      "encodingFormat": "application/json",
+      "contentSize": "59453",
+      "sha256": "bddfb26001924625b0b7264a258cb6d40f94d55e13f36098b0d53d9f6ae42718"
+    },
+    {
+      "@id": "results/frame_signature_benchmark.json",
+      "@type": "File",
+      "name": "frame_signature_benchmark.json",
+      "description": "Result of frame_signature_benchmark.py.",
+      "encodingFormat": "application/json",
+      "contentSize": "2405",
+      "sha256": "2552135d40334ef4544e959d72d0339e1fdf5fdff063c8a35bb1f875ac41b7a6"
+    },
+    {
+      "@id": "results/frame_signature_key_set_benchmark.json",
+      "@type": "File",
+      "name": "frame_signature_key_set_benchmark.json",
+      "description": "Result of frame_signature_benchmark.py.",
+      "encodingFormat": "application/json",
+      "contentSize": "17537",
+      "sha256": "3c21b784940a30194608be0d0c5149c9ca719947f3ae710f74017b6be3719851"
+    },
+    {
+      "@id": "results/hot_path_profile.json",
+      "@type": "File",
+      "name": "hot_path_profile.json",
+      "description": "Result of hot_path_profile.py.",
+      "encodingFormat": "application/json",
+      "contentSize": "10562",
+      "sha256": "7d4d25e12657c17f2cf340576f32ff68c35d4911695c605b10bef722f7381ad8"
+    },
+    {
+      "@id": "results/native_message_record_benchmark.json",
+      "@type": "File",
+      "name": "native_message_record_benchmark.json",
+      "description": "Result of native_message_record_benchmark.py.",
+      "encodingFormat": "application/json",
+      "contentSize": "29822",
+      "sha256": "9a48952acddcb800eab4c17076fc978928b79b28599e61341101fcf7d030b24a"
+    },
+    {
+      "@id": "results/relay_token_benchmark.json",
+      "@type": "File",
+      "name": "relay_token_benchmark.json",
+      "description": "Result of relay_token_benchmark.py.",
+      "encodingFormat": "application/json",
+      "contentSize": "3711",
+      "sha256": "670bcdab22319c6901ab016704cf222c77c8e745760eda6c59aeaa0381fa4246"
+    },
+    {
+      "@id": "results/repeated/a2a_bridge_benchmark.json",
+      "@type": "File",
+      "name": "a2a_bridge_benchmark.json",
+      "description": "Result of repeated_runs.py with a2a_bridge_benchmark.py.",
+      "encodingFormat": "application/json",
+      "contentSize": "3568",
+      "sha256": "d6359a5d5c14d0a567e749c0aaeb3b9e8c4b5343ffd604c7f8d5b6b8995a94fe"
+    },
+    {
+      "@id": "results/repeated/coding_fleet_benchmark.json",
+      "@type": "File",
+      "name": "coding_fleet_benchmark.json",
+      "description": "Result of repeated_runs.py with coding_fleet_benchmark.py.",
+      "encodingFormat": "application/json",
+      "contentSize": "3679",
+      "sha256": "2219c817c5922656b1e79432eede3180ccb6fbac4d33327056aecdf6fd9ff71a"
+    },
+    {
+      "@id": "results/repeated/contract_conflict_benchmark.json",
+      "@type": "File",
+      "name": "contract_conflict_benchmark.json",
+      "description": "Result of repeated_runs.py with contract_conflict_benchmark.py.",
+      "encodingFormat": "application/json",
+      "contentSize": "1302",
+      "sha256": "272d9cc4d59938c931905357c9c523bc86a09140ae4850efc716893925e30285"
+    },
+    {
+      "@id": "results/repeated/coordination_wire_benchmark.json",
+      "@type": "File",
+      "name": "coordination_wire_benchmark.json",
+      "description": "Result of repeated_runs.py with coordination_wire_benchmark.py.",
+      "encodingFormat": "application/json",
+      "contentSize": "6719",
+      "sha256": "79eed8b706fa025dbeb6813531dc3f6832b10b05c630039b174dab27bca5a06b"
+    },
+    {
+      "@id": "results/repeated/scalability_benchmark.json",
+      "@type": "File",
+      "name": "scalability_benchmark.json",
+      "description": "Result of repeated_runs.py with scalability_benchmark.py.",
+      "encodingFormat": "application/json",
+      "contentSize": "8498",
+      "sha256": "d524c52a7416b1b6d050ebcc117b2ecfc4e821e8817a2f7cd8fa818aa0589f5e"
+    },
+    {
+      "@id": "results/repeated/sustained_write_benchmark.json",
+      "@type": "File",
+      "name": "sustained_write_benchmark.json",
+      "description": "Result of repeated_runs.py with sustained_write_benchmark.py.",
+      "encodingFormat": "application/json",
+      "contentSize": "5753",
+      "sha256": "ef3b9ce3b23873d2f9dbbeba999e77522662e659af799c1497179d64694ae6e4"
+    },
+    {
+      "@id": "results/repeated/verified_completion_benchmark.json",
+      "@type": "File",
+      "name": "verified_completion_benchmark.json",
+      "description": "Result of repeated_runs.py with verified_completion_benchmark.py.",
+      "encodingFormat": "application/json",
+      "contentSize": "1772",
+      "sha256": "657a0c359a87fca576216e6e91ffc26f3e9d0784981f4e387e74d8c33fc7814e"
+    },
+    {
+      "@id": "results/routing_benchmark.json",
+      "@type": "File",
+      "name": "routing_benchmark.json",
+      "description": "Result of routing_benchmark.py.",
+      "encodingFormat": "application/json",
+      "contentSize": "1883",
+      "sha256": "13422a0fd69983b17f6a95d975d3e9729bb7a03cef12e03168ce14dee362aea5"
+    },
+    {
+      "@id": "results/scalability_benchmark.json",
+      "@type": "File",
+      "name": "scalability_benchmark.json",
+      "description": "Result of scalability_benchmark.py.",
+      "encodingFormat": "application/json",
+      "contentSize": "6183",
+      "sha256": "e6552651585a9c8b9f850436a47996d369f15d1cf17becc9267588bb91ade2da"
+    },
+    {
+      "@id": "results/sustained_write_benchmark.json",
+      "@type": "File",
+      "name": "sustained_write_benchmark.json",
+      "description": "Result of sustained_write_benchmark.py.",
+      "encodingFormat": "application/json",
+      "contentSize": "7218",
+      "sha256": "39525995566b75648439a5645e972dd6a3e97203046ed9c2bb30850cb23532ac"
+    },
+    {
+      "@id": "results/verified_completion_benchmark.json",
+      "@type": "File",
+      "name": "verified_completion_benchmark.json",
+      "description": "Result of verified_completion_benchmark.py.",
+      "encodingFormat": "application/json",
+      "contentSize": "3940",
+      "sha256": "0f2c8ce46c94e6d917dd3977e2e569e30b975eebdd2acba20c76dd8f98103951"
+    },
+    {
+      "@id": "#run-a2a_bridge_benchmark",
+      "@type": "CreateAction",
+      "name": "The run that wrote results/a2a_bridge_benchmark.json",
+      "instrument": {
+        "@id": "a2a_bridge_benchmark.py"
+      },
+      "result": {
+        "@id": "results/a2a_bridge_benchmark.json"
+      }
+    },
+    {
+      "@id": "#run-causality_graph_benchmark",
+      "@type": "CreateAction",
+      "name": "The run that wrote results/causality_graph_benchmark.json",
+      "instrument": {
+        "@id": "causality_graph_benchmark.py"
+      },
+      "result": {
+        "@id": "results/causality_graph_benchmark.json"
+      }
+    },
+    {
+      "@id": "#run-coding_fleet_benchmark",
+      "@type": "CreateAction",
+      "name": "The run that wrote results/coding_fleet_benchmark.json",
+      "instrument": {
+        "@id": "coding_fleet_benchmark.py"
+      },
+      "result": {
+        "@id": "results/coding_fleet_benchmark.json"
+      }
+    },
+    {
+      "@id": "#run-contract_conflict_benchmark",
+      "@type": "CreateAction",
+      "name": "The run that wrote results/contract_conflict_benchmark.json",
+      "instrument": {
+        "@id": "contract_conflict_benchmark.py"
+      },
+      "result": {
+        "@id": "results/contract_conflict_benchmark.json"
+      }
+    },
+    {
+      "@id": "#run-coordination_handlers_benchmark",
+      "@type": "CreateAction",
+      "name": "The run that wrote results/coordination_handlers_benchmark.json",
+      "instrument": {
+        "@id": "coordination_handlers_benchmark.py"
+      },
+      "result": {
+        "@id": "results/coordination_handlers_benchmark.json"
+      }
+    },
+    {
+      "@id": "#run-coordination_wire_benchmark",
+      "@type": "CreateAction",
+      "name": "The run that wrote results/coordination_wire_benchmark.json",
+      "instrument": {
+        "@id": "coordination_wire_benchmark.py"
+      },
+      "result": {
+        "@id": "results/coordination_wire_benchmark.json"
+      }
+    },
+    {
+      "@id": "#run-external_surfaces_benchmark",
+      "@type": "CreateAction",
+      "name": "The run that wrote results/external_surfaces_benchmark.json",
+      "instrument": {
+        "@id": "external_surfaces_benchmark.py"
+      },
+      "result": {
+        "@id": "results/external_surfaces_benchmark.json"
+      }
+    },
+    {
+      "@id": "#run-frame_signature_benchmark",
+      "@type": "CreateAction",
+      "name": "The run that wrote results/frame_signature_benchmark.json",
+      "instrument": {
+        "@id": "frame_signature_benchmark.py"
+      },
+      "result": {
+        "@id": "results/frame_signature_benchmark.json"
+      }
+    },
+    {
+      "@id": "#run-frame_signature_key_set_benchmark",
+      "@type": "CreateAction",
+      "name": "The run that wrote results/frame_signature_key_set_benchmark.json",
+      "instrument": {
+        "@id": "frame_signature_benchmark.py"
+      },
+      "result": {
+        "@id": "results/frame_signature_key_set_benchmark.json"
+      }
+    },
+    {
+      "@id": "#run-hot_path_profile",
+      "@type": "CreateAction",
+      "name": "The run that wrote results/hot_path_profile.json",
+      "instrument": {
+        "@id": "hot_path_profile.py"
+      },
+      "result": {
+        "@id": "results/hot_path_profile.json"
+      }
+    },
+    {
+      "@id": "#run-native_message_record_benchmark",
+      "@type": "CreateAction",
+      "name": "The run that wrote results/native_message_record_benchmark.json",
+      "instrument": {
+        "@id": "native_message_record_benchmark.py"
+      },
+      "result": {
+        "@id": "results/native_message_record_benchmark.json"
+      }
+    },
+    {
+      "@id": "#run-relay_token_benchmark",
+      "@type": "CreateAction",
+      "name": "The run that wrote results/relay_token_benchmark.json",
+      "instrument": {
+        "@id": "relay_token_benchmark.py"
+      },
+      "result": {
+        "@id": "results/relay_token_benchmark.json"
+      }
+    },
+    {
+      "@id": "#run-repeated/a2a_bridge_benchmark",
+      "@type": "CreateAction",
+      "name": "The run that wrote results/repeated/a2a_bridge_benchmark.json",
+      "instrument": [
+        {
+          "@id": "repeated_runs.py"
+        },
+        {
+          "@id": "a2a_bridge_benchmark.py"
+        }
+      ],
+      "result": {
+        "@id": "results/repeated/a2a_bridge_benchmark.json"
+      }
+    },
+    {
+      "@id": "#run-repeated/coding_fleet_benchmark",
+      "@type": "CreateAction",
+      "name": "The run that wrote results/repeated/coding_fleet_benchmark.json",
+      "instrument": [
+        {
+          "@id": "repeated_runs.py"
+        },
+        {
+          "@id": "coding_fleet_benchmark.py"
+        }
+      ],
+      "result": {
+        "@id": "results/repeated/coding_fleet_benchmark.json"
+      }
+    },
+    {
+      "@id": "#run-repeated/contract_conflict_benchmark",
+      "@type": "CreateAction",
+      "name": "The run that wrote results/repeated/contract_conflict_benchmark.json",
+      "instrument": [
+        {
+          "@id": "repeated_runs.py"
+        },
+        {
+          "@id": "contract_conflict_benchmark.py"
+        }
+      ],
+      "result": {
+        "@id": "results/repeated/contract_conflict_benchmark.json"
+      }
+    },
+    {
+      "@id": "#run-repeated/coordination_wire_benchmark",
+      "@type": "CreateAction",
+      "name": "The run that wrote results/repeated/coordination_wire_benchmark.json",
+      "instrument": [
+        {
+          "@id": "repeated_runs.py"
+        },
+        {
+          "@id": "coordination_wire_benchmark.py"
+        }
+      ],
+      "result": {
+        "@id": "results/repeated/coordination_wire_benchmark.json"
+      }
+    },
+    {
+      "@id": "#run-repeated/scalability_benchmark",
+      "@type": "CreateAction",
+      "name": "The run that wrote results/repeated/scalability_benchmark.json",
+      "instrument": [
+        {
+          "@id": "repeated_runs.py"
+        },
+        {
+          "@id": "scalability_benchmark.py"
+        }
+      ],
+      "result": {
+        "@id": "results/repeated/scalability_benchmark.json"
+      }
+    },
+    {
+      "@id": "#run-repeated/sustained_write_benchmark",
+      "@type": "CreateAction",
+      "name": "The run that wrote results/repeated/sustained_write_benchmark.json",
+      "instrument": [
+        {
+          "@id": "repeated_runs.py"
+        },
+        {
+          "@id": "sustained_write_benchmark.py"
+        }
+      ],
+      "result": {
+        "@id": "results/repeated/sustained_write_benchmark.json"
+      }
+    },
+    {
+      "@id": "#run-repeated/verified_completion_benchmark",
+      "@type": "CreateAction",
+      "name": "The run that wrote results/repeated/verified_completion_benchmark.json",
+      "instrument": [
+        {
+          "@id": "repeated_runs.py"
+        },
+        {
+          "@id": "verified_completion_benchmark.py"
+        }
+      ],
+      "result": {
+        "@id": "results/repeated/verified_completion_benchmark.json"
+      }
+    },
+    {
+      "@id": "#run-routing_benchmark",
+      "@type": "CreateAction",
+      "name": "The run that wrote results/routing_benchmark.json",
+      "instrument": {
+        "@id": "routing_benchmark.py"
+      },
+      "result": {
+        "@id": "results/routing_benchmark.json"
+      }
+    },
+    {
+      "@id": "#run-scalability_benchmark",
+      "@type": "CreateAction",
+      "name": "The run that wrote results/scalability_benchmark.json",
+      "instrument": {
+        "@id": "scalability_benchmark.py"
+      },
+      "result": {
+        "@id": "results/scalability_benchmark.json"
+      }
+    },
+    {
+      "@id": "#run-sustained_write_benchmark",
+      "@type": "CreateAction",
+      "name": "The run that wrote results/sustained_write_benchmark.json",
+      "instrument": {
+        "@id": "sustained_write_benchmark.py"
+      },
+      "result": {
+        "@id": "results/sustained_write_benchmark.json"
+      }
+    },
+    {
+      "@id": "#run-verified_completion_benchmark",
+      "@type": "CreateAction",
+      "name": "The run that wrote results/verified_completion_benchmark.json",
+      "instrument": {
+        "@id": "verified_completion_benchmark.py"
+      },
+      "result": {
+        "@id": "results/verified_completion_benchmark.json"
+      }
+    },
+    {
+      "@id": "https://www.python.org/",
+      "@type": "ComputerLanguage",
+      "name": "Python",
+      "version": "3.11",
+      "url": "https://www.python.org/"
+    },
+    {
+      "@id": "https://spdx.org/licenses/AGPL-3.0-or-later",
+      "@type": "CreativeWork",
+      "name": "GNU Affero General Public License v3.0 or later",
+      "description": "Free use under the terms of the AGPL; a commercial licence is available."
+    },
+    {
+      "@id": "https://orcid.org/0009-0009-3560-0851",
+      "@type": "Person",
+      "name": "Miroslav Šotek",
+      "affiliation": {
+        "@id": "https://www.anulum.li"
+      }
+    },
+    {
+      "@id": "https://www.anulum.li",
+      "@type": "Organization",
+      "name": "ANULUM CH & LI",
+      "url": "https://www.anulum.li",
+      "contactPoint": {
+        "@id": "mailto:protoscience@anulum.li"
+      }
+    },
+    {
+      "@id": "mailto:protoscience@anulum.li",
+      "@type": "ContactPoint",
+      "name": "ANULUM support",
+      "contactType": "technical support",
+      "email": "protoscience@anulum.li"
+    }
+  ]
+}

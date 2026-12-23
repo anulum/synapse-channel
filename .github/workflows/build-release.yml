@@ -169,12 +169,20 @@ jobs:
               if error is not None:
                   sys.exit(f"{path} is not valid CycloneDX 1.6: {error}")
           PY
+      - name: Describe the release's files as an RO-Crate
+        run: |
+          python tools/build_ro_crate.py release \
+            --directory release-artifact \
+            --version "${GITHUB_REF_NAME#v}" \
+            --repository "$GITHUB_REPOSITORY" \
+            --timestamp "$(git show -s --format=%cI HEAD)"
       - name: Record the exact release payload and digests
         working-directory: release-artifact
         run: |
           set -euo pipefail
           mapfile -t advisories < <(find . -maxdepth 1 -name 'synapse-channel-ghsa-*.json' -printf '%f\n' | sort)
-          sha256sum -- *.whl *.tar.gz *-sbom.cdx.json *-vex.cdx.json *-cle.json "${advisories[@]}" > SHA256SUMS
+          sha256sum -- *.whl *.tar.gz *-sbom.cdx.json *-vex.cdx.json *-cle.json \
+            *-ro-crate-metadata.json "${advisories[@]}" > SHA256SUMS
       - name: Preserve the canonical release payload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

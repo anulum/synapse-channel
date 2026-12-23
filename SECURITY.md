@@ -1326,7 +1326,7 @@ document yet.
 
 ## Release SBOM, VEX and lifecycle documents
 
-Every GitHub release carries three machine-readable documents beside the wheel
+Every GitHub release carries four machine-readable documents beside the wheel
 and the sdist, each listed in `SHA256SUMS` and covered by the release's SLSA
 provenance:
 
@@ -1348,6 +1348,10 @@ provenance:
   Enumeration document for `pkg:pypi/synapse-channel`: the release's `released`
   event and, under the policy in [Supported versions](#supported-versions), the
   end of support of every earlier version, effective when the release is made.
+- **`synapse-channel-vX.Y.Z-ro-crate-metadata.json`**, an RO-Crate 1.3 description
+  of the release: every file above, and an advisory if there is one, with its
+  download address, media type, size and SHA-256 digest. The container image has a
+  release manifest of its own.
 
 The release build validates the SBOM and the VEX document against the
 CycloneDX 1.6 schema, and the lifecycle document against the CLE 1.0.0 schema,
