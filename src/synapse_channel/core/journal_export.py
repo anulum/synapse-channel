@@ -46,6 +46,7 @@ from synapse_channel.core.event_row_recovery import decode_event_row
 from synapse_channel.core.owner_only_output import write_new_owner_only_text
 from synapse_channel.core.persistence_sqlcipher import connect_event_store
 from synapse_channel.core.protocol import loads_document
+from synapse_channel.core.secure_path import open_new_owner_only_file
 
 EXPORT_FORMAT = "synapse-export-v1"
 """Manifest format of this export layout."""
@@ -430,7 +431,8 @@ def export_to_sqlite(out_dir: str | Path, sqlite_path: str | Path) -> VerifiedEx
     """Verify an export, then copy exactly the verified rows into a new plain SQLite file.
 
     The file is not a hub store: no hub opens it. It exists so any SQLite tool
-    can read the history without Synapse. Mailbox pending counts are omitted
+    can read the history without Synapse. It holds every payload in the clear, so
+    only this account may open it. Mailbox pending counts are omitted
     because this file has a different schema and is not opened as a hub store.
 
     Parameters
@@ -449,11 +451,13 @@ def export_to_sqlite(out_dir: str | Path, sqlite_path: str | Path) -> VerifiedEx
     ------
     ExportError
         When the export is inconsistent or ``sqlite_path`` exists.
+    OSError
+        When the file cannot be created, or cannot be closed to other accounts.
     """
     verified = verify_export(out_dir)
     target = Path(sqlite_path)
     try:
-        os.close(os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+        os.close(open_new_owner_only_file(target, strict=False))
     except FileExistsError:
         raise ExportError(f"refusing to replace existing {target}") from None
     try:

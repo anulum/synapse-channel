@@ -19,6 +19,7 @@ import subprocess
 from pathlib import Path
 
 _EVERYONE = "*S-1-1-0"
+_USERS = "*S-1-5-32-545"
 
 
 def _icacls(path: Path, *arguments: str) -> str:
@@ -48,6 +49,28 @@ def expose(path: Path, mode: int) -> None:
         return
     right = "M" if mode & 0o022 else "R"
     _icacls(path, "/grant", f"{_EVERYONE}:({right})")
+
+
+def shared_folder(path: Path) -> Path:
+    """Create a folder whose content other accounts may read.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        The folder to create. On NT its new files inherit read access for the local
+        users group, so a file without an access list of its own shows itself.
+
+    Returns
+    -------
+    pathlib.Path
+        The folder.
+    """
+    path.mkdir()
+    if os.name != "nt":
+        path.chmod(0o755)
+    else:
+        _icacls(path, "/grant", f"{_USERS}:(OI)(CI)(RX)")
+    return path
 
 
 def conceal(path: Path, mode: int) -> None:

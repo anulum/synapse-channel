@@ -77,6 +77,9 @@ def _cmd_to_sqlite(args: argparse.Namespace) -> int:
     except ExportError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2 if "refusing to replace" in str(exc) else 1
+    except OSError as exc:
+        print(f"error: cannot write {args.sqlite}: {exc.strerror or exc}", file=sys.stderr)
+        return 2
     print(f"wrote {len(verified.events)} events to {args.sqlite} (plain SQLite, not a hub store)")
     return 0
 

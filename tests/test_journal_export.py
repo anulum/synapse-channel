@@ -21,6 +21,7 @@ from typing import Any
 
 import pytest
 
+from native_access_support import shared_folder
 from synapse_channel import cli
 from synapse_channel.core.aef_emission import AefReceiptLog
 from synapse_channel.core.event_row_mac import (
@@ -449,6 +450,31 @@ def test_a_receipt_or_a_write_that_fails_leaves_no_export_directory(
     assert cli.main(["export", "create", str(db), "--out", str(out)]) == 2
     assert "AEF receipt 2 is not valid UTF-8" in capsys.readouterr().err
     assert not out.exists()
+
+
+def test_an_export_and_its_copy_are_closed_to_others_in_a_shared_folder(tmp_path: Path) -> None:
+    """Both hold every payload in the clear, wherever the operator puts them."""
+    db, _key = _store(tmp_path)
+    folder = shared_folder(tmp_path / "shared")
+
+    export_store(db, folder / "export")
+    export_to_sqlite(folder / "export", folder / "history.sqlite")
+
+    for path in [*(folder / "export").iterdir(), folder / "history.sqlite"]:
+        assert_owner_only_file_path(path, purpose=path.name)
+
+
+def test_a_copy_that_cannot_be_created_is_reported(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db, _key = _store(tmp_path)
+    out = tmp_path / "export"
+    export_store(db, out)
+    target = tmp_path / "missing" / "history.sqlite"
+
+    assert cli.main(["export", "to-sqlite", str(out), str(target)]) == 2
+
+    assert f"error: cannot write {target}: " in capsys.readouterr().err
 
 
 def test_deep_export_manifest_never_creates_a_partial_database(tmp_path: Path) -> None:

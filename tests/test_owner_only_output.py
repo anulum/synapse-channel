@@ -15,13 +15,13 @@ from __future__ import annotations
 
 import contextlib
 import os
-import subprocess
 import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
 
+from native_access_support import shared_folder
 from synapse_channel.cli import main
 from synapse_channel.core.aead_envelope import init_key_ring_file
 from synapse_channel.core.at_rest_keys import generate_key_file, write_owner_only
@@ -50,16 +50,7 @@ from synapse_channel.core.secure_path import (
 @pytest.fixture
 def shared(tmp_path: Path) -> Path:
     """Return a folder that every account of this machine may read."""
-    folder = tmp_path / "shared"
-    folder.mkdir()
-    if os.name == "nt":
-        subprocess.run(
-            ["icacls", str(folder), "/grant", "*S-1-5-32-545:(OI)(CI)(RX)"],
-            check=True,
-            capture_output=True,
-        )
-    else:
-        folder.chmod(0o755)
+    folder = shared_folder(tmp_path / "shared")
     (folder / "plain").write_text("open to others", encoding="utf-8")
     with pytest.raises(SecurePathError):
         assert_owner_only_file_path(folder / "plain", purpose="the folder shares its files")
