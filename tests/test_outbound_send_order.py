@@ -175,7 +175,7 @@ class _FlushFail:
 @pytest.mark.asyncio
 async def test_cancelled_backlog_does_not_keep_the_hold() -> None:
     """Cancelling a backlog removes its hold so a later live send can finish."""
-    sender = OutboundSender(send_timeout=HANG_GUARD_SECONDS, close_timeout=1.0)
+    sender = OutboundSender(send_timeout=HANG_GUARD_SECONDS, close_timeout=HANG_GUARD_SECONDS)
     socket = _Gate()
     backlog = asyncio.create_task(sender.send_backlog(socket, ["a", "b"]))
     await asyncio.sleep(0)
@@ -191,7 +191,7 @@ async def test_cancelled_backlog_does_not_keep_the_hold() -> None:
 @pytest.mark.asyncio
 async def test_cancelled_live_frame_is_not_written() -> None:
     """A live sender that gives up is not written when the backlog later flushes."""
-    sender = OutboundSender(send_timeout=HANG_GUARD_SECONDS, close_timeout=1.0)
+    sender = OutboundSender(send_timeout=HANG_GUARD_SECONDS, close_timeout=HANG_GUARD_SECONDS)
     socket = _Gate()
     backlog = asyncio.create_task(sender.send_backlog(socket, ["a"]))
     await asyncio.sleep(0)

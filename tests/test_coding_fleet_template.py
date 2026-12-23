@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from cli_e2e_helpers import free_port
 from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import SynapseHub, cli, cli_new
 from synapse_channel.coding_fleet import run_coding_agents_demo
@@ -116,7 +117,7 @@ async def test_coding_fleet_helpers_time_out_honestly() -> None:
     with pytest.raises(TimeoutError, match="expected message did not arrive"):
         await inbox.wait_for(lambda _m: False, timeout=0.05)
     with pytest.raises(TimeoutError, match="did not start listening"):
-        await demo_runtime._await_listening(0, timeout=0.05)
+        await demo_runtime._await_listening(free_port(), timeout=0.05)
 
 
 async def test_coding_fleet_run_emits_no_handshake_abort_records(
@@ -198,7 +199,7 @@ async def test_coding_fleet_probe_leaves_logger_levels_untouched_on_both_exits()
         await demo_runtime._await_listening(int(uri.rsplit(":", 1)[1]), timeout=HANG_GUARD_SECONDS)
         assert ws_logger.level == logging.WARNING
         with pytest.raises(TimeoutError, match="did not start listening"):
-            await demo_runtime._await_listening(0, timeout=0.05)
+            await demo_runtime._await_listening(free_port(), timeout=0.05)
         assert ws_logger.level == logging.WARNING
     finally:
         ws_logger.setLevel(previous_level)

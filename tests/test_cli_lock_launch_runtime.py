@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from cli_e2e_helpers import run_cli
+from cli_lock_release_helpers import without_renewals
 from hub_e2e_helpers import running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.persistence import EventStore
@@ -66,6 +67,7 @@ async def test_launch_failure_releases_durable_lock(tmp_path: Path, failure: str
             assert not result.stdout.strip()
             assert task_id not in hub.state.claims
             events = [row for row in journal.iter_events() if row.payload.get("task_id") == task_id]
+            events = without_renewals(events)
             assert [row.kind for row in events] == ["claim", "release"]
             assert events[0].payload.get("owner") == "launch/first"
 
@@ -90,6 +92,7 @@ async def test_launch_failure_releases_durable_lock(tmp_path: Path, failure: str
             assert not next_holder.stderr.strip()
             assert task_id not in hub.state.claims
             events = [row for row in journal.iter_events() if row.payload.get("task_id") == task_id]
+            events = without_renewals(events)
             assert [row.kind for row in events] == ["claim", "release", "claim", "release"]
             assert [row.payload.get("owner") for row in events if row.kind == "claim"] == [
                 "launch/first",
@@ -116,7 +119,7 @@ async def test_launch_failure_releases_durable_lock(tmp_path: Path, failure: str
                 assert named_task not in hub.state.claims
                 named_events = [
                     row.kind
-                    for row in journal.iter_events()
+                    for row in without_renewals(journal.iter_events())
                     if row.payload.get("task_id") == named_task
                 ]
                 assert named_events == ["claim", "release"]

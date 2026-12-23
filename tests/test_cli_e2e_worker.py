@@ -20,7 +20,7 @@ import json
 import time
 from pathlib import Path
 
-from cli_e2e_helpers import isolated_hub, isolated_worker, run_cli
+from cli_e2e_helpers import WAIT_FOR_THE_HUB, isolated_hub, isolated_worker, run_cli
 from hang_guard import HANG_GUARD_SECONDS
 
 _RULE_ACK = "message received via Synapse"
@@ -53,7 +53,16 @@ def _await_worker_replies(
 
 def test_worker_rule_provider_acknowledges_a_directed_message(tmp_path: Path) -> None:
     with isolated_hub(tmp_path) as hub, isolated_worker(hub.uri, name="BOT") as bot:
-        sent = run_cli("send", "BOT are you there?", "--name", "USER", "--target", bot, uri=hub.uri)
+        sent = run_cli(
+            "send",
+            *WAIT_FOR_THE_HUB,
+            "BOT are you there?",
+            "--name",
+            "USER",
+            "--target",
+            bot,
+            uri=hub.uri,
+        )
         assert sent.ok(), sent.output
 
         replies = _await_worker_replies(hub.db_path, sender=bot)
@@ -66,13 +75,22 @@ def test_worker_ignores_unaddressed_chatter(tmp_path: Path) -> None:
         # Chatter that neither targets nor names the worker, from a non-USER peer:
         # the worker's reply filter should let it pass in silence.
         ignored = run_cli(
-            "send", "just thinking out loud", "--name", "ALICE", "--target", "all", uri=hub.uri
+            "send",
+            *WAIT_FOR_THE_HUB,
+            "just thinking out loud",
+            "--name",
+            "ALICE",
+            "--target",
+            "all",
+            uri=hub.uri,
         )
         assert ignored.ok(), ignored.output
 
         # A directly addressed message the worker must answer — its reply is the
         # sync point that proves the earlier chatter has already been processed.
-        pinged = run_cli("send", "BOT status?", "--name", "USER", "--target", bot, uri=hub.uri)
+        pinged = run_cli(
+            "send", *WAIT_FOR_THE_HUB, "BOT status?", "--name", "USER", "--target", bot, uri=hub.uri
+        )
         assert pinged.ok(), pinged.output
 
         replies = _await_worker_replies(hub.db_path, sender=bot)

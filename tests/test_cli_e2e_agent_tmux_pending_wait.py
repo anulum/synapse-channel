@@ -29,7 +29,14 @@ from typing import Any
 import pytest
 
 from _platform_caps import requires_proc
-from cli_e2e_helpers import _candidate_environment, _release, _stop, isolated_hub, run_cli
+from cli_e2e_helpers import (
+    WAIT_FOR_THE_HUB,
+    _candidate_environment,
+    _release,
+    _stop,
+    isolated_hub,
+    run_cli,
+)
 from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.agent_tmux import build_wake_prompt, inject_wake, start_session, status
 from synapse_channel.agent_tmux_types import AgentTmuxConfig
@@ -236,7 +243,14 @@ def test_a_new_wake_while_pending_restarts_the_wait_without_input(tmp_path: Path
         try:
             (first,) = _children_over(bridge, 3 * _INTERVAL)
             sent = run_cli(
-                "send", "another wake", "--name", "A", "--target", _IDENTITY, uri=hub.uri
+                "send",
+                *WAIT_FOR_THE_HUB,
+                "another wake",
+                "--name",
+                "A",
+                "--target",
+                _IDENTITY,
+                uri=hub.uri,
             )
             assert sent.ok(), sent.output
             deadline = time.monotonic() + HANG_GUARD_SECONDS

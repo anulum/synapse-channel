@@ -135,7 +135,7 @@ async def test_a_connection_during_a_slow_token_file_read_is_answered_at_once(
         ):
             _write(path, ("a", "secret-a"), ("b", "secret-b"))
             read.armed.set()
-            await asyncio.to_thread(read.began.wait, 5)
+            await asyncio.to_thread(read.began.wait, HANG_GUARD_SECONDS)
             assert time.monotonic() - read.began_at < _PROMPT  # the loop was free during the read
             assert read.thread != threading.get_ident()
             started = time.monotonic()
@@ -166,7 +166,7 @@ async def test_a_slow_journal_never_holds_an_authentication_or_the_loop(
     _write(path, ("a", "secret-a"), ("b", "secret-b"))
     slowed.armed.set()
     check = asyncio.create_task(check_token_set(authenticator))
-    await asyncio.to_thread(slowed.began.wait, 5)
+    await asyncio.to_thread(slowed.began.wait, HANG_GUARD_SECONDS)
     assert time.monotonic() - slowed.began_at < _PROMPT  # the loop was free during the write
     assert slowed.thread != threading.get_ident()
     started = time.monotonic()
@@ -191,7 +191,7 @@ async def test_the_hub_state_file_is_written_off_the_loop(tmp_path: Path) -> Non
             apply_owner_only_file(replace)
             os.replace(replace, path)
             check = asyncio.create_task(check_token_set(authenticator))
-            await asyncio.to_thread(writes.began.wait, 5)
+            await asyncio.to_thread(writes.began.wait, HANG_GUARD_SECONDS)
             assert writes.thread != threading.get_ident()
             assert time.monotonic() - writes.began_at < _PROMPT
             await check
@@ -308,10 +308,10 @@ async def test_the_metrics_check_reads_and_writes_off_the_loop(
     read.armed.set()
     written.armed.set()
     tick = asyncio.create_task(watch.tick())
-    await asyncio.to_thread(read.began.wait, 5)
+    await asyncio.to_thread(read.began.wait, HANG_GUARD_SECONDS)
     assert read.thread != threading.get_ident()
     assert time.monotonic() - read.began_at < _PROMPT
-    await asyncio.to_thread(written.began.wait, 5)
+    await asyncio.to_thread(written.began.wait, HANG_GUARD_SECONDS)
     assert written.thread != threading.get_ident()
     assert time.monotonic() - written.began_at < _PROMPT
     await tick

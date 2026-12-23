@@ -42,6 +42,9 @@ _PUBLISH_PID = (
 )
 """Child code that publishes its PID file whole: a reader never sees it empty."""
 
+_OUTLIVE_THE_GUARD = f"; time.sleep({2 * HANG_GUARD_SECONDS})"
+"""Child code that ends only when it is killed: a wait for its own end fails at the guard."""
+
 
 class _Owned:
     """Resources one test started, stopped again when the test ends."""
@@ -292,7 +295,7 @@ async def test_cancellation_after_real_grant_releases_before_command_start(tmp_p
                 )
             )
             with pytest.raises(asyncio.CancelledError):
-                await asyncio.wait_for(operation, timeout=10)
+                await asyncio.wait_for(operation, timeout=HANG_GUARD_SECONDS)
             assert not marker.exists()
             assert "early-cancel" not in hub.state.claims
             assert any(
@@ -315,7 +318,7 @@ async def test_runner_shutdown_during_process_cleanup_does_not_hang(
     pid_path = tmp_path / "shutdown-child.pid"
     child = (
         "import os,signal,sys,time; from pathlib import Path; "
-        "signal.signal(signal.SIGTERM,signal.SIG_IGN); " + _PUBLISH_PID + "; time.sleep(60)"
+        "signal.signal(signal.SIGTERM,signal.SIG_IGN); " + _PUBLISH_PID + _OUTLIVE_THE_GUARD
     )
     script = (
         "import asyncio,sys\nfrom pathlib import Path\n"
@@ -357,7 +360,7 @@ async def test_runner_shutdown_during_process_cleanup_does_not_hang(
                     stderr=asyncio.subprocess.DEVNULL,
                 )
             )
-            assert await asyncio.wait_for(process.wait(), timeout=10) == 0
+            assert await asyncio.wait_for(process.wait(), timeout=HANG_GUARD_SECONDS) == 0
             assert "shutdown-mutex" not in hub.state.claims
             _assert_absent(int(pid_path.read_text()))
 
@@ -517,13 +520,13 @@ async def test_runner_shutdown_retries_cancelled_release_cleanup(
                 stderr=asyncio.subprocess.DEVNULL,
             )
         )
-        await wait_for_file(ready, 10)
+        await wait_for_file(ready, HANG_GUARD_SECONDS)
         assert process.returncode is None, "runner ended before launching command"
         assert hub.state.claims["release-shutdown-mutex"].owner == "release-shutdown-owner"
         await context.__aexit__(None, None, None)
         state["closed"] = True
         stopped.write_text("stopped", encoding="utf-8")
-        assert await asyncio.wait_for(process.wait(), timeout=5) == 0
+        assert await asyncio.wait_for(process.wait(), timeout=HANG_GUARD_SECONDS) == 0
         assert finished.read_text(encoding="utf-8") == "finished"
         assert hub.state.claims["release-shutdown-mutex"].owner == "release-shutdown-owner"
         _assert_absent(int(ready.read_text(encoding="utf-8")))
@@ -549,7 +552,7 @@ async def test_cancelled_command_is_reaped_before_mutex_release(
         "import os,sys,time,signal; from pathlib import Path; "
         + ("signal.signal(signal.SIGTERM,signal.SIG_IGN); " if ignore_termination else "")
         + _PUBLISH_PID
-        + "; time.sleep(60)"
+        + _OUTLIVE_THE_GUARD
     )
     async with owned() as resources:
         async with running_hub() as (hub, uri):
@@ -565,7 +568,7 @@ async def test_cancelled_command_is_reaped_before_mutex_release(
                     )
                 )
             )
-            await wait_for_file(pid_path, 10)
+            await wait_for_file(pid_path, HANG_GUARD_SECONDS)
             assert not task.done(), "lock ended before launching its child"
             pid = int(pid_path.read_text(encoding="utf-8"))
             assert hub.state.claims["cancel-mutex"].owner == "cancel-owner"
@@ -578,7 +581,7 @@ async def test_cancelled_command_is_reaped_before_mutex_release(
                 assert "cancel-mutex" in hub.state.claims
                 os.kill(pid, 0)
             with pytest.raises(asyncio.CancelledError):
-                await task
+                await asyncio.wait_for(task, timeout=HANG_GUARD_SECONDS)
             _assert_absent(pid)
             assert "cancel-mutex" not in hub.state.claims
 
@@ -667,7 +670,7 @@ async def test_cancellation_stops_descendant_after_group_leader_exits(
             stderr=asyncio.subprocess.PIPE,
         )
         try:
-            stdout, stderr = await asyncio.wait_for(probe.communicate(), timeout=2)
+            stdout, stderr = await asyncio.wait_for(probe.communicate(), timeout=HANG_GUARD_SECONDS)
         finally:
             with contextlib.suppress(OSError):
                 probe.kill()
@@ -680,14 +683,14 @@ async def test_cancellation_stops_descendant_after_group_leader_exits(
     descendant_path = tmp_path / "descendant.pid"
     descendant = (
         "import os,signal,sys,time; from pathlib import Path; "
-        "signal.signal(signal.SIGTERM,signal.SIG_IGN); " + _PUBLISH_PID + "; time.sleep(60)"
+        "signal.signal(signal.SIGTERM,signal.SIG_IGN); " + _PUBLISH_PID + _OUTLIVE_THE_GUARD
     )
     leader = (
         "import os,subprocess,sys,time; from pathlib import Path\n"
         f"subprocess.Popen([sys.executable,'-c',{descendant!r},sys.argv[2]])\n"
         "while not Path(sys.argv[2]).exists():\n    time.sleep(0.01)\n"
         + _PUBLISH_PID
-        + "\ntime.sleep(60)\n"
+        + _OUTLIVE_THE_GUARD
     )
     async with owned() as resources:
         async with running_hub() as (hub, uri):
@@ -709,14 +712,14 @@ async def test_cancellation_stops_descendant_after_group_leader_exits(
                     )
                 )
             )
-            await wait_for_file(leader_path, 10)
+            await wait_for_file(leader_path, HANG_GUARD_SECONDS)
             assert not task.done(), "leader exited before its child registered"
             descendant_pid = int(descendant_path.read_text(encoding="utf-8"))
             resources.action(lambda: _release_member(descendant_pid))
             assert await process_state(descendant_pid) not in ("", "Z")
             task.cancel()
             with pytest.raises(asyncio.CancelledError):
-                await task
+                await asyncio.wait_for(task, timeout=HANG_GUARD_SECONDS)
 
             async def stopped() -> bool:
                 return await process_state(descendant_pid) in ("", "Z")

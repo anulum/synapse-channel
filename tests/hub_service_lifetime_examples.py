@@ -15,6 +15,7 @@ from contextlib import asynccontextmanager
 
 from websockets.asyncio.server import serve
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.hub import SynapseHub
 
 
@@ -81,6 +82,6 @@ async def until(condition: Callable[[], bool]) -> None:
     TimeoutError
         If the production service does not produce the observation in time.
     """
-    async with asyncio.timeout(15):
+    async with asyncio.timeout(HANG_GUARD_SECONDS):
         while not condition():
             await asyncio.sleep(0.01)

@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import secrets
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -69,7 +70,7 @@ async def test_second_command_with_same_identity_cannot_enter_or_release_the_fir
         )
         try:
             await wait_started(started, first)
-            original = hub.state.claims["same-owner"].as_persisted_dict()
+            original = hub.state.claims["same-owner"]
             contender = await asyncio.to_thread(
                 run_cli,
                 "lock",
@@ -89,7 +90,12 @@ async def test_second_command_with_same_identity_cannot_enter_or_release_the_fir
             assert contender.returncode == 1, contender.output
             assert not second.exists()
             assert not first.done()
-            assert hub.state.claims["same-owner"].as_persisted_dict() == original
+            # The first command may have renewed its lease since; nothing else changes.
+            held = hub.state.claims["same-owner"]
+            assert held.lease_expires_at >= original.lease_expires_at
+            assert held == replace(
+                original, claimed_at=held.claimed_at, lease_expires_at=held.lease_expires_at
+            )
         finally:
             finish.touch()
             result = await asyncio.wait_for(first, HANG_GUARD_SECONDS)

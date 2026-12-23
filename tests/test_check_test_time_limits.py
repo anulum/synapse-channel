@@ -47,8 +47,15 @@ def run(thread, event, process, future):
 async def wait(queue, tasks):
     assert await asyncio.wait_for(queue.get(), 2) == 1
     await asyncio.wait(tasks, timeout=2)
+    async with asyncio.timeout(6):
+        await queue.get()
+
+async def in_thread(event, channel):
+    assert await asyncio.to_thread(event.wait, 3)
+    await asyncio.to_thread(channel.poll, timeout=4)
+    assert channel.poll(8)
 """
-"""Four waits for a process and six for an event."""
+"""Four waits for a process and ten for an event."""
 
 LEFT_OUT = """
 import asyncio, contextlib, subprocess
@@ -80,10 +87,20 @@ def passes(thread, event, process, words, path, run, limit):
         process.kill()
 
 async def expires(queue):
-    async with asyncio.timeout(5):
+    async with asyncio.timeout(HANG_GUARD_SECONDS), asyncio.timeout(None):
         await asyncio.sleep(1)
     with pytest.raises(TimeoutError):
         await asyncio.wait_for(queue.get(), 1)
+    with pytest.raises(TimeoutError):
+        async with asyncio.timeout(1):
+            await queue.get()
+
+async def in_thread(event, process, work):
+    await asyncio.to_thread(event.wait, HANG_GUARD_SECONDS)
+    assert not await asyncio.to_thread(event.wait, 2)
+    await asyncio.to_thread(work, 5)
+    await asyncio.to_thread(work.run, 5)
+    assert process.poll() is None
 """
 """Guarded waits, long ones, polls and waits that the test expects to expire."""
 
@@ -109,8 +126,12 @@ def test_every_wait_for_a_sound_result_with_its_own_number_is_counted(tmp_path: 
         ("wait", 2.0),
         ("wait", 2.0),
         ("wait", 2.0),
+        ("wait", 3.0),
+        ("wait", 4.0),
         ("wait", 5.0),
+        ("wait", 6.0),
         ("wait", 7.0),
+        ("wait", 8.0),
         ("wait", 9.0),
     ]
 
@@ -318,6 +339,22 @@ async def test_calls(event, agent, stop):
     assert sorted(found) == [2.0, 3.0, 6.0]
 
 
+def test_a_wait_whose_result_must_be_zero_is_counted(tmp_path: Path) -> None:
+    """Zero is the exit code of a process that ended well, not the sign of a missed wait."""
+    text = """
+async def test_calls(process, child, event, asyncio):
+    assert process.wait(timeout=2) == 0
+    assert await asyncio.wait_for(child.wait(), 3) == 0
+    assert 0 == process.wait(timeout=4)
+    assert event.wait(timeout=5) is False
+    assert event.wait(timeout=6) == False
+    assert connect("hub", timeout=7) is None
+    assert connect("hub", timeout=8) == 0
+"""
+    found = [limit.seconds for limit in limits_in(_written(tmp_path, text))]
+    assert sorted(found) == [2.0, 3.0, 4.0, 8.0]
+
+
 def test_a_handler_that_follows_the_wait_or_catches_something_else_excuses_nothing(
     tmp_path: Path,
 ) -> None:
@@ -377,17 +414,17 @@ def test_an_unusable_budget_is_refused_with_its_reason(
 def test_the_command_passes_fails_lists_and_refuses(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    file = _written(tmp_path, COUNTED, "[ceilings]\nprocess = 4\nwait = 6\n")
+    file = _written(tmp_path, COUNTED, "[ceilings]\nprocess = 4\nwait = 10\n")
     root = ["--root", str(tmp_path)]
     assert main(root) == 0
     assert capsys.readouterr().out == (
-        "test time limits: 10 fixed limits left, every ceiling held\n"
+        "test time limits: 14 fixed limits left, every ceiling held\n"
     )
     assert main([*root, "--list", "process"]) == 0
     assert capsys.readouterr().out.splitlines()[0] == "tests/deep/test_one.py:8: 10 s"
     (tmp_path / BUDGET).write_text("[ceilings]\nprocess = 4\n", encoding="utf-8")
     assert main(root) == 1
-    assert "wait: 6 fixed limits exceed the ceiling of 0" in capsys.readouterr().err
+    assert "wait: 10 fixed limits exceed the ceiling of 0" in capsys.readouterr().err
     file.write_text("def broken(:\n", encoding="utf-8")
     assert main(root) == 2
     assert "cannot parse" in capsys.readouterr().err
@@ -445,7 +482,7 @@ def test_the_repository_holds_its_own_ceilings() -> None:
         check=False,
         timeout=HANG_GUARD_SECONDS,
     )
-    assert (done.returncode, done.stderr) == (0, "")
+    assert done.returncode == 0, done.stderr
 
 
 def test_the_guard_grows_with_the_load_of_the_host_and_never_shrinks() -> None:

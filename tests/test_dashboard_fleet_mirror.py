@@ -239,7 +239,7 @@ def test_atomic_replacement_with_concurrent_http_readers(tmp_path: Path) -> None
         with ThreadPoolExecutor(max_workers=5) as pool:
             writer = pool.submit(publish)
             readers = [pool.submit(read) for _ in range(4)]
-            assert all(future.result(timeout=30) > 0 for future in readers)
+            assert all(future.result(timeout=HANG_GUARD_SECONDS) > 0 for future in readers)
             writer.result(timeout=HANG_GUARD_SECONDS)
         code, raw = request(server)
         assert code == 200

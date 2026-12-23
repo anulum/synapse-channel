@@ -26,6 +26,7 @@ from fixtures.protected_write_subtree_linux import (
 from fixtures.protected_write_subtree_linux import (
     managed_process as managed_process,
 )
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.protected_write_subtree import (
     capture_protected_writer_subtree,
     inspect_protected_writer_subtree,
@@ -125,7 +126,7 @@ else:
         assert not mover.is_alive()
     observer.stdin.write("finish\n")
     observer.stdin.flush()
-    assert observer.wait(timeout=5) == 0
+    assert observer.wait(timeout=HANG_GUARD_SECONDS) == 0
 
 
 def test_actual_deep_membership_refuses_read_budget(
@@ -172,6 +173,6 @@ else:
         observer.stdin.write("start\n")
         observer.stdin.flush()
         assert observer.stdout.readline() == "BUDGET_REFUSED\n"
-        assert observer.wait(timeout=5) == 0
+        assert observer.wait(timeout=HANG_GUARD_SECONDS) == 0
     finally:
         os.close(descriptor)

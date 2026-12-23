@@ -51,7 +51,7 @@ async def test_one_port_serves_distinct_resolved_addresses() -> None:
             with socket.socket(listener.family, socket.SOCK_STREAM) as client:
                 client.setblocking(False)
                 # A completed connect does not guarantee an immediate accept on macOS.
-                async with asyncio.timeout(5), asyncio.TaskGroup() as tasks:
+                async with asyncio.timeout(HANG_GUARD_SECONDS), asyncio.TaskGroup() as tasks:
                     connected = tasks.create_task(loop.sock_connect(client, listener.getsockname()))
                     peer, _ = await loop.sock_accept(listener)
                     with peer:

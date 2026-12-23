@@ -149,7 +149,7 @@ async def test_delivery_reports_detachment_during_a_serialized_send(tmp_path: Pa
             with pytest.raises(ConnectionError, match="delivery connection changed during send"):
                 await agent.request_delivery_status("a" * 64)
 
-        async with asyncio.timeout(5), asyncio.TaskGroup() as group:
+        async with asyncio.timeout(HANG_GUARD_SECONDS), asyncio.TaskGroup() as group:
             group.create_task(socket.send(fragments()))
             await fragment_sent.wait()
             query = group.create_task(request_status())

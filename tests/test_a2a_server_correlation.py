@@ -416,7 +416,7 @@ async def test_concurrent_duplicate_correlated_reply_completes_once(tmp_path: Pa
             inflight.append(
                 asyncio.create_task(asyncio.to_thread(bridge.handle_synapse_frame, frame))
             )
-            assert await asyncio.to_thread(writing.wait, 3.0)
+            assert await asyncio.to_thread(writing.wait, HANG_GUARD_SECONDS)
             await worker.agent.chat(
                 "done", target=receiver.agent.name, metadata=metadata, client_msg_id="retry-reply"
             )
@@ -425,7 +425,7 @@ async def test_concurrent_duplicate_correlated_reply_completes_once(tmp_path: Pa
             )
             duplicate = asyncio.create_task(asyncio.to_thread(consume_duplicate, retry))
             inflight.append(duplicate)
-            assert await asyncio.to_thread(duplicate_started.wait, 3.0)
+            assert await asyncio.to_thread(duplicate_started.wait, HANG_GUARD_SECONDS)
             done, _ = await asyncio.wait({duplicate}, timeout=0.05)
             assert not done
             still_working = bridge.get_task(task["id"])

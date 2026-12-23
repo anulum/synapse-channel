@@ -20,6 +20,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from websockets.asyncio.client import ClientConnection, connect
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import collect_available, read_until_type, running_hub
 from synapse_channel.core.frame_signature import sign_session_frame
 from synapse_channel.core.hub import SynapseHub
@@ -262,7 +263,7 @@ async def test_rpc(tmp_path: Path, strict: bool) -> None:
             assert len(hub.services.pending) == 16
             old_socket = hub.clients.agent_sockets[c.name]
             await wc.close()
-            async with asyncio.timeout(3):
+            async with asyncio.timeout(HANG_GUARD_SECONDS):
                 while hub.services.pending:
                     await asyncio.sleep(0.01)
             assert hub.services.routes

@@ -21,6 +21,7 @@ from mcp.client.stdio import stdio_client
 from mcp.types import CallToolResult
 from websockets.asyncio.server import ServerConnection, serve
 
+from cli_e2e_helpers import mcp_bridge_arguments
 from hub_e2e_helpers import running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import EventKind
@@ -225,7 +226,7 @@ async def test_actual_stdio_cli_discovers_and_reads_full_owned_work(tmp_path: Pa
         async with running_hub(hub) as (_, uri):
             params = StdioServerParameters(
                 command=sys.executable,
-                args=["-m", "synapse_channel.cli", "mcp", "--uri", uri, "--name", "ALPHA/worker"],
+                args=mcp_bridge_arguments(uri, "--name", "ALPHA/worker"),
                 env=dict(os.environ),
             )
             with (tmp_path / "stdio.stderr").open("w") as stderr:

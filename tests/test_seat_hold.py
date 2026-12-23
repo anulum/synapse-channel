@@ -839,14 +839,16 @@ async def test_releasing_a_holder_that_holds_nothing_is_harmless() -> None:
     assert holder.lost
 
 
-async def test_an_agent_that_ignores_sigterm_is_killed_after_the_grace() -> None:
+async def test_an_agent_that_ignores_sigterm_is_killed_after_the_grace(tmp_path: Path) -> None:
+    ignoring = tmp_path / "ignoring"
     child = await spawn_agent(
         _python(
-            "import signal,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(60)"
+            "import pathlib,signal,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+            f"pathlib.Path({str(ignoring)!r}).touch(); time.sleep({2 * HANG_GUARD_SECONDS})"
         ),
         os.getpid(),
     )
-    await asyncio.sleep(0.5)  # let it install the handler
+    await _until(ignoring.exists)
     await seat_hold.stop_agent(child, grace=0.3)
     assert child.returncode == -signal.SIGKILL
 

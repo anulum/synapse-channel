@@ -184,7 +184,7 @@ finally:
         assert not mover.is_alive()
     observer.stdin.write("finish\n")
     observer.stdin.flush()
-    assert observer.wait(timeout=5) == 0
+    assert observer.wait(timeout=HANG_GUARD_SECONDS) == 0
 
 
 def test_kernel_capture_refuses_actual_private_mount_table_changes(tmp_path: Path) -> None:

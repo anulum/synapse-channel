@@ -285,7 +285,7 @@ connection.close();listener.close()
         else:
             with pytest.raises(ConnectionClosed):
                 exchange(b"x" * (2 * 1024**2))
-            assert process.wait(timeout=5) == 0
+            assert process.wait(timeout=HANG_GUARD_SECONDS) == 0
         assert not any(
             thread.name == "protected-authority-send-deadline" for thread in threading.enumerate()
         )

@@ -20,6 +20,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 from websockets.asyncio.client import ClientConnection, connect
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_json, read_until_type, running_hub, send_json
 from multihub_tls_helpers import certificate_authority, issue_identity
 from synapse_channel.core.dead_letter_forwarding import FORWARDING_FIELD, forwarding_notice
@@ -277,7 +278,7 @@ async def _send_forwarding_and_collect(
     marker = "forwarding observation complete"
     await send_json(peer, sender="peer", type=MessageType.CHAT, payload=marker)
     notices: list[dict[str, Any]] = []
-    async with asyncio.timeout(3.0):
+    async with asyncio.timeout(HANG_GUARD_SECONDS):
         while True:
             message = await read_json(watcher)
             if message.get("type") == _TYPE:

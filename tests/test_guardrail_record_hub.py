@@ -20,6 +20,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import connect_agent, running_hub
 from mcp_server_helpers import start_bridge
 from synapse_channel.core.acl import EVIDENCE, OPERATION_EVIDENCE, AclPolicy, AclRule
@@ -81,7 +82,7 @@ async def _cli(*args: str, text: str = "", identity: str = _RECORDER) -> tuple[i
         stderr=asyncio.subprocess.PIPE,
         env={**os.environ, "SYN_IDENTITY": identity},
     )
-    async with asyncio.timeout(20):
+    async with asyncio.timeout(HANG_GUARD_SECONDS):
         stdout, stderr = await process.communicate(text.encode())
     assert process.returncode is not None
     return process.returncode, stdout, stderr

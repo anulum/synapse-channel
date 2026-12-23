@@ -101,7 +101,7 @@ async def test_async_mirror_keeps_file_io_off_the_event_loop(
 
     monkeypatch.setattr("synapse_channel.core.hub_relay.append_jsonl", delayed_append)
     operation = asyncio.create_task(mirror.mirror_async(_message("hello")))
-    assert await asyncio.to_thread(append_started.wait, 1.0)
+    assert await asyncio.to_thread(append_started.wait, HANG_GUARD_SECONDS)
 
     await asyncio.sleep(0)
     assert not operation.done()
@@ -129,7 +129,7 @@ async def test_async_mirror_finishes_append_before_propagating_cancellation(
 
     monkeypatch.setattr("synapse_channel.core.hub_relay.append_jsonl", delayed_append)
     operation = asyncio.create_task(mirror.mirror_async(_message("kept")))
-    assert await asyncio.to_thread(append_started.wait, 1.0)
+    assert await asyncio.to_thread(append_started.wait, HANG_GUARD_SECONDS)
     operation.cancel()
     allow_append.set()
 

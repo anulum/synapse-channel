@@ -128,7 +128,7 @@ async def live_bridge(
             finally:
                 if thread.is_alive():
                     await asyncio.to_thread(server.shutdown)
-                    await asyncio.to_thread(thread.join, 3)
+                    await asyncio.to_thread(thread.join, HANG_GUARD_SECONDS)
                     assert not thread.is_alive()
                 server.server_close()
         finally:
@@ -217,7 +217,7 @@ async def test_local_terminal_state_does_not_confirm_remote_stop(
             child.stdin.write(b"finish own fixture\n")
             await child.stdin.drain()
             child.stdin.close()
-            assert await asyncio.wait_for(child.wait(), 3) == 0
+            assert await asyncio.wait_for(child.wait(), HANG_GUARD_SECONDS) == 0
             assert marker.read_bytes() == b"effect\n"
         if transition == "cancel":
             events = bridge.subscribe_task_events(transition)

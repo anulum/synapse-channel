@@ -246,9 +246,9 @@ def test_descriptor_escape_boundary_before_recursive_stop(
         _signal(sender)
         if filtered:
             assert _line(sender) == "denied"
-            assert sender.wait(timeout=5) == 0
+            assert sender.wait(timeout=HANG_GUARD_SECONDS) == 0
             assert _line(receiver) == "no descriptor"
-            assert receiver.wait(timeout=5) == 0
+            assert receiver.wait(timeout=HANG_GUARD_SECONDS) == 0
             before = os.fstat(descriptor)
             _kill_owned_writer_group(descriptor)
             after = os.fstat(descriptor)
@@ -271,7 +271,7 @@ def test_descriptor_escape_boundary_before_recursive_stop(
         before_events, before_operations = service.read_all(), service.read_operations()
         _signal(receiver)
         assert _line(receiver) == "written"
-        assert receiver.wait(timeout=5) == 0
+        assert receiver.wait(timeout=HANG_GUARD_SECONDS) == 0
         assert (tmp_path / "records/note.md").read_bytes() == b"escaped foreign contents"
         with pytest.raises(ValueError, match="declared effect"):
             _snapshot(recovery_fixture)

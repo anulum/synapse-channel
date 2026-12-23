@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.message_auth import MessageReplayCache, sign_frame
 from synapse_channel.core.path_identity import CanonicalPathIdentity, ClaimScopeIdentity
@@ -291,7 +292,7 @@ async def test_cancellation_waits_for_the_actual_contended_enrollment_commit(
             control.issue(grant) if operation == "issue" else control.revoke(grant.session_id)
         )
         try:
-            assert await asyncio.to_thread(entered.wait, 2)
+            assert await asyncio.to_thread(entered.wait, HANG_GUARD_SECONDS)
             assert control.current() == before
             task.cancel()
             await asyncio.sleep(0)

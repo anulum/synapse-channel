@@ -22,6 +22,7 @@ from typing import Literal
 import pytest
 from websockets.asyncio.server import unix_serve
 
+from hang_guard import HANG_GUARD_SECONDS
 from protected_write_authority_examples import (
     AUTHOR_KEY,
     AUTHORITY_KEY,
@@ -321,7 +322,7 @@ async def test_durable_prebegin_revoke_refuses_delayed_process(
                     await child.stdin.drain()
                     child.stdin.close()
                     assert await asyncio.wait_for(child.stdout.readline(), 5) == b"refused\n"
-                    assert await asyncio.wait_for(child.wait(), 5) == 0
+                    assert await asyncio.wait_for(child.wait(), HANG_GUARD_SECONDS) == 0
                 else:
                     assert child.returncode is None
                 assert not target.exists()

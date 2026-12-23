@@ -116,7 +116,7 @@ def test_cancellation_before_dispatch_prevents_a_late_prompt(path: str) -> None:
         """Cancel while the server still holds the selected response."""
         task = asyncio.create_task(api.take_turn(TurnRequest("topic", "cancel")))
         try:
-            assert await asyncio.to_thread(arrived.wait, 5)
+            assert await asyncio.to_thread(arrived.wait, HANG_GUARD_SECONDS)
             task.cancel()
             with pytest.raises(asyncio.CancelledError):
                 await task
@@ -141,9 +141,9 @@ async def test_only_the_cancelled_session_is_aborted(abort_body: bytes) -> None:
     with server.participant() as api:
         a = asyncio.create_task(api.take_turn(TurnRequest("a", "one", resume_session="A")))
         try:
-            assert await asyncio.to_thread(first.wait, 5)
+            assert await asyncio.to_thread(first.wait, HANG_GUARD_SECONDS)
             b = asyncio.create_task(api.take_turn(TurnRequest("b", "two", resume_session="B")))
-            assert await asyncio.to_thread(second.wait, 5)
+            assert await asyncio.to_thread(second.wait, HANG_GUARD_SECONDS)
             a.cancel()
             with pytest.raises(asyncio.CancelledError):
                 await a
@@ -205,7 +205,7 @@ async def test_one_prompt_at_a_time_per_session_and_reuse_after_completion() -> 
         request = TurnRequest("topic", "one", resume_session="A")
         first = asyncio.create_task(api.take_turn(request))
         try:
-            assert await asyncio.to_thread(started.wait, 5)
+            assert await asyncio.to_thread(started.wait, HANG_GUARD_SECONDS)
             other = await api.take_turn(request)
             assert other["is_error"]
             assert "active turn" in other["reason"]

@@ -814,7 +814,7 @@ async def test_superseded_wait_yields_instead_of_rearming(
             assert "superseded by a newer waiter; yielding" in capsys.readouterr().out
             # the new holder is still armed and still wakes
             await _send_chat(uri, "A", "X", "wake")
-            assert await asyncio.wait_for(second_wait, timeout=5.0) == 0
+            assert await asyncio.wait_for(second_wait, timeout=HANG_GUARD_SECONDS) == 0
         finally:
             await close_agents(observer)
 
@@ -1215,7 +1215,7 @@ async def test_wait_without_takeover_never_displaces_a_live_holder(
             assert code == cli_messaging_wait.WAIT_NAME_LIVE_EXIT_CODE == 6
             assert not holder.done()
             await _send_chat(uri, "A", "X", "wake")
-            assert await asyncio.wait_for(holder, timeout=5.0) == 0
+            assert await asyncio.wait_for(holder, timeout=HANG_GUARD_SECONDS) == 0
         finally:
             if not holder.done():
                 holder.cancel()

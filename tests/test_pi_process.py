@@ -195,7 +195,7 @@ for row in sys.stdin.buffer:
 
 async def _await_responder_start(marker: Path) -> None:
     """Separate Python startup from the deadlines for RPC and descendant creation."""
-    async with asyncio.timeout(5):
+    async with asyncio.timeout(HANG_GUARD_SECONDS):
         while not marker.exists():
             await asyncio.sleep(0.01)
 

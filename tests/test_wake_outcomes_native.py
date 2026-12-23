@@ -52,7 +52,7 @@ async def test_actual_cli_reports_transport_truth_and_preserves_replay(
                 1 if kind == "uncertain" else 0
             )
             if waiter is not None:
-                assert await asyncio.wait_for(waiter.wait(), 5) == 0
+                assert await asyncio.wait_for(waiter.wait(), HANG_GUARD_SECONDS) == 0
             wake_id = _message_seq(tmp_path / "hub.db", "scoped wake fixture")
             first = await _relay_cli(tmp_path, binding, wake_id)
             if kind == "uncertain":
@@ -73,7 +73,7 @@ async def test_actual_cli_reports_transport_truth_and_preserves_replay(
                     "1",
                 )
                 try:
-                    assert await asyncio.wait_for(late.wait(), 5) == 0
+                    assert await asyncio.wait_for(late.wait(), HANG_GUARD_SECONDS) == 0
                 finally:
                     if late.returncode is None:
                         late.kill()

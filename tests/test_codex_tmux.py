@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import (
     agent_tmux,
     agent_tmux_provider,
@@ -82,7 +83,8 @@ def test_inject_wake_through_codex_surface_uses_safe_bracketed_delivery(tmp_path
         started = codex_tmux.start_session(config)
         assert started.started is True, started.detail
 
-        for _ in range(80):
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
+        while True:
             pane = subprocess.run(
                 [tmux, "capture-pane", "-t", config.session, "-p", "-J"],
                 capture_output=True,
@@ -91,9 +93,8 @@ def test_inject_wake_through_codex_surface_uses_safe_bracketed_delivery(tmp_path
             )
             if pane.returncode == 0 and "›" in pane.stdout:
                 break
+            assert time.monotonic() < deadline, "the provider did not draw its idle composer"
             time.sleep(0.025)
-        else:
-            raise AssertionError("real tmux provider did not render its idle composer")
 
         result = inject_wake(config)
 

@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from cli_e2e_helpers import git_repo, run_cli
+from cli_lock_release_helpers import without_renewals
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.core.acl import CLAIM, AclPolicy, AclRule
@@ -529,7 +530,8 @@ async def test_git_file_lock_uses_canonical_scope_or_refuses_escape(
             assert result.returncode == (0 if accepted else 1), result.output
             assert ("scoped-command-ran" in result.stdout) is accepted
             assert "file-lock" not in hub.state.claims
-            claims = [row.payload for row in journal.iter_events() if row.kind == "claim"]
+            granted = without_renewals(journal.iter_events())
+            claims = [row.payload for row in granted if row.kind == "claim"]
             if accepted:
                 assert len(claims) == 1
                 assert claims[0]["owner"] == "file-owner"

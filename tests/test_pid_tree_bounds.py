@@ -66,7 +66,7 @@ def test_wide_process_tree_includes_root_in_limit() -> None:
             assert parent.poll() is None
         finally:
             parent.stdin.close()
-        assert parent.wait(timeout=30) == 0
+        assert parent.wait(timeout=HANG_GUARD_SECONDS) == 0
     pids = observed["tree_pids"]
     assert isinstance(pids, list)
     supported = PROC_AVAILABLE or sys.platform == "win32"

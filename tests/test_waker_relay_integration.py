@@ -89,7 +89,7 @@ async def test_bound_cli_observes_actual_delivery_and_deduplicates_after_process
         waiter = await _armed_waiter(tmp_path, hub, uri, SEAT)
         try:
             assert await _send(tmp_path, uri, SEAT, "actual bound wake") == 0
-            assert await asyncio.wait_for(waiter.wait(), timeout=20) == 0
+            assert await asyncio.wait_for(waiter.wait(), timeout=HANG_GUARD_SECONDS) == 0
             wake_id = _message_seq(tmp_path / "hub.db", "actual bound wake")
             first = await _relay_cli(tmp_path, binding, wake_id)
             second = await _relay_cli(tmp_path, binding, wake_id)
@@ -134,7 +134,7 @@ async def test_bound_cli_records_uncertainty_for_actual_held_mailbox_and_does_no
             "1",
         )
         try:
-            assert await asyncio.wait_for(late.wait(), timeout=20) == 0
+            assert await asyncio.wait_for(late.wait(), timeout=HANG_GUARD_SECONDS) == 0
         finally:
             if late.returncode is None:
                 late.kill()
@@ -302,7 +302,7 @@ async def test_authenticated_live_journal_uses_existing_row_key_or_records_uncer
         waiter = await _armed_waiter(tmp_path, hub, uri, SEAT)
         try:
             assert await _send(tmp_path, uri, SEAT, "authenticated wake") == 0
-            assert await asyncio.wait_for(waiter.wait(), timeout=20) == 0
+            assert await asyncio.wait_for(waiter.wait(), timeout=HANG_GUARD_SECONDS) == 0
             seq = next(
                 event.seq
                 for event in store.iter_events(kinds=(EventKind.CHAT,))

@@ -25,7 +25,7 @@ from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
 
 from cli_e2e_helpers import CliResult, run_cli
-from cli_lock_release_helpers import release_reply_proxy
+from cli_lock_release_helpers import release_reply_proxy, without_renewals
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.cli_lock_release import LockRelease
@@ -153,7 +153,7 @@ async def test_original_grant_survives_loss_of_the_local_epoch_cache(
             assert result.returncode == 0, result.output
             assert not result.stderr
             assert "mutex" not in hub.state.claims
-            events = list(journal.iter_events())
+            events = without_renewals(journal.iter_events())
             assert len([row for row in events if row.kind == "claim"]) == 1
             assert len([row for row in events if row.kind == "release"]) == 1
     finally:
@@ -189,7 +189,7 @@ async def test_explicit_file_scope_outside_git_keeps_the_shared_namespace(
             enclosing_git = any((parent / ".git").exists() for parent in workspace.parents)
             assert result.returncode == (1 if enclosing_git else 0), result.output
             assert not hub.state.claims
-            claims = [row for row in journal.iter_events() if row.kind == "claim"]
+            claims = [row for row in without_renewals(journal.iter_events()) if row.kind == "claim"]
             if enclosing_git:
                 assert "could not resolve the current Git worktree" in result.output
                 assert not claims
@@ -228,7 +228,7 @@ async def test_child_renewal_releases_the_current_durable_epoch(tmp_path: Path) 
             assert result.returncode == 0, result.output
             assert not result.stderr
             assert "mutex" not in hub.state.claims
-            events = list(journal.iter_events())
+            events = without_renewals(journal.iter_events())
             claims = [event for event in events if event.kind == "claim"]
             assert len(claims) == 2
             assert claims[1].payload["epoch"] > claims[0].payload["epoch"]
@@ -266,7 +266,7 @@ async def test_other_task_owner_hub_and_operation_replies_are_not_confirmation(
                 assert result.returncode == 0, result.output
                 assert not result.stderr
                 assert not hub.state.claims
-                events = list(journal.iter_events())
+                events = without_renewals(journal.iter_events())
                 assert len([row for row in events if row.kind == "claim"]) == 1
                 assert len([row for row in events if row.kind == "release"]) == 1
     finally:

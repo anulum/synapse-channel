@@ -33,7 +33,7 @@ leaf = [
     sys.executable, "-c",
     "import sys; sys.stdout.write(sys.stdin.read()); sys.stderr.write('diagnostic')",
 ]
-options = dict(text=True, check=True, timeout=5.0)
+options = dict(text=True, check=True, timeout=float(sys.argv[1]))
 inherited = DEFAULT_COMMAND_RUNNER(leaf, capture_output=True, **options)
 empty = DEFAULT_COMMAND_RUNNER(leaf, capture_output=True, input="", **options)
 shared = DEFAULT_COMMAND_RUNNER(
@@ -43,7 +43,7 @@ print(json.dumps([inherited.stdout, inherited.stderr, empty.stdout, empty.stderr
                   shared.stdout, shared.stderr]))
 """
     completed = subprocess.run(
-        [sys.executable, "-c", script],
+        [sys.executable, "-c", script, str(HANG_GUARD_SECONDS)],
         input="operator input",
         capture_output=True,
         text=True,

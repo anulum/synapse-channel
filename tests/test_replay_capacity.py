@@ -19,6 +19,7 @@ from websockets.asyncio.client import ClientConnection, connect
 from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosedError
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.outbound_send import OutboundSender
 
 
@@ -43,7 +44,11 @@ async def test_replacement_preserves_live_order(kind: str) -> None:
     """Reclaim a withdrawn slot while retaining the next live frame in order."""
     sender = OutboundSender(held_frame_cap=2)
     history = ["one", "two", "three"]
-    async with asyncio.timeout(10), _connection() as socket, asyncio.TaskGroup() as tasks:
+    async with (
+        asyncio.timeout(HANG_GUARD_SECONDS),
+        _connection() as socket,
+        asyncio.TaskGroup() as tasks,
+    ):
         tasks.create_task(sender.send_backlog(socket, history))
         withdrawn = tasks.create_task(
             sender.send_backlog(socket, ["drop"])
@@ -68,7 +73,7 @@ async def test_replacement_preserves_live_order(kind: str) -> None:
 async def test_cancel_at_overflow_consumes_failed_waiter(caplog: pytest.LogCaptureFixture) -> None:
     """Concurrent cancellation must leave no unobserved failure after a real overflow."""
     sender = OutboundSender(held_frame_cap=1)
-    async with asyncio.timeout(10), _connection() as socket:
+    async with asyncio.timeout(HANG_GUARD_SECONDS), _connection() as socket:
         backlog = asyncio.create_task(sender.send_backlog(socket, ["one"]))
         # Start the replay write before the close handshake can begin.
         await asyncio.sleep(0)
@@ -92,7 +97,7 @@ async def test_oversized_second_backlog_collects_partial_batch(
 ) -> None:
     """A batch exceeding the remaining cap must account for each admitted frame."""
     sender = OutboundSender(held_frame_cap=1)
-    async with asyncio.timeout(10), _connection() as socket:
+    async with asyncio.timeout(HANG_GUARD_SECONDS), _connection() as socket:
         backlog = asyncio.create_task(sender.send_backlog(socket, ["one"]))
         # Start the replay write before the close handshake can begin.
         await asyncio.sleep(0)

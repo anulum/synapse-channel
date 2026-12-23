@@ -27,6 +27,7 @@ from typing import Any
 
 from websockets.asyncio.client import ClientConnection
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, connect_agent, read_until_type, running_hub, send_json
 from synapse_channel.core.claim_holder_presence import HOLDER_OFFLINE_ACTOR
 from synapse_channel.core.hub import SynapseHub
@@ -63,7 +64,7 @@ async def _forward_on(ws: ClientConnection, request: ClaimForwardRequest) -> boo
 
 async def _until_peer_left(hub: SynapseHub) -> None:
     """Wait until the owner has processed the peer's disconnect."""
-    async with asyncio.timeout(5):
+    async with asyncio.timeout(HANG_GUARD_SECONDS):
         while _PEER in hub.clients.agent_sockets:
             await asyncio.sleep(0.01)
 

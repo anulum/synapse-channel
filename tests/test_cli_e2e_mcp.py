@@ -25,7 +25,7 @@ from typing import Any
 
 import pytest
 
-from cli_e2e_helpers import isolated_hub, run_cli
+from cli_e2e_helpers import isolated_hub, mcp_bridge_arguments, run_cli
 
 mcp = pytest.importorskip("mcp", reason="the Model Context Protocol SDK is not installed")
 mcp_stdio = pytest.importorskip("mcp.client.stdio")
@@ -36,7 +36,7 @@ def _bridge_params(hub_uri: str) -> Any:
     """Launch parameters for ``synapse mcp`` bound to ``hub_uri`` over stdio."""
     return mcp.StdioServerParameters(
         command=sys.executable,
-        args=["-m", "synapse_channel.cli", "mcp", "--uri", hub_uri, "--name", "MCPBRIDGE"],
+        args=mcp_bridge_arguments(hub_uri, "--name", "MCPBRIDGE"),
         env=dict(os.environ),
     )
 

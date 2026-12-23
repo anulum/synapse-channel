@@ -17,7 +17,6 @@ from __future__ import annotations
 import asyncio
 import shutil
 import subprocess
-import sys
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import replace
 from pathlib import Path
@@ -235,17 +234,13 @@ async def test_tmux_deadline_returns_a_correlated_turn_error(
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(agent_tmux_types, "TMUX_COMMAND_TIMEOUT", 1.0)
     (tmp_path / "has-session").write_text(
-        "import time\n"
-        "from pathlib import Path\n"
-        "Path('probe-started').touch()\n"
-        "time.sleep(2)\n"
-        "Path('probe-finished').touch()\n",
+        ": > probe-started\nsleep 5\n: > probe-finished\n",
         encoding="utf-8",
     )
     request = TurnRequest(topic_id=_TOPIC, prompt="report", model="declared-model")
     async with running_hub() as (_hub, uri):
         seat = PtyParticipant(
-            config=replace(_config(tmp_path), tmux_bin=sys.executable),
+            config=replace(_config(tmp_path), tmux_bin="/bin/sh"),
             sender_identity=_SENDER,
             settings=RelaySettings(uri=uri, ready_timeout=HANG_GUARD_SECONDS, reply_timeout=0.1),
         )

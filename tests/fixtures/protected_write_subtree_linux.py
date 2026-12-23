@@ -195,7 +195,7 @@ def test_descendant_survival_keeps_recursive_population_set(
         child = int(worker.stdout.readline())
         child_fd = os.pidfd_open(child)
         cleanup.callback(os.close, child_fd)
-        assert worker.wait(timeout=5) == 0
+        assert worker.wait(timeout=HANG_GUARD_SECONDS) == 0
         assert child in {int(value) for value in (nested / "cgroup.procs").read_text().split()}
         assert not (delegated_subtree / "cgroup.procs").read_text().strip()
         observation = inspect_protected_writer_subtree(descriptor)
@@ -259,7 +259,7 @@ def test_real_freeze_race_refuses_mixed_samples(
                 assert str(error) == "writer subtree changed during observation"
                 changed = True
         assert changed
-        assert toggler.wait(timeout=10) == 0
+        assert toggler.wait(timeout=HANG_GUARD_SECONDS) == 0
         assert not inspect_protected_writer_subtree(descriptor).frozen
     finally:
         os.close(descriptor)

@@ -245,7 +245,7 @@ async def test_a_real_holder_started_by_listen_is_presence_on_who_and_the_dashbo
             response_timeout=HANG_GUARD_SECONDS,
         )
         capsys.readouterr()
-        assert await _who(uri=uri, name="SEATS/who-probe", ready_timeout=2.0) == 0
+        assert await _who(uri=uri, name="SEATS/who-probe", ready_timeout=HANG_GUARD_SECONDS) == 0
         roster = capsys.readouterr().out.splitlines()
         await close_agents(quiet, away, older)
         holder.cancel()

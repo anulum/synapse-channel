@@ -155,7 +155,7 @@ async def test_overlapping_real_sweeps_share_one_exchange_and_one_terminal_recei
                 tasks.append(asyncio.create_task(run_forward_retries(hub, now=time.time() + 2)))
                 await asyncio.wait_for(retry_received.wait(), HANG_GUARD_SECONDS)
                 tasks.append(asyncio.create_task(run_forward_retries(hub, now=time.time() + 2)))
-                assert await asyncio.wait_for(tasks[1], 3) == 0
+                assert await asyncio.wait_for(tasks[1], HANG_GUARD_SECONDS) == 0
                 assert len(received) == 2
                 answer.set()
                 assert await asyncio.wait_for(tasks[0], HANG_GUARD_SECONDS) == 1
@@ -401,7 +401,7 @@ async def test_expiry_during_peer_exchange_survives_a_late_answer_and_notifies_o
                 receipt = await read_until_type(sender, "delivery_receipt")
                 assert receipt["forward_state"] == "expired" and not receipt["delivered"]
                 peer.release.set()
-                assert await asyncio.wait_for(task, 3) == 0
+                assert await asyncio.wait_for(task, HANG_GUARD_SECONDS) == 0
                 stale = await attempt_forward(hub, entry)
                 assert stale.state == "expired" and stale.attempts == 0
                 await deliver_pending_forward_receipts(hub, sender=entry.sender)

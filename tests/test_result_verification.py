@@ -26,6 +26,7 @@ from pathlib import Path
 import pytest
 
 from _platform_caps import create_link_or_skip
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import main
 from synapse_channel.result_verification import (
     SCHEMA,
@@ -581,7 +582,7 @@ def test_two_lines_for_the_exact_ref_are_not_checked(
         return original(repo, *args, timeout=timeout)
 
     monkeypatch.setattr(verification, "_git", listed)
-    assert listed(work, "rev-parse", "HEAD", timeout=10).returncode == 0
+    assert listed(work, "rev-parse", "HEAD", timeout=HANG_GUARD_SECONDS).returncode == 0
     verdict = verify_git_publication(work, "origin", "main", first, operation_id="op")
 
     assert (verdict.effect, verdict.result, verdict.observation) == (

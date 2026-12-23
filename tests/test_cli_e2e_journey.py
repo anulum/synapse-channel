@@ -19,7 +19,7 @@ import json
 import subprocess  # syntax-checks generated completion scripts
 from pathlib import Path
 
-from cli_e2e_helpers import isolated_hub, run_cli
+from cli_e2e_helpers import WAIT_FOR_THE_HUB, isolated_hub, run_cli
 
 
 def test_self_contained_demo_prints_success(tmp_path: Path) -> None:
@@ -180,7 +180,9 @@ def test_dependent_task_unblocks_when_prerequisite_completes(tmp_path: Path) -> 
 def test_send_to_absent_target_reports_failed_delivery(tmp_path: Path) -> None:
     """``send`` fails visibly when no online recipient matches its target."""
     with isolated_hub(tmp_path) as hub:
-        sent = run_cli("send", "--name", "USER", "--target", "NOBODY", "ping", uri=hub.uri)
+        sent = run_cli(
+            "send", *WAIT_FOR_THE_HUB, "--name", "USER", "--target", "NOBODY", "ping", uri=hub.uri
+        )
         assert sent.returncode == 1
         assert sent.stdout == "delivery failed: no online recipient matched NOBODY\n"
 

@@ -212,7 +212,7 @@ async def test_async_claim_keeps_provisional_state_private_and_event_loop_live(
     claim_task = asyncio.create_task(
         leasing.apply_claim_async(hub, "A", {"task_id": "T1", "paths": ["src/a.py"]})
     )
-    assert await asyncio.to_thread(append_started.wait, 1.0)
+    assert await asyncio.to_thread(append_started.wait, HANG_GUARD_SECONDS)
 
     # The worker is stalled before COMMIT. Readers still see the complete old
     # state, while the event loop continues to schedule unrelated coroutines.
@@ -291,7 +291,7 @@ async def test_concurrent_heartbeat_cannot_be_lost_behind_candidate_publish(
     claim_task = asyncio.create_task(
         leasing.apply_claim_async(hub, "A", {"task_id": "T1", "paths": ["src/new.py"]})
     )
-    assert await asyncio.to_thread(append_started.wait, 1.0)
+    assert await asyncio.to_thread(append_started.wait, HANG_GUARD_SECONDS)
 
     clock[0] = 200.0
     heartbeat_task = asyncio.create_task(
@@ -323,7 +323,7 @@ async def test_cancellation_waits_for_authoritative_append_before_propagating(
 
     monkeypatch.setattr(leasing, "record_claim", delayed_record_claim)
     claim_task = asyncio.create_task(leasing.apply_claim_async(hub, "A", {"task_id": "T1"}))
-    assert await asyncio.to_thread(append_started.wait, 1.0)
+    assert await asyncio.to_thread(append_started.wait, HANG_GUARD_SECONDS)
     claim_task.cancel()
     allow_commit.set()
 

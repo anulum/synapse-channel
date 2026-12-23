@@ -215,7 +215,7 @@ def test_one_holder_remains_when_a_session_exits_during_acquisition(native_home:
         assert challenger.stdout is not None
         holder.stdin.write("\n")
         holder.stdin.flush()
-        assert holder.wait(timeout=5) == 0
+        assert holder.wait(timeout=HANG_GUARD_SECONDS) == 0
         assert challenger.stdout.readline() == "held\n"
         with pytest.raises(RuntimeError, match="already active"):
             native_stdio_session("PROJ/grok", (), "grok").__enter__()
@@ -447,6 +447,10 @@ async def test_real_stdio_native_inbox_survives_restart(native_home: Path, tmp_p
                     "mcp",
                     "--uri",
                     hub.uri,
+                    "--request-timeout",
+                    str(HANG_GUARD_SECONDS),
+                    "--ready-timeout",
+                    str(HANG_GUARD_SECONDS),
                     "--name",
                     "PROJ/grok",
                     "--native-client",

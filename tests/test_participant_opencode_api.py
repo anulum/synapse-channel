@@ -163,7 +163,7 @@ async def test_api_cancellation_sends_best_effort_abort(tmp_path: Path) -> None:
     requester = BlockingRequester()
     participant = OpenCodeApiParticipant("seat/api", directory=tmp_path, requester=requester)
     task = asyncio.create_task(participant.take_turn(TurnRequest("topic", "prompt")))
-    assert await asyncio.to_thread(requester.prompt_started.wait, 1)
+    assert await asyncio.to_thread(requester.prompt_started.wait, HANG_GUARD_SECONDS)
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task

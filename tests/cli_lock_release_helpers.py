@@ -12,14 +12,34 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
 
 from websockets.asyncio.client import connect
 from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
 
 from hang_guard import HANG_GUARD_SECONDS
+from synapse_channel.core.persistence import StoredEvent
 from synapse_channel.core.protocol import MessageType
+
+
+def without_renewals(rows: Iterable[StoredEvent]) -> list[StoredEvent]:
+    """Return the rows without those that only renew a lease.
+
+    ``synapse lock`` renews its lease every five seconds at the latest while the command
+    runs, and the journal keeps each renewal as another claim of the same epoch. How many
+    there are depends on the host, so a test counts the grants.
+    """
+    kept: list[StoredEvent] = []
+    granted: set[tuple[object, object]] = set()
+    for row in rows:
+        if row.kind == "claim":
+            grant = (row.payload["task_id"], row.payload["epoch"])
+            if grant in granted:
+                continue
+            granted.add(grant)
+        kept.append(row)
+    return kept
 
 
 @contextlib.asynccontextmanager

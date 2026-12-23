@@ -38,6 +38,7 @@ import pytest
 
 from _platform_caps import requires_proc
 from cli_e2e_helpers import (
+    WAIT_FOR_THE_HUB,
     _candidate_environment,
     _release,
     _stop,
@@ -760,6 +761,7 @@ def test_agent_tmux_wait_ignores_priority_broadcast_before_exact_wake(tmp_path: 
 
             broadcast = run_cli(
                 "send",
+                *WAIT_FOR_THE_HUB,
                 "global priority",
                 "--name",
                 "A",
@@ -776,6 +778,7 @@ def test_agent_tmux_wait_ignores_priority_broadcast_before_exact_wake(tmp_path: 
 
             directed = run_cli(
                 "send",
+                *WAIT_FOR_THE_HUB,
                 "exact wake",
                 "--name",
                 "A",
@@ -1230,7 +1233,14 @@ def test_a_wake_for_a_lost_pane_is_not_injected_and_stays_in_the_hub(tmp_path: P
         try:
             _kill_session(session)
             sent = run_cli(
-                "send", "wake for a gone pane", "--name", "A", "--target", _IDENTITY, uri=hub.uri
+                "send",
+                *WAIT_FOR_THE_HUB,
+                "wake for a gone pane",
+                "--name",
+                "A",
+                "--target",
+                _IDENTITY,
+                uri=hub.uri,
             )
             assert sent.ok(), sent.output
             output, _ = bridge.communicate(timeout=HANG_GUARD_SECONDS)
@@ -1284,6 +1294,7 @@ def test_a_wake_for_a_lost_pane_is_not_injected_and_stays_in_the_hub(tmp_path: P
                 time.sleep(0.05)
             live = run_cli(
                 "send",
+                *WAIT_FOR_THE_HUB,
                 "live after the anchor",
                 "--name",
                 "A",

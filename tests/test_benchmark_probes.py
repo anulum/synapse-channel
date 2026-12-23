@@ -12,6 +12,7 @@ import asyncio
 
 import pytest
 
+from cli_e2e_helpers import free_port
 from synapse_channel.benchmark.probes import (
     PROBES,
     _connect_ready_agent,
@@ -136,7 +137,7 @@ def test_percentiles_of_a_single_sample_collapse() -> None:
 
 def test_connect_ready_agent_times_out_without_a_hub() -> None:
     async def attempt() -> None:
-        await _connect_ready_agent(_MessageWaiter(), 0, attempts=1)
+        await _connect_ready_agent(_MessageWaiter(), free_port(), attempts=1)
 
     with pytest.raises(TimeoutError, match="did not receive the hub welcome"):
         asyncio.run(attempt())

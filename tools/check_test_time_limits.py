@@ -15,8 +15,8 @@ compares their count with the ceiling in ``tools/test_time_limits.toml``, for
 each kind:
 
 - ``process``: ``subprocess.run`` and its relatives, and ``communicate``;
-- ``wait``: ``asyncio.wait_for`` and the methods ``wait``, ``join``, ``result`` and
-  ``wait_until_ready``;
+- ``wait``: ``asyncio.wait_for``, ``asyncio.timeout`` and the methods ``wait``, ``join``,
+  ``poll``, ``result`` and ``wait_until_ready``, called or handed to ``asyncio.to_thread``;
 - ``loop``: a loop that looks again until ``deadline = clock() + seconds``, or while
   ``clock() - started < seconds``;
 - ``helper``: a number that a function of the tests has as the default of a parameter
@@ -69,7 +69,7 @@ PYTHON_GUARD = "HANG_GUARD_SECONDS of tests/hang_guard.py"
 CLIENT_GUARD = "HANG_GUARD_MS of clients/cockpit/test/hostTime.ts"
 
 _RUNS = frozenset({"run", "call", "check_call", "check_output"})
-_WAITS = frozenset({"wait", "join", "result", "wait_until_ready"})
+_WAITS = frozenset({"wait", "join", "poll", "result", "wait_until_ready"})
 _EXPIRY = ("raises", "suppress")
 _LIMIT_NAMES = ("timeout", "timeout_seconds")
 _CLIENT_SUFFIXES = frozenset({".ts", ".tsx", ".cts", ".mts", ".js", ".mjs", ".cjs"})
@@ -81,6 +81,8 @@ _CLIENT_LIMIT = re.compile(
 _CLOCK = re.compile(r"^(?!time\.time\(\)$).*(?:monotonic|perf_counter|\.time)\(\)$")
 
 _Parents = Mapping[ast.AST, ast.AST]
+_Nodes = Sequence[ast.AST]
+"""Every node of one file in the order of the walk, which is the slow part and done once."""
 _Function = ast.FunctionDef | ast.AsyncFunctionDef
 _Helpers = Mapping[str, Mapping[str, int | None]]
 """The functions that wait: for each one its limits, with the position of those that have one."""
@@ -175,13 +177,18 @@ def _waits(call: ast.Call) -> tuple[str, int | None] | None:
     """Return a wait's kind and the position of its limit, or ``None`` for another call."""
     if not isinstance(call.func, ast.Attribute):
         return None
-    owner, name = ast.unparse(call.func.value), call.func.attr
+    value, name = call.func.value, call.func.attr
+    owner = value.id if isinstance(value, ast.Name) else ""
     if name == "communicate":
         return "process", 1
     if owner == "subprocess":
         return ("process", None) if name in _RUNS else None
     if owner == "asyncio":
-        return {"wait_for": ("wait", 1), "wait": ("wait", None)}.get(name)
+        in_thread = call.args[0] if name == "to_thread" and call.args else None
+        if isinstance(in_thread, ast.Attribute) and in_thread.attr in _WAITS:
+            return "wait", 1
+        limited = {"wait_for": ("wait", 1), "wait": ("wait", None), "timeout": ("wait", 0)}
+        return limited.get(name)
     return ("wait", 0) if name in _WAITS else None
 
 
@@ -238,10 +245,10 @@ def _defaults(function: _Function) -> Iterator[tuple[str, ast.expr]]:
             yield one.arg, default
 
 
-def _known_helpers(tree: ast.Module, shared: Mapping[str, _Helpers]) -> _Helpers:
+def _known_helpers(tree: ast.Module, nodes: _Nodes, shared: Mapping[str, _Helpers]) -> _Helpers:
     """Return the waiting functions a file can call by name: its own and the imported ones."""
     known: dict[str, Mapping[str, int | None]] = dict(_waiting_helpers(tree))
-    for node in ast.walk(tree):
+    for node in nodes:
         if isinstance(node, ast.ImportFrom) and node.module:
             helpers = shared.get(node.module.rpartition(".")[2], {})
             for one in (one for one in node.names if one.name in helpers):
@@ -249,11 +256,9 @@ def _known_helpers(tree: ast.Module, shared: Mapping[str, _Helpers]) -> _Helpers
     return known
 
 
-def _default_limits(
-    tree: ast.Module, constants: Mapping[str, float]
-) -> Iterator[tuple[int, float]]:
+def _default_limits(nodes: _Nodes, constants: Mapping[str, float]) -> Iterator[tuple[int, float]]:
     """Yield the line and the seconds of every limit that a function has as a default."""
-    for function in (node for node in ast.walk(tree) if isinstance(node, _Function)):
+    for function in (node for node in nodes if isinstance(node, _Function)):
         stated = {name: _seconds(value, constants) for name, value in _defaults(function)}
         names = _limit_names(function) if any(stated.values()) else set()
         for name, seconds in stated.items():
@@ -262,10 +267,10 @@ def _default_limits(
 
 
 def _handed_limits(
-    tree: ast.Module, constants: Mapping[str, float], parents: _Parents, known: _Helpers
+    nodes: _Nodes, constants: Mapping[str, float], parents: _Parents, known: _Helpers
 ) -> Iterator[tuple[int, float]]:
     """Yield the line and the seconds of every limit that is handed to a waiting function."""
-    for call in (node for node in ast.walk(tree) if isinstance(node, ast.Call)):
+    for call in (node for node in nodes if isinstance(node, ast.Call)):
         limits = known.get(call.func.id, {}) if isinstance(call.func, ast.Name) else {}
         for name, place in limits.items():
             seconds = _seconds(_argument(call, name, place), constants)
@@ -274,10 +279,10 @@ def _handed_limits(
 
 
 def _named_limits(
-    tree: ast.Module, constants: Mapping[str, float], parents: _Parents, known: _Helpers
+    nodes: _Nodes, constants: Mapping[str, float], parents: _Parents, known: _Helpers
 ) -> Iterator[tuple[int, float]]:
     """Yield the line and the seconds of every limit that another call takes by its name."""
-    for call in (node for node in ast.walk(tree) if isinstance(node, ast.Call)):
+    for call in (node for node in nodes if isinstance(node, ast.Call)):
         words = [word.value for word in call.keywords if _names_a_limit(word)]
         found = [(value.lineno, _seconds(value, constants)) for value in words]
         name = ast.unparse(call.func).rpartition(".")[2] if found else ""
@@ -293,7 +298,7 @@ def _denied(node: ast.AST) -> bool:
     if isinstance(node, ast.UnaryOp):
         return isinstance(node.op, ast.Not)
     return isinstance(node, ast.Compare) and any(
-        isinstance(other, ast.Constant) and other.value in (False, None)
+        isinstance(other, ast.Constant) and (other.value is False or other.value is None)
         for other in node.comparators
     )
 
@@ -375,15 +380,15 @@ def _elapsed(loop: ast.While, constants: Mapping[str, float]) -> float | None:
 
 
 def _loops(
-    tree: ast.Module, constants: Mapping[str, float], parents: _Parents
+    nodes: _Nodes, constants: Mapping[str, float], parents: _Parents
 ) -> Iterator[tuple[int, float]]:
     """Yield the line and the seconds of every deadline that a waiting loop uses."""
-    for loop in (node for node in ast.walk(tree) if isinstance(node, ast.While)):
+    for loop in (node for node in nodes if isinstance(node, ast.While)):
         seconds = _elapsed(loop, constants)
         leaves = any(isinstance(one, (ast.Break, ast.Return, ast.Raise)) for one in ast.walk(loop))
         if seconds is not None and leaves:
             yield loop.lineno, seconds
-    for node in ast.walk(tree):
+    for node in nodes:
         found = _deadline(node, constants)
         if isinstance(node, ast.stmt) and found and _looks_again(node, found[0], parents):
             yield node.lineno, found[1]
@@ -419,9 +424,9 @@ def limits_in(path: Path, shared: Mapping[str, _Helpers] | None = None) -> Itera
         When the file cannot be read or parsed.
     """
     tree = _parsed(path)
-    constants = _constants(tree)
-    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
-    for call in (node for node in ast.walk(tree) if isinstance(node, ast.Call)):
+    nodes, constants = tuple(ast.walk(tree)), _constants(tree)
+    parents = {child: node for node in nodes for child in ast.iter_child_nodes(node)}
+    for call in (node for node in nodes if isinstance(node, ast.Call)):
         found = _waits(call)
         if found is None:
             continue
@@ -430,12 +435,12 @@ def limits_in(path: Path, shared: Mapping[str, _Helpers] | None = None) -> Itera
         if seconds is None or not POLL <= seconds < LONG_ENOUGH or _may_expire(call, parents):
             continue
         yield Limit(path, call.lineno, kind, seconds)
-    known = _known_helpers(tree, shared or {})
+    known = _known_helpers(tree, nodes, shared or {})
     others = [
-        *(("loop", *found) for found in _loops(tree, constants, parents)),
-        *(("helper", *found) for found in _default_limits(tree, constants)),
-        *(("helper", *found) for found in _handed_limits(tree, constants, parents, known)),
-        *(("keyword", *found) for found in _named_limits(tree, constants, parents, known)),
+        *(("loop", *found) for found in _loops(nodes, constants, parents)),
+        *(("helper", *found) for found in _default_limits(nodes, constants)),
+        *(("helper", *found) for found in _handed_limits(nodes, constants, parents, known)),
+        *(("keyword", *found) for found in _named_limits(nodes, constants, parents, known)),
     ]
     for kind, line, seconds in others:
         if POLL <= seconds < LONG_ENOUGH:

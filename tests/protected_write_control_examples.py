@@ -24,6 +24,7 @@ from pathlib import Path
 
 from websockets.asyncio.server import serve
 
+from hang_guard import HANG_GUARD_SECONDS
 from protected_write_authority_examples import AUTHOR_KEY, _grant
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import record_claim
@@ -125,16 +126,16 @@ async def frontend_entry(
                 policy=policy,
             )
             async with handler.serve(listener):
-                assert await asyncio.to_thread(parent.poll, 5)
+                assert await asyncio.to_thread(parent.poll, HANG_GUARD_SECONDS)
                 port = parent.recv()
                 assert type(port) is int
                 yield f"ws://127.0.0.1:{port}"
         finally:
             with suppress(BrokenPipeError):
                 parent.send("stop")
-            await asyncio.to_thread(process.join, 5)
+            await asyncio.to_thread(process.join, HANG_GUARD_SECONDS)
             process.terminate()
-            await asyncio.to_thread(process.join, 5)
+            await asyncio.to_thread(process.join, HANG_GUARD_SECONDS)
             assert not process.is_alive()
             assert process.exitcode == 0
     finally:

@@ -167,7 +167,7 @@ async def test_live_transport_serializes_overlapping_snapshot_fetches(
         first = asyncio.create_task(
             asyncio.to_thread(_http_get, url, authorization=f"Bearer {token}")
         )
-        assert await asyncio.to_thread(first_entered.wait, 1.0)
+        assert await asyncio.to_thread(first_entered.wait, HANG_GUARD_SECONDS)
         second = asyncio.create_task(
             asyncio.to_thread(_http_get, url, authorization=f"Bearer {token}")
         )

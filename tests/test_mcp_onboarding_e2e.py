@@ -18,7 +18,7 @@ from typing import Any
 
 import pytest
 
-from cli_e2e_helpers import isolated_hub
+from cli_e2e_helpers import isolated_hub, mcp_bridge_arguments
 from synapse_channel.relay import append_jsonl, encode_lite
 
 mcp = pytest.importorskip("mcp", reason="the Model Context Protocol SDK is not installed")
@@ -132,7 +132,7 @@ def _seat_server(hub_uri: str, seat: str) -> Any:
     env.update({"SYN_PROJECT": "PROJ", "SYN_IDENTITY": seat})
     return mcp.StdioServerParameters(
         command=sys.executable,
-        args=["-m", "synapse_channel.cli", "mcp", "--uri", hub_uri, "--name-suffix", "codex"],
+        args=mcp_bridge_arguments(hub_uri, "--name-suffix", "codex"),
         env=env,
     )
 

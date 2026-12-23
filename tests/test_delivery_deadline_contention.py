@@ -116,7 +116,7 @@ async def _journey(path: Path) -> None:
                 request = _intent(session["incarnation"])
                 contention.deadline = request["deadline"] = time.time() + 2
                 contention.thread.start()
-                assert await asyncio.to_thread(contention.locked.wait, 3)
+                assert await asyncio.to_thread(contention.locked.wait, HANG_GUARD_SECONDS)
                 assert not contention.errors
                 contention.armed = True
 

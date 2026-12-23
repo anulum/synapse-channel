@@ -19,7 +19,7 @@ from typing import Any
 
 import pytest
 
-from cli_e2e_helpers import isolated_hub
+from cli_e2e_helpers import isolated_hub, mcp_bridge_arguments
 from synapse_channel.core.app_tasks import AppTaskError, default_app_task_store, history
 from synapse_channel.core.entitlement_store import append_event, default_entitlement_store
 from synapse_channel.mcp import app_task_actions
@@ -110,7 +110,7 @@ async def test_real_stdio_mcp_task_journey(tmp_path: Path, monkeypatch: pytest.M
     with isolated_hub(tmp_path) as hub:
         params = mcp.StdioServerParameters(
             command=sys.executable,
-            args=["-m", "synapse_channel.cli", "mcp", "--uri", hub.uri, "--name", "TEST/app-task"],
+            args=mcp_bridge_arguments(hub.uri, "--name", "TEST/app-task"),
             env=dict(os.environ),
         )
         async with stdio.stdio_client(params) as (read, write):

@@ -72,7 +72,7 @@ async def test_filtered_limit_stops_after_matching_messages(
             await sender.agent.chat("first", target="BOB")
             await sender.agent.chat("second", target="all")
             await sender.agent.chat("excess", target="all")
-            assert await asyncio.wait_for(task, 10) == 0
+            assert await asyncio.wait_for(task, HANG_GUARD_SECONDS) == 0
         finally:
             await sender.close()
     lines = capsys.readouterr().out.splitlines()

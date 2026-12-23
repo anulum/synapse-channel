@@ -410,7 +410,7 @@ def test_regex_supports_daemon_callers() -> None:
         process.start()
         sender.close()
         try:
-            assert receiver.poll(10)
+            assert receiver.poll(HANG_GUARD_SECONDS)
             assert receiver.recv() == "fail"
         finally:
             process.join(timeout=HANG_GUARD_SECONDS)

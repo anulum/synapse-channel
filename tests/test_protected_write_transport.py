@@ -55,7 +55,7 @@ async def test_default_hub_socket_does_not_activate_protected_protocol(tmp_path:
                     _request("admit"), key=KEY, nonce="default-hub", sequence=1, timestamp=NOW
                 )
                 await client.send(json.dumps(signed))
-                async with asyncio.timeout(2):
+                async with asyncio.timeout(HANG_GUARD_SECONDS):
                     while True:
                         response = json.loads(await client.recv())
                         assert response["type"] != "protected_write_result"

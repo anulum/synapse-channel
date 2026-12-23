@@ -56,7 +56,7 @@ async def test_cli_reader_persists_independent_cursor_and_does_not_replay(
                             identity="P/reader",
                             home=home,
                             limit=2,
-                            timeout=5,
+                            timeout=HANG_GUARD_SECONDS,
                             since=since,
                         )
                         == 0
@@ -225,7 +225,7 @@ async def test_unreachable_hub_and_invalid_read_bounds_do_not_create_cursor(
     for bounds in bounds_list:
         assert (
             await read_hub_inbox(
-                uri="ws://127.0.0.1:0", identity="P/reader", home=tmp_path, **bounds
+                uri="ws://127.0.0.1:9", identity="P/reader", home=tmp_path, **bounds
             )
             == 1
         )

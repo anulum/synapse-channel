@@ -30,6 +30,7 @@ from pathlib import Path
 import pytest
 
 import synapse_channel
+from cli_e2e_helpers import WAIT_FOR_THE_HUB
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel import wake_marks
@@ -149,9 +150,8 @@ async def _declared(hub: SynapseHub, name: str, capability: str) -> None:
 
 async def _send(tmp_path: Path, uri: str, target: str, text: str) -> int:
     """Send one directed message with the real command; return its exit status."""
-    sender = await _command(
-        tmp_path, "send", "--uri", uri, "--name", f"{SENDER}-tx", "--target", target, text
-    )
+    names = ("--uri", uri, "--name", f"{SENDER}-tx", "--target", target)
+    sender = await _command(tmp_path, "send", *WAIT_FOR_THE_HUB, *names, text)
     await asyncio.wait_for(sender.communicate(), timeout=HANG_GUARD_SECONDS)
     assert sender.returncode is not None
     return sender.returncode
@@ -183,7 +183,7 @@ async def test_a_message_that_ended_the_seats_waiter_is_accepted(tmp_path: Path)
         waiter = await _armed_waiter(tmp_path, hub, uri, SEAT)
         assert hub.wake_capability_of(f"{SEAT}-rx") == WAKE_PASSIVE
         await _send(tmp_path, uri, SEAT, "wake the waiter")
-        assert await asyncio.wait_for(waiter.wait(), timeout=30) == 0
+        assert await asyncio.wait_for(waiter.wait(), timeout=HANG_GUARD_SECONDS) == 0
         outcome = await _ask(adapter, _message_seq(db, "wake the waiter"))
 
     assert (outcome.state, outcome.proves) == (ACCEPTED, PROVES)
@@ -200,7 +200,7 @@ async def test_a_message_for_another_seat_is_refused_and_leaves_the_waiter_armed
         waiter = await _armed_waiter(tmp_path, hub, uri, SEAT)
         other = await _armed_waiter(tmp_path, hub, uri, OTHER)
         await _send(tmp_path, uri, OTHER, "for the other seat")
-        assert await asyncio.wait_for(other.wait(), timeout=30) == 0
+        assert await asyncio.wait_for(other.wait(), timeout=HANG_GUARD_SECONDS) == 0
         outcome = await _ask(adapter, _message_seq(db, "for the other seat"))
         still_armed = waiter.returncode is None
         waiter.terminate()
@@ -320,7 +320,7 @@ async def test_a_sequence_number_without_a_receipt_is_uncertain_after_the_time_l
     async with running_hub(SynapseHub(hub_id="waiter", journal=EventStore(db))) as (hub, uri):
         waiter = await _armed_waiter(tmp_path, hub, uri, SEAT)
         await _send(tmp_path, uri, SEAT, "the only message")
-        assert await asyncio.wait_for(waiter.wait(), timeout=30) == 0
+        assert await asyncio.wait_for(waiter.wait(), timeout=HANG_GUARD_SECONDS) == 0
         beyond = _message_seq(db, "the only message") + 1000
         started = asyncio.get_running_loop().time()
         outcome = await _ask(adapter, beyond, 0.3)
@@ -346,7 +346,7 @@ async def test_the_relay_records_the_waiter_as_the_wake_path_and_asks_once(
     async with running_hub(SynapseHub(hub_id="waiter", journal=EventStore(db))) as (hub, uri):
         waiter = await _armed_waiter(tmp_path, hub, uri, SEAT)
         await _send(tmp_path, uri, SEAT, "through the relay")
-        assert await asyncio.wait_for(waiter.wait(), timeout=30) == 0
+        assert await asyncio.wait_for(waiter.wait(), timeout=HANG_GUARD_SECONDS) == 0
         wake_id = _message_seq(db, "through the relay")
         first = await asyncio.to_thread(
             relay, marks, TARGET, wake_id, [adapter], deadline_seconds=5.0
@@ -411,7 +411,7 @@ async def test_each_message_is_judged_by_its_own_receipt_among_later_ones(
     async with running_hub(SynapseHub(hub_id="waiter", journal=EventStore(db))) as (hub, uri):
         waiter = await _armed_waiter(tmp_path, hub, uri, SEAT)
         await _send(tmp_path, uri, SEAT, "first, with a waiter")
-        assert await asyncio.wait_for(waiter.wait(), timeout=30) == 0
+        assert await asyncio.wait_for(waiter.wait(), timeout=HANG_GUARD_SECONDS) == 0
         await _send(tmp_path, uri, SEAT, "second, after the waiter ended")
         first = await _ask(adapter, _message_seq(db, "first, with a waiter"))
         second = await _ask(adapter, _message_seq(db, "second, after the waiter ended"))
@@ -444,7 +444,7 @@ async def test_reading_receipts_leaves_the_stores_files_as_they_were(tmp_path: P
         async with running_hub(SynapseHub(hub_id="waiter", journal=store)) as (hub, uri):
             waiter = await _armed_waiter(tmp_path, hub, uri, SEAT)
             await _send(tmp_path, uri, SEAT, "read me only")
-            assert await asyncio.wait_for(waiter.wait(), timeout=30) == 0
+            assert await asyncio.wait_for(waiter.wait(), timeout=HANG_GUARD_SECONDS) == 0
             wake_id = _message_seq(db, "read me only")
     finally:
         store.close()
@@ -604,7 +604,7 @@ async def test_an_actual_passive_sidecar_write_cannot_be_refused_because_a_direc
         waiter = await _armed_waiter(tmp_path, hub, uri, SEAT)
         try:
             assert await _send(tmp_path, uri, SEAT, "both receiver kinds") == 0
-            assert await asyncio.wait_for(waiter.wait(), timeout=20) == 0
+            assert await asyncio.wait_for(waiter.wait(), timeout=HANG_GUARD_SECONDS) == 0
             result = await _ask(
                 HarnessWaiterAdapter(journal_receipts(db)), _message_seq(db, "both receiver kinds")
             )
@@ -644,7 +644,7 @@ async def test_unknown_primary_and_non_passive_sidecar_do_not_certify_passive_ab
         try:
             await _declared(hub, f"{SEAT}-rx", WAKE_PANE_BRIDGE)
             await _send(tmp_path, uri, SEAT, "unknown actual writer")
-            assert await asyncio.wait_for(waiter.wait(), timeout=25) == 0
+            assert await asyncio.wait_for(waiter.wait(), timeout=HANG_GUARD_SECONDS) == 0
             result = await _ask(
                 HarnessWaiterAdapter(journal_receipts(db)),
                 _message_seq(db, "unknown actual writer"),
@@ -712,7 +712,7 @@ async def test_real_passive_observation_precedes_an_available_active_transport(
         waiter = await _armed_waiter(tmp_path, hub, uri, SEAT)
         try:
             await _send(tmp_path, uri, SEAT, "already woke passive receiver")
-            assert await asyncio.wait_for(waiter.wait(), timeout=20) == 0
+            assert await asyncio.wait_for(waiter.wait(), timeout=HANG_GUARD_SECONDS) == 0
             seq = _message_seq(db, "already woke passive receiver")
             target = WakeTarget(SEAT, "01a0fcac-3407-71c3-9081-0bff345ef6c2", socket.gethostname())
             active = CodexQueueAdapter(Path(sys.executable))

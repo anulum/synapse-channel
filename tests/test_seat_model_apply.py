@@ -1131,7 +1131,7 @@ async def test_another_process_holding_the_seat_lock_blocks_apply(lab: Lab) -> N
     )
     assert child.stdin is not None and child.stdout is not None
     try:
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(HANG_GUARD_SECONDS):
             assert (await child.stdout.readline()).strip() == b"True"
         adapter = Adapter()
         outcome = await apply_to_seat(_REQUEST, replace(lab.context, transport=adapter))

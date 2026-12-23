@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 from websockets.asyncio.server import ServerConnection, serve
 
+from cli_e2e_helpers import WAIT_FOR_THE_HUB
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
 from synapse_channel import cli_messaging, cli_messaging_send
@@ -495,6 +496,7 @@ async def test_concurrent_cli_processes_keep_receipts_and_output_associated() ->
             "--require-recipient",
             "--wait-seconds",
             "0.2",
+            *WAIT_FOR_THE_HUB,
             message,
             cwd=REPO_ROOT,
             stdout=asyncio.subprocess.PIPE,

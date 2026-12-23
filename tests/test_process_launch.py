@@ -242,7 +242,7 @@ def test_only_an_interactive_run_shares_the_parent_standard_input(
 ) -> None:
     """The interactive child reads the terminal's input; a plain run reads nothing."""
     counter = _python("import sys; raise SystemExit(len(sys.stdin.read()))")
-    assert launch.run(counter, timeout=30).returncode == 0
+    assert launch.run(counter, timeout=HANG_GUARD_SECONDS).returncode == 0
     assert launch.run_interactive(counter).returncode == len("hello")
 
 
@@ -286,7 +286,7 @@ def test_spawn_places_the_child_in_a_new_session_or_group_and_passes_descriptors
     try:
         writer = _python(f"import os; os.write({write_end}, b'through')")
         with launch.spawn(writer, pass_fds=[write_end]) as child:
-            assert child.wait(timeout=30) == 0
+            assert child.wait(timeout=HANG_GUARD_SECONDS) == 0
         os.close(write_end)
         write_end = -1
         assert os.read(read_end, 64) == b"through"

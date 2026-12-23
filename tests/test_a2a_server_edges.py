@@ -169,7 +169,7 @@ async def test_synapse_agent_runtime_cancels_an_operation_at_its_deadline() -> N
             assert await asyncio.to_thread(runtime.start, ready_timeout=HANG_GUARD_SECONDS)
             with pytest.raises(TimeoutError, match="A2A operation timed out"):
                 await asyncio.to_thread(runtime.run, hanging_operation())
-            assert await asyncio.to_thread(cancelled.wait, 2.0)
+            assert await asyncio.to_thread(cancelled.wait, HANG_GUARD_SECONDS)
         finally:
             await asyncio.to_thread(runtime.stop)
 
@@ -205,7 +205,7 @@ async def test_synapse_agent_runtime_stop_drains_private_loop_tasks() -> None:
         try:
             assert await asyncio.to_thread(runtime.start, ready_timeout=HANG_GUARD_SECONDS)
             pending = asyncio.run_coroutine_threadsafe(child(), runtime.loop)
-            assert await asyncio.to_thread(child_started.wait, 3.0)
+            assert await asyncio.to_thread(child_started.wait, HANG_GUARD_SECONDS)
         finally:
             await asyncio.to_thread(runtime.stop)
 
@@ -237,14 +237,14 @@ async def test_stop_joins_client_already_waiting_for_close_reply() -> None:
             sock = connection.transport.get_extra_info("socket")
             assert sock is not None and sock.fileno() >= 0
             # The welcome can reach the client before the hub binds its name.
-            async with asyncio.timeout(3.0):
+            async with asyncio.timeout(HANG_GUARD_SECONDS):
                 while (server := hub.agent_sockets.get(agent.name)) is None:
                     await asyncio.sleep(0.01)
             server.transport.pause_reading()
             try:
                 agent.running = False
                 assert await hub.send_to_agent(agent.name, hub.system("stop listening"))
-                async with asyncio.timeout(3.0):
+                async with asyncio.timeout(HANG_GUARD_SECONDS):
                     while connection.state is not State.CLOSING:
                         await asyncio.sleep(0.01)
                 await asyncio.to_thread(runtime.stop)
@@ -267,7 +267,7 @@ async def test_stop_aborts_closing_client_transport_with_unread_buffered_bytes()
             assert connection is not None
             sock = connection.transport.get_extra_info("socket")
             assert sock is not None and sock.fileno() >= 0
-            async with asyncio.timeout(3.0):
+            async with asyncio.timeout(HANG_GUARD_SECONDS):
                 while (server := hub.agent_sockets.get(agent.name)) is None:
                     await asyncio.sleep(0.01)
             server.transport.pause_reading()
@@ -338,7 +338,7 @@ async def test_stop_closes_unattached_opening_handshake_socket_after_drain_timeo
             drain = asyncio.run_coroutine_threadsafe(
                 _stall_drain(entered, cancelling), runtime.loop
             )
-            assert await asyncio.to_thread(entered.wait, 3.0)
+            assert await asyncio.to_thread(entered.wait, HANG_GUARD_SECONDS)
 
             await asyncio.wait_for(asyncio.to_thread(runtime.stop), timeout=8.0)
             await asyncio.wait_for(peer_closed.wait(), timeout=HANG_GUARD_SECONDS)
@@ -383,12 +383,12 @@ async def test_synapse_agent_runtime_stop_bounds_drain_timeout() -> None:
         socket = connection.transport.get_extra_info("socket")
         assert socket is not None and socket.fileno() >= 0
         await asyncio.to_thread(runtime.run, connection.close())
-        assert await asyncio.to_thread(agent.disconnected.wait, 3.0)
+        assert await asyncio.to_thread(agent.disconnected.wait, HANG_GUARD_SECONDS)
         assert agent.connection is None
         assert socket.fileno() == -1
 
         drain = asyncio.run_coroutine_threadsafe(_stall_drain(entered, cancelling), runtime.loop)
-        assert await asyncio.to_thread(entered.wait, 3.0)
+        assert await asyncio.to_thread(entered.wait, HANG_GUARD_SECONDS)
         await asyncio.wait_for(asyncio.to_thread(runtime.stop), timeout=8.0)
     assert cancelling.is_set()
     assert drain.cancelled()
@@ -417,7 +417,7 @@ async def test_synapse_agent_runtime_stop_closes_live_socket_after_drain_timeout
         socket = connection.transport.get_extra_info("socket")
         assert socket is not None and socket.fileno() >= 0
         await peer.agent.chat("observe shutdown", target=agent.name)
-        assert await asyncio.to_thread(entered.wait, 3.0)
+        assert await asyncio.to_thread(entered.wait, HANG_GUARD_SECONDS)
 
         await asyncio.to_thread(runtime.stop)
 

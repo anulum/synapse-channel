@@ -146,7 +146,7 @@ async def test_durable_hub_restart_stops_command_without_mutating_restored_claim
     ready, finish = tmp_path / "ready", tmp_path / "finish"
     child = (
         "from pathlib import Path; import sys,time; Path(sys.argv[1]).touch(); "
-        "deadline=time.monotonic()+15\n"
+        "deadline=time.monotonic()+float(sys.argv[3])\n"
         "while not Path(sys.argv[2]).exists():\n"
         " assert time.monotonic()<deadline\n time.sleep(0.01)\n"
     )
@@ -161,12 +161,15 @@ async def test_durable_hub_restart_stops_command_without_mutating_restored_claim
             "mutex",
             "--name",
             "mutex-owner",
+            "--ready-timeout",
+            str(HANG_GUARD_SECONDS / 10),  # five seconds are too short on a busy host
             "--",
             sys.executable,
             "-c",
             child,
             str(ready),
             str(finish),
+            str(HANG_GUARD_SECONDS),
             uri=uri,
             timeout=HANG_GUARD_SECONDS,
         )
@@ -185,7 +188,7 @@ async def test_durable_hub_restart_stops_command_without_mutating_restored_claim
         port = int(uri.rsplit(":", 1)[1])
         server = asyncio.create_task(replacement.serve("localhost", port))
         await _await_listening(port)
-        result = await asyncio.wait_for(operation, 25)
+        result = await asyncio.wait_for(operation, HANG_GUARD_SECONDS)
         assert result.returncode == 3, result.output
         assert (
             "lease unknown for 'mutex' "

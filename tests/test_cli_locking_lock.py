@@ -307,7 +307,7 @@ async def test_lock_retries_after_a_denial_and_wins_the_second_round() -> None:
                         "--name",
                         "second-owner",
                         "--wait-timeout",
-                        "5",
+                        str(HANG_GUARD_SECONDS),
                         "--",
                         sys.executable,
                         "-c",
@@ -325,7 +325,7 @@ async def test_lock_retries_after_a_denial_and_wins_the_second_round() -> None:
                 await holder.recorder.wait_for(
                     lambda frame: frame.get("type") == MessageType.RELEASE_GRANTED
                 )
-                result = await asyncio.wait_for(operation, 10)
+                result = await asyncio.wait_for(operation, HANG_GUARD_SECONDS)
                 assert result.returncode == 0, result.output
                 assert result.stdout.strip() == "command-ran"
                 assert "g" not in hub.state.claims
@@ -389,7 +389,7 @@ async def test_lock_teardown_waits_for_the_release_confirmation(tmp_path: Path) 
                     assert asyncio.get_running_loop().time() < deadline
                     await asyncio.sleep(0.01)
                 assert not operation.done(), "CLI must await the delayed keyed confirmation"
-                result = await asyncio.wait_for(operation, 10)
+                result = await asyncio.wait_for(operation, HANG_GUARD_SECONDS)
                 assert result.returncode == 0, result.output
                 assert "g" not in hub.state.claims
                 assert any(row.kind == "release" for row in journal.iter_events())
@@ -416,7 +416,7 @@ async def test_lock_teardown_wait_is_bounded_without_a_confirmation() -> None:
                     "pass",
                     uri=proxy,
                 ),
-                10,
+                HANG_GUARD_SECONDS,
             )
             assert result.returncode == 3, result.output
             assert "lock: release unknown" in result.stderr

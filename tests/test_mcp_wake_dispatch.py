@@ -342,7 +342,7 @@ async def test_cancellation_propagates_after_worker_teardown(tmp_path: Path) -> 
         receiver.stall = True
         task = asyncio.create_task(deliver_pointer(endpoint, attempt))
         try:
-            assert await asyncio.to_thread(receiver.seen.wait, 4)
+            assert await asyncio.to_thread(receiver.seen.wait, HANG_GUARD_SECONDS)
             task.cancel()
             with pytest.raises(asyncio.CancelledError):
                 await task

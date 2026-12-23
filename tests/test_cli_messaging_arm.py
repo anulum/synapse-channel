@@ -275,8 +275,8 @@ async def test_mailbox_arm_and_pane_bridge_coexist_on_a_real_hub(
                 await _wait_for_presence_count(observer, "B-rx", 2)
                 await _wait_for_presence_count(observer, "B-pane-rx", 1)
                 await _send_chat(uri, "A", "B", "wake both layers")
-                assert await asyncio.wait_for(arm_task, timeout=5.0) == 0
-                assert await asyncio.wait_for(pane_task, timeout=5.0) == 0
+                assert await asyncio.wait_for(arm_task, timeout=HANG_GUARD_SECONDS) == 0
+                assert await asyncio.wait_for(pane_task, timeout=HANG_GUARD_SECONDS) == 0
             finally:
                 for task in (arm_task, pane_task):
                     if not task.done():

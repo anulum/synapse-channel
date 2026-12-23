@@ -146,7 +146,7 @@ def test_child_exiting_during_a_callback_closes_both_pipes(tmp_path: Path, outco
         """Let the real child write and exit while the callback owns the thread."""
         ready.touch()
         (child,) = spawner.children
-        assert child.wait(timeout=10) == 0
+        assert child.wait(timeout=HANG_GUARD_SECONDS) == 0
         if outcome == "heartbeat_error":
             raise RuntimeError("heartbeat_error")
 

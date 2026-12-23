@@ -15,6 +15,7 @@ import sys
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.operations.allowance_clock_transport import reserve_seat_adapter
 
 
@@ -36,7 +37,7 @@ async def test_reservation_drains_and_reaps_its_child(still_running: bool) -> No
         str(still_running),
     )
 
-    async with asyncio.timeout(5), reserve_seat_adapter(argv, request) as process:
+    async with asyncio.timeout(HANG_GUARD_SECONDS), reserve_seat_adapter(argv, request) as process:
         if still_running:
             assert process.returncode is None
         else:

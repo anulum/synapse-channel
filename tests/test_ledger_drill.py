@@ -328,7 +328,7 @@ def test_the_real_runner_and_spawner_keep_output(tmp_path: Path) -> None:
     assert (done.returncode, done.stdout) == (0, "ok\n")
     log = tmp_path / "hub.log"
     process = spawn_hub([sys.executable, "-c", "print('listening')"], env={}, log=log)
-    assert process.wait(timeout=30) == 0
+    assert process.wait(timeout=HANG_GUARD_SECONDS) == 0
     assert log.read_text(encoding="utf-8") == "listening\n"
 
 

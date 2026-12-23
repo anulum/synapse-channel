@@ -28,7 +28,7 @@ from mcp.client.stdio import stdio_client
 from mcp.types import TextContent
 from mcp.types.version import LATEST_HANDSHAKE_VERSION, MODERN_PROTOCOL_VERSIONS
 
-from cli_e2e_helpers import isolated_hub, run_cli
+from cli_e2e_helpers import isolated_hub, mcp_bridge_arguments, run_cli
 from synapse_channel import __version__
 from synapse_channel.mcp.registration import registered_mcp_tool_names
 
@@ -39,7 +39,7 @@ def _bridge(hub_uri: str) -> StdioServerParameters:
     """Launch the packaged ``synapse mcp`` command against ``hub_uri`` over stdio."""
     return StdioServerParameters(
         command=sys.executable,
-        args=["-m", "synapse_channel.cli", "mcp", "--uri", hub_uri, "--name", "ERABRIDGE"],
+        args=mcp_bridge_arguments(hub_uri, "--name", "ERABRIDGE"),
         env=dict(os.environ),
     )
 

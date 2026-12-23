@@ -21,6 +21,7 @@ import pytest
 
 import synapse_channel.core.deferred_writes as deferred_writes_module
 import synapse_channel.core.message_auth_key_set as key_set_module
+from hang_guard import HANG_GUARD_SECONDS
 from key_set_helpers import instant, key_entry, replace_owner_only, write_key_set, write_secret
 from synapse_channel.core.hub_clients import HubClientRegistry
 from synapse_channel.core.hub_ingress import HubIngress
@@ -151,7 +152,7 @@ async def test_a_slow_read_never_holds_a_verification_or_the_loop(
     monkeypatch.setattr(keys, "prepare", slowed)
     cache = _cache()
     tick = asyncio.create_task(watch.tick())
-    await asyncio.to_thread(slowed.began.wait, 5)
+    await asyncio.to_thread(slowed.began.wait, HANG_GUARD_SECONDS)
     assert time.monotonic() - slowed.began_at < _PROMPT  # the loop was free during the read
     started = time.monotonic()
     old = _signed("a", "secret-a", "P/a", "during")
@@ -182,7 +183,7 @@ async def test_a_slow_journal_never_holds_a_verification_or_the_loop(
     assert _verify(keys, expired, cache) is VerificationResult.EXPIRED
     assert time.monotonic() - started < _PROMPT and not slowed.began.is_set()
     tick = asyncio.create_task(watch.tick())
-    await asyncio.to_thread(slowed.began.wait, 5)
+    await asyncio.to_thread(slowed.began.wait, HANG_GUARD_SECONDS)
     assert time.monotonic() - slowed.began_at < _PROMPT  # the loop was free during the write
     started = time.monotonic()
     assert _verify(keys, _signed("a", "secret-a", "P/a", "during"), cache) is VerificationResult.OK

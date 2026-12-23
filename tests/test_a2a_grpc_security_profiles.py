@@ -633,7 +633,7 @@ async def test_grpc_admission_recovers_after_client_deadline_expiry() -> None:
             )
             assert agent.entered.is_set()
             assert expired_error.code().name == "DEADLINE_EXCEEDED"
-            assert await asyncio.to_thread(agent.cancelled.wait, 1.0)
+            assert await asyncio.to_thread(agent.cancelled.wait, HANG_GUARD_SECONDS)
 
             agent.hang = False
             recovered = await asyncio.to_thread(
@@ -653,7 +653,7 @@ async def test_grpc_admission_recovers_after_client_deadline_expiry() -> None:
             )
         finally:
             assert await asyncio.to_thread(server.stop(grace=0).wait, timeout=HANG_GUARD_SECONDS)
-            await asyncio.to_thread(thread.join, 3.0)
+            await asyncio.to_thread(thread.join, HANG_GUARD_SECONDS)
             assert not thread.is_alive()
 
     assert runtime.loop.is_closed()

@@ -24,6 +24,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from websockets.asyncio.server import unix_serve
 from websockets.exceptions import ConnectionClosed
 
+from hang_guard import HANG_GUARD_SECONDS
 from protected_write_socket_examples import private_unix_directory as private_unix_directory
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.message_auth import (
@@ -108,7 +109,7 @@ def _filtered_writer(
         install_protected_writer_descriptor_filter(expected_abi="linux-x86_64")
         reservation = client()
         channel.send(reservation.transition_sequence)
-        assert channel.poll(5) and channel.recv() == "revoked"
+        assert channel.poll(HANG_GUARD_SECONDS) and channel.recv() == "revoked"
         try:
             current = client()
         except ConnectionClosed:
@@ -122,7 +123,7 @@ def _filtered_writer(
 
 async def _receive(channel: Connection) -> object:
     """Receive one actual process result within a bounded readiness wait."""
-    assert await asyncio.to_thread(channel.poll, 5)
+    assert await asyncio.to_thread(channel.poll, HANG_GUARD_SECONDS)
     return channel.recv()
 
 
@@ -263,7 +264,7 @@ async def _exercise_filtered_status(
                 parent_channel.send("revoked")
                 expected = "refused" if state == "revoked" else begun.transition_sequence
                 assert await _receive(parent_channel) == expected
-                await asyncio.to_thread(worker.join, 5)
+                await asyncio.to_thread(worker.join, HANG_GUARD_SECONDS)
                 assert worker.exitcode == 0
                 assert sequence.next() == 3
             assert hub.state.protected_write_reservations[begun.admission.reservation_id] == begun
@@ -273,7 +274,7 @@ async def _exercise_filtered_status(
         if worker is not None:
             if worker.is_alive():
                 worker.kill()
-            await asyncio.to_thread(worker.join, 5)
+            await asyncio.to_thread(worker.join, HANG_GUARD_SECONDS)
             worker.close()
         parent_channel.close()
         child_channel.close()

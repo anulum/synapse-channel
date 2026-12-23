@@ -181,7 +181,7 @@ def test_a_parent_bound_wait_leaves_the_hub_when_its_parent_exits(tmp_path: Path
             assert bridge.stdin is not None
             bridge.stdin.write("exit\n")
             bridge.stdin.flush()
-            assert bridge.wait(timeout=10) == 0
+            assert bridge.wait(timeout=HANG_GUARD_SECONDS) == 0
             deadline = time.monotonic() + 10
             while name in run_cli("who", uri=hub.uri).stdout:
                 assert time.monotonic() < deadline, "the orphaned wait stayed connected"

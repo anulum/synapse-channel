@@ -20,6 +20,7 @@ from typing import Any
 import pytest
 from websockets.asyncio.client import ClientConnection
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_json, read_until_type, running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.persistence import EventStore
@@ -29,7 +30,7 @@ from test_delivery_hub import _intent, _register
 
 async def _reply(sender: ClientConnection) -> dict[str, Any]:
     """Read the next delivery reply without skipping an unexpected success."""
-    async with asyncio.timeout(10):
+    async with asyncio.timeout(HANG_GUARD_SECONDS):
         while True:
             frame = await read_json(sender)
             if frame["type"] in (MessageType.DELIVERY_STATUS, MessageType.DELIVERY_REFUSED):

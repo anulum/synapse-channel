@@ -160,6 +160,29 @@ class CliResult:
         return self.returncode == 0
 
 
+WAIT_FOR_THE_HUB = (
+    "--ready-timeout",
+    str(HANG_GUARD_SECONDS),
+    "--receipt-timeout",
+    str(HANG_GUARD_SECONDS),
+)
+"""Options of ``synapse send`` for a journey that does not test a hub that is slow to answer.
+
+Without them the command gives the hub two seconds for the receipt and then ends with 3.
+"""
+
+
+def mcp_bridge_arguments(uri: str, *more: str) -> list[str]:
+    """Return the interpreter arguments of ``synapse mcp`` on the hub at ``uri``.
+
+    The bridge reports a hub that is slow to answer as one that did not answer, after
+    five seconds. A journey that does not test that report waits as long as the host needs.
+    """
+    guard = str(HANG_GUARD_SECONDS)
+    bridge = ["-m", "synapse_channel.cli", "mcp", "--uri", uri]
+    return [*bridge, "--request-timeout", guard, "--ready-timeout", guard, *more]
+
+
 def run_cli(
     *args: str,
     uri: str | None = None,

@@ -622,7 +622,7 @@ async def test_actor_cancellation_publishes_uncommitted_persisted_candidate(
             publish=lambda _result: published.append(True),
         )
     )
-    assert await asyncio.to_thread(started.wait, 1)
+    assert await asyncio.to_thread(started.wait, HANG_GUARD_SECONDS)
     for _ in range(cancel_count):
         task.cancel()
         await asyncio.sleep(0)

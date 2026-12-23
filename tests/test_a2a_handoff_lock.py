@@ -25,11 +25,13 @@ from typing import Any
 import pytest
 
 from a2a_server_helpers import RecordingAgent
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import a2a_errors
 from synapse_channel.a2a_server import A2ABridge
 from synapse_channel.a2a_store import A2ATaskStore
 
-HELD_SECONDS = 2.0
+HELD_SECONDS = HANG_GUARD_SECONDS
+"""How long the hub holds the ``slow`` hand-off when no test releases it."""
 
 
 class GatedAgent(RecordingAgent):
