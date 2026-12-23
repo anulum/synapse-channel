@@ -15,13 +15,17 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp.types import CallToolResult, TextContent
 
+from synapse_channel.execution_outcome import OutcomeState
 from synapse_channel.mcp.bridge import SynapseHubBridge
 from synapse_channel.mcp.outcome import McpMutation, McpOutcomeFailure, OutcomeText
 
 
 async def invoke(action: Awaitable[str]) -> CallToolResult:
-    """Return native MCP text and independent machine-readable outcome truth."""
-    is_error = False
+    """Return native MCP text and independent machine-readable outcome truth.
+
+    A mutation whose outcome is unknown is an error result: the hub may have
+    recorded it, but the client must not go on as if it had been confirmed.
+    """
     try:
         text = await action
         outcome = (
@@ -29,6 +33,7 @@ async def invoke(action: Awaitable[str]) -> CallToolResult:
             if isinstance(text, OutcomeText)
             else McpMutation().unknown("unqualified legacy result").outcome
         )
+        is_error = outcome.state is OutcomeState.UNKNOWN
     except McpOutcomeFailure as exc:
         text = str(exc)
         outcome = exc.outcome

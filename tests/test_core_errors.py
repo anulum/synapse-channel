@@ -667,6 +667,7 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
         "memory_recall_input",
         ValueError,
     ),
+    "NoHubReplyError": ("synapse_channel.mcp.reply_exchange", "mcp_no_hub_reply", RuntimeError),
     "ObservedCapabilityInputError": (
         "synapse_channel.core.capability_observations",
         "observed_capability_input",

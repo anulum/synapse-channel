@@ -12,7 +12,10 @@ import json
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from synapse_channel.mcp.status import Matcher, Sender, mcp_status
+import pytest
+
+from synapse_channel.mcp.reply_exchange import Matcher, NoHubReplyError, Sender
+from synapse_channel.mcp.status import mcp_status
 
 
 class RecordingStatusAgent:
@@ -98,16 +101,11 @@ async def test_status_preserves_unavailable_and_malformed_snapshots() -> None:
 
 async def test_status_reports_each_missing_snapshot() -> None:
     agent = RecordingStatusAgent()
-    missing_who = await mcp_status(
-        identity="A",
-        await_reply=_scripted_awaiter([None]),
-        agent=agent,
-    )
-    missing_state = await mcp_status(
-        identity="A",
-        await_reply=_scripted_awaiter([{"type": "who_snapshot"}, None]),
-        agent=agent,
-    )
-
-    assert missing_who == "the hub did not return MCP status roster data"
-    assert missing_state == "the hub did not return MCP status state data"
+    with pytest.raises(NoHubReplyError, match="did not return MCP status roster data"):
+        await mcp_status(identity="A", await_reply=_scripted_awaiter([None]), agent=agent)
+    with pytest.raises(NoHubReplyError, match="did not return MCP status state data"):
+        await mcp_status(
+            identity="A",
+            await_reply=_scripted_awaiter([{"type": "who_snapshot"}, None]),
+            agent=agent,
+        )

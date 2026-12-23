@@ -10,8 +10,6 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Awaitable, Callable
-from typing import Any
 
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.capability_directory import build_capability_directory
@@ -34,10 +32,7 @@ from synapse_channel.core.semantic_routing import (
     recommend_agents_for_task,
     recommendation_to_json,
 )
-
-Matcher = Callable[[dict[str, Any]], bool]
-Sender = Callable[[], Awaitable[None]]
-ReplyAwaiter = Callable[[Matcher, Sender], Awaitable[dict[str, Any] | None]]
+from synapse_channel.mcp.reply_exchange import ReplyAwaiter, required_reply
 
 logger = logging.getLogger(__name__)
 
@@ -83,28 +78,30 @@ class McpAdvisoryActions:
         Returns
         -------
         str
-            JSON recommendations, a missing-snapshot/task response, an
-            explicitly authored input refusal or fixed storage-failure text.
+            JSON recommendations, a missing-task response, an explicitly
+            authored input refusal or fixed storage-failure text. A snapshot
+            that does not arrive ends the call with
+            :class:`~synapse_channel.mcp.reply_exchange.NoHubReplyError`.
             Unexpected storage details are logged only on the server.
         """
-        board_reply = await self.await_reply(
-            lambda data: data.get("type") == MessageType.BOARD_SNAPSHOT,
+        board_reply = await required_reply(
+            self.await_reply,
+            MessageType.BOARD_SNAPSHOT,
             self.agent.request_board,
+            "the hub did not return semantic routing snapshots",
         )
-        if board_reply is None:
-            return "the hub did not return semantic routing snapshots"
-        manifest_reply = await self.await_reply(
-            lambda data: data.get("type") == MessageType.MANIFEST_SNAPSHOT,
+        manifest_reply = await required_reply(
+            self.await_reply,
+            MessageType.MANIFEST_SNAPSHOT,
             self.agent.request_manifest,
+            "the hub did not return semantic routing snapshots",
         )
-        if manifest_reply is None:
-            return "the hub did not return semantic routing snapshots"
-        state_reply = await self.await_reply(
-            lambda data: data.get("type") == MessageType.STATE_SNAPSHOT,
+        state_reply = await required_reply(
+            self.await_reply,
+            MessageType.STATE_SNAPSHOT,
             self.agent.request_state,
+            "the hub did not return semantic routing snapshots",
         )
-        if state_reply is None:
-            return "the hub did not return semantic routing snapshots"
 
         board = board_reply.get("board", {})
         task = find_task(board if isinstance(board, dict) else {}, task_id)
@@ -145,24 +142,24 @@ class McpAdvisoryActions:
         include_zero: bool = False,
     ) -> str:
         """Return advisory resource bids for a board task as JSON."""
-        board_reply = await self.await_reply(
-            lambda data: data.get("type") == MessageType.BOARD_SNAPSHOT,
+        board_reply = await required_reply(
+            self.await_reply,
+            MessageType.BOARD_SNAPSHOT,
             self.agent.request_board,
+            "the hub did not return resource bidding snapshots",
         )
-        if board_reply is None:
-            return "the hub did not return resource bidding snapshots"
-        manifest_reply = await self.await_reply(
-            lambda data: data.get("type") == MessageType.MANIFEST_SNAPSHOT,
+        manifest_reply = await required_reply(
+            self.await_reply,
+            MessageType.MANIFEST_SNAPSHOT,
             self.agent.request_manifest,
+            "the hub did not return resource bidding snapshots",
         )
-        if manifest_reply is None:
-            return "the hub did not return resource bidding snapshots"
-        state_reply = await self.await_reply(
-            lambda data: data.get("type") == MessageType.STATE_SNAPSHOT,
+        state_reply = await required_reply(
+            self.await_reply,
+            MessageType.STATE_SNAPSHOT,
             self.agent.request_state,
+            "the hub did not return resource bidding snapshots",
         )
-        if state_reply is None:
-            return "the hub did not return resource bidding snapshots"
 
         board = board_reply.get("board", {})
         task = find_task(board if isinstance(board, dict) else {}, task_id)

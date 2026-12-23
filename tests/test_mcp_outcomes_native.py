@@ -333,6 +333,7 @@ async def test_lost_real_grant_stays_unknown_and_inquiry_does_not_replay(tmp_pat
                 result = await session.call_tool(
                     "synapse_claim", {"task_id": "lost-grant", "task_only": True}
                 )
+                assert result.is_error is True
                 unknown = report(result)
                 assert unknown["state"] == unknown["external_effect"] == "unknown"
                 assert unknown["recovery"] == "inquire_or_operator"

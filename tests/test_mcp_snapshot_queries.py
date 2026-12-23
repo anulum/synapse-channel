@@ -9,10 +9,13 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Awaitable, Sequence
+
+import pytest
 
 from synapse_channel.core.protocol import MessageType
-from synapse_channel.mcp.snapshot_queries import Matcher, McpSnapshotQueries, Sender
+from synapse_channel.mcp.reply_exchange import Matcher, NoHubReplyError, Sender
+from synapse_channel.mcp.snapshot_queries import McpSnapshotQueries
 
 
 class _RecordingAgent:
@@ -50,6 +53,13 @@ def _queries(
     return McpSnapshotQueries(agent, _ScriptedAwaiter(replies)), agent
 
 
+async def _refused(query: Awaitable[str]) -> str:
+    """Return what a query says when the hub does not answer it."""
+    with pytest.raises(NoHubReplyError) as refusal:
+        await query
+    return str(refusal.value)
+
+
 async def test_single_snapshot_queries_preserve_json_and_request_order() -> None:
     queries, agent = _queries(
         [
@@ -65,12 +75,12 @@ async def test_single_snapshot_queries_preserve_json_and_request_order() -> None
     assert agent.calls == ["board", "state", "manifest"]
 
 
-async def test_single_snapshot_queries_preserve_timeout_contracts() -> None:
+async def test_single_snapshot_queries_refuse_without_an_answer() -> None:
     queries, agent = _queries([None, None, None])
 
-    assert await queries.board() == "the hub did not return the board"
-    assert await queries.state() == "the hub did not return its state"
-    assert await queries.manifest() == "the hub did not return the manifest"
+    assert await _refused(queries.board()) == "the hub did not return the board"
+    assert await _refused(queries.state()) == "the hub did not return its state"
+    assert await _refused(queries.manifest()) == "the hub did not return the manifest"
     assert agent.calls == ["board", "state", "manifest"]
 
 
@@ -107,8 +117,10 @@ async def test_directory_reports_each_missing_snapshot() -> None:
         [{"type": MessageType.MANIFEST_SNAPSHOT, "manifest": []}, None]
     )
 
-    assert await no_manifest.directory() == "the hub did not return the capability directory"
-    assert await no_state.directory() == "the hub did not return the capability directory"
+    assert (
+        await _refused(no_manifest.directory()) == "the hub did not return the capability directory"
+    )
+    assert await _refused(no_state.directory()) == "the hub did not return the capability directory"
     assert manifest_agent.calls == ["manifest"]
     assert state_agent.calls == ["manifest", "state"]
 
@@ -131,7 +143,10 @@ async def test_task_resource_preserves_found_malformed_and_timeout_results() -> 
     assert found["found"] is True
     assert found["task"]["status"] == "open"
     assert malformed["found"] is False
-    assert await queries.task_resource("T1") == "the hub did not return MCP task resource snapshots"
+    assert (
+        await _refused(queries.task_resource("T1"))
+        == "the hub did not return MCP task resource snapshots"
+    )
     assert agent.calls == ["board", "board", "board"]
 
 
@@ -159,10 +174,12 @@ async def test_agent_resource_preserves_snapshots_and_missing_reply_boundaries()
     assert found["resources"] == [{"agent": "A", "kind": "llm"}]
     assert malformed["found"] is False
     assert (
-        await queries.agent_resource("A") == "the hub did not return MCP agent resource snapshots"
+        await _refused(queries.agent_resource("A"))
+        == "the hub did not return MCP agent resource snapshots"
     )
     assert (
-        await queries.agent_resource("A") == "the hub did not return MCP agent resource snapshots"
+        await _refused(queries.agent_resource("A"))
+        == "the hub did not return MCP agent resource snapshots"
     )
     assert agent.calls == [
         "manifest",
@@ -198,7 +215,7 @@ async def test_resource_kind_preserves_filter_malformed_and_timeout_results() ->
     assert populated["resources"] == [{"agent": "A", "kind": "llm", "name": "model"}]
     assert malformed["resources"] == []
     assert (
-        await queries.resource_kind_resource("llm")
+        await _refused(queries.resource_kind_resource("llm"))
         == "the hub did not return MCP resource-kind snapshots"
     )
     assert agent.calls == ["state", "state", "state"]

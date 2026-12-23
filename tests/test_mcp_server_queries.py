@@ -14,12 +14,15 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from hub_e2e_helpers import close_agents, running_hub
 from mcp_server_helpers import seed_claim, seed_task, start_bridge, start_manifest_agent
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
+from synapse_channel.mcp.reply_exchange import NoHubReplyError
 from synapse_channel.mcp.server import SynapseHubBridge
 
 
@@ -71,8 +74,8 @@ async def test_board_returns_json() -> None:
 
 async def test_board_timeout() -> None:
     bridge = SynapseHubBridge(request_timeout=0.05)
-    out = await bridge.board()
-    assert "did not return the board" in out
+    with pytest.raises(NoHubReplyError, match="did not return the board"):
+        await bridge.board()
 
 
 async def test_state_returns_json() -> None:
@@ -90,8 +93,8 @@ async def test_state_returns_json() -> None:
 
 async def test_state_timeout() -> None:
     bridge = SynapseHubBridge(request_timeout=0.05)
-    out = await bridge.state()
-    assert "did not return its state" in out
+    with pytest.raises(NoHubReplyError, match="did not return its state"):
+        await bridge.state()
 
 
 async def test_who_returns_the_roster_with_mailbox_counts() -> None:
@@ -109,8 +112,8 @@ async def test_who_returns_the_roster_with_mailbox_counts() -> None:
 
 async def test_who_timeout() -> None:
     bridge = SynapseHubBridge(request_timeout=0.05)
-    out = await bridge.snapshot_queries.who()
-    assert out == "the hub did not return its roster"
+    with pytest.raises(NoHubReplyError, match="the hub did not return its roster"):
+        await bridge.snapshot_queries.who()
 
 
 async def test_manifest_returns_json() -> None:
@@ -201,26 +204,26 @@ async def test_route_task_returns_observed_evidence_json(tmp_path: Path) -> None
 
 async def test_manifest_timeout() -> None:
     bridge = SynapseHubBridge(request_timeout=0.05)
-    out = await bridge.manifest()
-    assert "did not return the manifest" in out
+    with pytest.raises(NoHubReplyError, match="did not return the manifest"):
+        await bridge.manifest()
 
 
 async def test_directory_timeout() -> None:
     bridge = SynapseHubBridge(request_timeout=0.05)
-    out = await bridge.directory()
-    assert "did not return the capability directory" in out
+    with pytest.raises(NoHubReplyError, match="did not return the capability directory"):
+        await bridge.directory()
 
 
 async def test_route_task_timeout() -> None:
     bridge = SynapseHubBridge(request_timeout=0.05)
-    out = await bridge.route_task("T1")
-    assert "did not return semantic routing snapshots" in out
+    with pytest.raises(NoHubReplyError, match="did not return semantic routing snapshots"):
+        await bridge.route_task("T1")
 
 
 async def test_resource_bids_timeout() -> None:
     bridge = SynapseHubBridge(request_timeout=0.05)
-    out = await bridge.resource_bids("T1")
-    assert "did not return resource bidding snapshots" in out
+    with pytest.raises(NoHubReplyError, match="did not return resource bidding snapshots"):
+        await bridge.resource_bids("T1")
 
 
 # --- second-reply and local-input failure branches ----------------------------
@@ -272,14 +275,16 @@ async def _query_bridge(
 async def test_directory_reports_a_state_reply_that_never_arrives() -> None:
     """The directory times out on state after the manifest was delivered."""
     async with _query_bridge(missing=MessageType.STATE_SNAPSHOT) as (bridge, snapshots):
-        assert "did not return the capability directory" in await bridge.directory()
+        with pytest.raises(NoHubReplyError, match="did not return the capability directory"):
+            await bridge.directory()
         assert snapshots == _TASK_SNAPSHOTS[1:]
 
 
 async def test_agent_resource_reports_a_state_reply_that_never_arrives() -> None:
     """Agent resources wait for state after receiving the live manifest."""
     async with _query_bridge(missing=MessageType.STATE_SNAPSHOT) as (bridge, snapshots):
-        assert "did not return MCP agent resource snapshots" in await bridge.agent_resource("A")
+        with pytest.raises(NoHubReplyError, match="did not return MCP agent resource snapshots"):
+            await bridge.agent_resource("A")
         assert snapshots == _TASK_SNAPSHOTS[1:]
 
 
@@ -287,7 +292,8 @@ async def test_route_task_reports_each_missing_later_reply() -> None:
     """Routing stops at the first missing snapshot after a real task is posted."""
     for expected in (_TASK_SNAPSHOTS[:2], _TASK_SNAPSHOTS):
         async with _query_bridge(missing=expected[-1], with_task=True) as (bridge, snapshots):
-            assert "did not return semantic routing snapshots" in await bridge.route_task("T1")
+            with pytest.raises(NoHubReplyError, match="did not return semantic routing snapshots"):
+                await bridge.route_task("T1")
             assert snapshots == expected
 
 
@@ -310,7 +316,8 @@ async def test_resource_bids_reports_each_missing_later_reply() -> None:
     """Bidding stops at a missing manifest or state after the board is delivered."""
     for expected in (_TASK_SNAPSHOTS[:2], _TASK_SNAPSHOTS):
         async with _query_bridge(missing=expected[-1], with_task=True) as (bridge, snapshots):
-            assert "did not return resource bidding snapshots" in await bridge.resource_bids("T1")
+            with pytest.raises(NoHubReplyError, match="did not return resource bidding snapshots"):
+                await bridge.resource_bids("T1")
             assert snapshots == expected
 
 

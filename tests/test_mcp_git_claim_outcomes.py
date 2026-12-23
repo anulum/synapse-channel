@@ -12,6 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from mcp.types import CallToolResult
 
 from claim_outcome_helpers import ClaimProxy, claim_proxy
 from cli_e2e_helpers import git_repo
@@ -85,7 +86,8 @@ async def test_registered_mcp_tool_exposes_read_only_confirmation(
                 "synapse_git_claim",
                 {"task_id": "T", "paths": ["a.py"], "reply_timeout": 0.5, "confirm_only": True},
             )
-            assert "claim confirmed" in str(confirmed)
+            assert isinstance(confirmed, CallToolResult)
+            assert "claim confirmed" in str(confirmed) and not confirmed.is_error
             assert hub.state.claims["T"].as_dict() == before
             unknown = await server.call_tool(
                 "synapse_git_claim",
@@ -96,7 +98,8 @@ async def test_registered_mcp_tool_exposes_read_only_confirmation(
                     "confirm_only": True,
                 },
             )
-            assert "claim outcome unknown" in str(unknown)
+            assert isinstance(unknown, CallToolResult)
+            assert "claim outcome unknown" in str(unknown) and unknown.is_error
         finally:
             await handle.close()
 

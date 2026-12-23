@@ -59,8 +59,8 @@ mismatched, expired, ambiguous or unavailable state remains **unknown**.
 
 MCP `synapse_git_claim` exposes equivalent `reply_timeout` (default `30.0`) and
 `confirm_only` (default `false`) arguments. Its text distinguishes `claim granted`,
-`claim confirmed`, `claim denied` and `claim outcome unknown`. Other ordinary MCP
-queries keep the bridge request timeout. A dashboard operator must preserve
+`claim confirmed`, `claim denied` and `claim outcome unknown`; the last is an MCP
+error result. Other ordinary MCP queries keep the bridge request timeout. A dashboard operator must preserve
 these distinctions and verify a live lease before enabling scoped work; a
 viewer state display alone does not grant authority.
 

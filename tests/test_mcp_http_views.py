@@ -10,14 +10,18 @@
 from __future__ import annotations
 
 import json
+from typing import Any
 
 import pytest
 
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
 from mcp_server_helpers import start_bridge
+from synapse_channel.core.hub import SynapseHub
+from synapse_channel.core.protocol import MessageType
 from synapse_channel.mcp.bridge import SynapseHubBridge
 from synapse_channel.mcp.http_views import ProjectMcpViews
+from synapse_channel.mcp.reply_exchange import NoHubReplyError
 
 
 async def post_task(
@@ -205,15 +209,6 @@ async def test_status_waiter_online_ignores_another_project(
             assert counted["active_claims"] == 0
             assert counted["waiter_online"] is True
             assert "BETA/worker" not in counted["peers"]
-
-            async def _no_who() -> str:
-                return "the hub did not return its roster"
-
-            monkeypatch.setattr(views.bridge.snapshot_queries, "who", _no_who)
-            degraded = json.loads(await views.status())
-            assert degraded["mailbox_pending"] is None
-            assert degraded["mailbox_pending_available"] is False
-            assert degraded["identity"] == "ALPHA/remote"
         finally:
             await bridge.close()
             opened = [foreign_waiter, foreign_worker]
@@ -222,12 +217,34 @@ async def test_status_waiter_online_ignores_another_project(
             await close_agents(*opened)
 
 
+class _SilentRosterHub(SynapseHub):
+    """A hub whose roster answers are lost on the way."""
+
+    async def send_json(self, websocket: Any, data: dict[str, Any]) -> None:
+        """Deliver every message but the roster."""
+        if data["type"] != MessageType.WHO_SNAPSHOT:
+            await super().send_json(websocket, data)
+
+
+async def test_project_status_without_a_roster_counts_no_mailbox() -> None:
+    """A lost roster leaves the names of the state and an unavailable count."""
+    async with running_hub(_SilentRosterHub(hub_id="silent-roster")) as (_, uri):
+        bridge = await start_bridge(uri, name="ALPHA/remote", request_timeout=0.25)
+        try:
+            degraded = json.loads(await ProjectMcpViews(bridge.bridge, "ALPHA").status())
+        finally:
+            await bridge.close()
+    assert degraded["mailbox_pending"] is None
+    assert degraded["mailbox_pending_available"] is False
+    assert degraded["identity"] == "ALPHA/remote"
+
+
 async def test_project_views_refuse_queries_before_connection_ready() -> None:
     """A real bridge without a ready connection cannot return an empty success view."""
     async with running_hub() as (_, uri):
         bridge = SynapseHubBridge(uri=uri, name="ALPHA/not-ready", request_timeout=0.01)
         views = ProjectMcpViews(bridge, "ALPHA")
-        with pytest.raises(RuntimeError, match="snapshot unavailable"):
+        with pytest.raises(NoHubReplyError, match="did not return the board"):
             await views.board()
-        with pytest.raises(RuntimeError, match="snapshot unavailable"):
+        with pytest.raises(NoHubReplyError, match="did not return the manifest"):
             await views.manifest()

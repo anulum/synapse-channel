@@ -320,8 +320,8 @@ opened; their TLS certificate and bearer grant authenticate them.
 Mutation results include the [scoped execution outcome](execution-outcomes.md)
 in `structuredContent.execution_outcome`, beside `result` and the unchanged
 human text. A completed reply exchange does not verify downstream business
-effects. Unknown results require inquiry or an operator; reconnect never
-automatically replays the mutation.
+effects. Unknown results carry `isError: true` and require inquiry or an
+operator; reconnect never automatically replays the mutation.
 
 Each tool maps to a coordination verb or local adapter surface. Lease and plan
 actions await their correlated hub reply; query tools return JSON.
@@ -360,10 +360,12 @@ provisioned HTTP profile has its own retained-operation confirmation contract.
 Accept, start, decline, cancel, verify and usage correction are owner-local
 `synapse app-task` CLI operations. The MCP process cannot mark a task verified.
 
-When a correlated reply is missing, the tool returns its bounded unavailable,
-refusal or unknown result. A timeout does not establish that a mutation failed
-to commit; reconcile its retained identity before retrying. Stdio send follows
-the submission boundary above.
+When the hub sends no answer in time, the result has `isError: true`, and its
+text says what is missing. A tool that reads can simply be called again, and a
+resource read ends with a protocol error of the same text. For a mutation the
+timeout does not establish that it failed to commit; reconcile its retained
+identity before retrying. A refusal by the hub is an answer, so a denied claim
+is no error. Stdio send follows the submission boundary above.
 
 `synapse_entitlements` reads the owner-local [account and quota
 ledger](entitlements.md) independently of the hub. An MCP client identity does

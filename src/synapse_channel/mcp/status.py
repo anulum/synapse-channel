@@ -10,16 +10,12 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable
-from typing import Any, Protocol
+from typing import Protocol
 
 from synapse_channel.core.mailbox_pending import parse_pending_counts
 from synapse_channel.core.protocol import MessageType
+from synapse_channel.mcp.reply_exchange import ReplyAwaiter, required_reply
 from synapse_channel.waiter_identity import pane_waiter_name, split_roster, waiter_name
-
-Matcher = Callable[[dict[str, Any]], bool]
-Sender = Callable[[], Awaitable[None]]
-ReplyAwaiter = Callable[[Matcher, Sender], Awaitable[dict[str, Any] | None]]
 
 
 class StatusAgent(Protocol):
@@ -52,21 +48,21 @@ async def mcp_status(
     Returns
     -------
     str
-        Compact JSON status, or a clear no-response line when either snapshot
-        does not arrive.
+        Compact JSON status. :class:`~synapse_channel.mcp.reply_exchange.NoHubReplyError`
+        ends the call when either snapshot does not arrive.
     """
-    who = await await_reply(
-        lambda data: data.get("type") == MessageType.WHO_SNAPSHOT,
+    who = await required_reply(
+        await_reply,
+        MessageType.WHO_SNAPSHOT,
         agent.request_who,
+        "the hub did not return MCP status roster data",
     )
-    if who is None:
-        return "the hub did not return MCP status roster data"
-    state = await await_reply(
-        lambda data: data.get("type") == MessageType.STATE_SNAPSHOT,
+    state = await required_reply(
+        await_reply,
+        MessageType.STATE_SNAPSHOT,
         agent.request_state,
+        "the hub did not return MCP status state data",
     )
-    if state is None:
-        return "the hub did not return MCP status state data"
 
     raw_agents = who.get("online_agents")
     roster = [str(item) for item in raw_agents] if isinstance(raw_agents, list) else []

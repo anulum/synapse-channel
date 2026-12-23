@@ -10,9 +10,12 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, running_hub
 from mcp_server_helpers import seed_task, start_bridge, start_manifest_agent
+from synapse_channel.mcp.reply_exchange import NoHubReplyError
 from synapse_channel.mcp.resource_views import (
     agent_resource_to_json,
     task_resource_to_json,
@@ -93,11 +96,12 @@ async def test_resource_kind_template_filters_resource_offers() -> None:
 async def test_resource_templates_report_missing_snapshots() -> None:
     bridge = SynapseHubBridge(request_timeout=0.05)
 
-    assert "did not return MCP task resource snapshots" in await bridge.task_resource("T1")
-    assert "did not return MCP agent resource snapshots" in await bridge.agent_resource("FAST")
-    assert "did not return MCP resource-kind snapshots" in await bridge.resource_kind_resource(
-        "llm"
-    )
+    with pytest.raises(NoHubReplyError, match="did not return MCP task resource snapshots"):
+        await bridge.task_resource("T1")
+    with pytest.raises(NoHubReplyError, match="did not return MCP agent resource snapshots"):
+        await bridge.agent_resource("FAST")
+    with pytest.raises(NoHubReplyError, match="did not return MCP resource-kind snapshots"):
+        await bridge.resource_kind_resource("llm")
 
 
 def test_resource_template_views_report_missing_records() -> None:

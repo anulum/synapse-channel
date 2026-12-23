@@ -14,17 +14,62 @@ import contextlib
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from synapse_channel.core.errors import SynapseError
+
 Matcher = Callable[[dict[str, Any]], bool]
 """Predicate that selects the hub reply a pending request is waiting for."""
 
 Sender = Callable[[], Awaitable[None]]
 """Zero-argument coroutine that issues one request on the hub client."""
 
+ReplyAwaiter = Callable[[Matcher, Sender], Awaitable[dict[str, Any] | None]]
+"""Correlator that returns the matching reply, or ``None`` when none arrived in time."""
+
 DEFAULT_REQUEST_TIMEOUT = 5.0
 """Seconds a tool waits for the hub's reply before reporting no response."""
 
 DEFAULT_OPERATION_TIMEOUT = 15.0
 """Seconds one HTTP operation may take, its wait for the hub included."""
+
+
+class NoHubReplyError(SynapseError, RuntimeError):
+    """The hub did not answer a read in time, so the tool has nothing to return."""
+
+    code = "mcp_no_hub_reply"
+
+
+async def required_reply(
+    await_reply: ReplyAwaiter, kind: str, send: Sender, missing: str
+) -> dict[str, Any]:
+    """Return the hub's answer to one read, or refuse to answer the tool call.
+
+    A tool that returned a sentence instead would look successful to the client.
+
+    Parameters
+    ----------
+    await_reply : ReplyAwaiter
+        Correlator owned by the bridge transport layer.
+    kind : str
+        Message type of the answer.
+    send : Sender
+        Coroutine that issues the request on the hub client.
+    missing : str
+        What the client reads when no answer arrives.
+
+    Returns
+    -------
+    dict[str, Any]
+        The matching reply.
+
+    Raises
+    ------
+    NoHubReplyError
+        When no answer arrives in time.
+    """
+    reply = await await_reply(lambda data: data.get("type") == kind, send)
+    if reply is None:
+        raise NoHubReplyError(missing)
+    return reply
 
 
 class McpReplyExchange:

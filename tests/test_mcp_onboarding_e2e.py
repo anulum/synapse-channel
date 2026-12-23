@@ -24,6 +24,7 @@ from synapse_channel.relay import append_jsonl, encode_lite
 mcp = pytest.importorskip("mcp", reason="the Model Context Protocol SDK is not installed")
 mcp_stdio = pytest.importorskip("mcp.client.stdio")
 mcp_types = pytest.importorskip("mcp.types")
+mcp_exceptions = pytest.importorskip("mcp.shared.exceptions")
 
 IDENTITY = "PROJ/client"
 
@@ -118,7 +119,12 @@ async def test_stdio_send_reports_connection_loss_as_an_error(tmp_path: Path) ->
                 assert _text_payload(sent) == "sent to all"
                 fixtures.close()
                 unavailable = await session.call_tool("synapse_board", {})
-                assert _text_payload(unavailable) == "the hub did not return the board"
+                assert unavailable.is_error is True
+                assert "the hub did not return the board" in _text_payload(unavailable)
+                with pytest.raises(
+                    mcp_exceptions.MCPError, match="the hub did not return the board"
+                ):
+                    await session.read_resource("synapse://board")
                 refused = await session.call_tool(
                     "synapse_send", {"target": "all", "message": "disconnected fixture"}
                 )
