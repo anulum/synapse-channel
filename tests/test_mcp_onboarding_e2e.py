@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 
 from cli_e2e_helpers import isolated_hub, mcp_bridge_arguments
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.relay import append_jsonl, encode_lite
 
 mcp = pytest.importorskip("mcp", reason="the Model Context Protocol SDK is not installed")
@@ -105,7 +106,8 @@ async def test_stdio_send_reports_connection_loss_as_an_error(tmp_path: Path) ->
                 "--name",
                 IDENTITY,
                 "--request-timeout",
-                "0.25",
+                # A live hub has this time to answer; the closed one uses it up in every call.
+                str(HANG_GUARD_SECONDS / 30),
             ],
             env=dict(os.environ),
         )
