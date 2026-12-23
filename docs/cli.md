@@ -1666,8 +1666,9 @@ replay personal history. It prints either `mailbox cursor starts at <seq>;
 or `mailbox cursor starts at <seq>; no earlier mail addressed to <name>`.
 The count is mail addressed to that name and still pending before the anchor.
 A project glob is not that mail, and it does not wake the seat. Mail for a
-role the waiter holds is still replayed. `--since SEQ` overrides the file;
-`--since 0` asks for the retained window, which is how a seat reads a message
+role the waiter holds is still replayed. `--since SEQ` overrides the file for
+the first connection, and every later one resumes from the file, so a message
+is replayed once and not after every wake. `--since 0` asks for the retained window, which is how a seat reads a message
 that was addressed to it before the first arm. An unreadable cursor file
 stops the waiter. `syn-wait` accepts the same `--since` because it is
 `synapse arm` with mailbox replay and one wake. Mailbox replay is off by

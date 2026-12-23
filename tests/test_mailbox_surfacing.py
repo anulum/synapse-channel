@@ -178,6 +178,44 @@ async def test_max_wakes_one_surfaces_the_full_backlog_before_rearm(
         assert out.count(payload) == 1
 
 
+async def test_an_explicit_start_is_replayed_once_and_not_after_every_wake(
+    tmp_path: Path, capsys: Any
+) -> None:
+    """An arm with a start sequence replays from there once, then follows its cursor."""
+    cursor = tmp_path / "cursor"
+    store = EventStore(tmp_path / "hub.db")
+    arm: asyncio.Task[int] | None = None
+    try:
+        async with running_hub(SynapseHub(journal=store)) as (_hub, uri):
+            await _seed_backlog(uri, ["old-one", "old-two"])
+            arm = asyncio.create_task(
+                _arm(
+                    uri=uri,
+                    name=f"{SEAT}-rx",
+                    for_name=SEAT,
+                    max_wakes=2,
+                    reconnect_delay=0.0,
+                    mailbox=True,
+                    mailbox_cursor_path=cursor,
+                    mailbox_since=0,
+                )
+            )
+            loop = asyncio.get_running_loop()
+            deadline = loop.time() + HANG_GUARD_SECONDS
+            while load_cursor(cursor) == 0 and loop.time() < deadline:
+                await asyncio.sleep(0.01)
+            await _seed_backlog(uri, ["fresh"])
+            assert await asyncio.wait_for(arm, HANG_GUARD_SECONDS) == 0
+    finally:
+        if arm is not None:
+            arm.cancel()
+            await asyncio.gather(arm, return_exceptions=True)
+        store.close()
+
+    out = capsys.readouterr().out
+    assert [out.count(text) for text in ("old-one", "old-two", "fresh")] == [1, 1, 1]
+
+
 async def test_a_refused_frame_stays_pending_for_the_next_waiter(
     tmp_path: Path,
     capsys: Any,

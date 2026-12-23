@@ -87,6 +87,33 @@ async def _watch_owner(
         await sleep_runner(interval)
 
 
+async def _until_orphaned(
+    wait: asyncio.Future[int],
+    owner_pid: int | None,
+    *,
+    interval: float,
+    probe: PidProbe,
+    sleep_runner: SleepRunner,
+) -> int | None:
+    """Return the exit code of ``wait``, or ``None`` once its owner process is gone.
+
+    The wait is cancelled and has ended before ``None`` is returned. Without an
+    ``owner_pid`` nothing is watched.
+    """
+    if owner_pid is None:
+        return await wait
+    watchdog = asyncio.ensure_future(
+        _watch_owner(owner_pid, interval=interval, probe=probe, sleep_runner=sleep_runner)
+    )
+    racing: set[asyncio.Future[Any]] = {wait, watchdog}
+    done, _ = await asyncio.wait(racing, return_when=asyncio.FIRST_COMPLETED)
+    loser: asyncio.Future[Any] = watchdog if wait in done else wait
+    loser.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await loser
+    return wait.result() if wait in done else None
+
+
 async def _arm(
     *,
     uri: str,
@@ -134,6 +161,8 @@ async def _arm(
     landed while it was disconnected, so a message that arrived in a reconnect or
     re-arm gap wakes the waiter on the next connect instead of waiting unread — and
     the shared cursor keeps a re-arm from being replayed the same backlog twice.
+    ``mailbox_since`` replaces that cursor for the first wait only; every wait stores
+    what it surfaced, so a later one that began there again would never move on.
 
     ``wake_capability`` is forwarded into each one-shot wait; the arm command
     defaults to ``passive`` because a socket wake alone does not force a provider pane.
@@ -172,28 +201,17 @@ async def _arm(
                 identity_key_id=identity_key_id,
             )
         )
-        if owner_pid is None:
-            code = await wait_task
-        else:
-            watchdog = asyncio.ensure_future(
-                _watch_owner(
-                    owner_pid,
-                    interval=owner_check_interval,
-                    probe=owner_probe,
-                    sleep_runner=sleep_runner,
-                )
-            )
-            done, _ = await asyncio.wait({wait_task, watchdog}, return_when=asyncio.FIRST_COMPLETED)
-            if wait_task not in done:
-                wait_task.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await wait_task
-                print(f"[{name}] owner pid {owner_pid} exited; disarming.")
-                return 0
-            watchdog.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await watchdog
-            code = wait_task.result()
+        code = await _until_orphaned(
+            wait_task,
+            owner_pid,
+            interval=owner_check_interval,
+            probe=owner_probe,
+            sleep_runner=sleep_runner,
+        )
+        if code is None:
+            print(f"[{name}] owner pid {owner_pid} exited; disarming.")
+            return 0
+        mailbox_since = None  # the cursor file now holds where the next wait resumes
         if code == 0:
             wakes_seen += 1
             continue
@@ -340,9 +358,9 @@ def _add_since_argument(parser: argparse.ArgumentParser) -> None:
         type=_since_seq,
         default=None,
         metavar="SEQ",
-        help="Mailbox resume sequence. Overrides the cursor file. 0 replays the "
-        "retained window. Omit it to resume from the file, or to anchor a missing "
-        "file at the hub tip.",
+        help="Mailbox resume sequence. Overrides the cursor file for the first connection; "
+        "later ones resume from the file. 0 replays the retained window. Omit it to resume "
+        "from the file at once, or to anchor a missing file at the hub tip.",
     )
 
 
