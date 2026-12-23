@@ -248,10 +248,11 @@ def test_refuse_unsafe_paths(tmp_path: Path) -> None:
 
 @linux_scratch
 def test_backend_refusal(tmp_path: Path) -> None:
-    """Run the handler with only the standard library and the source package."""
+    """The child removes the installed packages from its own path before it starts."""
     target = tmp_path / "dry-run-backend"
     script = """
 import argparse, sys
+sys.path = [entry for entry in sys.path if not entry.endswith(("site-packages", "dist-packages"))]
 sys.path.insert(0, sys.argv[1])
 from synapse_channel.cli_rehearsal import run_rehearsal
 args = argparse.Namespace(identity_command="keygen", hybrid=True, dry_run=True,
@@ -261,7 +262,7 @@ sys.exit(run_rehearsal(args))
 """
     source = Path(cli.__file__).resolve().parents[1]
     child = subprocess.run(
-        [sys.executable, "-IS", "-c", script, str(source), str(target)],
+        [sys.executable, "-c", script, str(source), str(target)],
         capture_output=True,
         check=False,
     )

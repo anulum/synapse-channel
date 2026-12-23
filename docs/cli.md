@@ -4566,6 +4566,10 @@ synapse identity git-key allowed-signers --registry ./git-keys.json --out .githu
 synapse identity git-key retire --registry ./git-keys.json --key-id alice-git-1   # rotation: what it signed before stays verifiable
 synapse identity git-key revoke --registry ./git-keys.json --key-id alice-git-1   # compromise: the key leaves allowed_signers
 synapse identity git-key list --registry ./git-keys.json --json
+synapse identity role-key --role rigor_gate --scope 'GROUP/*' --out ./gate-e1       # a hybrid role key and its request
+synapse identity root plan --request gate-e1/request.json --out plan.json        # prints the digest to approve
+synapse identity root create --plan plan.json --approve DIGEST --public DIR --share DIR --share DIR --share DIR
+synapse identity root check --share root-share-1.json --share root-share-2.json  # which root key two shares give
 synapse acl shadow --policy ./acl.json --requests ./requests.json   # non-blocking deny-by-default evaluation
 synapse policy-check --policy ./policy.json --receipt-json ./receipt.json   # advisory; --enforce to gate
 synapse federation offer ./my-domain.json                      # validate own material; print fingerprints

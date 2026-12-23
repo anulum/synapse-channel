@@ -359,6 +359,8 @@ plan separately. The command refuses to overwrite the receipt.
 The receipt distinguishes confirmed unlinks from files already absent on
 recovery. It cannot prove erasure from disk, swap or snapshots.
 
+To make a real root key, follow the [root key ceremony](root-key-ceremony.md).
+
 ## Git commit signing keys
 
 A seat signs its git commits with an SSH key (`gpg.format=ssh`), and a repository

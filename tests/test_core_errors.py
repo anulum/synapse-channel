@@ -543,6 +543,7 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
         ValueError,
     ),
     "HubTLSConfigError": ("synapse_channel.core.tls", "hub_tls_config", ValueError),
+    "HybridKeyError": ("synapse_channel.core.hybrid_keys", "hybrid_key_invalid", ValueError),
     "IdentityBindingError": (
         "synapse_channel.core.identity_binding",
         "identity_binding",
@@ -822,6 +823,12 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
     ),
     "RelayWireError": ("synapse_channel.core.operator_relay_wire", "relay_wire", ValueError),
     "RoleGrantError": ("synapse_channel.core.role_grants", "role_grant", ValueError),
+    "RootCeremonyError": (
+        "synapse_channel.core.root_ceremony",
+        "root_ceremony_refused",
+        ValueError,
+    ),
+    "RootShareError": ("synapse_channel.core.root_shares", "root_share_invalid", ValueError),
     "RowMacError": ("synapse_channel.core.event_row_mac", "row_mac", ValueError),
     "UnboundIdentityError": (
         "synapse_channel.core.unbound_identity_guard",

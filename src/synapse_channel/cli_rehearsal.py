@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 
 from synapse_channel.cli_parser_types import SubParsers
+from synapse_channel.cli_root_keys import add_root_key_parsers
 from synapse_channel.core.rehearsal_bundle import ROLES, identity
 from synapse_channel.core.rehearsal_store import create, destroy
 from synapse_channel.terminal_text import terminal_text
@@ -44,7 +45,6 @@ def run_rehearsal(args: argparse.Namespace) -> int:
             result = destroy(Path(args.directory))
         else:
             result = _generate(args)
-    # test_backend_refusal runs with -I -S, so site never loads the coverage subprocess hook.
     except ImportError:
         print("Hybrid rehearsal requires cryptography with ML-DSA and OpenSSL 3.5 or later.")
         return 2
@@ -56,7 +56,7 @@ def run_rehearsal(args: argparse.Namespace) -> int:
 
 
 def add_rehearsal(nested: SubParsers, keygen: argparse.ArgumentParser) -> None:
-    """Register rehearsal switches and the public bundle reader."""
+    """Register the commands of the hybrid keys: rehearsal, public bundle, role and root."""
     keygen.add_argument(
         "--hybrid", action="store_true", help="Rehearse hybrid keys with --dry-run only."
     )
@@ -70,3 +70,4 @@ def add_rehearsal(nested: SubParsers, keygen: argparse.ArgumentParser) -> None:
     remove = nested.add_parser("destroy-dry-run", help="Unlink a marked rehearsal and record it.")
     remove.add_argument("directory")
     remove.set_defaults(func=run_rehearsal)
+    add_root_key_parsers(nested)

@@ -82,6 +82,7 @@
 - [Exporting the journal](https://anulum.github.io/synapse-channel/export/): synapse export copies a hub store's journal and AEF receipts into plain files, checks them, and turns them into an ordinary SQLite file.
 - [Per-message authentication](https://anulum.github.io/synapse-channel/per-message-authentication/): Per-message authentication is implemented for mutating hub frames as an opt-in HMAC-SHA256 runtime.
 - [Identity and ACL](https://anulum.github.io/synapse-channel/identity-and-acl/): Per-agent identity and ACL enforcement grew out of a design target for deployments that need more than shared-token mode and the caller-name model.
+- [Root key ceremony](https://anulum.github.io/synapse-channel/root-key-ceremony/): One offline key can vouch for every key that signs releases, reviews or gate decisions.
 - [Signed capability cards](https://anulum.github.io/synapse-channel/signed-capability-cards/): SYNAPSE can attach a domain-separated Ed25519 signature to an agent capability advertisement and verify it before projecting the card into manifests, directories, dashboards, MCP resources, or A2A…
 - [Sandboxed tools and marketplace](https://anulum.github.io/synapse-channel/sandboxed-tools-and-marketplace/): Synapse runs operator-approved WebAssembly modules with resource limits and filesystem preopens.
 - [WASM sandbox getting started](https://anulum.github.io/synapse-channel/wasm-sandbox-getting-started/): This walkthrough takes one small tool from source to a capability-limited run.

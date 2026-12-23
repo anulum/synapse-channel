@@ -2052,13 +2052,13 @@ an installed protected runtime or revocation fencing.
 |---|---:|
 | Package version | 0.99.81 |
 | Public API exports | 70 |
-| Package modules | 1280 |
-| Classes | 1872 |
+| Package modules | 1286 |
+| Classes | 1877 |
 | Wire message types | 149 |
-| CLI subcommands | 385 |
-| Test functions | 18286 |
+| CLI subcommands | 390 |
+| Test functions | 18305 |
 | Benchmark harnesses | 18 |
-| Documentation pages | 109 |
+| Documentation pages | 110 |
 | GitHub Actions workflows | 35 |
 | Optional-dependency groups | 14 |
 
