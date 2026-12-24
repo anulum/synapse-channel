@@ -12,19 +12,20 @@ from __future__ import annotations
 import base64
 import gzip
 import hashlib
-import importlib.util
 import io
 import json
 import os
 import subprocess
 import sys
 import tarfile
+from collections.abc import Mapping
 from pathlib import Path
-from types import ModuleType
 
 import pytest
+from tools.sync_pi_dependency_pins import LIMIT
 
 from hang_guard import HANG_GUARD_SECONDS
+from https_site_support import Answer, PublicSites
 
 SCRIPT = Path(__file__).resolve().parent.parent / "tools/sync_pi_dependency_pins.py"
 RELATIVE = "node_modules/@earendil-works/pi-coding-agent/node_modules/"
@@ -108,76 +109,28 @@ def _fixture(
     return archive, target
 
 
-def _load_pins() -> ModuleType:
-    """Load the operator script so a test can supply the registry response."""
-    spec = importlib.util.spec_from_file_location("reviewed_pi_pins_registry", SCRIPT)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-class _RegistryBytes:
-    """Return one reviewed archive without opening a network connection."""
-
-    def __init__(self, payload: bytes) -> None:
-        self._payload = payload
-
-    def __enter__(self) -> _RegistryBytes:
-        return self
-
-    def __exit__(self, *_args: object) -> None:
-        return None
-
-    def read(self, _limit: int) -> bytes:
-        return self._payload
-
-
-def _accept_the_same_bytes_from_the_registry(
-    root: Path,
-    archive: Path,
-    dependency: str,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A registry read of the locked archive leaves an already matching install in place."""
-    module = _load_pins()
-    payload = archive.read_bytes()
-
-    def _open(url: str, timeout: int = 30) -> _RegistryBytes:
-        assert url.endswith(f"{dependency}-{VERSIONS[dependency]}.tgz")
-        assert timeout == 30
-        return _RegistryBytes(payload)
-
-    monkeypatch.setattr(module.urllib.request, "urlopen", _open)
-    module.synchronize(root, None, dependency=dependency)
-
-
 def _run(
-    root: Path, archive: Path, *, dependency: str = "brace-expansion"
+    root: Path,
+    archive: Path | None,
+    *,
+    dependency: str = "brace-expansion",
+    environment: Mapping[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    """Use the installed operator CLI with a digest-verified local archive."""
+    """Run the operator's command with a local archive, or without one from the registry."""
+    command = [sys.executable, str(SCRIPT), "--root", str(root), "--dependency", dependency]
     return subprocess.run(
-        [
-            sys.executable,
-            str(SCRIPT),
-            "--root",
-            str(root),
-            "--archive",
-            str(archive),
-            "--dependency",
-            dependency,
-        ],
+        command if archive is None else [*command, "--archive", str(archive)],
         capture_output=True,
         text=True,
         timeout=HANG_GUARD_SECONDS,
         check=False,
+        env=environment,
     )
 
 
 @pytest.mark.parametrize("dependency", list(VERSIONS))
 def test_cli_replaces_only_the_locked_package_and_is_idempotent(
-    tmp_path: Path, dependency: str, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, dependency: str
 ) -> None:
     """Only the declared dependency changes and a repeated verification is stable."""
     archive, target = _fixture(tmp_path, dependency=dependency)
@@ -191,10 +144,31 @@ def test_cli_replaces_only_the_locked_package_and_is_idempotent(
         assert (target.parent / "unrelated-package.txt").read_bytes() == b"preserve\n"
         assert (tmp_path / "integrations/pi/package-lock.json").read_bytes() == before_lock
         assert not list(target.parent.glob(".synapse-pin-*"))
-    if dependency == "brace-expansion":
-        _accept_the_same_bytes_from_the_registry(tmp_path, archive, dependency, monkeypatch)
-        assert (target / "index.js").read_bytes() == b"export default 'reviewed';\n"
-        assert not list(target.parent.glob(".synapse-pin-*"))
+
+
+def test_cli_installs_the_locked_bytes_of_the_registry_alone(tmp_path: Path) -> None:
+    """The registry's archive is installed when it is the locked one, and refused otherwise."""
+    archive, target = _fixture(tmp_path)
+    name = f"brace-expansion-{VERSIONS['brace-expansion']}.tgz"
+    address = f"https://registry.npmjs.org/brace-expansion/-/{name}"
+    good = archive.read_bytes()
+    refused = {
+        "locked SHA-512": Answer(good + b"changed"),
+        f"more than {LIMIT} bytes": Answer(b"x" * (LIMIT + 1)),
+        "HTTP Error 404": Answer(status=404),
+    }
+    with PublicSites(tmp_path / "sites", {address: Answer()}) as sites:
+        for reason, answer in refused.items():
+            sites.answers[address] = answer
+            result = _run(tmp_path, None, environment=sites.environment())
+            assert result.returncode == 1
+            assert reason in result.stderr
+            assert (target / "index.js").read_bytes() == b"original package bytes\n"
+        sites.answers[address] = Answer(good)
+        result = _run(tmp_path, None, environment=sites.environment())
+    assert result.returncode == 0, result.stderr
+    assert (target / "index.js").read_bytes() == b"export default 'reviewed';\n"
+    assert not list(target.parent.glob(".synapse-pin-*"))
 
 
 @pytest.mark.parametrize("unsafe", ["parent", "backslash", "drive", "link"])

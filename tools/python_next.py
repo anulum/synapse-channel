@@ -39,11 +39,15 @@ import argparse
 import json
 import re
 import sys
-import urllib.request
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.https_fetch import read_https
 
 LEDGER_WORKFLOW = ".github/workflows/python-next.yml"
 """The workflow whose exception-ledger row governs this lane."""
@@ -71,6 +75,9 @@ _REQUIREMENT = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==([^\s;\\]+)\s*(?:;\s*
 _MISSING_MODULE = re.compile(r"No module named '([\w.]+)'")
 _COMPLETE_EXIT = frozenset({0, 1})
 """pytest exit statuses of a shard that ran to its end (1: some test or module failed)."""
+
+MAX_RELEASE_BYTES = 16_000_000
+"""The most bytes read of one release's record on PyPI, which lists every file it has."""
 
 Fetch = Callable[[str, str], list[str]]
 """Returns the file names PyPI publishes for one pinned version."""
@@ -132,8 +139,7 @@ def parse_lock(text: str) -> list[LockEntry]:
 def fetch_pypi_files(name: str, version: str) -> list[str]:
     """Return the file names PyPI publishes for ``name==version``."""
     url = f"https://pypi.org/pypi/{name}/{version}/json"
-    with urllib.request.urlopen(url, timeout=30) as response:
-        payload = json.load(response)
+    payload = json.loads(read_https(url, limit=MAX_RELEASE_BYTES, timeout=30))
     return [str(item["filename"]) for item in payload["urls"]]
 
 

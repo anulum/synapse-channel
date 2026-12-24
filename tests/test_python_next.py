@@ -18,6 +18,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +26,7 @@ import pytest
 from tools import python_next as lane
 
 from hang_guard import HANG_GUARD_SECONDS
+from https_site_support import Answer, PublicSites
 
 ROOT = Path(__file__).resolve().parents[1]
 LEDGER = ROOT / ".github" / "ci-exception-ledger.json"
@@ -415,20 +417,38 @@ def test_census_refuses_once_the_ledger_row_has_expired(
     assert not (tmp_path / "c.json").exists()
 
 
-def test_census_writes_the_installable_lock_and_the_missing_pins(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    ledger = _write(tmp_path / "ledger.json", json.loads(LEDGER.read_text(encoding="utf-8")))
+def test_census_writes_the_installable_lock_and_the_missing_pins(tmp_path: Path) -> None:
+    """The real command asks PyPI for the files of every pin that applies here."""
+    rows = json.loads(LEDGER.read_text(encoding="utf-8"))
+    for row in rows["exceptions"]:
+        row["expires_at_release"] = "99.0.0rc1"
+    ledger = _write(tmp_path / "ledger.json", rows)
     lock = tmp_path / "lock.txt"
     lock.write_text(LOCK, encoding="utf-8")
     extra = tmp_path / "extra.txt"
     extra.write_text("cffi==2.1.1 \\\n    --hash=sha256:aaa\n", encoding="utf-8")
-    monkeypatch.setattr(lane, "fetch_pypi_files", lambda name, version: FILES[name])
-    monkeypatch.setattr(lane, "has_expired", lambda release, expires: False)
+    answers = {
+        f"https://pypi.org/pypi/{entry.name}/{entry.version}/json": Answer(
+            json.dumps({"urls": [{"filename": name} for name in FILES[entry.name]]}).encode()
+        )
+        for entry in lane.parse_lock(LOCK)
+    }
     args = ["census", "--lock", str(lock), "--ledger", str(ledger), "--pure-sdist", "backrefs"]
     args += ["--report-lock", str(extra)]
     args += ["--output", str(tmp_path / "c.json"), "--filtered", str(tmp_path / "f.txt")]
-    assert lane.main(args) == 0
+    with PublicSites(tmp_path / "sites", answers) as sites:
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "tools" / "python_next.py"), *args],
+            capture_output=True,
+            text=True,
+            timeout=HANG_GUARD_SECONDS,
+            check=False,
+            env=sites.environment(),
+        )
+    assert result.returncode == 0, result.stderr
+    assert set(answers) - {url for url, _ in sites.requests} == {
+        "https://pypi.org/pypi/pywin32/312/json"
+    }
     record = json.loads((tmp_path / "c.json").read_text(encoding="utf-8"))
     assert "pywin32==312" in record["excluded"]
     # Which wheels this interpreter accepts depends on the lane running the test, so

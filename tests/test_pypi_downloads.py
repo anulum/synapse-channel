@@ -8,22 +8,25 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
+import ssl
+import subprocess
+import sys
 import urllib.error
 from email.message import Message
 from pathlib import Path
 from typing import Any
 
 import pytest
+from tools import pypi_downloads as dl
+from tools.https_fetch import read_https
 
+from hang_guard import HANG_GUARD_SECONDS
 from http_server_helpers import LocalHttpResponder
+from https_site_support import Answer, PublicSites
+from self_signed_support import write_self_signed
 
 _PATH = Path(__file__).resolve().parents[1] / "tools" / "pypi_downloads.py"
-_SPEC = importlib.util.spec_from_file_location("pypi_downloads", _PATH)
-assert _SPEC is not None and _SPEC.loader is not None
-dl = importlib.util.module_from_spec(_SPEC)
-_SPEC.loader.exec_module(dl)
 
 _SAMPLE = {
     "data": [
@@ -137,10 +140,46 @@ def test_fetch_overall_builds_endpoint_url() -> None:
     assert seen["url"] == "https://pypistats.org/api/packages/my-pkg/overall"
 
 
-def test_http_get_reads_response_body() -> None:
-    with LocalHttpResponder(body=b"payload", content_type="text/plain") as server:
-        assert dl._http_get(server.url) == b"payload"
-    assert server.requests[0].method == "GET"
+def _record(tmp_path: Path, answer: Answer) -> tuple[subprocess.CompletedProcess[str], Path]:
+    """Run the real command while pypistats gives ``answer``; return it and its CSV."""
+    csv_path = tmp_path / "downloads.csv"
+    command = [sys.executable, str(_PATH), "--package", "synapse-channel", "--csv", str(csv_path)]
+    address = "https://pypistats.org/api/packages/synapse-channel/overall"
+    with PublicSites(tmp_path / "sites", {address: answer}) as sites:
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            timeout=HANG_GUARD_SECONDS,
+            check=False,
+            env=sites.environment(),
+        )
+    assert [url for url, _ in sites.requests] == [address]
+    return result, csv_path
+
+
+def test_the_command_records_the_published_series(tmp_path: Path) -> None:
+    result, csv_path = _record(tmp_path, Answer(json.dumps(_SAMPLE).encode()))
+    assert result.returncode == 0, result.stderr
+    assert dl.read_csv(csv_path) == dl.daily_counts(_SAMPLE)
+
+
+@pytest.mark.parametrize(
+    ("answer", "reason"),
+    [
+        (Answer(status=404), "HTTP Error 404"),
+        (Answer(status=302, headers={"Location": "https://evil.example/"}), "another host"),
+    ],
+    ids=["not found", "redirected elsewhere"],
+)
+def test_the_command_ends_with_a_reason_when_the_series_is_not_served(
+    tmp_path: Path, answer: Answer, reason: str
+) -> None:
+    result, csv_path = _record(tmp_path, answer)
+    assert result.returncode == 1
+    assert reason in result.stderr
+    assert "Traceback" not in result.stderr
+    assert not csv_path.exists()
 
 
 def test_summary_empty_series() -> None:
@@ -256,18 +295,26 @@ def _throttle(code: int = 429, retry_after: str | None = None) -> urllib.error.H
 
 
 @pytest.mark.parametrize("status", [429, 500, 502, 503, 504])
-def test_fetch_overall_with_retry_recovers_after_a_throttle(status: int) -> None:
+def test_fetch_overall_with_retry_recovers_after_a_throttle(tmp_path: Path, status: int) -> None:
     body = json.dumps(_SAMPLE).encode()
     waits: list[float] = []
-    with LocalHttpResponder(body=body, status=status) as server:
+    certificate, key = write_self_signed(tmp_path)
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.minimum_version = ssl.TLSVersion.TLSv1_2
+    tls.load_cert_chain(certificate, key)
+    trust = ssl.create_default_context(cafile=str(certificate))
+    with LocalHttpResponder(body=body, status=status, tls=tls) as server:
+
+        def fetch(_url: str) -> bytes:
+            return read_https(
+                server.url, limit=len(body), timeout=HANG_GUARD_SECONDS, context=trust
+            )
 
         def recover(seconds: float) -> None:
             waits.append(seconds)
             server.status = 200
 
-        overall = dl.fetch_overall_with_retry(
-            "synapse-channel", lambda _url: dl._http_get(server.url), recover
-        )
+        overall = dl.fetch_overall_with_retry("synapse-channel", fetch, recover)
     assert overall == _SAMPLE
     assert len(server.requests) == 2
     assert waits == [dl.RETRY_SCHEDULE[0]]

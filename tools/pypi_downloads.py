@@ -32,10 +32,14 @@ import sys
 import time
 import tomllib
 import urllib.error
-import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.https_fetch import FetchRefusedError, read_https
 
 PYPISTATS_OVERALL = "https://pypistats.org/api/packages/{package}/overall"
 """The pypistats endpoint returning the full available per-day download series."""
@@ -51,6 +55,9 @@ RETRY_SCHEDULE = (30.0, 60.0, 120.0)
 
 HTTP_TIMEOUT = 30.0
 """Maximum seconds allocated to one pypistats request."""
+
+MAX_PAYLOAD_BYTES = 4_000_000
+"""The most bytes read of one series; half a year of days takes about thirty thousand."""
 
 MAX_RETRY_AFTER = 120.0
 """Ceiling for an upstream Retry-After, so a hostile header cannot hang the job."""
@@ -97,10 +104,7 @@ def require_project_csv_target(package: str, csv_path: Path) -> None:
 
 def _http_get(url: str) -> bytes:
     """Fetch a URL and return its body as bytes (the default network fetcher)."""
-    # The caller always forms this URL from the fixed HTTPS pypistats endpoint.
-    with urllib.request.urlopen(url, timeout=HTTP_TIMEOUT) as response:
-        body: bytes = response.read()
-        return body
+    return read_https(url, limit=MAX_PAYLOAD_BYTES, timeout=HTTP_TIMEOUT)
 
 
 def fetch_overall(package: str, fetch: Fetch = _http_get) -> dict[str, Any]:
@@ -250,7 +254,7 @@ def main(argv: list[str] | None = None, fetch: Fetch = _http_get, sleep: Sleep =
 
     try:
         overall = fetch_overall_with_retry(package, fetch, sleep)
-    except urllib.error.URLError as exc:
+    except (urllib.error.URLError, FetchRefusedError) as exc:
         # A genuine failure must not crash with a traceback or corrupt the
         # existing series; fail cleanly and let the next run backfill the day.
         print(f"{package}: could not fetch download stats: {exc}", file=sys.stderr)

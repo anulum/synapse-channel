@@ -13,15 +13,16 @@ import json
 import re
 import subprocess
 import sys
-import time
+from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
-from urllib.request import Request
 
 import pytest
 import tools.vendor_discovery as discovery
 from tools import vendor_host_inspection as host_inspection
+
+from https_site_support import Answer, PublicSites
 
 
 def _model(name: str) -> dict[str, object]:
@@ -166,41 +167,71 @@ def test_real_cli_fixture_persists_first_and_last_seen(tmp_path: Path) -> None:
     )
 
 
-def test_json_nested_past_the_decoder_is_recorded_and_never_ends_the_scan(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A feed or tree nested past the decoder's recursion is refused and recorded, not raised."""
-    nested = b'{"a":' + b"[" * 100_000 + b"]" * 100_000 + b"}"
-    monkeypatch.setattr(
-        discovery, "urlopen", lambda request, timeout: _Response(discovery.MODEL_URL, nested)
-    )
-    with pytest.raises(discovery.DiscoveryError, match="nested too deep"):
-        discovery.fetch_json(discovery.MODEL_URL)
+def _live_run(tmp_path: Path, changed: Mapping[str, Answer]) -> tuple[dict[str, Any], list[str]]:
+    """Run the real command on served feeds; return its report and the addresses it asked.
 
-    class _NestedGitHub:
-        def open(self, request: Request, timeout: float | None = None) -> _Response:
-            return _Response(request.full_url, nested)
-
-    monkeypatch.setattr(host_inspection, "build_opener", lambda _handler: _NestedGitHub())
-    monkeypatch.setattr(time, "sleep", lambda _seconds: None)
+    Every feed and every GitHub object of the usual fixture is served, except where
+    ``changed`` gives another answer for its address.
+    """
     fixture = _fixture()
-
-    def fetch(url: str) -> dict[str, Any]:
-        if url == discovery.MODEL_URL:
-            return discovery.fetch_json(url)
-        if url.startswith(discovery.HOST_URL):
-            return cast(dict[str, Any], fixture["github_hosts"])
-        return cast(dict[str, Any], fixture["mcp_registry"][0])
-
-    rows, errors, complete = discovery.collect(
-        fetch=fetch,
-        github_fetch=host_inspection.fetch_github_json,
-        now=datetime(2026, 9, 19, tzinfo=UTC),
+    served = {
+        discovery.MODEL_URL: fixture["models_dev"],
+        discovery.MCP_URL: fixture["mcp_registry"][0],
+        discovery.HOST_URL: fixture["github_hosts"],
+        **fixture["github_api"],
+    }
+    answers = {url: Answer(json.dumps(data).encode()) for url, data in served.items()}
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text(
+        '{"schema":1,"checked_at":null,"sources":{},"candidates":{}}', encoding="utf-8"
     )
-    assert errors["models_dev"] == "DiscoveryError"
-    assert complete["models_dev"] is False
-    assert errors["github_host_inspection"] == "InspectionError"
-    assert rows["github_hosts"][0]["evidence"]["inspection"] == "unavailable"
+    report = tmp_path / "report.json"
+    command = [sys.executable, "tools/vendor_discovery.py", "--catalog", str(catalog)]
+    command += ["--report", str(report), "--next-catalog", str(tmp_path / "next.json")]
+    with PublicSites(tmp_path / "sites", {**answers, **changed}) as sites:
+        result = subprocess.run(
+            command, capture_output=True, text=True, check=False, env=sites.environment()
+        )
+    assert result.returncode == 0, result.stderr
+    return json.loads(report.read_text(encoding="utf-8")), [url for url, _ in sites.requests]
+
+
+def test_the_command_reads_the_public_feeds(tmp_path: Path) -> None:
+    report, asked = _live_run(tmp_path, {})
+    assert {row["status"] for row in report["sources"].values()} == {"current"}
+    assert report["counts"]["observed"] == 3
+    assert discovery.MODEL_URL in asked
+    assert all(url.startswith(f"{discovery.MCP_URL}?") for url in asked if "registry." in url)
+
+
+def test_json_nested_past_the_decoder_is_recorded_and_never_ends_the_scan(tmp_path: Path) -> None:
+    """A feed or tree nested past the decoder's recursion is refused and recorded, not raised."""
+    nested = Answer(b'{"a":' + b"[" * 100_000 + b"]" * 100_000 + b"}")
+    tree = "https://api.github.com/repos/acme/agent/git/trees/main?recursive=1"
+    report, asked = _live_run(tmp_path, {discovery.MODEL_URL: nested, tree: nested})
+    assert report["sources"]["models_dev"]["error"] == "DiscoveryError"
+    assert report["inspection"]["errors"] == {"github_host_inspection": "InspectionError"}
+    assert asked.count(tree) == 3
+
+
+@pytest.mark.parametrize(
+    ("answer", "error"),
+    [
+        (Answer(b"[]"), "DiscoveryError"),
+        (Answer(b"x" * (discovery.MAX_BYTES[discovery.MODEL_URL] + 1)), "FetchRefusedError"),
+        (Answer(status=302, headers={"Location": "https://evil.example/"}), "FetchRefusedError"),
+        (Answer(b"too many requests", status=429), "HTTPError"),
+    ],
+    ids=["a list", "oversized", "redirected elsewhere", "refused"],
+)
+def test_an_unusable_feed_is_recorded_as_unavailable(
+    tmp_path: Path, answer: Answer, error: str
+) -> None:
+    elsewhere = {"https://evil.example/": Answer(b"{}")}
+    report, asked = _live_run(tmp_path, elsewhere | {discovery.MODEL_URL: answer})
+    assert report["sources"]["models_dev"]["error"] == error
+    assert report["sources"]["mcp_registry"]["status"] == "current"
+    assert "https://evil.example/" not in asked
 
 
 def _strict_run(tmp_path: Path, fixture: dict[str, Any], name: str) -> tuple[int, dict[str, Any]]:
@@ -501,65 +532,19 @@ def test_bad_source_staleness_and_catalog_validation(tmp_path: Path) -> None:
     assert complete["mcp_repository_check"] is False
 
 
-class _Response:
-    """Exercise the actual HTTP boundary without contacting the public internet."""
-
-    def __init__(self, url: str, body: bytes):
-        self.url = url
-        self.body = body
-
-    def __enter__(self) -> _Response:
-        """Enter the response context."""
-        return self
-
-    def __exit__(self, *_args: object) -> None:
-        """Leave the response context."""
-
-    def geturl(self) -> str:
-        """Return the final URL."""
-        return self.url
-
-    def read(self, size: int) -> bytes:
-        """Return a bounded HTTP body."""
-        return self.body[:size]
-
-
-def test_fetch_rejects_unapproved_query_redirect_and_oversize(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+@pytest.mark.parametrize(
+    "address",
+    [
+        "http://127.0.0.1/secret",
+        discovery.MCP_URL + "?url=http://127.0.0.1",
+        discovery.HOST_URL + "?q=unrestricted",
+        discovery.MODEL_URL + "?foo=bar",
+    ],
+)
+def test_only_a_declared_address_and_query_is_read(address: str) -> None:
     """Feed input cannot turn a candidate URL into an arbitrary network request."""
-    with pytest.raises(discovery.DiscoveryError):
-        discovery.fetch_json("http://127.0.0.1/secret")
-    with pytest.raises(discovery.DiscoveryError):
-        discovery.fetch_json(discovery.MCP_URL + "?url=http://127.0.0.1")
-    with pytest.raises(discovery.DiscoveryError):
-        discovery.fetch_json(discovery.HOST_URL + "?q=unrestricted")
-    with pytest.raises(discovery.DiscoveryError):
-        discovery.fetch_json(discovery.MODEL_URL + "?foo=bar")
-    seen: list[tuple[Request, int]] = []
-
-    def open_ok(request: Request, timeout: int) -> _Response:
-        seen.append((request, timeout))
-        return _Response(discovery.MODEL_URL, b"{}")
-
-    monkeypatch.setattr(discovery, "urlopen", open_ok)
-    assert discovery.fetch_json(discovery.MODEL_URL) == {}
-    assert seen[0][1] == 15
-    monkeypatch.setattr(
-        discovery, "urlopen", lambda request, timeout: _Response("https://evil.example", b"{}")
-    )
-    with pytest.raises(discovery.DiscoveryError):
-        discovery.fetch_json(discovery.MODEL_URL)
-
-    monkeypatch.setattr(
-        discovery,
-        "urlopen",
-        lambda request, timeout: _Response(
-            discovery.MODEL_URL, b"x" * (discovery.MAX_BYTES[discovery.MODEL_URL] + 1)
-        ),
-    )
-    with pytest.raises(discovery.DiscoveryError):
-        discovery.fetch_json(discovery.MODEL_URL)
+    with pytest.raises(discovery.DiscoveryError, match="not allowed"):
+        discovery.fetch_json(address)
 
 
 def test_cli_refuses_overwrite_and_fails_strict_on_unavailable_feed(
@@ -760,9 +745,7 @@ def test_collect_refuses_a_host_identity_that_parse_hosts_rejects(
     assert complete["github_host_inspection"] is False
 
 
-def test_live_fetch_path_uses_fixed_queries_and_rejects_bad_roots(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_live_fetch_path_uses_fixed_queries() -> None:
     """The non-fixture collector constructs only the declared public URLs."""
     now = datetime(2026, 9, 19, tzinfo=UTC)
     fixture = _fixture()
@@ -787,11 +770,6 @@ def test_live_fetch_path_uses_fixed_queries_and_rejects_bad_roots(
     assert errors == {}
     assert len(requested) == 4
     assert len(rows["models_dev"]) == 1 and complete["mcp_registry"] is True
-    monkeypatch.setattr(
-        discovery, "urlopen", lambda request, timeout: _Response(discovery.MODEL_URL, b"[]")
-    )
-    with pytest.raises(discovery.DiscoveryError):
-        discovery.fetch_json(discovery.MODEL_URL)
 
 
 @pytest.mark.parametrize(

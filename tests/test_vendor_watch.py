@@ -13,13 +13,12 @@ import hashlib
 import json
 import subprocess
 import sys
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from email.message import Message
-from http.client import HTTPMessage
-from io import BytesIO
 from pathlib import Path
+from typing import Any
 from urllib.error import HTTPError
-from urllib.request import HTTPRedirectHandler, Request
 
 import pytest
 import tools.vendor_watch as watch
@@ -35,6 +34,9 @@ from tools.vendor_watch import (
 )
 
 from hang_guard import HANG_GUARD_SECONDS
+from https_site_support import Answer, PublicSites
+
+TOOL = Path(__file__).resolve().parents[1] / "tools" / "vendor_watch.py"
 
 
 def _release(tag: str, body: str = "Routine fix") -> bytes:
@@ -242,53 +244,80 @@ def test_matrix_validation_and_network_allowlist(tmp_path: Path) -> None:
         load_matrix(path)
 
 
-class _Response:
-    """Small HTTP response for testing the actual source boundary."""
+def _watch(
+    tmp_path: Path, answers: Mapping[str, Answer], **environment: str
+) -> tuple[subprocess.CompletedProcess[str], dict[str, Any], list[tuple[str, dict[str, str]]]]:
+    """Run the real command against ``answers`` and return it, its rows and the requests it sent.
 
-    def __init__(self, final: str, body: bytes) -> None:
-        self.final = final
-        self.body = body
-
-    def __enter__(self) -> _Response:
-        """Enter the HTTP response context."""
-        return self
-
-    def __exit__(self, *_args: object) -> None:
-        """Leave the HTTP response context."""
-
-    def geturl(self) -> str:
-        """Return the final location after redirects."""
-        return self.final
-
-    def read(self, size: int) -> bytes:
-        """Return at most the requested byte count."""
-        return self.body[:size]
+    Its search path is empty, so no vendor program of this host answers a version question.
+    """
+    report = tmp_path / "report.json"
+    with PublicSites(tmp_path / "sites", answers) as sites:
+        result = subprocess.run(
+            [sys.executable, str(TOOL), "--report", str(report)],
+            capture_output=True,
+            text=True,
+            timeout=HANG_GUARD_SECONDS,
+            check=False,
+            env=sites.environment(PATH="", **environment),
+        )
+    assert result.returncode == 0, result.stderr
+    rows = json.loads(report.read_text(encoding="utf-8"))["surfaces"]
+    return result, rows, sites.requests
 
 
-def test_source_fetch_rejects_redirect_and_oversize(monkeypatch: pytest.MonkeyPatch) -> None:
-    """An official URL cannot redirect to another host or return unbounded data."""
-    url = SOURCES["claude-code"][1]
-    seen: list[tuple[Request, int]] = []
+def _answers() -> dict[str, Answer]:
+    """Return a stable release at every official source."""
+    return {
+        source[1]: Answer(_source_payload(name, "2026-07-28" if name == "mcp-spec" else "9.8.7"))
+        for name, source in SOURCES.items()
+    }
 
-    def fake_open(request: Request, timeout: int) -> _Response:
-        seen.append((request, timeout))
-        return _Response(url, b"valid")
 
-    monkeypatch.setattr(watch, "urlopen", fake_open)
-    assert fetch_source(url) == b"valid"
-    assert seen[0][1] == 15
-    monkeypatch.setattr(
-        watch, "urlopen", lambda request, timeout: _Response("https://example.com", b"x")
-    )
-    with pytest.raises(VendorWatchError):
-        fetch_source(url)
-    monkeypatch.setattr(
-        watch,
-        "urlopen",
-        lambda request, timeout: _Response(url, b"x" * (watch.MAX_SOURCE_BYTES + 1)),
-    )
-    with pytest.raises(VendorWatchError):
-        fetch_source(url)
+def test_the_command_reads_every_official_source_with_the_workflow_token(tmp_path: Path) -> None:
+    result, rows, requests = _watch(tmp_path, _answers(), GITHUB_TOKEN="workflow-token")
+    assert {name: row["latest_version"] for name, row in rows.items()} == {
+        name: "2026-07-28" if name == "mcp-spec" else "9.8.7" for name in SOURCES
+    }
+    assert {row["installed_version"] for row in rows.values()} == {None}
+    assert sorted(address for address, _ in requests) == sorted(row[1] for row in SOURCES.values())
+    assert {headers["Authorization"] for _, headers in requests} == {"Bearer workflow-token"}
+    assert "workflow-token" not in result.stdout + result.stderr
+
+
+def test_a_redirect_is_followed_on_its_host_alone_and_without_the_token(tmp_path: Path) -> None:
+    """The move of a repository is followed, a redirect to another host is not even asked."""
+    moved, taken = SOURCES["pi"][1], SOURCES["opencode"][1]
+    here, elsewhere = "https://api.github.com/repositories/7", "https://elsewhere.example.org/notes"
+    answers = _answers() | {
+        moved: Answer(status=302, headers={"Location": here}),
+        here: Answer(_source_payload("pi", "1.2.3")),
+        taken: Answer(status=302, headers={"Location": elsewhere}),
+        elsewhere: Answer(_source_payload("opencode", "6.6.6")),
+    }
+    _, rows, requests = _watch(tmp_path, answers, GITHUB_TOKEN="workflow-token")
+    assert rows["pi"]["latest_version"] == "1.2.3"
+    assert rows["opencode"]["status"] == "source_unavailable"
+    assert rows["opencode"]["error"] == "FetchRefusedError"
+    seen = dict(requests)
+    assert "Authorization" not in seen[here]
+    assert elsewhere not in seen
+
+
+def test_an_oversized_and_a_refused_source_are_recorded(tmp_path: Path) -> None:
+    answers = _answers() | {
+        SOURCES["pi"][1]: Answer(b"x" * (watch.MAX_SOURCE_BYTES + 1)),
+        SOURCES["opencode"][1]: Answer(b"rate limit exceeded", status=403),
+    }
+    _, rows, _ = _watch(tmp_path, answers)
+    assert rows["pi"]["error"] == "FetchRefusedError"
+    assert rows["opencode"]["error"] == "HTTPError 403"
+    assert rows["claude-code"]["latest_version"] == "9.8.7"
+
+
+def test_only_a_declared_source_is_read() -> None:
+    with pytest.raises(VendorWatchError, match="official allowlist"):
+        fetch_source("https://api.github.com/repos/example/tool/releases/latest")
 
 
 def test_the_workflow_token_goes_to_the_github_api_only() -> None:
@@ -305,23 +334,6 @@ def test_the_workflow_token_goes_to_the_github_api_only() -> None:
         "Bearer workflow-token",
         None,
     ]
-
-
-@pytest.mark.parametrize(
-    "target", ["https://elsewhere.example.org/notes", "https://api.github.com/repositories/7"]
-)
-def test_a_redirect_does_not_carry_the_workflow_token(target: str) -> None:
-    """The final host is checked after the request, so no redirect may take the token along."""
-    request = source_request("https://api.github.com/repos/example/tool/releases/latest", "secret")
-
-    followed = HTTPRedirectHandler().redirect_request(
-        request, BytesIO(), 302, "Found", HTTPMessage(), target
-    )
-
-    assert followed is not None
-    assert followed.full_url == target
-    assert followed.get_header("User-agent") == request.get_header("User-agent")
-    assert not followed.has_header("Authorization")
 
 
 def test_a_refused_source_records_its_http_status() -> None:

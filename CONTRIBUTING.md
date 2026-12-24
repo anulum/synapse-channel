@@ -948,7 +948,12 @@ process: `subprocess`, `asyncio.subprocess` and `pty` imports, the asyncio and
 event-loop launchers, the `os` exec, spawn, `system` and `popen` families, and
 dynamic imports. It compares the result with an exact list. Modules still
 migrating are listed in `MIGRATING`; a change that moves one removes it there in
-the same commit. The same test pins every source `# nosec` line per file.
+the same commit. The same test pins, per file, every line of `src/` and `tools/`
+that silences Bandit.
+
+A tool that reads a public source uses `tools/https_fetch.py`: HTTPS alone, a size
+limit, and no redirect to another host. Its test serves the fixed address with
+`tests/https_site_support.py`, so the real command runs unchanged.
 
 ### JSON readers
 

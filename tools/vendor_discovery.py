@@ -19,14 +19,14 @@ from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from pathlib import Path
 from typing import Any, cast
-from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from tools import vendor_host_inspection as host_inspection
+from tools.https_fetch import read_https
 
 InspectionError = host_inspection.InspectionError
 RepositoryMissing = host_inspection.RepositoryMissing
@@ -104,18 +104,7 @@ def fetch_json(url: str) -> dict[str, Any]:
         url,
         headers={"User-Agent": "Synapse-Channel-Discovery/0.1", "Accept": "application/json"},
     )
-    try:
-        with urlopen(request, timeout=15) as response:  # exact HTTPS source list
-            final = urlsplit(response.geturl())
-            if final.scheme != "https" or final.hostname != parsed.hostname:
-                raise DiscoveryError("public source redirected to another host")
-            body = cast(bytes, response.read(MAX_BYTES[base] + 1))
-    except HTTPError as refusal:
-        # Close the refused response's socket now, not at garbage collection.
-        refusal.close()
-        raise
-    if len(body) > MAX_BYTES[base]:
-        raise DiscoveryError("public source exceeded byte limit")
+    body = read_https(request, limit=MAX_BYTES[base], timeout=15)
     try:
         raw = host_inspection.loads_bounded_json(body)
     except host_inspection.JSONTooDeep as exc:

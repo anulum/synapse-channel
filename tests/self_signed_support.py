@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import datetime as dt
 import ipaddress
+from collections.abc import Sequence
 from pathlib import Path
 
 from cryptography import x509
@@ -25,7 +26,9 @@ from cryptography.x509.oid import NameOID
 from synapse_channel.core.tls import certificate_sha256_pin
 
 
-def write_self_signed(directory: Path, common_name: str = "localhost") -> tuple[Path, Path]:
+def write_self_signed(
+    directory: Path, common_name: str = "localhost", hosts: Sequence[str] = ()
+) -> tuple[Path, Path]:
     """Write a certificate and its owner-only key.
 
     Parameters
@@ -35,6 +38,8 @@ def write_self_signed(directory: Path, common_name: str = "localhost") -> tuple[
     common_name : str, default="localhost"
         Subject of the certificate. ``localhost`` is also named, with ``127.0.0.1``, as
         a subject alternative name.
+    hosts : Sequence[str], default=()
+        Further host names the certificate is valid for.
 
     Returns
     -------
@@ -59,11 +64,13 @@ def write_self_signed(directory: Path, common_name: str = "localhost") -> tuple[
             x509.AuthorityKeyIdentifier.from_issuer_public_key(key.public_key()), critical=False
         )
     )
+    addresses: list[x509.GeneralName] = [x509.DNSName(host) for host in hosts]
     if common_name == "localhost":
-        addresses = [
+        addresses += [
             x509.DNSName("localhost"),
             x509.IPAddress(ipaddress.IPv4Address("127.0.0.1")),
         ]
+    if addresses:
         builder = builder.add_extension(x509.SubjectAlternativeName(addresses), critical=False)
     certfile = directory / "cert.pem"
     keyfile = directory / "key.pem"

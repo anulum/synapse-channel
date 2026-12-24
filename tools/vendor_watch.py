@@ -23,7 +23,12 @@ from pathlib import Path
 from typing import Any, cast
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import Request
+
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.https_fetch import read_https
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MATRIX = ROOT / "integrations" / "vendor-watch" / "compatibility.json"
@@ -107,23 +112,11 @@ def source_request(url: str, token: str) -> Request:
 
 
 def fetch_source(url: str) -> bytes:
-    """Fetch only a declared HTTPS source with a size and final-host bound."""
+    """Fetch only a declared HTTPS source, on its own host and within the size limit."""
     if url not in {source[1] for source in SOURCES.values()}:
         raise VendorWatchError("source URL is not in the official allowlist")
     request = source_request(url, os.environ.get("GITHUB_TOKEN", "").strip())
-    try:
-        with urlopen(request, timeout=15) as response:  # exact HTTPS allowlist
-            final = urlsplit(response.geturl())
-            if final.scheme != "https" or final.hostname != urlsplit(url).hostname:
-                raise VendorWatchError("official source redirected to a different host")
-            data = cast(bytes, response.read(MAX_SOURCE_BYTES + 1))
-    except HTTPError as refusal:
-        # Close the refused response's socket now, not at garbage collection.
-        refusal.close()
-        raise
-    if len(data) > MAX_SOURCE_BYTES:
-        raise VendorWatchError("official source exceeded the byte limit")
-    return data
+    return read_https(request, limit=MAX_SOURCE_BYTES, timeout=15)
 
 
 def parse_release(kind: str, data: bytes) -> tuple[str, str, str]:

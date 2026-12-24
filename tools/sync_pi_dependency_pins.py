@@ -21,11 +21,13 @@ import shutil
 import sys
 import tarfile
 import tempfile
-import urllib.error
-import urllib.request
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import cast
+
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.https_fetch import read_https
 
 LIMIT = 2 * 1024 * 1024
 MAX_MEMBERS = 1024
@@ -177,13 +179,7 @@ def _read_pinned_archive(pin: DependencyPin, archive: Path | None, expected: byt
     """Load a local or registry archive and require the locked SHA-512 digest."""
     if archive is None:
         # The URL is a fixed HTTPS registry URL; bytes must match the reviewed lock.
-        try:
-            with urllib.request.urlopen(pin.tarball, timeout=30) as response:
-                payload = cast(bytes, response.read(LIMIT + 1))
-        except urllib.error.HTTPError as refusal:
-            # Close the refused response's socket now, not at garbage collection.
-            refusal.close()
-            raise
+        payload = read_https(pin.tarball, limit=LIMIT, timeout=30)
     else:
         with archive.open("rb") as source:
             payload = source.read(LIMIT + 1)
