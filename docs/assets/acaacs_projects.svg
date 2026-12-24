@@ -29,7 +29,7 @@
 <text x="61" y="348" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="700" fill="#112c45" text-anchor="start" data-limit="431">SYNAPSE-CHANNEL-FLEET</text>
 <text x="506" y="348" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="400" fill="#41586d" text-anchor="start" data-limit="362">Multi-host operation</text>
 <rect x="880" y="322" width="256" height="36" rx="18" fill="#e5f1ff" stroke="none"/>
-<text x="1008" y="347" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#165b96" text-anchor="middle" data-limit="238">Private  0.14.0</text>
+<text x="1008" y="347" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#165b96" text-anchor="middle" data-limit="238">Licensed  0.15.2</text>
 <rect x="48" y="375" width="1106" height="60" rx="6" fill="#ffffff" stroke="none"/>
 <text x="61" y="413" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="700" fill="#112c45" text-anchor="start" data-limit="431">SYNAPSE-POLICY-CHECK-ACTION</text>
 <text x="506" y="413" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="400" fill="#41586d" text-anchor="start" data-limit="362">Release policy in CI</text>
@@ -39,7 +39,7 @@
 <text x="61" y="478" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="700" fill="#112c45" text-anchor="start" data-limit="431">ORDINANTIA</text>
 <text x="506" y="478" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="400" fill="#41586d" text-anchor="start" data-limit="362">Local work selection</text>
 <rect x="880" y="452" width="256" height="36" rx="18" fill="#e5f1ff" stroke="none"/>
-<text x="1008" y="477" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#165b96" text-anchor="middle" data-limit="238">Local</text>
+<text x="1008" y="477" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#165b96" text-anchor="middle" data-limit="238">Public source</text>
 <rect x="32" y="523" width="1136" height="311" rx="10" fill="#dcf5ef" stroke="none"/>
 <rect x="32" y="523" width="7" height="311" rx="3" fill="#007263" stroke="none"/>
 <text x="56" y="558" font-family="DejaVu Sans,sans-serif" font-size="25" font-weight="700" fill="#007263" text-anchor="start" data-limit="1104">Assurance</text>

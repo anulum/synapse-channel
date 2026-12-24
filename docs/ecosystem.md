@@ -46,6 +46,13 @@ work item to its prerequisites, evidence and outstanding obligations.
 about rules, contracts and legal authority that need specialist review.
 The table groups the projects by the decisions they support.
 
+Two younger repositories are not on the map yet:
+[ACAACS-FOUNDATION-TOOLS](https://github.com/anulum/acaacs-foundation-tools),
+the tools that the group shares, and
+[FABRICA](https://github.com/anulum/fabrica), an inventory of projects and
+the versions they deliver to each other. Both are in early development and
+have no release.
+
 | Question | Projects |
 | --- | --- |
 | Who owns the work and what can proceed? | [SYNAPSE-CHANNEL](#synapse-channel), [SYNAPSE-CHANNEL-FLEET](#synapse-channel-fleet), [ORDINANTIA](#ordinantia), [SYNAPSE-POLICY-CHECK-ACTION](#synapse-policy-check-action) |
@@ -103,7 +110,7 @@ does not state that a project is complete, deployed or certified.
 | Label | Meaning on this page |
 | --- | --- |
 | **Released** | A public package or release exists. Its maturity is the one its own package metadata declares (alpha, beta, stable). |
-| **Private delivery** | The repository is private. The software is delivered under agreement, not as a public package. |
+| **Private delivery** | The software is delivered under agreement, not as a public package. The repository may be readable by everyone; the licence is still a commercial one. |
 | **Unreleased** | The repository exists and is developed; no release has been made. |
 | **Architecture documented** | A written design with its main interfaces exists. Implementation, qualification and release are separate milestones. |
 
@@ -121,21 +128,21 @@ until an operator configures it.
 ## Status at a glance
 
 This snapshot uses the project tags, changelogs and package metadata
-available on 2026-12-12. A source version identifies development work.
+available on 2026-12-24. A source version identifies development work.
 Check the dependency selected by the consumer before combining releases.
 
 | Project | Visibility | Latest release | Maturity | How far it is proven |
 | --- | --- | --- | --- | --- |
 | SYNAPSE-CHANNEL | Public | 0.99.81 | Beta, before 1.0 | Per capability in the [guarantee register](guarantee-register.md): seventeen capabilities are wired and three are implemented but not yet wired; none is yet qualified, because no qualification receipt has been committed. CI runs on Linux, macOS and Windows. |
-| SYNAPSE-CHANNEL-FLEET | Private delivery | 0.14.0 | Alpha | Fleet 0.14.0 requires Core 0.99.74. A newer Core release needs its own compatibility checks. |
-| ORDINANTIA | Local | none (0.1.0 in source) | Pre-alpha | Offline work selection, reviewed handoffs and release checks exercised locally. |
-| IURISPRUDENTIA | Design only | none | Architecture documented | Proposed research and referral workflow. No product or operational service. |
+| SYNAPSE-CHANNEL-FLEET | Public source, proprietary licence; private delivery | 0.15.2 | Alpha | Fleet 0.15.2 requires Core 0.99.78. A newer Core release needs its own compatibility checks. |
+| ORDINANTIA | Public | none (0.2.0 in development) | Pre-alpha | Offline work selection, reviewed handoffs and release checks, exercised locally and by hosted tests. |
+| IURISPRUDENTIA | Public | none | Architecture documented | Schemas and validation tools for a proposed research and referral workflow. No product or operational service. |
 | SYNAPSE-POLICY-CHECK-ACTION | Public | none; used by commit pin | — | It installs one exact, hash-verified SYNAPSE CHANNEL release; its CI audits every lock. |
 | DIRECTOR-AI | Public | 4.0.0 | Beta | Its validation guide states the benchmark scope; external security testing and live deployments are gated. |
 | DIRECTOR-CLASS-AI | Private delivery | 0.1.0 (0.2.0 in development) | Alpha | Local functional evidence; no deployment is claimed. |
 | DIRECTOR-AI-CLOUD | Private | none (0.1.0 in source) | — | No production service, billing or rate enforcement is claimed. |
 | RIGOR-FOUNDRY | Public | 1.0.0 | Pre-alpha declared; 1.0 is the compatibility contract | The CLI, stable imports and schemas have a compatibility contract; detection rules stay in probation. |
-| REMANENTIA | Public | 0.6.0 | Alpha | Benchmarks on the realistic full setting, reported in its validation guide. |
+| REMANENTIA | Public package, private repository | 0.6.0 | Alpha | Benchmarks on the realistic full setting, reported in its validation guide. |
 | REMANENTIA-PORTAL | Private | none (0.6.0 in source) | — | Provider activation and billing are not claimed. |
 | HushLine | Public | 0.1.7 | — | Four cores held to identical output by shared tests. |
 
@@ -190,8 +197,8 @@ covers a further step, controlling an action while it runs.
 
 | Repository | Function | Current status |
 | --- | --- | --- |
-| [ORDINANTIA](#ordinantia) | Read dependencies, select eligible work, explain a hold and track obligations across handovers. | **Unreleased**. Local CLI and optional integration with SYNAPSE CHANNEL. |
-| SYNAPSE-CHANNEL-FLEET | Multi-machine operation of the bus: durable follower daemon, per-peer trust and configuration, claim forwarding and diagnostics. | **Private delivery** as a wheel under agreement; proprietary licence. Alpha. |
+| [ORDINANTIA](https://github.com/anulum/ordinantia) | Read dependencies, select eligible work, explain a hold and track obligations across handovers. | **Unreleased**. Local CLI and optional integration with SYNAPSE CHANNEL. |
+| [SYNAPSE-CHANNEL-FLEET](https://github.com/anulum/synapse-channel-fleet) | Multi-machine operation of the bus: durable follower daemon, per-peer trust and configuration, claim forwarding and diagnostics. | **Private delivery** as a wheel under agreement; readable source, proprietary licence. Alpha. |
 | [SYNAPSE-POLICY-CHECK-ACTION](https://github.com/anulum/synapse-policy-check-action) | GitHub Action that checks a SYNAPSE CHANNEL release receipt against a policy file in CI. | Public, AGPL-3.0-or-later. No tagged release; used by commit pin. |
 
 The open-source core provides the federation primitives. Fleet operates them
@@ -222,7 +229,7 @@ error does not stop an answer.
 
 | Project | Function | Current status |
 | --- | --- | --- |
-| [IURISPRUDENTIA](#iurisprudentia) | Prepare legal and contractual questions for an authorised reviewer when a decision depends on them. | **Architecture documented**. Only the proposed routing rules have been exercised on synthetic examples. |
+| [IURISPRUDENTIA](https://github.com/anulum/iurisprudentia) | Prepare legal and contractual questions for an authorised reviewer when a decision depends on them. | **Architecture documented**. Only the proposed routing rules have been exercised on synthetic examples. |
 
 ### Continuity
 
@@ -479,12 +486,13 @@ authority or notarial function.
 - Attachment transfer from a peer hub's grant, with resumable owner-only
   staging and an optional import into the local hub's store.
 
-#### Private delivery through 0.14.0
+#### Private delivery through 0.15.2
 
 - The follower reports readiness and watchdog updates to systemd.
   Fleet 0.14.0 selects Core 0.99.74 in its package and compatibility record.
   The Core release number at the top of this page describes a separate
   release line.
+- Fleet 0.15.2 of 2026-12-20 selects Core 0.99.78.
 
 ### SYNAPSE-POLICY-CHECK-ACTION
 
@@ -733,7 +741,7 @@ outlive the release if a contract later changes or a build is withdrawn.
 | Can the builds be used together? | RIGOR-FOUNDRY supplies the evidence. The host checks both versions, digests and signed statements through ORDINANTIA. | Local pilot. Matching version strings alone cannot establish compatibility. |
 | What should the next worker see? | SYNAPSE CHANNEL retains the event. REMANENTIA can recall relevant context. ORDINANTIA carries forward the remaining obligation. | Recheck the source and current authority before acting on recalled material. |
 
-![Fleet 0.14.0 requires Core 0.99.74. The manifest, dependency lock and packaged contract must agree before the pair can advance.](assets/acaacs_pair.svg)
+![Fleet 0.15.2 requires Core 0.99.78. The manifest, dependency lock and packaged contract must agree before the pair can advance.](assets/acaacs_pair.svg)
 
 [Inspect the release compatibility checks (SVG)](assets/acaacs_pair.svg)
 
