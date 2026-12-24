@@ -610,7 +610,7 @@ new send's result. Add
 receipt exits `0`; an explicit negative receipt exits `1`. A missing receipt,
 including from an older hub, exits `3` and prints `delivery unknown` with the
 message identity. `--receipt-timeout` bounds send and confirmation together
-(default 2 seconds, finite, greater than 0, at most 300). Check the preserved hub
+(default 10 seconds, finite, greater than 0, at most 300). Check the preserved hub
 journal before retrying an unknown send: the recipient may already have received
 it. The CLI never retransmits automatically. Broadcasts and channel sends without
 `--require-recipient` report submission rather than confirmed delivery. No receipt
@@ -2056,7 +2056,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1881 |
 | Wire message types | 149 |
 | CLI subcommands | 390 |
-| Test functions | 18375 |
+| Test functions | 18377 |
 | Benchmark harnesses | 18 |
 | Documentation pages | 110 |
 | GitHub Actions workflows | 35 |

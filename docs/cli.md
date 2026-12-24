@@ -2041,9 +2041,12 @@ separately from explicit failure. Connection/admission or invalid local input
 before sending still exits `1`.
 
 `--receipt-timeout` bounds the complete send and receipt exchange, including a
-blocked write: default 2 seconds, finite and greater than 0, at most 300. A send
-timeout or connection failure after an attempt also exits `3`. No automatic
-retransmission occurs. This includes asynchronous write timeouts.
+blocked write: default 10 seconds, finite and greater than 0, at most 300. The
+hub gives a recipient that stopped reading five seconds for the write and one for
+the close, and then answers with an explicit negative receipt. The default waits
+for that answer. A send timeout or connection failure after an attempt also exits
+`3`, and the end of the connection ends the wait. No automatic retransmission
+occurs. This includes asynchronous write timeouts.
 After a failed or timed-out write, the one-shot sender aborts its own socket
 before joining the listener, so shutdown cannot wait on its remaining write
 buffer. Discarding local buffers does not settle the remote outcome.

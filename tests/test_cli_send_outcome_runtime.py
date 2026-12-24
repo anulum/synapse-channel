@@ -18,6 +18,7 @@ import pytest
 from cli_e2e_helpers import CliResult, run_cli
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, Recorder, close_agents, connect_agent, running_hub
+from slow_link_helpers import slow_link
 from synapse_channel.cli_messaging_send import _send
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.hub import SynapseHub
@@ -86,7 +87,9 @@ async def test_actual_cli_exit_distinguishes_delivery_from_missing_confirmation(
             receiver = await connect_agent("RECIPIENT", uri) if online else None
             try:
                 result = await send(
-                    uri, required=required, timeout="2" if profile == "current" else "0.05"
+                    uri,
+                    required=required,
+                    timeout=str(HANG_GUARD_SECONDS) if profile == "current" else "0.05",
                 )
                 if receiver:
                     await receiver.recorder.wait_for(
@@ -115,6 +118,19 @@ async def test_actual_cli_exit_distinguishes_delivery_from_missing_confirmation(
             finally:
                 if receiver:
                     await close_agents(receiver)
+
+
+async def test_the_end_of_the_connection_ends_the_wait_for_a_receipt(tmp_path: Path) -> None:
+    """No receipt can follow a closed connection, so the longest deadline is not sat out."""
+    with EventStore(tmp_path / "hub.db") as journal:
+        async with running_hub(ReceiptTransportHub(journal, "lost")) as (_, uri):
+            receiver = await connect_agent("RECIPIENT", uri)
+            try:
+                result = await send(uri, required=False, timeout="300")
+            finally:
+                await close_agents(receiver)
+    assert result.returncode == 3, result.output
+    assert "delivery unknown:" in result.stdout
 
 
 @pytest.mark.parametrize("profile", ["foreign", "wrong_target", "non_boolean"])
@@ -168,8 +184,14 @@ async def test_expired_send_budget_does_not_resend_or_report_a_negative_receipt(
 ) -> None:
     """A real process with an expired send deadline returns uncertainty once."""
     with EventStore(tmp_path / "hub.db") as journal:
-        async with running_hub(SynapseHub(journal=journal)) as (_, uri):
-            result = await send(uri, required=False, timeout="0.000000001")
+        async with (
+            running_hub(SynapseHub(journal=journal)) as (_, uri),
+            slow_link(int(uri.rpartition(":")[2]), b'"delivery_receipt"') as (link, port),
+        ):
+            # A clock may tick so rarely that a fast answer comes within any deadline.
+            link.open.clear()
+            late = f"ws://127.0.0.1:{port}"
+            result = await send(late, required=False, timeout="0.000000001")
             assert result.returncode == 3, result.output
             assert "delivery unknown:" in result.stdout
             assert sum(row.kind == "chat" for row in journal.iter_events()) <= 1

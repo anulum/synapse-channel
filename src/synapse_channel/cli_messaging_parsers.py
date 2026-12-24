@@ -16,6 +16,7 @@ from synapse_channel.cli_messaging_send import _cmd_send
 from synapse_channel.cli_messaging_wait import _cmd_wait
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import default_hub_uri
+from synapse_channel.core.outbound_send import DEFAULT_RECEIPT_TIMEOUT
 from synapse_channel.core.wake_capability import WAKE_PASSIVE
 
 
@@ -146,7 +147,7 @@ def _add_send_parser(subparsers: _SubParsers) -> None:
     send.add_argument(
         "--receipt-timeout",
         type=float,
-        default=2.0,
+        default=DEFAULT_RECEIPT_TIMEOUT,
         help="Bound send and receipt together: finite seconds greater than 0, at most 300.",
     )
     _add_send_encryption_arguments(send)

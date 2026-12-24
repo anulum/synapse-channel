@@ -20,6 +20,14 @@ DEFAULT_SEND_TIMEOUT = 5.0
 """Maximum seconds to wait for one outbound write to drain."""
 DEFAULT_CLOSE_TIMEOUT = 1.0
 """Maximum graceful close wait before aborting a stalled transport."""
+DEFAULT_RECEIPT_TIMEOUT = 10.0
+"""Seconds a sender waits for the receipt of its message by default.
+
+The hub writes a receipt after it has tried the recipients of the message. One that
+stopped reading holds that for the write deadline and the close deadline together. A
+sender that waits for less calls the delivery unknown before the hub has answered,
+and the hub still holds its name when it connects again.
+"""
 DEFAULT_REPLAY_BUDGET_FACTOR = 10
 """Write deadlines one replay may consume, including frames that arrive during it.
 

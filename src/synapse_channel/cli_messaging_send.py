@@ -32,6 +32,7 @@ from synapse_channel.connect_failures import (
     welcomed,
 )
 from synapse_channel.core.dead_letters import is_directed_target
+from synapse_channel.core.outbound_send import DEFAULT_RECEIPT_TIMEOUT
 from synapse_channel.core.payload_crypto import (
     PAYLOAD_PLACEHOLDER,
     PayloadContext,
@@ -252,7 +253,7 @@ async def _send(
     channel: str = "",
     priority: bool = False,
     require_recipient: bool = False,
-    receipt_timeout: float = 2.0,
+    receipt_timeout: float = DEFAULT_RECEIPT_TIMEOUT,
     encrypt_key_file: str | None = None,
     encrypt_key_id: str = "",
     encrypt_recipients: list[str] | None = None,
@@ -284,9 +285,10 @@ async def _send(
     require_recipient : bool, default=False
         Request and print a positive hub receipt, including for broadcasts and
         channels. Directed sends already request receipts by default.
-    receipt_timeout : float, default=2.0
+    receipt_timeout : float, default=DEFAULT_RECEIPT_TIMEOUT
         Finite positive deadline for the entire send and receipt exchange,
-        at most 300 seconds. Missing confirmation returns ``3`` on every hub.
+        at most 300 seconds. Missing confirmation returns ``3`` on every hub, and
+        at once when the connection ends before it.
     encrypt_key_file : str | None, default=None
         Local 32-byte payload key file used to encrypt ``message`` before send.
     encrypt_key_id : str, default=""
@@ -389,7 +391,7 @@ async def _send(
             )
             if request_receipt:
                 receipt = await _wait_for_delivery_receipt(
-                    receipts, timeout=deadline - asyncio.get_running_loop().time()
+                    receipts, conn_task, timeout=deadline - asyncio.get_running_loop().time()
                 )
         except (TimeoutError, ConnectionClosed, OSError):
             return _unknown_write_result(agent, target, client_msg_id)
@@ -421,16 +423,14 @@ async def _send(
 
 
 async def _wait_for_delivery_receipt(
-    receipts: list[dict[str, Any]], *, timeout: float
+    receipts: list[dict[str, Any]], connection: asyncio.Task[None], *, timeout: float
 ) -> dict[str, Any] | None:
-    """Return the first collected delivery receipt before ``timeout`` expires."""
+    """Return the collected receipt, or ``None`` when time or the connection ended first."""
     loop = asyncio.get_running_loop()
     deadline = loop.time() + max(float(timeout), 0.0)
-    while loop.time() <= deadline:
-        if receipts:
-            return receipts[-1]
+    while not receipts and not connection.done() and loop.time() <= deadline:
         await asyncio.sleep(0.01)
-    return None
+    return receipts[-1] if receipts else None
 
 
 def ephemeral_send_name() -> str:
@@ -461,7 +461,7 @@ def _cmd_send(args: argparse.Namespace) -> int:
             channel=getattr(args, "channel", ""),
             priority=args.priority,
             require_recipient=getattr(args, "require_recipient", False),
-            receipt_timeout=getattr(args, "receipt_timeout", 2.0),
+            receipt_timeout=getattr(args, "receipt_timeout", DEFAULT_RECEIPT_TIMEOUT),
             encrypt_key_file=getattr(args, "encrypt_key_file", None),
             encrypt_key_id=getattr(args, "encrypt_key_id", ""),
             encrypt_recipients=getattr(args, "encrypt_recipients", None),

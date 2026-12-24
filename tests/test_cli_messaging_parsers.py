@@ -17,6 +17,7 @@ from synapse_channel.cli_messaging_listen import _cmd_listen
 from synapse_channel.cli_messaging_send import _cmd_send
 from synapse_channel.cli_messaging_wait import _cmd_wait
 from synapse_channel.client.agent import default_hub_uri
+from synapse_channel.core.outbound_send import DEFAULT_RECEIPT_TIMEOUT
 from synapse_channel.core.wake_capability import WAKE_PASSIVE
 
 
@@ -58,7 +59,7 @@ class TestSendParser:
         assert args.wait_seconds == pytest.approx(2.0)
         assert args.priority is False
         assert args.require_recipient is False
-        assert args.receipt_timeout == pytest.approx(2.0)
+        assert args.receipt_timeout == pytest.approx(DEFAULT_RECEIPT_TIMEOUT)
         assert args.encrypt_key_file is None
         assert args.encrypt_key_id == ""
         assert args.encrypt_recipients is None

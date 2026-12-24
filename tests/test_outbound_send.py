@@ -13,7 +13,12 @@ from typing import Any
 
 import pytest
 
-from synapse_channel.core.outbound_send import OutboundSender
+from synapse_channel.core.outbound_send import (
+    DEFAULT_CLOSE_TIMEOUT,
+    DEFAULT_RECEIPT_TIMEOUT,
+    DEFAULT_SEND_TIMEOUT,
+    OutboundSender,
+)
 
 
 class _Transport:
@@ -136,3 +141,8 @@ async def test_abort_failure_does_not_orphan_the_write() -> None:
     with pytest.raises(TimeoutError):
         await OutboundSender(send_timeout=0.01, close_timeout=0.01).send(socket, "blocked")
     assert socket.active == 0
+
+
+def test_a_sender_waits_longer_than_one_stalled_client_can_hold_its_receipt() -> None:
+    """The write deadline and the close deadline pass one after the other."""
+    assert DEFAULT_RECEIPT_TIMEOUT > DEFAULT_SEND_TIMEOUT + DEFAULT_CLOSE_TIMEOUT

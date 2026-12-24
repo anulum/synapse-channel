@@ -33,9 +33,10 @@ from synapse_channel.core.allowance_alerts import (
     AllowanceAlertError,
     AllowanceNotice,
 )
+from synapse_channel.core.outbound_send import DEFAULT_RECEIPT_TIMEOUT
 from synapse_channel.core.protocol import SENDER_HUB, MessageType
 
-_RECEIPT_TIMEOUT = 5.0
+_RECEIPT_TIMEOUT = DEFAULT_RECEIPT_TIMEOUT
 
 
 @dataclass(frozen=True)

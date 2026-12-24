@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 from synapse_channel import cli, cli_arm, cli_messaging
+from synapse_channel.core.outbound_send import DEFAULT_RECEIPT_TIMEOUT
 
 
 def test_parser_send_and_listen() -> None:
@@ -50,7 +51,7 @@ def test_parser_send_priority() -> None:
 def test_parser_send_require_recipient() -> None:
     args = cli.build_parser().parse_args(["send", "hi", "--target", "B", "--require-recipient"])
     assert args.require_recipient is True
-    assert args.receipt_timeout == 2.0
+    assert args.receipt_timeout == DEFAULT_RECEIPT_TIMEOUT
 
 
 def test_parser_send_encrypts_payload_with_key_file() -> None:
