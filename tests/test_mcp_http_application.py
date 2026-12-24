@@ -347,6 +347,8 @@ async def test_a_line_break_in_the_path_opens_no_way_around_the_bearer(tmp_path:
     trust = provision(path, Ed25519PrivateKey.generate())
     hub = SynapseHub(identity_trust_bundle=trust, require_identity_binding=True)
     spellings = (b"/mcp%0A", b"//mcp%0A", b"/.well-known/%0A", b"/.well-known/../mcp%0A")
+    # The rebuilt address of a request loses a tab; the routed path keeps it.
+    resembling = (b"/.well-%09known/oauth-protected-resource/mcp", b"/%09.well-known/x")
     async with running_hub(hub) as (_, uri):
         app = build_http_mcp_app(
             auth_file=path,
@@ -364,8 +366,13 @@ async def test_a_line_break_in_the_path_opens_no_way_around_the_bearer(tmp_path:
                     for raw in spellings
                     for method in ("GET", "POST")
                 ]
+                refused = [
+                    await client.get(httpx2.URL(url, raw_path=raw), follow_redirects=False)
+                    for raw in resembling
+                ]
     assert len(answers) == 8
     assert {answer.status_code for answer in answers} <= {401, 404}
+    assert [answer.status_code for answer in refused] == [401, 401]
 
 
 @pytest.mark.parametrize(

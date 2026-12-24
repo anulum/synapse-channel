@@ -122,7 +122,8 @@ class HttpPrincipalRouter:
             return
         self.active += 1
         try:
-            if request.url.path.startswith("/.well-known/"):
+            # The path that is routed: ``request.url`` drops line breaks and tabs.
+            if scope["path"].startswith("/.well-known/"):
                 await next(iter(self.applications.values()))(scope, receive, send)
                 return
             authorization = request.headers.get("authorization", "")
