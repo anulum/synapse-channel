@@ -18,7 +18,6 @@ import pytest
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.cli_accounting import (
-    _emit_usage,
     _load_budgets,
     add_parsers,
     load_pricing_table,
@@ -192,50 +191,35 @@ def test_record_connect_failure_returns_1(capsys: pytest.CaptureFixture[str]) ->
     assert args.func(args) == 1
 
 
+RECORD = ["accounting", "record", "--task", "T", "--model", "opus"]
+
+
 async def test_record_emits_usage_persisted_and_reported(tmp_path: Path) -> None:
+    """The note is in the store as soon as the command says so."""
     db = tmp_path / "hub.db"
     store = EventStore(db)
-    hub = SynapseHub(journal=store, hub_id="syn-test")
-    async with running_hub(hub) as (_hub, uri):
-        rc = await _emit_usage(
-            uri=uri,
-            name="alpha-rx",
-            task_id="T",
-            note=format_usage_note(model="opus", input_tokens=1000, output_tokens=200),
-            token=None,
-            ready_timeout=HANG_GUARD_SECONDS,
-        )
-        assert rc == 0
-        report = None
-        for _ in range(150):
-            try:
-                report = run_accounting_report(db)
-            except ValueError:
-                report = None
-            if report is not None and report.records:
-                break
-            await asyncio.sleep(0.02)
-    assert report is not None and report.records
-    record = report.records[0]
+    async with running_hub(SynapseHub(journal=store, hub_id="syn-test")) as (_hub, uri):
+        tokens = ["--input-tokens", "1000", "--output-tokens", "200"]
+        args = _parser().parse_args([*RECORD, *tokens, "--name", "alpha-rx", "--uri", uri])
+        assert await asyncio.to_thread(args.func, args) == 0
+        record = run_accounting_report(db).records[0]
     assert record.agent == "alpha"  # the "-rx" waiter suffix is stripped on send
     assert record.model == "opus"
     assert record.total_tokens == 1200
+    store.close()
 
 
-async def test_record_reports_name_conflict_instead_of_dropping(tmp_path: Path) -> None:
-    # An emit whose name conflicts with a live identity must report it, not write
-    # into a dying socket and lose the usage note silently.
+async def test_record_reports_name_conflict_instead_of_dropping(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A name that a live identity holds is reported; the usage is not lost in silence."""
     async with running_hub(SynapseHub()) as (_hub, uri):
         holder = await connect_agent("dup", uri)
         try:
-            rc = await _emit_usage(
-                uri=uri,
-                name="dup",
-                task_id="T",
-                note=format_usage_note(model="opus"),
-                token=None,
-                ready_timeout=HANG_GUARD_SECONDS,
+            args = _parser().parse_args(
+                [*RECORD, "--name", "dup", "--uri", uri, "--ready-timeout", str(HANG_GUARD_SECONDS)]
             )
+            assert await asyncio.to_thread(args.func, args) == 1
         finally:
             await close_agents(holder)
-    assert rc == 1
+    assert "name conflict" in capsys.readouterr().err

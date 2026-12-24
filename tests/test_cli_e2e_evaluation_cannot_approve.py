@@ -118,7 +118,7 @@ def test_observation_cannot_approve_a_different_subject(tmp_path: Path) -> None:
             "--uri",
             hub.uri,
         )
-        assert cited.returncode == 0, cited.output
+        assert (cited.returncode, cited.stderr) == (1, f"{_REFUSAL}\n"), cited.output
         report = _until(
             lambda body: any(
                 row.get("kind") == "approval" and row.get("task_id") == change

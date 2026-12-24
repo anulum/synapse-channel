@@ -4020,6 +4020,14 @@ from the welcome-handshake deadline.
 commands refuse a note longer than the hub accepts (1 MiB of UTF-8,
 `MAX_PROGRESS_NOTE_BYTES`) before connecting, with exit status 2.
 
+`approval request`, `approval decide`, `accounting record` and the `verdict`
+commands that post a record wait for the hub's answer, at most `--answer-timeout`
+seconds (default 10). They print `recorded` and return `0` only when the hub took
+the note. A refusal, for example by the [verdict gate](verdicts.md), prints the
+hub's reason and returns `1`. No answer returns `1` as well and says that the hub
+may have recorded the note: read `synapse approval status`, `synapse accounting
+report` or `synapse verdict status` before you repeat the command.
+
 `task declare`, `task update` and `task progress` wait for their matching
 confirmation for 60 polls of 50 ms (3 seconds). They return `0` only after
 printing that confirmation; unreachable hubs, refusals and missing confirmations

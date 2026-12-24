@@ -8,22 +8,21 @@
 """CLI wrappers for human-in-the-loop approval gates.
 
 ``synapse approval request`` and ``synapse approval decide`` post approval
-workflow notes onto the shared progress ledger; ``synapse approval status`` reads
-a hub SQLite event store back and prints the replayed decision state per subject.
+workflow notes onto the shared progress ledger and wait for the hub's answer, which
+is a refusal when its gate does not pass the subject; ``synapse approval status``
+reads a hub SQLite event store back and prints the replayed decision state per subject.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
-import contextlib
 import json
 import sys
-from typing import Any
 
+from synapse_channel.cli_ledger_note import add_answer_timeout, post_ledger_note
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
-from synapse_channel.client.agent import SynapseAgent, default_hub_uri
-from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure, welcomed
+from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.core.approvals import (
     APPROVAL_NOTE_KIND,
     STATE_APPROVED,
@@ -36,62 +35,10 @@ from synapse_channel.core.approvals import (
     run_approval_report,
 )
 from synapse_channel.core.ledger import progress_note_refusal
-from synapse_channel.waiter_identity import waiter_owner
-
-
-async def _emit_approval(
-    *,
-    uri: str,
-    name: str,
-    subject: str,
-    state: str,
-    reason: str,
-    token: str | None,
-    ready_timeout: float,
-) -> int:
-    """Connect to the hub and post one approval workflow note."""
-    sender = waiter_owner(name)
-
-    async def collect(_data: dict[str, Any]) -> None:
-        return None
-
-    agent = SynapseAgent(sender, collect, uri=uri, verbose=False, token=token)
-    conn_task = asyncio.create_task(agent.connect())
-    try:
-        if not await welcomed(agent, conn_task, timeout=ready_timeout):
-            print(
-                describe_connect_failure(
-                    sender,
-                    uri,
-                    close_code=agent.last_close_code,
-                    close_reason=agent.last_close_reason,
-                ),
-                file=sys.stderr,
-            )
-            return 1
-        if await closed_after_ready(agent, timeout=ready_timeout):
-            print(
-                describe_connect_failure(
-                    sender,
-                    uri,
-                    close_code=agent.last_close_code,
-                    close_reason=agent.last_close_reason,
-                ),
-                file=sys.stderr,
-            )
-            return 1
-        note = format_approval_note(subject=subject, state=state, reason=reason)
-        await agent.post_progress(subject, note, kind=APPROVAL_NOTE_KIND)
-        return 0
-    finally:
-        agent.running = False
-        conn_task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await conn_task
 
 
 def _emit(args: argparse.Namespace, *, state: str, reason: str) -> int:
-    """Validate and post one approval note, returning a process exit code."""
+    """Validate and post one approval note; exit 0 only when the hub recorded it."""
     try:
         note = format_approval_note(subject=args.subject, state=state, reason=reason)
     except ValueError as exc:
@@ -102,14 +49,16 @@ def _emit(args: argparse.Namespace, *, state: str, reason: str) -> int:
         print(too_long, file=sys.stderr)
         return 2
     return asyncio.run(
-        _emit_approval(
+        post_ledger_note(
             uri=args.uri,
             name=args.name,
-            subject=args.subject,
-            state=state,
-            reason=reason,
+            task_id=args.subject,
+            kind=APPROVAL_NOTE_KIND,
+            text=note,
             token=args.token,
             ready_timeout=args.ready_timeout,
+            answer_timeout=args.answer_timeout,
+            look_up="synapse approval status",
         )
     )
 
@@ -159,6 +108,7 @@ def _add_emit_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--ready-timeout", type=float, default=5.0, help="Seconds to await hub readiness."
     )
+    add_answer_timeout(parser)
 
 
 def add_parsers(subparsers: _SubParsers) -> None:

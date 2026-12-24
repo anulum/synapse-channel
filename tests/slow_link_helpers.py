@@ -30,6 +30,12 @@ class SlowLink:
         self.reached = asyncio.Event()
         self.open = asyncio.Event()
         self.open.set()
+        self._clients: list[asyncio.StreamWriter] = []
+
+    def cut(self) -> None:
+        """End every connection of a client at once, whatever still waits on the link."""
+        for client in self._clients:
+            client.transport.abort()
 
     async def _copy(
         self, source: asyncio.StreamReader, sink: asyncio.StreamWriter, *, held: bool
@@ -48,6 +54,7 @@ class SlowLink:
 
     async def handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         """Relay one connection until either side closes it."""
+        self._clients.append(writer)
         hub_reader, hub_writer = await asyncio.open_connection("127.0.0.1", self.port)
         # The hub refuses a Host header that names another port, so a proxy puts in its own.
         own_port = int(writer.get_extra_info("sockname")[1])

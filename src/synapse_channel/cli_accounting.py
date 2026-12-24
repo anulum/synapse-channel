@@ -17,15 +17,14 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import contextlib
 import json
 import sys
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.cli_ledger_note import add_answer_timeout, post_ledger_note
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
-from synapse_channel.client.agent import SynapseAgent, default_hub_uri
-from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure, welcomed
+from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.core.accounting import (
     USAGE_NOTE_KIND,
     ModelPrice,
@@ -35,7 +34,6 @@ from synapse_channel.core.accounting import (
     run_accounting_report,
 )
 from synapse_channel.core.protocol import loads_document
-from synapse_channel.waiter_identity import waiter_owner
 
 
 def load_pricing_table(path: str | None) -> dict[str, ModelPrice] | None:
@@ -139,55 +137,6 @@ def _cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
-async def _emit_usage(
-    *,
-    uri: str,
-    name: str,
-    task_id: str,
-    note: str,
-    token: str | None,
-    ready_timeout: float,
-) -> int:
-    """Connect to the hub and post one opt-in usage progress note."""
-    sender = waiter_owner(name)
-
-    async def collect(_data: dict[str, Any]) -> None:
-        return None
-
-    agent = SynapseAgent(sender, collect, uri=uri, verbose=False, token=token)
-    conn_task = asyncio.create_task(agent.connect())
-    try:
-        if not await welcomed(agent, conn_task, timeout=ready_timeout):
-            print(
-                describe_connect_failure(
-                    sender,
-                    uri,
-                    close_code=agent.last_close_code,
-                    close_reason=agent.last_close_reason,
-                ),
-                file=sys.stderr,
-            )
-            return 1
-        if await closed_after_ready(agent, timeout=ready_timeout):
-            print(
-                describe_connect_failure(
-                    sender,
-                    uri,
-                    close_code=agent.last_close_code,
-                    close_reason=agent.last_close_reason,
-                ),
-                file=sys.stderr,
-            )
-            return 1
-        await agent.post_progress(task_id, note, kind=USAGE_NOTE_KIND)
-        return 0
-    finally:
-        agent.running = False
-        conn_task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await conn_task
-
-
 def _cmd_record(args: argparse.Namespace) -> int:
     """Build a canonical usage note and post it to the shared ledger."""
     try:
@@ -202,13 +151,16 @@ def _cmd_record(args: argparse.Namespace) -> int:
         print(str(exc), file=sys.stderr)
         return 2
     return asyncio.run(
-        _emit_usage(
+        post_ledger_note(
             uri=args.uri,
             name=args.name,
             task_id=args.task,
-            note=note,
+            kind=USAGE_NOTE_KIND,
+            text=note,
             token=args.token,
             ready_timeout=args.ready_timeout,
+            answer_timeout=args.answer_timeout,
+            look_up="synapse accounting report",
         )
     )
 
@@ -272,4 +224,5 @@ def _add_record_parser(group: _SubParsers) -> None:
     record.add_argument(
         "--ready-timeout", type=float, default=5.0, help="Seconds to await hub readiness."
     )
+    add_answer_timeout(record)
     record.set_defaults(func=_cmd_record)

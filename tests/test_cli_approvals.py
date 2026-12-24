@@ -17,7 +17,7 @@ import pytest
 
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
-from synapse_channel.cli_approvals import _emit_approval, add_parsers
+from synapse_channel.cli_approvals import add_parsers
 from synapse_channel.core.approvals import (
     APPROVAL_NOTE_KIND,
     format_approval_note,
@@ -176,38 +176,25 @@ async def test_request_then_decide_e2e(tmp_path: Path) -> None:
         )
         assert await asyncio.to_thread(request.func, request) == 0
         assert await asyncio.to_thread(decide.func, decide) == 0
-        report = None
-        for _ in range(150):
-            try:
-                report = run_approval_report(db)
-            except ValueError:
-                report = None
-            if report is not None and report.statuses and not report.pending:
-                break
-            await asyncio.sleep(0.02)
-    assert report is not None
-    status = report.by_subject["T1"]
+        status = run_approval_report(db).by_subject["T1"]
     assert status.current_state == "approved"
     assert status.requested_by == "dev"  # "-rx" stripped on send
     assert status.decided_by == "ceo"
     assert status.decision_reason == "ship it"
 
 
-async def test_emit_approval_reports_name_conflict_instead_of_dropping(tmp_path: Path) -> None:
-    # An approval emit whose name conflicts with a live identity must report it,
-    # not write into a dying socket and lose the decision silently.
+async def test_request_reports_name_conflict_instead_of_dropping(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A name that a live identity holds is reported; the request is not lost in silence."""
+    argv = ["approval", "request", "--name", "dup", "--subject", "T1"]
     async with running_hub(SynapseHub()) as (_hub, uri):
         holder = await connect_agent("dup", uri)
         try:
-            rc = await _emit_approval(
-                uri=uri,
-                name="dup",
-                subject="T1",
-                state="requested",
-                reason="",
-                token=None,
-                ready_timeout=HANG_GUARD_SECONDS,
+            args = _parser().parse_args(
+                [*argv, "--uri", uri, "--ready-timeout", str(HANG_GUARD_SECONDS)]
             )
+            assert await asyncio.to_thread(args.func, args) == 1
         finally:
             await close_agents(holder)
-    assert rc == 1
+    assert "name conflict" in capsys.readouterr().err

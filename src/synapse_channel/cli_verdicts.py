@@ -19,15 +19,13 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import contextlib
 import json
 import sys
 from pathlib import Path
-from typing import Any
 
+from synapse_channel.cli_ledger_note import add_answer_timeout, post_ledger_note
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
-from synapse_channel.client.agent import SynapseAgent, default_hub_uri
-from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure, welcomed
+from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.core.ledger import progress_note_refusal
 from synapse_channel.core.persistence_reader import EventLogReader
 from synapse_channel.core.verdict_hub import VerdictHubPolicy, parse_verdict_authority
@@ -49,63 +47,6 @@ from synapse_channel.core.verdict_report import (
     build_verdict_report,
     render_verdict_report,
 )
-from synapse_channel.waiter_identity import waiter_owner
-
-
-async def post_record(
-    *,
-    uri: str,
-    name: str,
-    task_id: str,
-    kind: str,
-    text: str,
-    token: str | None,
-    ready_timeout: float,
-    answer_timeout: float,
-) -> int:
-    """Post one record and wait for the hub to append or refuse it."""
-    sender = waiter_owner(name)
-    answer: asyncio.Future[tuple[bool, str]] = asyncio.get_running_loop().create_future()
-
-    async def collect(data: dict[str, Any]) -> None:
-        outcome: tuple[bool, str] | None = None
-        kind_seen = data.get("type")
-        if kind_seen == "ledger_progress_posted" and data.get("note", {}).get("text") == text:
-            outcome = (True, "recorded")
-        elif kind_seen == "error":
-            outcome = (False, str(data.get("payload") or "refused"))
-        if outcome is not None and not answer.done():
-            answer.set_result(outcome)
-
-    agent = SynapseAgent(sender, collect, uri=uri, verbose=False, token=token)
-    conn_task = asyncio.create_task(agent.connect())
-    try:
-        if not await welcomed(agent, conn_task, timeout=ready_timeout) or await closed_after_ready(
-            agent, timeout=ready_timeout
-        ):
-            print(
-                describe_connect_failure(
-                    sender,
-                    uri,
-                    close_code=agent.last_close_code,
-                    close_reason=agent.last_close_reason,
-                ),
-                file=sys.stderr,
-            )
-            return 1
-        await agent.post_progress(task_id, text, kind=kind)
-        try:
-            accepted, detail = await asyncio.wait_for(answer, timeout=answer_timeout)
-        except TimeoutError:
-            print(f"no answer from the hub within {answer_timeout:g} s", file=sys.stderr)
-            return 1
-        print(detail, file=sys.stdout if accepted else sys.stderr)
-        return 0 if accepted else 1
-    finally:
-        agent.running = False
-        conn_task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await conn_task
 
 
 def _members(path: str) -> tuple[str, ...]:
@@ -148,7 +89,7 @@ def _cmd_post(args: argparse.Namespace) -> int:
         print(too_long, file=sys.stderr)
         return 2
     return asyncio.run(
-        post_record(
+        post_ledger_note(
             uri=args.uri,
             name=args.name,
             task_id=args.task,
@@ -157,6 +98,7 @@ def _cmd_post(args: argparse.Namespace) -> int:
             token=args.token,
             ready_timeout=args.ready_timeout,
             answer_timeout=args.answer_timeout,
+            look_up="synapse verdict status",
         )
     )
 
@@ -231,9 +173,7 @@ def _add_post_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--task", required=True, help="Task the record belongs to.")
     parser.add_argument("--token", default=None, help="Shared-secret token for a secured hub.")
     parser.add_argument("--ready-timeout", type=float, default=5.0, help="Seconds to connect.")
-    parser.add_argument(
-        "--answer-timeout", type=float, default=10.0, help="Seconds to await the hub's answer."
-    )
+    add_answer_timeout(parser)
     parser.set_defaults(func=_cmd_post)
 
 

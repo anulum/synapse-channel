@@ -20,7 +20,7 @@ from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
 from synapse_channel.cli import build_parser, main
 from synapse_channel.cli_hub_config import build_cli_hub_config
-from synapse_channel.cli_verdicts import post_record
+from synapse_channel.cli_ledger_note import post_ledger_note
 from synapse_channel.core.approvals import APPROVAL_NOTE_KIND, format_approval_note
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.hub_config import HubConfig
@@ -166,7 +166,7 @@ async def test_cli_refusals_before_any_hub_contact(
     unreachable = f"ws://127.0.0.1:{free_port()}"
     body = format_correction(CorrectionRecord("LAB", RAW, RAW_FIXED, "x"))
     assert (
-        await post_record(
+        await post_ledger_note(
             uri=unreachable,
             name="LAB/w",
             task_id="T",
@@ -175,13 +175,14 @@ async def test_cli_refusals_before_any_hub_contact(
             token=None,
             ready_timeout=0.2,
             answer_timeout=0.2,
+            look_up="synapse board",
         )
         == 1
     )
     async with running_hub() as (_hub, uri):
         # A zero answer budget expires before the hub can reply.
         assert (
-            await post_record(
+            await post_ledger_note(
                 uri=uri,
                 name="LAB/w",
                 task_id="T",
@@ -190,6 +191,7 @@ async def test_cli_refusals_before_any_hub_contact(
                 token=None,
                 ready_timeout=HANG_GUARD_SECONDS,
                 answer_timeout=0.0,
+                look_up="synapse board",
             )
             == 1
         )
