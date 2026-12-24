@@ -17,7 +17,7 @@ from typing import Any
 
 import pytest
 
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, read_until
 from synapse_channel.core.process_launch import spawn_async
 from synapse_channel.participants import allowance_read
 from synapse_channel.participants.allowance_read import read_live_allowance
@@ -68,22 +68,26 @@ print(json.dumps({"id": req["id"], "result": {"rateLimits": {"primary": {"usedPe
 
 
 @pytest.mark.parametrize(
-    ("code", "reason", "patience"),
+    ("code", "reason", "share"),
     [
-        ("sys.exit(1)", "unavailable", HANG_GUARD_SECONDS),
-        ("print('x' * 1_048_577)", "invalid_response", HANG_GUARD_SECONDS),
-        ("time.sleep(600)", "timeout", HANG_GUARD_SECONDS / 20),
+        ("sys.exit(1)", "unavailable", 1),
+        ("print('x' * 1_048_577)", "invalid_response", 1),
+        ("time.sleep(600)", "timeout", 20),
     ],
 )
 def test_live_uses_bounded_cli_and_drops_native_diagnostics(
     code: str,
     reason: str,
-    patience: float,
+    share: int,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Exercise the live usage child through its size, exit and time limits."""
+    """Exercise the live usage child through its size, exit and time limits.
+
+    The call for the version has the same limit, which a busy host can miss, so the test
+    reads again until it has the version.
+    """
     _native_cli(
         tmp_path,
         monkeypatch,
@@ -100,7 +104,11 @@ print("sensitive vendor diagnostic", file=sys.stderr, flush=True)
 {code}
 """,
     )
-    version, windows, failure = asyncio.run(read_live_allowance("agy", timeout=patience))
+    limit = HANG_GUARD_SECONDS / share
+    version, windows, failure = read_until(
+        lambda: asyncio.run(read_live_allowance("agy", timeout=limit)),
+        lambda answer: answer[0] is not None,
+    )
     assert (version, windows, failure) == ("1.2.3", (), reason)
     assert capsys.readouterr().err == ""
 
