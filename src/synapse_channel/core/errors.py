@@ -31,7 +31,7 @@ from typing import Any
 
 __all__ = ["SynapseError", "error_code"]
 
-_CODE_PATTERN = re.compile(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$")
+_CODE_PATTERN = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*")
 
 
 class SynapseError(Exception):
@@ -69,7 +69,7 @@ class SynapseError(Exception):
                 "(inheriting the parent's code would make two failure classes "
                 "indistinguishable to a boundary layer)"
             )
-        if not _CODE_PATTERN.match(declared):
+        if not _CODE_PATTERN.fullmatch(declared):
             raise TypeError(
                 f"{cls.__qualname__}.code {declared!r} is not snake_case "
                 "(expected lowercase words joined by single underscores)"

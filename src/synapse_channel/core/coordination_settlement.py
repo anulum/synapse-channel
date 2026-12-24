@@ -95,8 +95,8 @@ TERMINAL_OUTCOME_STATES = frozenset({"not_started", "confirmed_done", "confirmed
 CLOSING_READBACK_RESULTS = frozenset({"sealed", "applied", "unsealable"})
 
 _ADMISSION_DIGEST_DOMAIN = "synapse.operation-admission.v1"
-_HEX32 = re.compile(r"^[0-9a-f]{32}$")
-_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+_HEX32 = re.compile(r"[0-9a-f]{32}")
+_HEX64 = re.compile(r"[0-9a-f]{64}")
 
 _REPLAY_KINDS = (
     EventKind.OPERATION_DECLARED,
@@ -329,13 +329,13 @@ def _require_positive_int(value: object, label: str) -> int:
 
 
 def _require_attempt_id(value: str) -> str:
-    if not isinstance(value, str) or not _HEX32.match(value):
+    if not isinstance(value, str) or not _HEX32.fullmatch(value):
         raise SettlementError("attempt_id must be 32 lowercase hex chars", reason="invalid_request")
     return value
 
 
 def _require_hex64(value: str, label: str) -> str:
-    if not isinstance(value, str) or not _HEX64.match(value):
+    if not isinstance(value, str) or not _HEX64.fullmatch(value):
         raise SettlementError(f"{label} must be 64 lowercase hex chars", reason="invalid_request")
     return value
 
@@ -1100,7 +1100,7 @@ class CoordinationSettlementLedger:
         if _str_field(payload, "answer") != "approved_fresh":
             return
         executor = _str_field(payload, "sender")
-        if _HEX32.match(attempt_id) and executor and attempt_id not in op.attempts:
+        if _HEX32.fullmatch(attempt_id) and executor and attempt_id not in op.attempts:
             op.attempt_order.append(attempt_id)
             op.attempts[attempt_id] = _AttemptState(attempt_id=attempt_id, executor=executor)
 
@@ -1222,7 +1222,7 @@ class CoordinationSettlementLedger:
         submission_id = _str_field(event.payload, "submission_id")
         if (
             disposition not in CUSTODY_DISPOSITIONS
-            or not _HEX64.match(digest)
+            or not _HEX64.fullmatch(digest)
             or not candidate_id
             or not sender
             or submission_id != f"{op.operation_id}:{attempt.attempt_id}"

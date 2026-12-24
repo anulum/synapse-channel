@@ -298,6 +298,56 @@ def test_capacity_bound_72_shared_flood_does_not_starve_reserved_slots(tmp_path:
     reopened.close()
 
 
+def test_an_identifier_that_ends_with_a_line_break_is_refused_and_never_replayed(
+    tmp_path: Path,
+) -> None:
+    store, ledger, policy, digest = _setup_admitted_retained(tmp_path / "line-break.db")
+    with pytest.raises(SettlementError, match="32 lowercase hex") as attempt:
+        ledger.open_attempt(operation_id=OP, attempt_id=f"{ATT2}\n", executor=EXECUTOR)
+    with pytest.raises(SettlementError, match="64 lowercase hex") as custody:
+        ledger.record_custody(
+            operation_id=OP,
+            attempt_id=ATT1,
+            sender="CUST/bridge",
+            admission_sha256=f"{digest}\n",
+            candidate_id=CANDIDATE,
+            acl_policy=policy,
+        )
+    assert attempt.value.reason == custody.value.reason == "invalid_request"
+
+    # The same two identifiers in rows that something else wrote into the journal.
+    before = ledger.settlement_status(OP, ATT1)
+    store.append(
+        EventKind.OPERATION_ATTEMPT_ANSWERED,
+        {
+            "operation_id": OP,
+            "attempt_id": f"{ATT2}\n",
+            "answer": "approved_fresh",
+            "sender": EXECUTOR,
+        },
+        durable=True,
+    )
+    store.append(
+        EventKind.OPERATION_CUSTODY,
+        {
+            "operation_id": OP,
+            "attempt_id": ATT1,
+            "disposition": "withdrawn",
+            "admission_sha256": f"{digest}\n",
+            "candidate_id": CANDIDATE,
+            "sender": "CUST/bridge",
+            "submission_id": f"{OP}:{ATT1}",
+        },
+        durable=True,
+    )
+    ledger.reload()
+    assert ledger.settlement_status(OP, ATT1) == before
+    with pytest.raises(SettlementError) as unknown:
+        ledger.settlement_status(OP, f"{ATT2}\n")
+    assert unknown.value.reason == "unknown_attempt"
+    store.close()
+
+
 def test_compare_and_append_auth_actor_and_correction_limits(tmp_path: Path) -> None:
     store = EventStore(tmp_path / "caa.db")
     ledger = CoordinationSettlementLedger(store)

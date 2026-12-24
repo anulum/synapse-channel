@@ -87,7 +87,7 @@ FORBIDDEN_SECRET_KEYS = frozenset(
 )
 """Payload keys that indicate secret key material and must never enter a bundle."""
 
-_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+_HEX64 = re.compile(r"[0-9a-f]{64}")
 
 _FORENSIC_SPEC = WaistReaderSpec(
     contract_name=CONTRACT_NAME,
@@ -486,7 +486,7 @@ def _validate_one_entry(
         or not _is_exact_int(ts_ms)
         or not isinstance(stub, bool)
         or not isinstance(leaf_hex, str)
-        or not _HEX64.match(leaf_hex)
+        or not _HEX64.fullmatch(leaf_hex)
     ):
         raise ForensicBundleError("malformed bundle entry metadata", reason="invalid_entry")
     if stub:
@@ -615,7 +615,7 @@ def verify_forensic_bundle(
         or to_seq < from_seq
         or tree_size < to_seq - from_seq + 1
         or not isinstance(merkle_root, str)
-        or not _HEX64.match(merkle_root)
+        or not _HEX64.fullmatch(merkle_root)
     ):
         raise ForensicBundleError("malformed forensic bundle header", reason="invalid_header")
 

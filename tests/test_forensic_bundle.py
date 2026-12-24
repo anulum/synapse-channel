@@ -340,6 +340,25 @@ def test_all_seven_acceptance_tamper_and_malformed_verifications(tmp_path: Path)
 
 
 @pytest.mark.parametrize(
+    ("place", "reason"), [("leaf_hash", "invalid_entry"), ("merkle_root", "invalid_header")]
+)
+def test_a_digest_that_ends_with_a_line_break_is_malformed(
+    tmp_path: Path, place: str, reason: str
+) -> None:
+    key = SuiteKey(SUITE_ED25519, _SEED)
+    store = _seed_store(tmp_path / "line-break.db")
+    bundle = copy.deepcopy(
+        export_forensic_bundle(store, scope="task:T-1", level=LEVEL_AUTHORITATIVE, signing_key=key)
+    )
+    store.close()
+    holder = cast("list[dict[str, Any]]", bundle["entries"])[0] if place == "leaf_hash" else bundle
+    holder[place] = f"{holder[place]}\n"
+    with pytest.raises(ForensicBundleError) as refused:
+        verify_forensic_bundle(bundle, _trusted(key))
+    assert refused.value.reason == reason
+
+
+@pytest.mark.parametrize(
     ("depth", "opening", "closing", "diagnostic"),
     [
         (512, "[", "]", "disclosed event leaf hash mismatch"),

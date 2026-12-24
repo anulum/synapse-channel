@@ -1012,6 +1012,13 @@ def test_subclass_code_must_be_snake_case() -> None:
 
             code = "NotSnake"
 
+    with pytest.raises(TypeError, match="not snake_case"):
+
+        class _LineBreak(SynapseError):
+            """A code that ends with a line break is refused."""
+
+            code = "snake_case\n"
+
 
 def test_deep_subclass_must_also_declare_a_code() -> None:
     class _Parent(SynapseError):
