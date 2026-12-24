@@ -96,8 +96,8 @@ remain unchanged.
 
 `.devcontainer/devcontainer.json` gives a container with the CI lint job's
 Python, the Node version every workflow pins, and the hash-locked development
-dependencies; its image and features are pinned by digest, and
-`tests/test_devcontainer.py` keeps it in step with CI.
+dependencies; its image, named in the `Dockerfile` beside it, and its features are
+pinned by digest, and `tests/test_devcontainer.py` keeps it in step with CI.
 
 The `Makefile` wraps the common tasks (`make help` lists them):
 

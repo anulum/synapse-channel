@@ -89,7 +89,10 @@ updates:
       - "github-app"
 
   - package-ecosystem: "docker"
-    directory: "/"
+    directories:
+      - "/"
+      - "/.clusterfuzzlite"
+      - "/.devcontainer"
     schedule:
       interval: "monthly"
     open-pull-requests-limit: 10

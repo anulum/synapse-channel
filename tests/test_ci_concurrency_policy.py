@@ -58,4 +58,4 @@ def test_dependabot_groups_the_small_updates_of_every_ecosystem() -> None:
     assert updates
     for update in updates:
         kinds = [group["update-types"] for group in update["groups"].values()]
-        assert kinds == [["minor", "patch"]], (update["package-ecosystem"], update["directory"])
+        assert kinds == [["minor", "patch"]], update
