@@ -293,6 +293,17 @@ expires at the prerelease's first release candidate: from then on the census ste
 fails until the row is renewed by a new decision or the lane moves into `ci`. A red
 `python-next` run is a real interpreter difference and is fixed like any red run.
 
+### Pinned container images (`image-pins`)
+
+Every container image is pinned by digest. Dependabot renews the images of the
+Dockerfiles in the folders that `.github/dependabot.yml` names, and no others: an image
+in a workflow and a feature of the development container stay as they are.
+`.github/workflows/image-pins.yml` therefore compares every pin with its tag once a week,
+and on demand. It fails when a tag has moved on and the pinned image is more than 45 days
+old or has no date, and when a registry does not answer for a pin. Renew the digest then,
+and read what changed in the image. `python -m tools.check_image_pins` makes the same
+comparison locally; run it before a release.
+
 ### Mutation testing (`mutation`)
 
 Coverage shows that a test ran a line, not that it would notice a wrong one.
