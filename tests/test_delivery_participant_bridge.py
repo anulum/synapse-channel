@@ -29,7 +29,7 @@ from fixtures.opencode.runtime import (
     isolated_environment,
     running_opencode_server,
 )
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, HUB_ANSWER_SECONDS
 from hub_e2e_helpers import running_hub
 from native_access_support import shared_folder
 from synapse_channel.client.agent import SynapseAgent
@@ -53,7 +53,7 @@ async def _until(
 ) -> dict[str, Any]:
     """Wait for one callback frame with a type and optional lifecycle stage."""
     while True:
-        frame = await asyncio.wait_for(queue.get(), 60)
+        frame = await asyncio.wait_for(queue.get(), HANG_GUARD_SECONDS)
         if (
             frame.get("type") == kind
             and (not stage or frame.get("stage") == stage)
@@ -730,7 +730,8 @@ async def test_expired_offer_never_starts_provider_turn(tmp_path: Path) -> None:
 
         async def receiver_callback(frame: dict[str, Any]) -> None:
             if frame.get("type") == MessageType.DELIVERY_OFFER:
-                await asyncio.sleep(0.25)
+                while time.time() < frame["deadline"]:
+                    await asyncio.sleep(0.01)
                 delayed_offer.set()
             await bridge.on_message(frame)
 
@@ -746,7 +747,7 @@ async def test_expired_offer_never_starts_provider_turn(tmp_path: Path) -> None:
                 target_incarnation=receiver.delivery_incarnation,
                 mode="next_turn",
                 body="This expired before the provider could run.",
-                deadline=time.time() + 0.15,
+                deadline=time.time() + HUB_ANSWER_SECONDS,
                 request_id="expiry-req",
                 idempotency_key="expiry-idem",
             )
