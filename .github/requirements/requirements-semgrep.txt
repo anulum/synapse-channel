@@ -39,9 +39,9 @@ boltons==21.0.0 \
     #   face
     #   glom
     #   semgrep
-bracex==3.3 \
-    --hash=sha256:a8d16ccfe690758fda1d82da2301e7f368a9925a76fe83986d218eacb13af0e9 \
-    --hash=sha256:dbe5c3755b873c847a34ab1dd895069ec9b9556d918846a690b78d102afa9ed9
+bracex==3.4 \
+    --hash=sha256:75f1957b8ce1f673f3d39adcf2706436a8e8a380b631fdf3f4485fe25623f86f \
+    --hash=sha256:97b698bd66691da354db9b8886070376ca7d42b104de2b520c67d251eeffbff8
     # via wcmatch
 certifi==2026.11.20 \
     --hash=sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f \
@@ -738,9 +738,9 @@ python-dotenv==1.2.4 \
     --hash=sha256:42269a8a5b3fd54ffa6f3d84b18abed50064717576b4ecf03dc4a55d8aa04fdc \
     --hash=sha256:f0d53e69935a851c0dcc78f3ab7aaccd8cabef0b92382b576b824212902873c0
     # via pydantic-settings
-python-multipart==0.0.34 \
-    --hash=sha256:b998ae90ca6e1e363261ce2e0e230281b8af53867b757970abd69ee9edcd843a \
-    --hash=sha256:ebacd224bd686eee2f9aa1066a657affe07435a185834e05e5235e2e59173e91
+python-multipart==0.0.36 \
+    --hash=sha256:3468d7e9f2d72ccd7d649b99318df3253de0b4c67f2a6db83fd5f40a01d63dcd \
+    --hash=sha256:e6d7a974551954caacf5ac128d33f7908a36c75e703eeb532a2a65184ed17e80
     # via mcp
 pywin32==312 ; sys_platform == 'win32' \
     --hash=sha256:02ebca0f0242b75292e218065004310d6a477407c09fa449bfe4f6022bc0c0fc \
@@ -936,9 +936,9 @@ sse-starlette==4.0.1 \
     --hash=sha256:6541e721b83e15231fff916d9880249e60a857076ef4366e0006b379584074c5 \
     --hash=sha256:9c17694696fc98f91a5bf2b358c9e2d6c9269e44ad452f4f8feb5c124dcc9e38
     # via mcp
-starlette==1.10.0 \
-    --hash=sha256:478c0ab3b4ced6e82719849c118fa406f0278a3499c1a898cd15cd31bdc38ce4 \
-    --hash=sha256:b8399098d4c1e3522734f7235dc79b1fc967f96cf139c81e0fa30479e0685f9b
+starlette==1.11.2 \
+    --hash=sha256:1b1fea89bb142be4c71d5f5570ad4f113a418c5909c5bb351a69a041a4cd89dc \
+    --hash=sha256:90b90d0111f9dee1411d613b4a57efb31e6cd8c3f506efddd5f7b15dd32e1aa1
     # via
     #   mcp
     #   sse-starlette
@@ -1029,9 +1029,9 @@ uvicorn==0.58.0 ; sys_platform != 'emscripten' \
     --hash=sha256:438461e63406d4d7688c70cfe5b83ac9bbb3dae0554e653fe4d154c64665603e \
     --hash=sha256:fa388b2da85283ab6fe2d656cff2c5e067c510b10db907ef71b5903deca4c62f
     # via mcp
-wcmatch==13.0.1 \
-    --hash=sha256:66f772f5cc9d493c0444bd347cfae85dc4254742a45823d65e29f9c1ee201cf7 \
-    --hash=sha256:6a4c49845c29b83113e618da5e4d88e094971b2acc737d96d435512bcbbd8a2f
+wcmatch==13.0.2 \
+    --hash=sha256:d11f6f1990fdd1e789228af4149ad7967ba9cd8a1c94a2aba9fa7d68afdb12c2 \
+    --hash=sha256:e1ec0c2dd63ac766fdc8cedcc20786cb76593bdb7f6051665e756a07ef6d5cf9
     # via
     #   --override .github/requirements/semgrep-overrides.in
     #   semgrep

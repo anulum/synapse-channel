@@ -8,4 +8,4 @@
 # versions with published advisories (mcp==1.29.0, wcmatch~=8.3). The lock is
 # compiled with them, so it is installed with --no-deps.
 mcp==1.30.0
-wcmatch==13.0.1
+wcmatch==13.0.2

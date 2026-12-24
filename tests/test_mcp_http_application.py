@@ -341,6 +341,33 @@ async def test_http_admission_origin_metadata_and_revocation(tmp_path: Path) -> 
                 ).status_code == 401
 
 
+async def test_a_line_break_in_the_path_opens_no_way_around_the_bearer(tmp_path: Path) -> None:
+    """A path that a lenient route matcher takes for a served one asks for a token or is unknown."""
+    path = tmp_path / "grants.json"
+    trust = provision(path, Ed25519PrivateKey.generate())
+    hub = SynapseHub(identity_trust_bundle=trust, require_identity_binding=True)
+    spellings = (b"/mcp%0A", b"//mcp%0A", b"/.well-known/%0A", b"/.well-known/../mcp%0A")
+    async with running_hub(hub) as (_, uri):
+        app = build_http_mcp_app(
+            auth_file=path,
+            project="ALPHA",
+            hub_uri=uri,
+            allowed_hosts=["127.0.0.1:*"],
+            allowed_origins=[],
+        )
+        async with https_server(app, tmp_path) as (url, tls):
+            async with httpx2.AsyncClient(
+                verify=tls, timeout=HANG_GUARD_SECONDS, trust_env=False
+            ) as client:
+                answers = [
+                    await client.request(method, httpx2.URL(url, raw_path=raw), json={})
+                    for raw in spellings
+                    for method in ("GET", "POST")
+                ]
+    assert len(answers) == 8
+    assert {answer.status_code for answer in answers} <= {401, 404}
+
+
 @pytest.mark.parametrize(
     "limits",
     [
