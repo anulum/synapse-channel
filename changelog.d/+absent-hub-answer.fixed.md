@@ -12,5 +12,6 @@ SYNAPSE CHANNEL — news fragment
 `synapse who`, `status`, `send`, `health`, `ack`, `release` and the other
 commands that connect once used to sit out the whole ready timeout, five seconds
 by default, although the connection had been refused right away. They end now
-with the attempt. Waiting clients, which connect again by themselves, keep their
+with the attempt, and so do `synapse lock`, the Git claim commands and the
+other commands that take a name first. Waiting clients, which connect again by themselves, keep their
 pace.

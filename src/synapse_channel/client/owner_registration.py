@@ -104,6 +104,9 @@ async def _cancel_registration(
 async def register_owner(agent: SynapseAgent, timeout: float) -> asyncio.Task[None] | None:
     """Return a ready listener, retrying only exact name conflicts within one budget.
 
+    Any other end of the connection ends the registration too, since nothing can
+    confirm the name after it.
+
     Parameters
     ----------
     agent : SynapseAgent
@@ -128,13 +131,8 @@ async def register_owner(agent: SynapseAgent, timeout: float) -> asyncio.Task[No
             )
             if ready in done and ready.result() and not listener.done():
                 return listener
-            if listener in done and not (
-                agent.last_close_code == 4009 and agent.last_close_reason == "name conflict"
-            ):
-                # Preserve the existing complete readiness budget on other
-                # failures, including cancellation-safe outage cleanup.
-                await asyncio.wait((ready,), timeout=max(0.0, deadline - loop.time()))
-            elif ready in done and not ready.result():
+            if ready in done and not ready.result():
+                # The hub's close may still be on its way; the listener records it.
                 await asyncio.wait((listener,), timeout=max(0.0, deadline - loop.time()))
         except BaseException:
             # A cancelled or failed attempt still joins both of its tasks.

@@ -16,6 +16,7 @@ import os
 import secrets
 import shlex
 import signal
+import socket
 import sys
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from pathlib import Path
@@ -44,6 +45,11 @@ _PUBLISH_PID = (
 
 _OUTLIVE_THE_GUARD = f"; time.sleep({2 * HANG_GUARD_SECONDS})"
 """Child code that ends only when it is killed: a wait for its own end fails at the guard."""
+
+
+def _take_over_silently(uri: str) -> socket.socket:
+    """Listen where the hub listened and answer nobody, so that a release has to wait."""
+    return socket.create_server(("127.0.0.1", int(uri.rpartition(":")[2])))
 
 
 class _Owned:
@@ -525,8 +531,9 @@ async def test_runner_shutdown_retries_cancelled_release_cleanup(
         assert hub.state.claims["release-shutdown-mutex"].owner == "release-shutdown-owner"
         await context.__aexit__(None, None, None)
         state["closed"] = True
-        stopped.write_text("stopped", encoding="utf-8")
-        assert await asyncio.wait_for(process.wait(), timeout=HANG_GUARD_SECONDS) == 0
+        with _take_over_silently(uri):
+            stopped.write_text("stopped", encoding="utf-8")
+            assert await asyncio.wait_for(process.wait(), timeout=HANG_GUARD_SECONDS) == 0
         assert finished.read_text(encoding="utf-8") == "finished"
         assert hub.state.claims["release-shutdown-mutex"].owner == "release-shutdown-owner"
         _assert_absent(int(ready.read_text(encoding="utf-8")))
@@ -601,6 +608,8 @@ async def test_hub_shutdown_preserves_command_outcome_and_visible_claim(
         """Stop the actual server before executing the wrapped child process."""
         await context.__aexit__(None, None, None)
         state["closed"] = True
+        if interrupt_teardown:
+            resources.action(_take_over_silently(uri).close)
         closed.set()
         return await _run_subprocess(command)
 
