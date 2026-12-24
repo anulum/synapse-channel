@@ -24,7 +24,7 @@ from typing import Any
 
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
-from synapse_channel.connect_failures import closed_after_ready
+from synapse_channel.connect_failures import closed_after_ready, welcomed
 from synapse_channel.core.approvals import run_approval_report
 from synapse_channel.core.protocol import MessageType, loads_document
 from synapse_channel.core.review_feedback import (
@@ -241,7 +241,7 @@ async def _deliver(
     agent = SynapseAgent(name, collect, uri=uri, verbose=False, token=token)
     connection = asyncio.create_task(agent.connect())
     try:
-        if not await agent.wait_until_ready(timeout=5) or await closed_after_ready(
+        if not await welcomed(agent, connection, timeout=5) or await closed_after_ready(
             agent, timeout=5
         ):
             return False

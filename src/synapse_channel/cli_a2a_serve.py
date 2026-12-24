@@ -36,6 +36,7 @@ from synapse_channel.cli_a2a_types import (
     StoreFactory,
 )
 from synapse_channel.client.agent import SynapseAgent
+from synapse_channel.connect_failures import welcomed
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.secret_files import SecretFileError
 from synapse_channel.core.tls import (
@@ -67,7 +68,7 @@ async def _fetch_manifest(
     agent = agent_factory(name, collect, uri=uri, verbose=False, token=token)
     conn_task = asyncio.create_task(agent.connect())
     try:
-        if not await agent.wait_until_ready(timeout=ready_timeout):
+        if not await welcomed(agent, conn_task, timeout=ready_timeout):
             return None
         await agent.request_manifest()
         for _ in range(attempts):

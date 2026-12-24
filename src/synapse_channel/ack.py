@@ -28,7 +28,7 @@ from typing import Any, Protocol
 
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.client.connection_protocols import ObservableConnection
-from synapse_channel.connect_failures import describe_connect_failure
+from synapse_channel.connect_failures import describe_connect_failure, welcomed
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.terminal_text import terminal_text
 
@@ -238,7 +238,7 @@ async def ack_task(
     agent = agent_factory(identity.identity, collect, uri=uri, verbose=False, token=token)
     connection_task = asyncio.create_task(agent.connect())
     try:
-        if not await agent.wait_until_ready(timeout=ready_timeout):
+        if not await welcomed(agent, connection_task, timeout=ready_timeout):
             print(
                 terminal_text(
                     describe_connect_failure(

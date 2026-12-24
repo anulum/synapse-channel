@@ -43,7 +43,7 @@ from synapse_channel.cli_messaging_types import AgentFactory
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.cli_rehearsal import add_rehearsal, run_rehearsal
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
-from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure
+from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure, welcomed
 from synapse_channel.core.identity import IdentityError, IdentityInventory
 from synapse_channel.core.identity_binding import IdentityBindingError, enroll_identity_key
 from synapse_channel.core.identity_keys import (
@@ -216,7 +216,7 @@ async def _identity_reclaim(
     agent = agent_factory(operator, collect, uri=uri, verbose=False, token=token)
     connection = asyncio.create_task(agent.connect())
     try:
-        if not await agent.wait_until_ready(timeout=ready_timeout) or await closed_after_ready(
+        if not await welcomed(agent, connection, timeout=ready_timeout) or await closed_after_ready(
             agent, timeout=ready_timeout
         ):
             print(
@@ -357,7 +357,7 @@ async def _governed_identity_request(
     agent = agent_factory(operator, collect, uri=uri, verbose=False, token=token)
     connection = asyncio.create_task(agent.connect())
     try:
-        if not await agent.wait_until_ready(timeout=ready_timeout) or await closed_after_ready(
+        if not await welcomed(agent, connection, timeout=ready_timeout) or await closed_after_ready(
             agent, timeout=ready_timeout
         ):
             print(

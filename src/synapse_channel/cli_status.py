@@ -31,6 +31,7 @@ from synapse_channel.cli_color import terminal_color_allowed
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.cli_query_transport import AgentFactory
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
+from synapse_channel.connect_failures import welcomed
 from synapse_channel.core.clock_skew import format_clock_skew
 from synapse_channel.core.mailbox_pending import format_pending_line, parse_pending_counts
 from synapse_channel.core.protocol import MessageType
@@ -225,7 +226,7 @@ async def query_status(
     agent = agent_factory(probe, collect, uri=uri, verbose=False, token=token)
     conn_task = asyncio.create_task(agent.connect())
     try:
-        if not await agent.wait_until_ready(timeout=ready_timeout):
+        if not await welcomed(agent, conn_task, timeout=ready_timeout):
             return HubStatus(
                 reachable=False,
                 roster_available=False,

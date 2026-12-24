@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.client.agent import SynapseAgent
+from synapse_channel.connect_failures import welcomed
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.dashboard_views import derived_views
 from synapse_channel.observed_peers import (
@@ -234,7 +235,7 @@ async def fetch_dashboard_snapshot(
     agent = SynapseAgent(name, collect, uri=uri, verbose=False, token=token)
     conn_task = asyncio.create_task(agent.connect())
     try:
-        if not await agent.wait_until_ready(timeout=ready_timeout):
+        if not await welcomed(agent, conn_task, timeout=ready_timeout):
             raise DashboardUnavailable(f"could not reach hub at {uri}")
         await agent.request_who()
         await agent.request_state()

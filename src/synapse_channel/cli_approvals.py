@@ -23,7 +23,7 @@ from typing import Any
 
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
-from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure
+from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure, welcomed
 from synapse_channel.core.approvals import (
     APPROVAL_NOTE_KIND,
     STATE_APPROVED,
@@ -58,7 +58,7 @@ async def _emit_approval(
     agent = SynapseAgent(sender, collect, uri=uri, verbose=False, token=token)
     conn_task = asyncio.create_task(agent.connect())
     try:
-        if not await agent.wait_until_ready(timeout=ready_timeout):
+        if not await welcomed(agent, conn_task, timeout=ready_timeout):
             print(
                 describe_connect_failure(
                     sender,

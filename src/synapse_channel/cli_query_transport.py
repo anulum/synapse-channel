@@ -18,7 +18,11 @@ from typing import Any
 from websockets.exceptions import ConnectionClosed
 
 from synapse_channel.client.agent import SynapseAgent
-from synapse_channel.connect_failures import describe_connect_failure, is_identity_refused_close
+from synapse_channel.connect_failures import (
+    describe_connect_failure,
+    is_identity_refused_close,
+    welcomed,
+)
 from synapse_channel.core.protocol import MessageType
 
 AgentFactory = Callable[..., SynapseAgent]
@@ -58,7 +62,7 @@ async def _query_attempt(
     agent = agent_factory(connect_name, collect, uri=uri, verbose=False, token=token)
     conn_task = asyncio.create_task(agent.connect())
     try:
-        if not await agent.wait_until_ready(timeout=ready_timeout):
+        if not await welcomed(agent, conn_task, timeout=ready_timeout):
             return _connection_failure(
                 agent, failure_name, uri, suppress_identity_refusal, report_connect_failure
             )

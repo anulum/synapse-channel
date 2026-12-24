@@ -31,7 +31,7 @@ from typing import Any
 
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
-from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure
+from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure, welcomed
 from synapse_channel.core.causality import DEFAULT_MAX_GRAPH_NODES
 from synapse_channel.core.guardrail_record import guardrail_summary
 from synapse_channel.core.protocol import MessageType, loads_document
@@ -383,7 +383,7 @@ async def _drive_run(
     agent = agent_factory(args.name, collect, uri=args.uri, verbose=False, token=args.token)
     conn_task = asyncio.create_task(agent.connect())
     try:
-        if not await agent.wait_until_ready(timeout=_READY_TIMEOUT) or await closed_after_ready(
+        if not await welcomed(agent, conn_task, timeout=_READY_TIMEOUT) or await closed_after_ready(
             agent, timeout=_READY_TIMEOUT
         ):
             print(

@@ -18,7 +18,7 @@ from typing import Any
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.cli_query_transport import AgentFactory
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
-from synapse_channel.connect_failures import describe_connect_failure
+from synapse_channel.connect_failures import describe_connect_failure, welcomed
 from synapse_channel.core.capability_directory import (
     CapabilityDirectory,
     build_capability_directory,
@@ -106,7 +106,7 @@ async def _fetch_routing_inputs(
     agent = agent_factory(name, collect, uri=uri, verbose=False, token=token)
     conn_task = asyncio.create_task(agent.connect())
     try:
-        if not await agent.wait_until_ready(timeout=ready_timeout):
+        if not await welcomed(agent, conn_task, timeout=ready_timeout):
             print(
                 terminal_text(
                     describe_connect_failure(

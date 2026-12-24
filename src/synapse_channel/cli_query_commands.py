@@ -25,6 +25,7 @@ from synapse_channel.cli_query_transport import AgentFactory, _drop_message, _qu
 from synapse_channel.cli_query_who import _cmd_who as _cmd_who
 from synapse_channel.cli_query_who import _who as _who
 from synapse_channel.client.agent import SynapseAgent
+from synapse_channel.connect_failures import welcomed
 from synapse_channel.core.identity_keys import IdentityKeyError
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.observed_peers import (
@@ -82,7 +83,7 @@ async def _health(
     agent = agent_factory(name, _drop_message, uri=uri, verbose=False, token=token, **identity)
     conn_task = asyncio.create_task(agent.connect())
     try:
-        return 0 if await agent.wait_until_ready(timeout=ready_timeout) else 1
+        return 0 if await welcomed(agent, conn_task, timeout=ready_timeout) else 1
     finally:
         agent.running = False
         conn_task.cancel()

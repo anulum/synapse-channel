@@ -31,7 +31,11 @@ from websockets.exceptions import ConnectionClosed
 
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
-from synapse_channel.connect_failures import NAME_CONFLICT_CLOSE_CODE, describe_connect_failure
+from synapse_channel.connect_failures import (
+    NAME_CONFLICT_CLOSE_CODE,
+    describe_connect_failure,
+    welcomed,
+)
 from synapse_channel.core.native_message import (
     MAX_NATIVE_TEXT_BYTES,
     NATIVE_CHANNELS,
@@ -147,7 +151,7 @@ async def _exchange(
     agent = agent_factory(name, collect, uri=uri, verbose=False, token=token)
     connection_task = asyncio.create_task(agent.connect())
     try:
-        if not await agent.wait_until_ready(timeout=ready_timeout):
+        if not await welcomed(agent, connection_task, timeout=ready_timeout):
             code = agent.last_close_code
             return None, _closed(name, uri, code, agent.last_close_reason), code
         try:

@@ -21,7 +21,7 @@ from websockets.exceptions import ConnectionClosed
 from websockets.protocol import State
 
 from synapse_channel.client.agent import SynapseAgent
-from synapse_channel.connect_failures import closed_after_ready
+from synapse_channel.connect_failures import closed_after_ready, welcomed
 from synapse_channel.core.allowance_alert_receipts import (
     AlertReceipt,
     begin_alert_attempt,
@@ -146,7 +146,7 @@ async def deliver_allowance_alerts(
     agent = SynapseAgent(config.sender, collect, uri=uri, token=token, verbose=False)
     connection_task = asyncio.create_task(agent.connect())
     try:
-        if not await agent.wait_until_ready(timeout=5) or await closed_after_ready(
+        if not await welcomed(agent, connection_task, timeout=5) or await closed_after_ready(
             agent, timeout=5
         ):
             raise AllowanceAlertError("allowance alert sender could not register with the hub")

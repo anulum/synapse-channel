@@ -69,6 +69,46 @@ class _ObservableConnection(ObservableConnection, Protocol):
         """Ask the hub for its roster as an ordinary sender frame."""
 
 
+class _WelcomedConnection(Protocol):
+    """The client surface :func:`welcomed` waits on."""
+
+    async def wait_until_ready(self, timeout: float = 5.0) -> bool:
+        """Return whether the hub's welcome arrived within ``timeout`` seconds."""
+
+
+async def welcomed(
+    agent: _WelcomedConnection, connection: asyncio.Task[None], *, timeout: float
+) -> bool:
+    """Wait for the hub's welcome no longer than the one connection attempt lasts.
+
+    A refused connection ends at once, and no welcome can follow it. A command that
+    makes a single attempt would otherwise sit out its whole time limit before it
+    says that no hub is there. A client that connects again by itself waits with
+    ``wait_until_ready`` instead: for it the end of one attempt decides nothing.
+
+    Parameters
+    ----------
+    agent : _WelcomedConnection
+        The connecting client.
+    connection : asyncio.Task[None]
+        The task that runs the client's only attempt. The caller still ends it.
+    timeout : float
+        Seconds to wait for the welcome while the attempt goes on.
+
+    Returns
+    -------
+    bool
+        ``True`` once welcomed; ``False`` when the attempt ended or the time ran out.
+    """
+    ready = asyncio.ensure_future(agent.wait_until_ready(timeout=timeout))
+    try:
+        await asyncio.wait({connection, ready}, return_when=asyncio.FIRST_COMPLETED)
+        return ready.done() and ready.result()
+    finally:
+        ready.cancel()
+        await asyncio.gather(ready, return_exceptions=True)
+
+
 def _record_send_close(agent: _ObservableConnection, exc: ConnectionClosed | OSError) -> None:
     """Record a hub close frame carried by ``exc`` when the client has none yet."""
     if isinstance(exc, ConnectionClosed) and agent.last_close_code is None and exc.rcvd is not None:

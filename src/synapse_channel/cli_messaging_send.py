@@ -29,6 +29,7 @@ from synapse_channel.connect_failures import (
     closed_after_ready,
     describe_attempt_failure,
     describe_connect_failure,
+    welcomed,
 )
 from synapse_channel.core.dead_letters import is_directed_target
 from synapse_channel.core.payload_crypto import (
@@ -340,7 +341,7 @@ async def _send(
     agent = agent_factory(sender_name, collect, uri=uri, verbose=False, token=token)
     conn_task = asyncio.create_task(agent.connect())
     try:
-        if not await agent.wait_until_ready(timeout=ready_timeout):
+        if not await welcomed(agent, conn_task, timeout=ready_timeout):
             print(describe_attempt_failure(sender_name, uri, agent, ready_timeout=ready_timeout))
             return 1
         # The hub judges the sender only after the welcome: a name that conflicts

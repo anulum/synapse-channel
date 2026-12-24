@@ -25,6 +25,7 @@ from synapse_channel.connect_failures import (
     closed_after_ready,
     describe_connect_failure,
     explain_silent_outcome,
+    welcomed,
 )
 from synapse_channel.core.protocol import SENDER_HUB, MessageType, loads_document
 from synapse_channel.core.release_confirmation import ReleaseIntent
@@ -289,7 +290,7 @@ async def _release(
         return projection if isinstance(projection, dict) else None
 
     try:
-        if not await agent.wait_until_ready(timeout=ready_timeout) or await closed_after_ready(
+        if not await welcomed(agent, conn_task, timeout=ready_timeout) or await closed_after_ready(
             agent, timeout=ready_timeout
         ):
             print(

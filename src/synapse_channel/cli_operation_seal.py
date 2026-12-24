@@ -45,7 +45,7 @@ from typing import Any
 from synapse_channel.cli_messaging_types import AgentFactory
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent
-from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure
+from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure, welcomed
 from synapse_channel.core.attempt_markers import (
     LANDED,
     LANDED_EARLIER,
@@ -92,9 +92,9 @@ class _HubLink:
         """Connect; print why not and return ``False`` when the hub does not take us."""
         self._connection = asyncio.create_task(self._agent.connect())
         timeout = self._args.ready_timeout
-        if await self._agent.wait_until_ready(timeout=timeout) and not await closed_after_ready(
-            self._agent, timeout=timeout
-        ):
+        if await welcomed(
+            self._agent, self._connection, timeout=timeout
+        ) and not await closed_after_ready(self._agent, timeout=timeout):
             return True
         failure = describe_connect_failure(
             self._args.name,

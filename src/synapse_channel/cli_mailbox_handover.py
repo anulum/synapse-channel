@@ -31,7 +31,7 @@ from typing import Any
 from synapse_channel.cli_messaging_types import AgentFactory
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
-from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure
+from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure, welcomed
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.terminal_text import terminal_text
 
@@ -94,7 +94,7 @@ async def handover_connection(
     agent = agent_factory(actor, collect, uri=uri, verbose=False, token=token)
     connection = asyncio.create_task(agent.connect())
     try:
-        if not await agent.wait_until_ready(timeout=ready_timeout) or await closed_after_ready(
+        if not await welcomed(agent, connection, timeout=ready_timeout) or await closed_after_ready(
             agent, timeout=ready_timeout
         ):
             print(

@@ -24,7 +24,7 @@ from synapse_channel.cli_allowances import add_allowance_commands
 from synapse_channel.cli_messaging_types import AgentFactory
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
-from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure
+from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure, welcomed
 from synapse_channel.core.approvals import build_approval_report
 from synapse_channel.core.compute_credit import (
     ComputeCreditError,
@@ -313,7 +313,7 @@ async def _send_advert(
     agent = agent_factory(name, collect, uri=uri, verbose=False, token=token)
     connection = asyncio.create_task(agent.connect())
     try:
-        if not await agent.wait_until_ready(timeout=ready_timeout) or await closed_after_ready(
+        if not await welcomed(agent, connection, timeout=ready_timeout) or await closed_after_ready(
             agent, timeout=ready_timeout
         ):
             print(

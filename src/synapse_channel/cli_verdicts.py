@@ -27,7 +27,7 @@ from typing import Any
 
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
-from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure
+from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure, welcomed
 from synapse_channel.core.ledger import progress_note_refusal
 from synapse_channel.core.persistence_reader import EventLogReader
 from synapse_channel.core.verdict_hub import VerdictHubPolicy, parse_verdict_authority
@@ -80,7 +80,7 @@ async def post_record(
     agent = SynapseAgent(sender, collect, uri=uri, verbose=False, token=token)
     conn_task = asyncio.create_task(agent.connect())
     try:
-        if not await agent.wait_until_ready(timeout=ready_timeout) or await closed_after_ready(
+        if not await welcomed(agent, conn_task, timeout=ready_timeout) or await closed_after_ready(
             agent, timeout=ready_timeout
         ):
             print(
