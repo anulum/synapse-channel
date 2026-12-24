@@ -22,6 +22,7 @@ from urllib.parse import urlsplit
 from synapse_channel.core import process_launch
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.protocol import loads_document
+from synapse_channel.host_versions import host_admitted
 
 TESTED_CODEX_VERSION = "0.156.0"
 MARKER_NAME = ".synapse-codex-mcp.json"
@@ -171,6 +172,13 @@ def inspect_codex_package(profile: Path, host: Path) -> CodexPackageInspection:
     return CodexPackageInspection(state, version, profile.expanduser().absolute())
 
 
+def _version_refused(action: str, observed: str, accepted: str | None) -> bool:
+    """Return whether the action needs a tested or an accepted version and this is neither."""
+    return action in {"install", "diagnose"} and not host_admitted(
+        observed, TESTED_CODEX_VERSION, accepted
+    )
+
+
 def apply_codex_package(
     action: str,
     *,
@@ -180,12 +188,13 @@ def apply_codex_package(
     identity: str = "",
     uri: str = "",
     token_file: Path | None = None,
+    accepted_version: str | None = None,
 ) -> CodexPackageInspection:
     """Install, diagnose or remove an exact-version owned Codex MCP entry."""
     current = inspect_codex_package(profile, host)
     if action == "inspect":
         return current
-    if action in {"install", "diagnose"} and current.host_version != TESTED_CODEX_VERSION:
+    if _version_refused(action, current.host_version, accepted_version):
         raise CodexPackageError(f"Codex {current.host_version} is unverified")
     if action == "diagnose":
         if current.state != "owned":

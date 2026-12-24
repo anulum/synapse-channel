@@ -250,6 +250,26 @@ assert config.read_text() == '[mcp_servers.other]\ncommand = "true"\n'
     assert race.returncode == 0, race.stdout + race.stderr
 
 
+def test_another_host_version_is_used_only_when_it_is_named(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The version check gives way to the named version alone; the next check still refuses."""
+    profile = tmp_path / "codex"
+    peer = _malformed_peer(tmp_path, "unverified")
+    for named in ((), ("--accept-host-version", "0.0.1")):
+        assert _command(profile, peer, "diagnose", *named) == 2
+        refused = json.loads(capsys.readouterr().out)
+        assert refused["state"] == "unverified_version"
+        assert refused["version_accepted"] is False
+        assert "--accept-host-version" in refused["reason"]
+    assert _command(profile, peer, "diagnose", "--accept-host-version", "0.0.0") == 2
+    admitted = json.loads(capsys.readouterr().out)
+    assert admitted["version_accepted"] is True
+    assert admitted["state"] == "error"
+    assert "not owned" in admitted["reason"]
+    assert not profile.exists()
+
+
 def test_foreign_codex_entry_is_never_removed(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

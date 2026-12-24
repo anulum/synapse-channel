@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import json
 import os
+import platform
 import shutil
 import subprocess
+import sys
 import sysconfig
 from pathlib import Path
 
@@ -225,6 +227,27 @@ def test_native_inspect_honours_isolated_host_default_profile(
     assert not profile.exists()
 
 
+def test_the_named_host_version_reaches_the_native_adapter(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The adapter admits the named version as well and stops only at the next check.
+
+    The interpreter stands in for a host of an untested version: it answers ``--version``.
+    """
+    profile = tmp_path / "profile"
+    version = platform.python_version()
+    install = ["integrations", "install", "claude-code", "--profile-root", str(profile)]
+    install += ["--host-bin", sys.executable, "--synapse-bin", str(tmp_path / "missing")]
+    assert cli.main(install) == 2
+    assert json.loads(capsys.readouterr().out)["state"] == "unverified_version"
+    assert cli.main([*install, "--accept-host-version", version]) == 2
+    admitted = json.loads(capsys.readouterr().out)
+    assert admitted["version_accepted"] is True
+    assert admitted["state"] == "error"
+    assert "selected Synapse command must be version" in admitted["details"]
+    assert not profile.exists()
+
+
 @pytest.mark.parametrize("host", ["claude-code", "opencode", "codex-cli", "pi"])
 def test_install_or_diagnose_requires_an_admitted_host_version(
     host: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
@@ -384,8 +407,8 @@ def test_public_claude_lifecycle_validates_and_removes_an_isolated_plugin(
     version = subprocess.run(
         [str(host), "--version"], capture_output=True, text=True, timeout=HANG_GUARD_SECONDS
     )
-    if version.returncode or version.stdout.strip() != "2.1.311 (Claude Code)":
-        pytest.skip("exact Claude Code 2.1.311 host unavailable")
+    assert version.returncode == 0, version.stderr
+    installed_version = version.stdout.split()[0]
     synapse = Path(sysconfig.get_path("scripts")) / "synapse"
     assert synapse.is_file()
     native = mode == ("--native-session",)
@@ -394,6 +417,8 @@ def test_public_claude_lifecycle_validates_and_removes_an_isolated_plugin(
     unrelated = profile / "keep.txt"
     unrelated.write_text("preserve", encoding="utf-8")
     common = ["--profile-root", str(profile), "--host-bin", str(host)]
+    if installed_version != host_capability("claude-code").verified_version:
+        common += ["--accept-host-version", installed_version]
     assert cli.main(["integrations", "inspect", "claude-code", *common]) == 0
     assert json.loads(capsys.readouterr().out)["state"] == "absent"
     assert cli.main(["integrations", "diagnose", "claude-code", *common]) == 1

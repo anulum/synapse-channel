@@ -163,6 +163,10 @@ and unknown commands still load the whole command table.
 | `synapse ops` | This host's catalogue of operations that vendor clients offer: `list`/`describe` read it, `gate`/`sign-qualification` decide and sign qualification, `run` runs one admitted row along the checked path and `inquire` reports a run without repeating it. See [Operations catalogue](operations.md). |
 | `synapse workflow` | Validate and compile a declarative workflow into blackboard tasks (`validate`/`compile`/`plan`/`run`); `contention` weighs overlapping live claims involving the workflow's tasks. |
 
+The installers of host packages accept the host version that the project tested.
+`--accept-host-version VERSION` admits one other exact version for one command;
+[the host package guide](integration-catalog.md) says what that leaves untested.
+
 `synapse conflicts` repeats its read-only snapshot request at most once if the
 first reply is missing. Both reads share the original two-second response
 deadline. A persistent missing snapshot exits `1` and never reports a clean

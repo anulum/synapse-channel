@@ -34,6 +34,7 @@ from synapse_channel.claude_plugin_install import (
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.core import process_launch
+from synapse_channel.host_versions import host_admitted
 
 
 def _host_binary(explicit: str | None) -> str:
@@ -124,20 +125,21 @@ def _core_supported(binary: str) -> bool:
     return match is not None and tuple(map(int, match.groups())) >= minimum
 
 
-def _admit_install(args: argparse.Namespace) -> tuple[str, str]:
-    """Verify the host and selected Synapse executable before staging an installation."""
+def _admit_install(args: argparse.Namespace) -> tuple[str, str, str]:
+    """Return the host, its version and the Synapse executable once all three are admitted."""
     host = _host_binary(args.claude_bin)
     observed = _host_version(host)
-    if TESTED_HOST_VERSION not in observed.split():
+    if not host_admitted(observed, TESTED_HOST_VERSION, args.accept_host_version):
         raise ClaudePluginInstallError(
             f"Claude Code {observed} is unverified; tested host is {TESTED_HOST_VERSION}"
+            "; --accept-host-version VERSION installs on one other exact version"
         )
     binary = shutil.which(args.synapse_bin or "synapse")
     if binary is None or not _core_supported(binary):
         raise ClaudePluginInstallError(
             f"selected Synapse command must be version {MIN_CORE_VERSION} or newer"
         )
-    return host, str(Path(binary).resolve())
+    return host, observed, str(Path(binary).resolve())
 
 
 def _preview(args: argparse.Namespace, before: PluginInspection) -> dict[str, object]:
@@ -193,9 +195,11 @@ def _command(args: argparse.Namespace) -> int:
         else:
             admit = None
             validate = None
+            hosts: dict[str, object] = {}
             binary = args.synapse_bin
             if action in {"install", "upgrade"}:
-                host, binary = _admit_install(args)
+                host, version, binary = _admit_install(args)
+                hosts = {"host_version": version, "tested_host_version": TESTED_HOST_VERSION}
                 admit = partial(_admit_commands, binary, bool(args.token_file))
                 validate = partial(_validate, host)
             result = apply_plugin(
@@ -214,6 +218,7 @@ def _command(args: argparse.Namespace) -> int:
                 "state": result.state,
                 "version": result.version,
                 "path": str(result.path),
+                **hosts,
             }
         print(json.dumps(verdict, sort_keys=True))
         return 0
@@ -249,6 +254,12 @@ def add_parser(subparsers: _SubParsers) -> None:
     parser.add_argument("--token-file", default=None, help="Owner-only hub token file path.")
     parser.add_argument("--synapse-bin", default=None, help="Synapse executable path.")
     parser.add_argument("--claude-bin", default=None, help="Claude Code executable path.")
+    parser.add_argument(
+        "--accept-host-version",
+        metavar="VERSION",
+        default=None,
+        help="Install or upgrade on this exact host version, which the project has not tested.",
+    )
     parser.add_argument(
         "--operation",
         choices=("install", "upgrade", "uninstall"),

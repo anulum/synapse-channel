@@ -22,7 +22,7 @@ import pytest
 from cli_e2e_helpers import git_repo, git_run, isolated_hub, run_cli
 from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli
-from synapse_channel.claude_plugin_install import render_plugin
+from synapse_channel.claude_plugin_install import TESTED_HOST_VERSION, render_plugin
 
 
 def _invoke(root: Path, action: str, *extra: str) -> int:
@@ -40,6 +40,19 @@ def _invoke(root: Path, action: str, *extra: str) -> int:
             *extra,
         ]
     )
+
+
+def _accepting() -> tuple[str, ...]:
+    """Name the version of the installed host, as a person does when it is not the tested one."""
+    answer = subprocess.run(
+        ["claude", "--version"],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=HANG_GUARD_SECONDS,
+    )
+    version = answer.stdout.split()[0]
+    return () if version == TESTED_HOST_VERSION else ("--accept-host-version", version)
 
 
 def test_dry_run_and_inspect_do_not_touch_a_profile(
@@ -82,7 +95,7 @@ def test_diagnose_absent_plugin_and_refuse_invalid_identity(
     root = tmp_path / "profile"
     assert _invoke(root, "diagnose") == 1
     assert json.loads(capsys.readouterr().out)["host_valid"] is False
-    assert _invoke(root, "install", "--identity", "invalid") == 2
+    assert _invoke(root, "install", "--identity", "invalid", *_accepting()) == 2
     assert "exact project/seat" in capsys.readouterr().err
     assert not (root / "skills/synapse-channel").exists()
 
@@ -92,7 +105,7 @@ def test_installer_rejects_a_non_synapse_command_before_any_write(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = tmp_path / "profile"
-    assert _invoke(root, "install", "--synapse-bin", "/bin/true") == 2
+    assert _invoke(root, "install", "--synapse-bin", "/bin/true", *_accepting()) == 2
     assert "selected Synapse command" in capsys.readouterr().err
     assert not root.exists()
 
@@ -114,7 +127,16 @@ def test_installer_requires_token_file_capable_synapse_and_never_embeds_secret(
         ("upgrade", ("--native-session",), ["--native-client", "claude"], ["--native-session"]),
     ):
         assert (
-            _invoke(root, action, "--synapse-bin", binary, "--token-file", str(token), *options)
+            _invoke(
+                root,
+                action,
+                "--synapse-bin",
+                binary,
+                "--token-file",
+                str(token),
+                *options,
+                *_accepting(),
+            )
             == 0
         )
         result = capsys.readouterr()
@@ -145,7 +167,8 @@ def test_installer_refuses_an_unverified_claude_version(
     """Reject a probe that succeeds but reports a different program's version."""
     root = tmp_path / "profile"
     assert _invoke(root, "install", "--claude-bin", "/bin/echo") == 2
-    assert "unverified" in capsys.readouterr().err
+    refusal = capsys.readouterr().err
+    assert "unverified" in refusal and "--accept-host-version" in refusal
     assert not root.exists()
 
 
@@ -166,6 +189,7 @@ def _refuse_incomplete_package(
         for source in package.rglob("*.py"):
             if source.name != missing:
                 archive.write(source, source.relative_to(package.parent))
+    accepting = _accepting()
     before = {p.relative_to(root): p.read_bytes() for p in root.rglob("*") if p.is_file()}
     with monkeypatch.context() as env:
         env.setenv("PYTHONPATH", str(incomplete), prepend=os.pathsep)
@@ -178,7 +202,7 @@ def _refuse_incomplete_package(
         )
         assert version.stdout.startswith("synapse-channel ")
         for mode in ((), ("--native-session",)):
-            assert _invoke(root, action, "--synapse-bin", binary, *mode) == 2
+            assert _invoke(root, action, "--synapse-bin", binary, *mode, *accepting) == 2
             failure = capsys.readouterr()
             assert f"selected Synapse {command}" in failure.err
             assert not failure.out
@@ -196,13 +220,16 @@ def test_real_host_validates_install_upgrade_and_removal(
     settings = root / "settings.json"
     settings.write_text('{"theme":"dark"}\n', encoding="utf-8")
     original = settings.read_bytes()
+    accepting = _accepting()
     _refuse_incomplete_package(root, "install", "cli_mcp.py", "MCP", capsys, monkeypatch)
     assert not (root / "skills").exists()
     with monkeypatch.context() as env:
         env.setenv("PYTHON_COLORS", "1")
         env.setenv("FORCE_COLOR", "1")
-        assert _invoke(root, "install") == 0
-    assert json.loads(capsys.readouterr().out)["state"] == "owned"
+        assert _invoke(root, "install", *accepting) == 0
+    installed = json.loads(capsys.readouterr().out)
+    assert installed["state"] == "owned"
+    assert installed["tested_host_version"] == TESTED_HOST_VERSION
     host_environment = dict(os.environ, CLAUDE_CONFIG_DIR=str(root))
     loaded = subprocess.run(
         ["claude", "plugin", "list", "--json"],
@@ -230,11 +257,12 @@ def test_real_host_validates_install_upgrade_and_removal(
     assert _invoke(root, "diagnose") == 0
     diagnosed = json.loads(capsys.readouterr().out)
     assert diagnosed["host_valid"] is True
-    assert "2.1.311" in diagnosed["host_version"]
+    assert diagnosed["host_version"] == installed["host_version"]
+    assert diagnosed["host_version"].split()[0] == (accepting or (TESTED_HOST_VERSION,))[-1]
     _refuse_incomplete_package(
         root, "upgrade", "cli_claude_claim_hook.py", "claim hook", capsys, monkeypatch
     )
-    assert _invoke(root, "upgrade") == 0
+    assert _invoke(root, "upgrade", *accepting) == 0
     assert json.loads(capsys.readouterr().out)["state"] == "owned"
     assert _invoke(root, "uninstall") == 0
     assert json.loads(capsys.readouterr().out)["state"] == "absent"
@@ -267,6 +295,7 @@ async def test_installed_plugin_reads_real_hub_and_enforces_live_claim(
             hub.uri,
             "--synapse-bin",
             binary,
+            *_accepting(),
         )
         assert install.returncode == 0, install.stderr
         plugin = root / "skills/synapse-channel"

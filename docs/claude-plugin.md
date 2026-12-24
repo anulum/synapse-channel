@@ -13,7 +13,8 @@ The optional `synapse-channel` Claude Code plugin packages the existing
 Synapse MCP bridge and the `PreToolUse` claim guard. The plugin is versioned
 separately at **0.1.0**. It requires Synapse Channel **0.99.26 or newer** with
 the `mcp` extra; the validation profile uses Claude Code **2.1.311**.
-Other host versions need their own validation before installation. The plugin
+On any other host version the installer stops and names it; see
+[Install on another host version](#install-on-another-host-version). The plugin
 adds one MCP server and one `Edit|Write|Bash` hook. It does not grant permissions
 or change Claude Code's model, account, or project settings.
 
@@ -96,6 +97,24 @@ guard for `Edit`, `Write`, and `Bash`. Edit or Write without a covering current
 claim is denied; unsupported shell effects fail closed under the existing
 guard policy. This is a cooperative hook, not operating-system-enforced write
 custody. [Git-native claims](git-claims.md) describes scope and release.
+
+### Install on another host version
+
+The host updates itself, so an installed copy is often newer than the tested
+version. The installer refuses it until you name that exact version:
+
+```bash
+claude --version
+synapse adapters claude-plugin install \
+  --identity MY-PROJECT/claude --uri ws://127.0.0.1:8876 \
+  --accept-host-version 2.1.357
+```
+
+The host's own strict plugin validator still has to accept the plugin, and the
+result shows both `host_version` and `tested_host_version`. The option holds for
+this one command and this one version. What the project tested on its own
+version is not tested on yours: try one write without a claim first and check
+that the claim guard refuses it.
 
 ## Run multiple Claude sessions
 

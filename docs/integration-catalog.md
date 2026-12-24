@@ -63,6 +63,13 @@ synapse integrations uninstall codex-cli \
   --profile-root /tmp/isolated-codex --host-bin /path/to/codex-0.156.0
 ```
 
+Installation and diagnosis accept the version in the table alone. Hosts update
+themselves, so an installed copy is often newer. `--accept-host-version VERSION`
+admits one other exact version for this one command; the row then shows
+`version_accepted` as true beside the unchanged `verified_version`. Nobody has
+tested the package on that version, so check the result with `diagnose`, which
+needs the same option.
+
 Codex installation uses its own `mcp add` command and writes an owner-only
 checksum marker for the resulting `mcp_servers.synapse` entry. A foreign or
 changed entry is refused on uninstall; other MCP entries remain in place.

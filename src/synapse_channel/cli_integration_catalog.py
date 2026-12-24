@@ -27,6 +27,7 @@ from synapse_channel.codex_mcp_package import CodexPackageError, apply_codex_pac
 from synapse_channel.core import process_launch
 from synapse_channel.core.owner_private_group import write_bits_refusal
 from synapse_channel.core.protocol import loads_document
+from synapse_channel.host_versions import host_admitted
 from synapse_channel.integration_catalog import HOSTS, HostCapability, host_capability
 from synapse_channel.participants.pi_process import PiRpcProcess
 from synapse_channel.participants.pi_rpc import PiRpcError
@@ -80,18 +81,6 @@ def _host_version(binary: Path | None) -> str | None:
     return result.stdout.strip()
 
 
-def _version_matches(capability: HostCapability, observed: str | None) -> bool:
-    """Require the reviewed exact host version for new package admission."""
-    return (
-        observed is not None
-        and capability.verified_version is not None
-        and (
-            capability.verified_version in observed.split()
-            or observed == capability.verified_version
-        )
-    )
-
-
 def _child_adapter(args: argparse.Namespace, capability: HostCapability) -> tuple[int, str]:
     """Keep the complete verdict for both healthy and unhealthy status checks."""
     command = [sys.executable, "-m", "synapse_channel.cli", "adapters"]
@@ -103,6 +92,8 @@ def _child_adapter(args: argparse.Namespace, capability: HostCapability) -> tupl
         native = getattr(args, "native_session", None)
         if native is not None:
             command.append("--native-session" if native else "--no-native-session")
+        if args.accept_host_version:
+            command.extend(["--accept-host-version", args.accept_host_version])
     else:
         action = "status" if args.action in {"inspect", "diagnose"} else args.action
         command.extend(["opencode", action, "--scope", "global", "--config-root", profile])
@@ -184,7 +175,9 @@ async def _pi_diagnose(args: argparse.Namespace, binary: Path) -> None:
                 raise ValueError("pi claim guard did not load in the real host")
 
 
-def _row(capability: HostCapability, observed: str | None) -> dict[str, Any]:
+def _row(
+    capability: HostCapability, observed: str | None, accepted: str | None = None
+) -> dict[str, Any]:
     """Return a stable secret-free review row."""
     return {
         "host": capability.key,
@@ -194,7 +187,7 @@ def _row(capability: HostCapability, observed: str | None) -> dict[str, Any]:
         "verified_version": capability.verified_version,
         "rollback_version": capability.rollback_version,
         "observed_version": observed,
-        "version_accepted": _version_matches(capability, observed),
+        "version_accepted": host_admitted(observed, capability.verified_version, accepted),
         "lifecycle": capability.lifecycle,
         "evidence": capability.evidence,
     }
@@ -247,6 +240,15 @@ def _report_adapter(
     return code
 
 
+def _refused(row: dict[str, Any], state: str, reason: str | None = None) -> int:
+    """Print the row of an operation that was not carried out and return its exit status."""
+    row["state"] = state
+    if reason is not None:
+        row["reason"] = reason
+    print(json.dumps(row, sort_keys=True))
+    return 2
+
+
 def _command(args: argparse.Namespace) -> int:
     """Execute one read-only inventory or explicit host package operation."""
     if getattr(args, "native_session", None) is not None and (
@@ -267,22 +269,17 @@ def _command(args: argparse.Namespace) -> int:
         return 2
     binary = _binary(args, capability)
     observed = _host_version(binary)
-    row = _row(capability, observed)
+    row = _row(capability, observed, args.accept_host_version)
     row["action"] = args.action
     if args.action not in capability.lifecycle:
-        row["state"] = "unsupported"
-        row["reason"] = "this host has no admitted package lifecycle for this operation"
-        print(json.dumps(row, sort_keys=True))
-        return 2
-    if args.action in {"install", "diagnose"} and not _version_matches(capability, observed):
-        row["state"] = "unverified_version"
-        print(json.dumps(row, sort_keys=True))
-        return 2
+        reason = "this host has no admitted package lifecycle for this operation"
+        return _refused(row, "unsupported", reason)
+    if args.action in {"install", "diagnose"} and not row["version_accepted"]:
+        reason = "--accept-host-version VERSION admits one other exact version"
+        return _refused(row, "unverified_version", reason)
     if capability.key == "codex-cli":
         if binary is None:
-            row["state"] = "host_unavailable"
-            print(json.dumps(row, sort_keys=True))
-            return 2
+            return _refused(row, "host_unavailable")
         try:
             result = apply_codex_package(
                 args.action,
@@ -292,12 +289,10 @@ def _command(args: argparse.Namespace) -> int:
                 identity=args.identity,
                 uri=args.uri,
                 token_file=Path(args.token_file) if args.token_file else None,
+                accepted_version=args.accept_host_version,
             )
         except CodexPackageError as exc:
-            row["state"] = "error"
-            row["reason"] = str(exc)
-            print(json.dumps(row, sort_keys=True))
-            return 2
+            return _refused(row, "error", str(exc))
         row["state"] = result.state
     elif capability.key in {"claude-code", "opencode"}:
         return _report_adapter(args, capability, row)
@@ -307,10 +302,7 @@ def _command(args: argparse.Namespace) -> int:
             try:
                 asyncio.run(_pi_diagnose(args, binary))
             except (OSError, ValueError, PiRpcError) as exc:
-                row["state"] = "error"
-                row["reason"] = str(exc)[:300]
-                print(json.dumps(row, sort_keys=True))
-                return 2
+                return _refused(row, "error", str(exc)[:300])
             row["state"] = "loaded"
         else:
             row["state"] = "bound_participant" if binary is not None else "host_unavailable"
@@ -330,6 +322,12 @@ def add_parsers(subparsers: _SubParsers) -> None:
     parser.add_argument("host", nargs="?", help="Host key from `integrations list`.")
     parser.add_argument("--profile-root", default=None)
     parser.add_argument("--host-bin", default=None)
+    parser.add_argument(
+        "--accept-host-version",
+        metavar="VERSION",
+        default=None,
+        help="Install or diagnose on this exact host version, which the project has not tested.",
+    )
     parser.add_argument("--synapse-bin", default=None)
     parser.add_argument(
         "--native-session",
