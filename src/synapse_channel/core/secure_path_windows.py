@@ -53,6 +53,8 @@ FILE_ATTRIBUTE_REPARSE_POINT: Final = 0x00000400
 FILE_FLAG_OPEN_REPARSE_POINT: Final = 0x00200000
 FILE_FLAG_BACKUP_SEMANTICS: Final = 0x02000000
 
+FILE_PERSISTENT_ACLS: Final = 0x00000008
+
 ERROR_FILE_NOT_FOUND: Final = 2
 ERROR_PATH_NOT_FOUND: Final = 3
 ERROR_FILE_EXISTS: Final = 80
@@ -146,6 +148,17 @@ def _load_kernel32() -> Any:
     kernel32.CreateFileW.restype = wintypes.HANDLE
     kernel32.GetFileInformationByHandle.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
     kernel32.GetFileInformationByHandle.restype = wintypes.BOOL
+    kernel32.GetVolumeInformationByHandleW.argtypes = [
+        wintypes.HANDLE,
+        wintypes.LPWSTR,
+        wintypes.DWORD,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.POINTER(wintypes.DWORD),
+        wintypes.LPWSTR,
+        wintypes.DWORD,
+    ]
+    kernel32.GetVolumeInformationByHandleW.restype = wintypes.BOOL
     kernel32.LocalFree.argtypes = [ctypes.c_void_p]
     kernel32.LocalFree.restype = ctypes.c_void_p
     kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
@@ -581,6 +594,31 @@ def windows_create_owner_only_file(target: Path) -> bool:
         return True
     finally:
         kernel32.CloseHandle(wintypes.HANDLE(handle))
+
+
+def windows_volume_keeps_access_lists(descriptor: int) -> bool:
+    """Return whether the volume of an open file stores access lists; FAT does not.
+
+    Parameters
+    ----------
+    descriptor : int
+        Descriptor of the open file.
+
+    Returns
+    -------
+    bool
+        False when the volume says that it keeps no access lists. True otherwise, also
+        when the system does not answer.
+    """
+    import msvcrt
+
+    msvcrt_mod: Any = msvcrt
+    handle = wintypes.HANDLE(int(msvcrt_mod.get_osfhandle(descriptor)))
+    flags = wintypes.DWORD(FILE_PERSISTENT_ACLS)
+    _load_kernel32().GetVolumeInformationByHandleW(
+        handle, None, 0, None, None, ctypes.byref(flags), None, 0
+    )
+    return bool(flags.value & FILE_PERSISTENT_ACLS)
 
 
 def _extract_owner_and_dacl(

@@ -21,6 +21,7 @@ from typing import Any
 
 import pytest
 
+from file_watch_support import database_file, watched
 from fixtures.opencode.runtime import (
     TEST_MODEL,
     ScriptedLlmServer,
@@ -30,10 +31,12 @@ from fixtures.opencode.runtime import (
 )
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
+from native_access_support import shared_folder
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
+from synapse_channel.core.secure_path import assert_owner_only_file_path
 from synapse_channel.participants.delivery_bridge import DeliveryParticipantBridge
 from synapse_channel.participants.envelope import TurnRequest, TurnResult, error_turn_result
 from synapse_channel.participants.headless_ollama import OllamaParticipant
@@ -672,6 +675,30 @@ async def test_bridge_requires_exact_supported_healthy_participant(tmp_path: Pat
     with pytest.raises(RuntimeError, match="already started"):
         healthy.start()
     await healthy.close()
+
+
+async def test_the_ledger_is_closed_to_other_accounts(tmp_path: Path) -> None:
+    """A new ledger is closed before SQLite opens it, and an open one is closed then."""
+    folder = shared_folder(tmp_path / "shared")
+    (folder / "former.db").touch()
+    receiver = SynapseAgent(
+        "P/receiver", delivery_capabilities={"next_turn": "emulated"}, machine_identity=False
+    )
+    opened: list[Path] = []
+
+    def look(event: str, args: tuple[object, ...]) -> None:
+        if event == "sqlite3.connect" and database_file(args[0]).name == "new.db":
+            assert_owner_only_file_path(database_file(args[0]), purpose="a new ledger")
+            opened.append(database_file(args[0]))
+
+    for name in ("new.db", "former.db"):
+        with watched(look):
+            bridge = DeliveryParticipantBridge(
+                receiver, _DeterministicParticipant("error"), ledger_path=folder / name
+            )
+        await bridge.close()
+        assert_owner_only_file_path(folder / name, purpose="a ledger")
+    assert opened == [folder / "new.db"]
 
 
 @pytest.mark.real_hub

@@ -13,5 +13,7 @@ it.** The hub's store, its checkpoints and the replay store of signed messages w
 made by SQLite with the mode that the umask leaves, and closed a moment later. Another
 account that opened the file in that moment, in a folder that it may enter, could go
 on reading. Synapse now makes the file itself, closed, and SQLite fills it. On Windows
-the same holds for backups, the relay log, reports and receipts. If a file system
-cannot close files, the log names the folder once.
+the same holds for backups, the relay log, reports and receipts, and for the `-wal` and
+`-shm` files of a store, also when the store is refused for its key or its format. If a
+file system cannot close files, such as FAT, the log names the folder once. If it can
+and a new file still stays open, the command ends and writes nothing.

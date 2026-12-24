@@ -28,6 +28,7 @@ from synapse_channel.core.persistence_sqlcipher import (
     apply_sqlcipher_key,
     import_sqlcipher_module,
 )
+from synapse_channel.core.private_database import closing_new_side_files, database_uri
 from synapse_channel.core.protocol import loads_document
 
 DEFAULT_MAX_EVENTS = 100_000
@@ -228,9 +229,12 @@ def iter_record_source(
     material = None if key_file is None else load_key_file(Path(key_file))
     driver = cast("_Driver", sqlite3 if material is None else import_sqlcipher_module())
     try:
-        with contextlib.closing(
-            driver.connect(target.absolute().as_uri() + "?mode=ro", uri=True, timeout=0)
-        ) as connection:
+        with (
+            closing_new_side_files(target),
+            contextlib.closing(
+                driver.connect(database_uri(target, mode="ro"), uri=True, timeout=0)
+            ) as connection,
+        ):
             if material is not None:
                 apply_sqlcipher_key(connection, material)
             rows = _selected_rows(connection, target, through_seq, row_mac, max_payload_bytes)

@@ -841,6 +841,11 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
     "SecretFileError": ("synapse_channel.core.secret_files", "secret_file", ValueError),
     "SecureModeError": ("synapse_channel.core.secure", "secure_mode", ValueError),
     "SecurePathCreateError": ("synapse_channel.core.secure_path", "secure_path_create", OSError),
+    "SecurePathNotClosedError": (
+        "synapse_channel.core.secure_path",
+        "secure_path_not_closed",
+        OSError,
+    ),
     "SecurePathError": ("synapse_channel.core.secure_path", "secure_path", ValueError),
     "SemanticEnforcementError": (
         "synapse_channel.git.semantic_enforcement",

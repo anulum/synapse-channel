@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import errno
 import logging
 import os
 import sqlite3
@@ -36,6 +37,7 @@ from synapse_channel.core.persistence_sqlcipher import (
     sqlcipher_available,
 )
 from synapse_channel.core.persistence_store_format import forget_copied_journal_instance
+from synapse_channel.core.secure_path import SecurePathNotClosedError
 
 pytestmark = pytest.mark.skipif(
     not sqlcipher_available(),
@@ -349,10 +351,10 @@ def test_migrate_accepts_a_raw_key(tmp_path: Path) -> None:
     migrated.close()
 
 
-def test_owner_restriction_ignores_a_chmod_failure(
+def test_a_copy_is_made_where_the_system_knows_no_modes(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Keep the migrated rows readable when the system refuses every change of a mode."""
+    """Keep the migrated rows readable on a file system without permissions, and say so."""
     plain = tmp_path / "plain.db"
     enc = tmp_path / "enc.db"
     key = os.urandom(KEY_BYTES)
@@ -363,7 +365,7 @@ def test_owner_restriction_ignores_a_chmod_failure(
     def refuse(event: str, args: tuple[object, ...]) -> None:
         if event == "os.chmod":
             refused.append(args[0])
-            raise PermissionError("the system changes no mode")
+            raise OSError(errno.EOPNOTSUPP, "the system knows no modes")
 
     with watched(refuse), caplog.at_level(logging.WARNING, "synapse_channel.core.private_file"):
         assert migrate_plaintext_to_sqlcipher(plain, enc, key=key) == {"rows": 1}
@@ -373,6 +375,26 @@ def test_owner_restriction_ignores_a_chmod_failure(
     with EventStore(enc, key=key) as migrated:
         assert migrated.encrypted
         assert migrated.read_all()[0].payload == {"marker": "copied"}
+
+
+def test_no_copy_is_left_when_the_system_refuses_to_close_it(tmp_path: Path) -> None:
+    """End the migration where permissions exist but the new file cannot get them."""
+    plain = tmp_path / "plain.db"
+    enc = tmp_path / "enc.db"
+    with EventStore(plain) as store:
+        store.append("chat", {"marker": "kept"})
+    before = {path.name for path in tmp_path.iterdir()}
+
+    def refuse(event: str, args: tuple[object, ...]) -> None:
+        if event == "os.chmod":
+            raise PermissionError(errno.EPERM, "the system changes no mode")
+
+    with watched(refuse), pytest.raises(SecurePathNotClosedError, match="refused to restrict"):
+        migrate_plaintext_to_sqlcipher(plain, enc, key=os.urandom(KEY_BYTES))
+
+    assert {path.name for path in tmp_path.iterdir()} == before
+    with EventStore(plain) as store:
+        assert store.read_all()[0].payload == {"marker": "kept"}
 
 
 def _plain_tables(path: Path) -> dict[str, int]:

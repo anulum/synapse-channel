@@ -2052,11 +2052,11 @@ an installed protected runtime or revocation fencing.
 |---|---:|
 | Package version | 0.99.81 |
 | Public API exports | 70 |
-| Package modules | 1289 |
-| Classes | 1881 |
+| Package modules | 1290 |
+| Classes | 1882 |
 | Wire message types | 149 |
 | CLI subcommands | 390 |
-| Test functions | 18390 |
+| Test functions | 18407 |
 | Benchmark harnesses | 18 |
 | Documentation pages | 110 |
 | GitHub Actions workflows | 36 |

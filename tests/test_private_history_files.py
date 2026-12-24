@@ -15,6 +15,7 @@ it, so the tests look at every file before its first byte as well as at the end.
 
 from __future__ import annotations
 
+import errno
 import logging
 import os
 import sys
@@ -23,12 +24,13 @@ from pathlib import Path
 
 import pytest
 
-from _platform_caps import requires_proc
-from file_watch_support import watched
+from _platform_caps import requires_posix_mode_bits, requires_proc
+from file_watch_support import database_file, watched
 from native_access_support import shared_folder
 from synapse_channel import cli
 from synapse_channel.a2a_outbound_response import write_a2a_receipt
 from synapse_channel.a2a_store import A2ATaskStore
+from synapse_channel.core.aead_envelope_counter import SqliteAeadUsageCounter
 from synapse_channel.core.aef_replay_store import AefDurableReceiptIndex
 from synapse_channel.core.archive_report import write_archive_report
 from synapse_channel.core.at_rest_counter import PersistentMessageCounter
@@ -38,7 +40,11 @@ from synapse_channel.core.message_auth_durable import DurableMessageAuthReplaySt
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.private_file import close_private_file, open_private_file
 from synapse_channel.core.relay import append_jsonl, trim_jsonl_tail
-from synapse_channel.core.secure_path import SecurePathError, assert_owner_only_file_path
+from synapse_channel.core.secure_path import (
+    SecurePathError,
+    SecurePathNotClosedError,
+    assert_owner_only_file_path,
+)
 from synapse_channel.native_seat_register import register
 
 
@@ -82,6 +88,13 @@ def _count(folder: Path) -> None:
     PersistentMessageCounter(folder / "key.count").increment()
 
 
+def _usage(folder: Path) -> None:
+    with SqliteAeadUsageCounter(folder / "usage.db") as counter:
+        counter.set_count_for_migration("k1", 3)
+        for name in ("usage.db", "usage.db-wal", "usage.db-shm"):
+            assert_owner_only_file_path(folder / name, purpose=name)
+
+
 def _seat(folder: Path) -> None:
     register(folder, native_session="session-1", seat="project/seat")
 
@@ -119,7 +132,7 @@ def _reports(folder: Path) -> None:
 @pytest.mark.parametrize(
     "write",
     [
-        *(_store, _backup, _relay, _bridge, _count, _seat),
+        *(_store, _backup, _relay, _bridge, _count, _usage, _seat),
         *(_packet, _replay, _receipt_index, _progress, _reports),
     ],
 )
@@ -130,7 +143,7 @@ def test_private_files_are_closed_to_others_from_their_first_moment(
     found: list[str] = []
 
     def look(event: str, args: tuple[object, ...]) -> None:
-        path, flags = Path(str(args[0])), args[2] if event == "open" else os.O_RDWR
+        path, flags = database_file(args[0]), args[2] if event == "open" else os.O_RDWR
         writes = isinstance(flags, int) and flags & (os.O_WRONLY | os.O_RDWR)
         if not writes or shared not in path.parents or path.is_dir():
             return
@@ -163,21 +176,89 @@ def test_an_open_store_is_closed_to_others_when_it_is_opened_again(shared: Path)
     assert_owner_only_file_path(shared / "hub.db", purpose="the store")
 
 
-def test_a_file_that_the_system_does_not_close_is_still_written(shared: Path) -> None:
-    """The history stays usable, also where a file cannot be proved to be closed."""
-    path, second = shared / "relay.jsonl", shared / "second"
+@pytest.mark.parametrize("make", [open_private_file, EventStore, MerkleCheckpointStore])
+def test_a_file_that_somebody_named_twice_gets_no_history(
+    shared: Path, make: Callable[[Path], object]
+) -> None:
+    """The file system keeps permissions here, so a file that stays open is an attack."""
+    path, second = shared / "history", shared / "second"
 
     def link(_event: str, _args: tuple[object, ...]) -> None:
         if path.exists() and not second.exists():
             os.link(path, second)
 
-    with watched(link):
-        descriptor = open_private_file(path)
-    os.write(descriptor, b"line")
-    os.close(descriptor)
+    with watched(link), pytest.raises(SecurePathNotClosedError) as refused:
+        make(path)
 
-    assert (path.read_bytes(), second.read_bytes()) == (b"line", b"")
-    assert_owner_only_file_path(path, purpose="the file that was made instead")
+    assert not refused.value.unsupported
+    assert [file.name for file in shared.iterdir()] == ["second"]
+    assert second.read_bytes() == b""
+
+
+@requires_posix_mode_bits
+@pytest.mark.parametrize(
+    ("answer", "written"),
+    [(errno.ENOTSUP, True), (errno.EPERM, False), (errno.EIO, False), (errno.EACCES, False)],
+)
+def test_only_a_file_system_without_permissions_keeps_an_open_file(
+    shared: Path, answer: int, written: bool
+) -> None:
+    """A system that knows no modes says so; a mere refusal may have another cause."""
+    path = shared / "relay.jsonl"
+
+    def answered(event: str, _args: tuple[object, ...]) -> None:
+        if event == "os.chmod":
+            raise OSError(answer, os.strerror(answer))
+
+    with watched(answered):
+        if written:
+            append_jsonl(path, {"number": 1})
+        else:
+            with pytest.raises(SecurePathNotClosedError) as refused:
+                append_jsonl(path, {"number": 1})
+            assert refused.value.strerror == "the system refused to restrict a new file"
+
+    assert path.exists() is written
+
+
+@requires_posix_mode_bits
+@pytest.mark.parametrize("mode", [0o644, 0o700])
+def test_a_file_that_got_another_mode_shows_a_file_system_without_permissions(
+    shared: Path, mode: int
+) -> None:
+    """FAT gives every file the mode of the mount and refuses each change of it."""
+    path = shared / "relay.jsonl"
+
+    def fat(event: str, _args: tuple[object, ...]) -> None:
+        if event == "os.chmod":
+            path.chmod(mode)
+            raise PermissionError(errno.EPERM, os.strerror(errno.EPERM))
+
+    with watched(fat):
+        append_jsonl(path, {"number": 1})
+
+    assert path.read_text(encoding="utf-8").count("number") == 1
+
+
+@requires_posix_mode_bits
+def test_a_new_file_goes_also_when_the_system_answers_nothing(shared: Path) -> None:
+    """Without an answer nothing is known, so the file may not be used and does not stay."""
+    path = shared / "relay.jsonl"
+    asked: list[object] = []
+
+    def silent(event: str, args: tuple[object, ...]) -> None:
+        if event == "os.chmod":
+            asked.append(args[0])
+            if len(asked) == 2 and isinstance(args[0], int):
+                os.close(args[0])
+            raise PermissionError(errno.EPERM, os.strerror(errno.EPERM))
+
+    with watched(silent), pytest.raises(SecurePathNotClosedError) as refused:
+        append_jsonl(path, {"number": 1})
+
+    assert not refused.value.unsupported
+    assert len(asked) == 2
+    assert list(shared.iterdir()) == []
 
 
 @requires_proc

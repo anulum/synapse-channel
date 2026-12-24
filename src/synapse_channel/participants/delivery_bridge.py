@@ -23,6 +23,8 @@ from websockets.exceptions import ConnectionClosed
 
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.delivery_modes import TERMINAL_STAGES, DeliveryRefusal
+from synapse_channel.core.private_database import private_database_uri
+from synapse_channel.core.private_file import close_private_file
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.participants.envelope import TurnRequest
 from synapse_channel.participants.participant import Participant
@@ -49,7 +51,8 @@ class DeliveryParticipantBridge:
             raise ValueError("bridge supports follow_up and next_turn only")
         self.agent = agent
         self.participant = participant
-        self._conn = sqlite3.connect(ledger_path)
+        self._conn = sqlite3.connect(private_database_uri(ledger_path), uri=True)
+        close_private_file(ledger_path)
         self._conn.execute(
             "CREATE TABLE IF NOT EXISTS delivery_bridge ("
             "operation_key TEXT PRIMARY KEY, digest TEXT NOT NULL, "

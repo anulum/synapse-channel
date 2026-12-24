@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import os
 import subprocess
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 _EVERYONE = "*S-1-1-0"
@@ -87,6 +89,29 @@ def conceal(path: Path, mode: int) -> None:
         path.chmod(mode)
         return
     _icacls(path, "/remove", _EVERYONE)
+
+
+@contextmanager
+def no_new_files(folder: Path) -> Iterator[None]:
+    """Let nobody, the account of the test included, add a file to ``folder``.
+
+    Parameters
+    ----------
+    folder : pathlib.Path
+        The folder. Its access is put back at the end of the block.
+    """
+    if os.name != "nt":
+        mode = folder.stat().st_mode & 0o777
+        folder.chmod(0o555)
+    else:
+        _icacls(folder, "/deny", f"{_EVERYONE}:(WD)")
+    try:
+        yield
+    finally:
+        if os.name != "nt":
+            folder.chmod(mode)
+        else:
+            _icacls(folder, "/remove:d", _EVERYONE)
 
 
 def still_exposed(path: Path, mode: int) -> bool:

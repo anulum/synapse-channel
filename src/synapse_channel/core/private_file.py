@@ -14,12 +14,12 @@ is made there with an access list of its own. These functions serve the store, i
 backups and the relay log, which must keep working on a file system without
 permissions, such as FAT; the log then names the folder that stays open. A file
 that holds a key or a token uses :func:`~synapse_channel.core.secure_path.open_new_owner_only_file`,
-which refuses such a file system.
+which refuses such a file system. On a file system that keeps permissions a file that
+does not close is an error here as well.
 """
 
 from __future__ import annotations
 
-import contextlib
 import logging
 import os
 from collections.abc import Callable
@@ -28,8 +28,8 @@ from pathlib import Path
 from typing import Final
 
 from synapse_channel.core.secure_path import (
-    SecurePathCreateError,
     SecurePathError,
+    SecurePathNotClosedError,
     apply_owner_only_file,
     open_new_owner_only_file,
 )
@@ -80,16 +80,24 @@ def open_private_file(path: str | Path) -> int:
     ----------
     path : str | Path
         File to create. An existing file is left untouched and ends in a
-        ``FileExistsError``; any other failure to create it in an ``OSError``.
+        ``FileExistsError``; any other failure to create it in an ``OSError``. The file
+        stays open to others on a file system that keeps no permissions, and only there.
 
     Returns
     -------
     int
         Descriptor open for writing; the caller closes it.
+
+    Raises
+    ------
+    SecurePathNotClosedError
+        When the file system keeps permissions and the new file stays open to others.
     """
     try:
         return open_new_owner_only_file(path, strict=True)
-    except SecurePathCreateError:
+    except SecurePathNotClosedError as error:
+        if not error.unsupported:
+            raise
         descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     close_private_file(path)
     return descriptor
@@ -104,19 +112,3 @@ def create_private_file(path: str | Path) -> None:
         File to create, as in :func:`open_private_file`.
     """
     os.close(open_private_file(path))
-
-
-def prepare_private_file(path: str | Path) -> None:
-    """Create ``path`` closed to other accounts before a library opens it by name.
-
-    SQLite makes a new file with the mode that the umask leaves, or with the access
-    list of the folder. It takes an empty file for a new database.
-
-    Parameters
-    ----------
-    path : str | Path
-        File that may be absent. An existing file is left as it is, and a file that
-        cannot be created is left to the library, which reports it in its own words.
-    """
-    with contextlib.suppress(OSError):
-        create_private_file(path)

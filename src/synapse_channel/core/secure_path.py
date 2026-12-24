@@ -24,6 +24,7 @@ import errno
 import os
 import stat
 import sys
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
@@ -38,6 +39,9 @@ _POSIX: Final = os.name == "posix"
 
 _WINDOWS: Final = os.name == "nt"
 """Whether this process runs on Windows/NT."""
+
+_NO_MODES: Final = frozenset({errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOSYS})
+"""What a system answers when it knows no way to set the mode of a file."""
 
 # Well-known SIDs that may appear on owner-only Windows secrets without
 # meaning “world readable”. SYSTEM and Administrators already control the
@@ -97,6 +101,21 @@ class SecurePathCreateError(OSError, SecurePathError):
     """
 
     code = "secure_path_create"
+
+
+class SecurePathNotClosedError(SecurePathCreateError):
+    """Raised when a new file was made but not closed to others; it is removed again.
+
+    ``unsupported`` is true when the open file showed that its file system keeps no
+    permissions, such as FAT. It is false when the file system keeps them and something
+    else stands in the way, such as a second name that another account gave the file.
+    """
+
+    code = "secure_path_not_closed"
+
+    def __init__(self, reason: str, *, unsupported: bool) -> None:
+        super().__init__(errno.EACCES, reason)
+        self.unsupported = unsupported
 
 
 @dataclass(frozen=True, slots=True)
@@ -236,7 +255,7 @@ def open_new_owner_only_file(path: str | Path, *, strict: bool) -> int:
     over the access list of its folder. There the file is always created with an
     access list of its own and then opened. The open file itself is checked, so
     whoever may write to the folder cannot put a file of their own in its place. A
-    file that is not closed to others raises :class:`SecurePathCreateError`, empty.
+    file that is not closed to others raises :class:`SecurePathNotClosedError`, empty.
 
     Parameters
     ----------
@@ -278,9 +297,40 @@ def _close_to_others(descriptor: int, target: Path) -> None:
             descriptor, path=target, purpose="a new file", require_single_link=True
         )
     except (OSError, SecurePathError) as exc:
-        os.close(descriptor)
-        target.unlink(missing_ok=True)
-        raise SecurePathCreateError(errno.EACCES, str(exc)) from exc
+        try:
+            unsupported = not _keeps_permissions(descriptor)
+        except OSError:
+            unsupported = False  # No answer is no proof.
+        finally:
+            with suppress(OSError):
+                os.close(descriptor)
+            target.unlink(missing_ok=True)
+        ours = isinstance(exc, SecurePathError)
+        reason = str(exc) if ours else "the system refused to restrict a new file"
+        raise SecurePathNotClosedError(reason, unsupported=unsupported) from exc
+
+
+def _keeps_permissions(descriptor: int) -> bool:
+    """Return whether the file system of a file that this account just made restricts it.
+
+    The open file is asked, so nothing that took its place can answer. Only a file system
+    that is known to keep no permissions may be written to without them: it says so
+    itself, or it gave the new file a mode or an owner that nobody asked for, as FAT does.
+    A mere refusal has other causes as well, such as a flag that forbids every change.
+    """
+    if _WINDOWS:
+        from synapse_channel.core.secure_path_windows import windows_volume_keeps_access_lists
+
+        return windows_volume_keeps_access_lists(descriptor)
+    try:
+        os.fchmod(descriptor, 0o600)
+    except OSError as exc:
+        if exc.errno in _NO_MODES:
+            return False
+        if exc.errno != errno.EPERM:
+            return True
+    info = os.fstat(descriptor)
+    return not stat.S_IMODE(info.st_mode) & ~0o600 and info.st_uid == os.geteuid()
 
 
 def apply_owner_only_dir(path: str | Path) -> None:

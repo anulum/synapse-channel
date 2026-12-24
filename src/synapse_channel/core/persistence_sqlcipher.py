@@ -36,11 +36,16 @@ from synapse_channel import __version__
 from synapse_channel.core.at_rest_format import KEY_BYTES
 from synapse_channel.core.at_rest_keys import load_key_file
 from synapse_channel.core.errors import SynapseError
-from synapse_channel.core.persistence_connection import closing_new_side_files, prepare_file
 from synapse_channel.core.persistence_store_format import (
     forget_copied_journal_instance,
     record_store_format,
     refuse_newer_store_format,
+)
+from synapse_channel.core.private_database import (
+    closing_new_side_files,
+    database_uri,
+    first_reading,
+    private_database_uri,
 )
 from synapse_channel.core.private_file import close_private_file, create_private_file
 
@@ -104,7 +109,7 @@ def _read_only_uri(path: str | Path) -> str:
         raise ReadOnlyOpenRefused(
             f"event store is not a regular file: {target}; a read-only open creates nothing"
         )
-    return f"{target.absolute().as_uri()}?mode=ro"
+    return database_uri(target, mode="ro")
 
 
 def sqlcipher_available() -> bool:
@@ -192,12 +197,17 @@ def apply_sqlcipher_key(conn: Any, key: bytes) -> None:
         ) from exc
 
 
-def _connect_target(path: str | Path, *, read_only: bool) -> str:
-    """Return the address to open; a new database file is there already, closed to others."""
+def _connect_target(path: str | Path, *, read_only: bool) -> tuple[str, bool]:
+    """Return the name to open and whether it is an address.
+
+    An address never makes a file: a new database is there already, closed to others.
+    A database in memory and an address of the caller are passed on as they are.
+    """
     if read_only:
-        return _read_only_uri(path)
-    prepare_file(str(path))
-    return str(path)
+        return _read_only_uri(path), True
+    if str(path).startswith((":memory:", "file:")):
+        return str(path), False
+    return private_database_uri(path), True
 
 
 def connect_sqlcipher(
@@ -235,13 +245,14 @@ def connect_sqlcipher(
         When ``read_only`` is set and ``path`` is not an existing file.
     """
     sqlcipher = import_sqlcipher_module()
-    target = _connect_target(path, read_only=read_only)
-    conn = sqlcipher.connect(target, check_same_thread=check_same_thread, uri=read_only)
-    try:
-        apply_sqlcipher_key(conn, key)
-    except Exception:
-        conn.close()
-        raise
+    target, uri = _connect_target(path, read_only=read_only)
+    with closing_new_side_files(path, keep=not read_only):
+        conn = sqlcipher.connect(target, check_same_thread=check_same_thread, uri=uri)
+        try:
+            apply_sqlcipher_key(conn, key)
+        except Exception:
+            conn.close()
+            raise
     return conn
 
 
@@ -296,10 +307,10 @@ def connect_event_store(
     if material is None and key_file is not None:
         material = load_key_file(key_file)
     if material is None:
-        target = _connect_target(path, read_only=read_only)
+        target, uri = _connect_target(path, read_only=read_only)
         try:
-            conn = sqlite3.connect(target, check_same_thread=check_same_thread, uri=read_only)
-            _check_store_open(conn, path, probe_plaintext=True)
+            conn = sqlite3.connect(target, check_same_thread=check_same_thread, uri=uri)
+            _check_store_open(conn, path, keep=not read_only, probe_plaintext=True)
         except sqlite3.DatabaseError as exc:
             # Extended SQLite results carry the primary code in their low byte.
             primary = getattr(exc, "sqlite_errorcode", 0) & 0xFF
@@ -319,25 +330,24 @@ def connect_event_store(
     conn = connect_sqlcipher(
         path, material, check_same_thread=check_same_thread, read_only=read_only
     )
-    _check_store_open(conn, path)
+    _check_store_open(conn, path, keep=not read_only)
     return conn, True
 
 
-def _check_store_open(conn: Any, path: str | Path, *, probe_plaintext: bool = False) -> None:
+def _check_store_open(
+    conn: Any, path: str | Path, *, keep: bool, probe_plaintext: bool = False
+) -> None:
     """Read the schema on a plaintext open and check either driver's format floor.
 
-    Close the acquired connection if either check fails. SQLite can open an
+    Close the acquired connection if anything here fails. SQLite can open an
     encrypted file descriptor successfully and reject the first schema read. That
-    read makes the side files, also for a command that only reads.
+    read makes the side files, also for a command that only reads. ``keep`` leaves them
+    to a caller that turns the write-ahead log on next.
     """
-    try:
-        with closing_new_side_files(str(path)):
-            if probe_plaintext:
-                conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
-            refuse_newer_store_format(conn, path=path, reader_release=__version__)
-    except BaseException:
-        conn.close()
-        raise
+    with first_reading(conn, path, keep=keep):
+        if probe_plaintext:
+            conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
+        refuse_newer_store_format(conn, path=path, reader_release=__version__)
 
 
 def rekey_sqlcipher_store(

@@ -522,12 +522,20 @@ SQLite copy get the same access list on Windows, and so do the hub's store with 
 `-wal` and `-shm` files, its checkpoints, its backups, the relay log, the saved state
 of the A2A bridge, seat registrations, work-state packets, the replay store of signed
 messages, the progress record beside a journal, archive reports, fleet scorecards, and
-the receipts of releases and of A2A requests. From the store on, these files are closed
-where the file system can do it: on FAT they stay open, and the log names the folder.
+the receipts of releases and of A2A requests, the usage counter of envelope keys and
+the ledger of a delivery bridge. From the store on, these files are closed where the
+file system can do it: on FAT they stay open, and the log names the folder. Where the
+file system keeps permissions and a new file still does not close, for example because
+another account gave it a second name, the command ends and writes nothing.
 On every platform a new one is closed before its first byte, so nobody can open it
-early and go on reading. Only the side files are the work of SQLite itself: on Windows
-they have the access list of their folder for a moment. Keep the store in a folder
-that only your account may read.
+early and go on reading. That holds for the `-wal` and `-shm` files on Windows as well,
+where Synapse makes them for SQLite, also when a store is refused for its key or its
+format. Two moments remain there, in which a file has the access list of its folder: if
+another process removes a side file while a store is being opened, SQLite makes a new
+one, which Synapse closes right after; and the `-journal` file beside the checkpoints
+and the ledger of a delivery bridge is always the work of SQLite. It holds hashes, keys
+of operations and results, no message. Keep the store in a folder that only your account
+may read.
 
 ### Runtime evidence map
 

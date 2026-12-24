@@ -71,6 +71,12 @@ requires_proc = pytest.mark.skipif(
 )
 """Skip marker for tests that read ``/proc`` (e.g. ``/proc/<pid>/cmdline``)."""
 
+requires_windows = pytest.mark.skipif(
+    os.name != "nt",
+    reason="this act of Windows has no counterpart on this platform",
+)
+"""Skip where the system under test is Windows itself, such as its volumes and access lists."""
+
 requires_linux = pytest.mark.skipif(
     not sys.platform.startswith("linux"),
     reason="exercises a Linux-only platform feature (systemd user services)",

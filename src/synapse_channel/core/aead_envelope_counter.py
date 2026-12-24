@@ -31,6 +31,8 @@ from pathlib import Path
 from typing import Final, Protocol, runtime_checkable
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.private_database import first_reading, private_database_uri
+from synapse_channel.core.private_file import close_private_file
 
 AEAD_V2_SOFT_ALERT_LIMIT: Final[int] = 2**28
 """Soft per-``kid`` seal count at which callers emit a rotation alert."""
@@ -182,13 +184,16 @@ class SqliteAeadUsageCounter:
         self._lock = threading.Lock()
         self._leases: dict[str, tuple[int, int]] = {}
         self._conn = sqlite3.connect(
-            str(self._path),
+            private_database_uri(self._path),
+            uri=True,
             timeout=busy_timeout_ms / 1000.0,
             isolation_level=None,
             check_same_thread=False,
         )
-        self._conn.execute(f"PRAGMA busy_timeout = {int(busy_timeout_ms)}")
-        _init_sqlite_schema(self._conn)
+        close_private_file(self._path)
+        with first_reading(self._conn, self._path):
+            self._conn.execute(f"PRAGMA busy_timeout = {int(busy_timeout_ms)}")
+            _init_sqlite_schema(self._conn)
 
     def __enter__(self) -> SqliteAeadUsageCounter:
         """Enter the context manager and return this durable counter."""

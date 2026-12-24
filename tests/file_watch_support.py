@@ -17,6 +17,9 @@ from __future__ import annotations
 import sys
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from pathlib import Path
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 
 Look = Callable[[str, tuple[object, ...]], None]
 
@@ -35,6 +38,23 @@ def _observe(event: str, args: tuple[object, ...]) -> None:
 
 
 sys.addaudithook(_observe)
+
+
+def database_file(name: object) -> Path:
+    """Return the file behind what SQLite is asked to open, a path or a ``file:`` address.
+
+    Parameters
+    ----------
+    name : object
+        The first argument of the ``sqlite3.connect`` event.
+
+    Returns
+    -------
+    pathlib.Path
+        The database file.
+    """
+    text = str(name)
+    return Path(url2pathname(urlsplit(text).path) if text.startswith("file:") else text)
 
 
 @contextmanager
