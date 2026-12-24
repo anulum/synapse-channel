@@ -7,7 +7,7 @@
 # SYNAPSE CHANNEL — container image for the coordination hub
 
 # Build the wheel in a throwaway stage so the runtime image carries no build tools.
-FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS build
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS build
 ARG SOURCE_DATE_EPOCH=0
 ENV SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH}
 WORKDIR /src
@@ -21,7 +21,7 @@ RUN python -m pip install --no-cache-dir --no-compile --no-deps \
         -r /tmp/requirements-container-build.txt \
     && python -m build --wheel --no-isolation --outdir /dist
 
-FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 LABEL org.opencontainers.image.title="synapse-channel" \
       org.opencontainers.image.description="Local-first multi-agent coordination hub" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
@@ -31,8 +31,8 @@ LABEL org.opencontainers.image.title="synapse-channel" \
 # snapshots of its archive and security feed, so every build of one commit
 # installs the same package versions; the upgrade's logs and caches leave.
 RUN sed -i \
-        -e 's|URIs: http://deb.debian.org/debian$|URIs: https://snapshot.debian.org/archive/debian/20261218T000000Z|g' \
-        -e 's|URIs: http://deb.debian.org/debian-security$|URIs: https://snapshot.debian.org/archive/debian-security/20261218T000000Z|g' \
+        -e 's|URIs: http://deb.debian.org/debian$|URIs: https://snapshot.debian.org/archive/debian/20261223T000000Z|g' \
+        -e 's|URIs: http://deb.debian.org/debian-security$|URIs: https://snapshot.debian.org/archive/debian-security/20261223T000000Z|g' \
         /etc/apt/sources.list.d/debian.sources \
     && printf 'Acquire::Check-Valid-Until "false";\n' > /etc/apt/apt.conf.d/99snapshot \
     && apt-get update \

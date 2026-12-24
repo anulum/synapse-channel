@@ -40,11 +40,9 @@ JUSTIFICATIONS = {
 # What each not_affected statement claims nothing in the image uses: modules that must
 # not be imported, and attribute names that must not be referenced.
 UNUSED: dict[str, tuple[frozenset[str], frozenset[str]]] = {
-    "CVE-2025-15367": (frozenset({"poplib"}), frozenset()),
     "CVE-2026-107784": (frozenset({"tarfile"}), frozenset()),
     "CVE-2026-115559": (frozenset({"imaplib"}), frozenset()),
     "CVE-2026-115791": (frozenset({"tarfile", "zipfile"}), frozenset()),
-    "CVE-2026-124249": (frozenset({"http.cookiejar"}), frozenset({"HTTPCookieProcessor"})),
     "CVE-2026-16052": (frozenset({"http.cookies"}), frozenset()),
     "CVE-2026-19552": (frozenset(), frozenset({"get_server_certificate"})),
 }
@@ -107,11 +105,14 @@ def test_the_document_is_well_formed_openvex() -> None:
     for statement in document["statements"]:
         assert re.fullmatch(r"CVE-\d{4}-\d{4,}", statement["vulnerability"]["name"])
         assert [product["@id"] for product in statement["products"]] == [
-            "pkg:generic/python@3.13.18"
+            "pkg:generic/python@3.15.3"
         ]
         if statement["status"] == "not_affected":
             assert statement["justification"] in JUSTIFICATIONS
             assert statement["impact_statement"].strip()
+        elif statement["status"] == "fixed":
+            assert statement["status_notes"].startswith("CPython 3.15.3 ")
+            assert "justification" not in statement
         else:
             assert statement["status"] == "affected"
             assert statement["action_statement"].strip()

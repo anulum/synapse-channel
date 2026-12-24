@@ -195,7 +195,7 @@ def test_docker_workflow_scans_every_built_image_for_fixable_vulnerabilities() -
 def test_dockerfile_installs_only_hash_locked_build_and_runtime_inputs() -> None:
     """The image must never resolve build backends or wheel dependencies live."""
     dockerfile = DOCKERFILE.read_text(encoding="utf-8")
-    _, build_stage, runtime_stage = dockerfile.split("FROM python:3.13-slim@")
+    _, build_stage, runtime_stage = dockerfile.split("FROM python:3.15-slim@")
 
     assert "requirements-container-build.txt" in build_stage
     assert "--require-hashes" in build_stage
@@ -216,7 +216,7 @@ def test_dockerfile_installs_only_hash_locked_build_and_runtime_inputs() -> None
 
 def test_dockerfile_takes_debian_fixes_from_pinned_snapshots() -> None:
     """Debian updates come from dated snapshots of both feeds, never the moving mirror."""
-    runtime_stage = DOCKERFILE.read_text(encoding="utf-8").split("FROM python:3.13-slim@")[2]
+    runtime_stage = DOCKERFILE.read_text(encoding="utf-8").split("FROM python:3.15-slim@")[2]
     upgrade = runtime_stage.index("apt-get upgrade -y")
     for feed in ("debian", "debian-security"):
         pin = re.search(
@@ -239,11 +239,11 @@ def test_container_runtime_lock_matches_the_base_project_dependency() -> None:
     """
     lock = CONTAINER_REQUIREMENTS.read_text(encoding="utf-8")
     assert "websockets==17.4" in lock
-    # The CPython 3.13 manylinux x86_64 wheel the container image installs.
-    assert "--hash=sha256:25eb661d8ba7e2b85ebb4e7a1bb9f6a3280910ed10b84330a7abfb5ed32d2764" in lock
+    # The CPython 3.15 manylinux x86_64 wheel the container image installs.
+    assert "--hash=sha256:3acc45494c08a4d27375a2c28474537f68910219f42624a08011221b04623d04" in lock
     assert "sqlcipher3==0.6.5" in lock
-    # The CPython 3.13 manylinux_2_28 x86_64 SQLCipher wheel the image installs.
-    assert "--hash=sha256:117363b0b758be8c585fa91b3e181e2d4727174fad71d877ba45509ab1feb1a8" in lock
+    # The CPython 3.15 manylinux_2_28 x86_64 SQLCipher wheel the image installs.
+    assert "--hash=sha256:08f4b34260fde88a375140a505526500af91e0f3222ee63e4c62a07a0c54c78d" in lock
     assert "--extra sqlcipher --extra encryption" in lock
     packages = [
         line.split("==", 1)[0]

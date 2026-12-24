@@ -3,76 +3,60 @@
   "@id": "https://github.com/anulum/synapse-channel/blob/main/.github/container-vex.openvex.json",
   "author": "ANULUM, maintainers of SYNAPSE CHANNEL",
   "role": "Document Creator",
-  "timestamp": "2026-12-20T11:30:00Z",
-  "version": 2,
+  "timestamp": "2026-12-24T01:50:00Z",
+  "version": 3,
   "tooling": "Assessed by hand; tests/test_container_vex.py keeps the not_affected statements true.",
   "statements": [
     {
-      "vulnerability": {"name": "CVE-2025-15367"},
-      "products": [{"@id": "pkg:generic/python@3.13.18"}],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "The injection is in poplib. Neither synapse_channel nor its runtime dependencies in the image (cffi, cryptography, pycparser, sqlcipher3, websockets) import poplib, and the image runs only the synapse command."
-    },
-    {
       "vulnerability": {"name": "CVE-2026-107784"},
-      "products": [{"@id": "pkg:generic/python@3.13.18"}],
+      "products": [{"@id": "pkg:generic/python@3.15.3"}],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
       "impact_statement": "The flaw is in tarfile's extraction filters on Windows. The image is Linux, and neither synapse_channel nor its runtime dependencies import tarfile."
     },
     {
       "vulnerability": {"name": "CVE-2026-115559"},
-      "products": [{"@id": "pkg:generic/python@3.13.18"}],
+      "products": [{"@id": "pkg:generic/python@3.15.3"}],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
       "impact_statement": "The flaw is in imaplib's STARTTLS. Neither synapse_channel nor its runtime dependencies import imaplib."
     },
     {
       "vulnerability": {"name": "CVE-2026-115791"},
-      "products": [{"@id": "pkg:generic/python@3.13.18"}],
+      "products": [{"@id": "pkg:generic/python@3.15.3"}],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
       "impact_statement": "The flaw is in the tarfile and zipfile command-line interfaces (python -m tarfile or zipfile). The image never runs them, and neither synapse_channel nor its runtime dependencies import tarfile or zipfile."
     },
     {
-      "vulnerability": {"name": "CVE-2026-124249"},
-      "products": [{"@id": "pkg:generic/python@3.13.18"}],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "The flaw is in http.cookiejar. Neither synapse_channel nor its runtime dependencies import http.cookiejar or use a cookie processor."
-    },
-    {
       "vulnerability": {"name": "CVE-2026-16052"},
-      "products": [{"@id": "pkg:generic/python@3.13.18"}],
+      "products": [{"@id": "pkg:generic/python@3.15.3"}],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
       "impact_statement": "The flaw is in http.cookies.Morsel. Neither synapse_channel nor its runtime dependencies import http.cookies."
     },
     {
       "vulnerability": {"name": "CVE-2026-19552"},
-      "products": [{"@id": "pkg:generic/python@3.13.18"}],
+      "products": [{"@id": "pkg:generic/python@3.15.3"}],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
       "impact_statement": "The flaw is in ssl.get_server_certificate with ca_certs. Neither synapse_channel nor its runtime dependencies call ssl.get_server_certificate."
     },
     {
       "vulnerability": {"name": "CVE-2026-116566"},
-      "products": [{"@id": "pkg:generic/python@3.13.18"}],
-      "status": "affected",
-      "action_statement": "socket.getaddrinfo resolves every outbound and listening host, directly in the webhook transport and the hub's shared-port bind and inside every connection. The hosts come from operator configuration, and the webhook transport checks the resolved addresses rather than the name, so a truncated name cannot reach a private address. Take the CPython release that fixes it at the next base image refresh.",
-      "action_statement_timestamp": "2026-12-20T09:00:00Z"
+      "products": [{"@id": "pkg:generic/python@3.15.3"}],
+      "status": "fixed",
+      "status_notes": "CPython 3.15.3 refuses a host name with a null byte in socket.getaddrinfo. Vulnerability data that name 3.16.0 as the first release with the repair do not count its backport."
     },
     {
       "vulnerability": {"name": "CVE-2026-103995"},
-      "products": [{"@id": "pkg:generic/python@3.13.18"}],
-      "status": "affected",
-      "action_statement": "http.client parses the responses of the HTTP participant clients (model and tool endpoints the operator configures), so a hostile endpoint could have a response read differently. Take the CPython release that fixes it at the next base image refresh.",
-      "action_statement_timestamp": "2026-12-20T09:00:00Z"
+      "products": [{"@id": "pkg:generic/python@3.15.3"}],
+      "status": "fixed",
+      "status_notes": "CPython 3.15.3 accepts only ASCII digits as the Content-Length that http.client reads. Vulnerability data that name 3.16.0 as the first release with the repair do not count its backport."
     },
     {
       "vulnerability": {"name": "CVE-2026-147483"},
-      "products": [{"@id": "pkg:generic/python@3.13.18"}],
+      "products": [{"@id": "pkg:generic/python@3.15.3"}],
       "status": "affected",
       "action_statement": "http.client chooses one of several Content-Length headers in a response. It parses the responses of the HTTP participant clients (model and tool endpoints the operator configures), so a hostile endpoint or a proxy in front of it could split a response. Take the CPython release that fixes it at the next base image refresh.",
       "action_statement_timestamp": "2026-12-20T11:30:00Z"

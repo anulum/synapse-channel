@@ -8,7 +8,7 @@
 # Pins match the build/backend entries in requirements-tools.txt and
 # requirements-publish-smoke.txt. Regenerate with:
 #   printf 'build\npackaging\npyproject-hooks\nsetuptools\nwheel\n' | uv pip compile - \
-#     --universal --generate-hashes --python-version 3.13 --upgrade \
+#     --universal --generate-hashes --python-version 3.15 --upgrade \
 #     -o .github/requirements/requirements-container-build.txt
 build==1.6.1 \
     --hash=sha256:51cc11666391ab6f092070437ac747002ff46f3e4113a3622177ee6b488bfc53 \
