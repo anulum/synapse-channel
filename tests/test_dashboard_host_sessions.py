@@ -14,6 +14,8 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from http import HTTPStatus
 from pathlib import Path
@@ -61,6 +63,23 @@ def serve(path: Path | None) -> DashboardServer:
         host_session_pids=(os.getpid(),),
         host_session_tmux_socket="/nonexistent/synapse-monitor-test.sock",
     )
+
+
+def shared_observation(
+    first: Callable[[], dict[str, object]], second: Callable[[], dict[str, object]]
+) -> tuple[dict[str, object], dict[str, object]]:
+    """Let two readers read until both had the same observation.
+
+    An observation serves every reader for one second. A slow machine can need longer from one
+    reader to the next, and then the second one rightly gets a new observation. Readers that make
+    observations of their own never agree, and the guard ends the loop.
+    """
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
+    while True:
+        one, other = first(), second()
+        if one["observation_id"] == other["observation_id"]:
+            return one, other
+        assert time.monotonic() < deadline, "the two readers never had the same observation"
 
 
 def policy(path: Path, observers: dict[str, dict[str, bool]]) -> None:
@@ -233,12 +252,16 @@ def test_busy_observation_returns_retryable_response_and_recovers(tmp_path: Path
             assert b'"rows"' not in busy.body
         finally:
             release.set()
-        observation = pending.result(timeout=HANG_GUARD_SECONDS)
-    recovered = host_session_response(
-        "/host-sessions.json", f"Bearer {TOKEN}", access, path, monitor
-    )
-    assert recovered.status == HTTPStatus.OK
-    assert json.loads(recovered.body)["observation_id"] == observation.observation_id
+        assert pending.result(timeout=HANG_GUARD_SECONDS).observation_id
+
+    def recovered() -> dict[str, object]:
+        answer = host_session_response(
+            "/host-sessions.json", f"Bearer {TOKEN}", access, path, monitor
+        )
+        assert answer.status == HTTPStatus.OK
+        return dict(json.loads(answer.body))
+
+    shared_observation(lambda: {"observation_id": monitor.snapshot().observation_id}, recovered)
 
 
 def test_connected_terminal_reads_the_same_http_observation(tmp_path: Path) -> None:
@@ -248,8 +271,9 @@ def test_connected_terminal_reads_the_same_http_observation(tmp_path: Path) -> N
     token.write_text(TOKEN)
     token.chmod(0o600)
     server = serve(path)
-    try:
-        port = str(server.server.server_address[1])
+    port = str(server.server.server_address[1])
+
+    def in_terminal() -> dict[str, object]:
         result = subprocess.run(
             [
                 sys.executable,
@@ -267,11 +291,15 @@ def test_connected_terminal_reads_the_same_http_observation(tmp_path: Path) -> N
             timeout=HANG_GUARD_SECONDS,
         )
         assert result.returncode == 0, result.stderr
-        terminal = json.loads(result.stdout)
+        return dict(json.loads(result.stdout))
+
+    def in_browser() -> dict[str, object]:
         status, _, raw = request(server, "/host-sessions.json")
         assert status == 200
-        browser = json.loads(raw)
-        assert terminal["observation_id"] == browser["observation_id"]
+        return dict(json.loads(raw))
+
+    try:
+        terminal, browser = shared_observation(in_terminal, in_browser)
         assert terminal["rows"] == browser["rows"]
     finally:
         server.close()
