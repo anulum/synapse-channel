@@ -81,9 +81,11 @@ The hub unit takes its limits from the host that runs it. `MemoryMax=50%` is
 half of the installed memory: a hub that grows without end is stopped before
 the host runs out. There is no processor quota, because the kernel already
 shares the processors with other work, and a quota would only slow the replay
-at the start. A replay needs more memory than the event store takes on disk;
-the measured peaks are 1.9 GB for a store of 850 MB and 2.2 GB for 1.4 GB. On a
-small host, set a limit of your own:
+at the start. The replay reads the event store row by row and holds what the hub
+keeps, so its memory does not follow the size of the store: a hub started on a
+store of 1.3 GB with a peak of 80 MB. Up to 0.99.81 the measured peaks were
+1.9 GB for a store of 850 MB and 2.2 GB for 1.4 GB. On a small host, set a limit
+of your own:
 
 ```bash
 systemctl --user edit synapse-hub.service   # [Service] MemoryMax=75%

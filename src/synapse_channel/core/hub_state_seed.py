@@ -35,7 +35,8 @@ from synapse_channel.core.delivery_receipts import (
     restore_pending_receipts,
 )
 from synapse_channel.core.event_row_recovery import CorruptEventRow
-from synapse_channel.core.journal_replay import replay
+from synapse_channel.core.idempotency import DEFAULT_MAX_KEYS
+from synapse_channel.core.journal_replay import ReplayResult, replay
 from synapse_channel.core.ledger import Blackboard
 from synapse_channel.core.operator_relay_approval import RelayApprovalLedger
 from synapse_channel.core.pending_receipts import ReceiptEntry
@@ -87,6 +88,31 @@ class SeededHubState:
     relay_approvals: RelayApprovalLedger = field(default_factory=RelayApprovalLedger)
 
 
+def _report_log(record_count: int, replayed: ReplayResult, compact_hint_threshold: int) -> None:
+    """Log what an operator can do about a long log and about rows that cannot be read."""
+    # The durable log is append-only and never auto-compacted (pruning is safe
+    # only below a sequence the read-side has consumed, which the hub cannot
+    # know); a hub started on an oversized log emits one hint to compact manually.
+    if record_count > compact_hint_threshold:
+        logger.warning(
+            "Event log holds %d records (over the %d hint threshold); it grows "
+            "append-only and is never auto-compacted. Run `synapse compact <db>` "
+            "to bound it — safe only below a sequence the read-side has consumed.",
+            record_count,
+            compact_hint_threshold,
+        )
+    if replayed.corrupt_rows:
+        logger.error(
+            "Recovered around %d corrupt event row(s); first affected seq=%d. "
+            "Replayed state may omit affected mutations, health is degraded, and "
+            "the hub refuses all mutations. After every consumer has settled the "
+            "affected prefix, archive and remove it explicitly with `synapse compact "
+            "<db> --floor-seq <settled-seq> --drop-corrupt --archive-report <path>`.",
+            len(replayed.corrupt_rows),
+            replayed.corrupt_rows[0].seq,
+        )
+
+
 def seed_hub_state(
     journal: EventStore | None,
     *,
@@ -111,7 +137,7 @@ def seed_hub_state(
     default_ttl_seconds : float
         Lease TTL passed to the replay or the fresh :class:`SynapseState`.
     max_history : int
-        Chat-history bound; a replayed history is trimmed to its last this-many.
+        Chat-history bound; the replay holds only its last this-many messages.
     max_progress : int
         Most progress notes the blackboard retains.
     max_progress_per_author : int
@@ -147,43 +173,24 @@ def seed_hub_state(
             max_offers_per_agent=max_offers_per_agent,
             max_paths_per_claim=max_paths_per_claim,
             protected_write_policies=protected_write_policies,
+            max_history=max_history,
+            max_responses=DEFAULT_MAX_KEYS,
         )
-        # The durable log is append-only and never auto-compacted (pruning is safe
-        # only below a sequence the read-side has consumed, which the hub cannot
-        # know); a hub started on an oversized log emits one hint to compact manually.
-        record_count = journal.count()
-        if record_count > compact_hint_threshold:
-            logger.warning(
-                "Event log holds %d records (over the %d hint threshold); it grows "
-                "append-only and is never auto-compacted. Run `synapse compact <db>` "
-                "to bound it — safe only below a sequence the read-side has consumed.",
-                record_count,
-                compact_hint_threshold,
-            )
-        if replayed.corrupt_rows:
-            logger.error(
-                "Recovered around %d corrupt event row(s); first affected seq=%d. "
-                "Replayed state may omit affected mutations, health is degraded, and "
-                "the hub refuses all mutations. After every consumer has settled the "
-                "affected prefix, archive and remove it explicitly with `synapse compact "
-                "<db> --floor-seq <settled-seq> --drop-corrupt --archive-report <path>`.",
-                len(replayed.corrupt_rows),
-                replayed.corrupt_rows[0].seq,
-            )
+        _report_log(journal.count(), replayed, compact_hint_threshold)
         # Seeded oldest first, the bounded cache keeps the most-recent keys, so a
         # retry after a restart replays the original response instead of re-applying.
         return SeededHubState(
             state=replayed.state,
-            chat_history=replayed.chat_history[-max_history:],
+            chat_history=replayed.chat_history,
             blackboard=replayed.blackboard,
             message_seq=replayed.message_seq,
             finding_counts=replayed.finding_counts_by_actor,
             idempotency_seed=(
                 *tuple(replayed.idempotency),
-                *journal.read_operations(),
+                *journal.read_operations(newest=DEFAULT_MAX_KEYS),
             ),
             pending_receipts=restore_pending_receipts(
-                journal.read_window(kinds=DELIVERY_RECEIPT_EVENT_KINDS)
+                journal.iter_events(kinds=DELIVERY_RECEIPT_EVENT_KINDS)
             ),
             relay_approvals=replayed.relay_approvals,
             corrupt_rows=replayed.corrupt_rows,

@@ -9,7 +9,7 @@
 
 from __future__ import annotations
 
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -36,8 +36,8 @@ class ReplayContext:
         Coordination projection, with its caller-selected bounds.
     blackboard : Blackboard
         Plan projection, with its caller-selected bounds.
-    chat_history : list[dict[str, Any]]
-        Retained chat facts, ordered by their most recent event.
+    chat_history : deque[dict[str, Any]]
+        Retained chat facts, ordered by their most recent event; its bound is the caller's.
     idempotency : OrderedDict[str, dict[str, Any]]
         Latest responses by key, ordered by their most recent event.
     finding_counts_by_actor : dict[str, int]
@@ -50,17 +50,20 @@ class ReplayContext:
         Greatest retained chat message identifier.
     epoch_seq : int, default=0
         Greatest retained claim epoch identifier.
+    max_responses : int | None, default=None
+        Most responses kept; the oldest key leaves first. ``None`` keeps every key.
     """
 
     state: SynapseState
     blackboard: Blackboard
-    chat_history: list[dict[str, Any]]
+    chat_history: deque[dict[str, Any]]
     idempotency: OrderedDict[str, dict[str, Any]]
     finding_counts_by_actor: dict[str, int]
     relay_approvals: RelayApprovalLedger
     corrupt_rows: list[CorruptEventRow]
     message_seq: int = 0
     epoch_seq: int = 0
+    max_responses: int | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -186,6 +189,8 @@ def _idempotency(context: ReplayContext, _ports: ReplayPorts, event: StoredEvent
     if key:
         context.idempotency[key] = dict(event.payload.get("response", {}))
         context.idempotency.move_to_end(key)
+        if context.max_responses is not None and len(context.idempotency) > context.max_responses:
+            context.idempotency.popitem(last=False)
 
 
 def _finding(context: ReplayContext, _ports: ReplayPorts, event: StoredEvent) -> None:

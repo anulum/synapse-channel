@@ -22,7 +22,7 @@ this module.
 from __future__ import annotations
 
 import time
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -293,6 +293,8 @@ def replay(
     up_to_seq: int | None = None,
     event_kinds: Iterable[str] | None = None,
     protected_write_policies: Mapping[str, ProtectedAdmissionReplayPolicy] | None = None,
+    max_history: int | None = None,
+    max_responses: int | None = None,
 ) -> ReplayResult:
     """Rebuild coordination state by replaying the whole event log.
 
@@ -329,6 +331,10 @@ def replay(
     protected_write_policies : Mapping[str, ProtectedAdmissionReplayPolicy] | None, default=None
         Explicit retained enrollment policies. Omitted means protected history
         is unsupported. Authority reconstruction requires unfiltered event kinds.
+    max_history : int | None, default=None
+        Hold only this many of the newest chat messages; ``None`` holds them all.
+    max_responses : int | None, default=None
+        Hold only this many of the newest idempotency entries; ``None`` holds them all.
 
     Returns
     -------
@@ -359,8 +365,9 @@ def replay(
     context = ReplayContext(
         state=state,
         blackboard=blackboard,
-        chat_history=[],
+        chat_history=deque(maxlen=max_history),
         idempotency=OrderedDict(),
+        max_responses=max_responses,
         finding_counts_by_actor={},
         relay_approvals=RelayApprovalLedger(),
         corrupt_rows=[],
@@ -391,7 +398,7 @@ def replay(
     state.expire_stale(ts)
     return ReplayResult(
         state=state,
-        chat_history=context.chat_history,
+        chat_history=list(context.chat_history),
         message_seq=context.message_seq,
         blackboard=blackboard,
         idempotency=list(context.idempotency.items()),

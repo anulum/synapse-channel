@@ -87,13 +87,25 @@ class OperationTable:
             ).fetchone()
         return None if row is None else decode_operation(row)
 
-    def read_operations(self) -> tuple[OperationRecord, ...]:
-        """Return durable operation records in commit order for cache seeding."""
+    def read_operations(self, *, newest: int | None = None) -> tuple[OperationRecord, ...]:
+        """Return durable operation records in commit order for cache seeding.
+
+        Parameters
+        ----------
+        newest : int | None, default=None
+            Read only this many of the records committed last; ``None`` reads them all.
+
+        Returns
+        -------
+        tuple[OperationRecord, ...]
+            The records, the one committed last at the end.
+        """
         with self.storage.lock:
             rows = self.storage.connection.execute(
                 "SELECT operation_key, request_digest, response_json, response_sha256, "
-                "first_event_seq, commit_seq, committed_at FROM operations ORDER BY "
-                "commit_seq"
+                "first_event_seq, commit_seq, committed_at FROM (SELECT * FROM operations "
+                "ORDER BY rowid DESC LIMIT ?) ORDER BY commit_seq",
+                (-1 if newest is None else max(0, newest),),
             ).fetchall()
         return tuple(
             OperationRecord(

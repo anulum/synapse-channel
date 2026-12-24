@@ -328,9 +328,9 @@ class EventStore:
         return self._families.operations.get_operation(operation_key)
 
     @inherit_documentation(OperationTable.read_operations)
-    def read_operations(self) -> tuple[OperationRecord, ...]:
+    def read_operations(self, *, newest: int | None = None) -> tuple[OperationRecord, ...]:
         """Return durable operation records in commit order for cache seeding."""
-        return self._families.operations.read_operations()
+        return self._families.operations.read_operations(newest=newest)
 
     @inherit_documentation(OperationTable.pending_operation_outbox_count)
     def pending_operation_outbox_count(self) -> int:
