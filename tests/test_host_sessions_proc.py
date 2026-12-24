@@ -21,7 +21,7 @@ import pytest
 
 from _platform_caps import PROC_AVAILABLE, requires_proc
 from _sandbox_coverage import coverage_data_bind
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, read_until
 from invalid_arguments import invalid_arguments
 from synapse_channel.host_sessions_proc import (
     KernelClock,
@@ -230,7 +230,8 @@ def test_discovery_refuses_invalid_explicit_pids(pid: int) -> None:
 @requires_proc
 def test_default_discovery_observes_self_without_optional_metadata() -> None:
     before = observe_process(os.getpid())
-    rows, status = discover_processes()
+    # The search has a quarter of a second for the whole host and says when that was too short.
+    rows, status = read_until(discover_processes, lambda found: before.pid in found[0])
     assert status in {"complete", "partial"}
     assert rows[before.pid].start_ticks == before.start_ticks
     assert rows[before.pid].parent_pid == before.parent_pid

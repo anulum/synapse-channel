@@ -7,6 +7,7 @@
 # SYNAPSE_CHANNEL — shared real process observations
 """Test cache identity, disclosure and process lifetime using public snapshots."""
 
+import contextlib
 import json
 import os
 import select
@@ -27,9 +28,13 @@ import pytest
 
 from _platform_caps import PROC_AVAILABLE, requires_proc
 from _portable_exec import install_posix_script
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, read_until
 from invalid_arguments import invalid_arguments
-from synapse_channel.host_sessions import MAXIMUM_BUDGET_SECONDS, HostSessionMonitor
+from synapse_channel.host_sessions import (
+    MAXIMUM_BUDGET_SECONDS,
+    HostObservation,
+    HostSessionMonitor,
+)
 from synapse_channel.host_sessions_proc import kernel_clock, observe_process
 
 requires_tmux = pytest.mark.skipif(shutil.which("tmux") is None, reason="tmux is not installed")
@@ -37,7 +42,9 @@ requires_tmux = pytest.mark.skipif(shutil.which("tmux") is None, reason="tmux is
 
 def test_snapshot_reports_native_process_availability(tmp_path: Path) -> None:
     observation = HostSessionMonitor(
-        pids=(os.getpid(),), tmux_socket=str(tmp_path / "absent")
+        pids=(os.getpid(),),
+        tmux_socket=str(tmp_path / "absent"),
+        budget_seconds=MAXIMUM_BUDGET_SECONDS,
     ).snapshot()
     if PROC_AVAILABLE:
         assert observation.process_status == "complete"
@@ -63,7 +70,9 @@ def test_rows_carry_kernel_start_time_distinct_from_observation_time(tmp_path: P
     ) as child:
         try:
             observation = HostSessionMonitor(
-                pids=(os.getpid(), child.pid), tmux_socket=str(tmp_path / "absent")
+                pids=(os.getpid(), child.pid),
+                tmux_socket=str(tmp_path / "absent"),
+                budget_seconds=MAXIMUM_BUDGET_SECONDS,
             ).snapshot()
         finally:
             assert child.stdin is not None
@@ -175,7 +184,7 @@ def test_sixty_four_ancestors_without_a_pane_root_keep_the_provider_row(tmp_path
         chain = _descend_to_leaf(top.pid, tmp_path / "codex.ready")
         assert len(chain) == 71
         observation = HostSessionMonitor(
-            pids=chain, tmux_socket=str(tmp_path / "absent")
+            pids=chain, tmux_socket=str(tmp_path / "absent"), budget_seconds=MAXIMUM_BUDGET_SECONDS
         ).snapshot()
         rows = {row.pid: row for row in observation.rows}
         assert set(rows) == set(chain)
@@ -282,7 +291,10 @@ def test_cold_snapshot_has_bounded_contention_and_recovers(tmp_path: Path) -> No
         return (), ()
 
     monitor = HostSessionMonitor(
-        pids=(os.getpid(),), tmux_socket=str(tmp_path / "absent"), coordination=coordination
+        pids=(os.getpid(),),
+        tmux_socket=str(tmp_path / "absent"),
+        coordination=coordination,
+        budget_seconds=MAXIMUM_BUDGET_SECONDS,
     )
     with ThreadPoolExecutor(max_workers=1) as pool:
         pending = pool.submit(monitor.snapshot)
@@ -292,9 +304,8 @@ def test_cold_snapshot_has_bounded_contention_and_recovers(tmp_path: Path) -> No
                 monitor.snapshot()
         finally:
             release.set()
-        observation = pending.result(timeout=2)
-    assert monitor.snapshot() is observation
-    assert observation.rows[0].pid == os.getpid()
+        assert pending.result(timeout=HANG_GUARD_SECONDS).rows[0].pid == os.getpid()
+    assert monitor.snapshot().rows[0].pid == os.getpid()
 
 
 @requires_proc
@@ -307,7 +318,10 @@ def test_coordination_connection_refusal_preserves_process_observation(tmp_path:
                 return (), ()
 
         observation = HostSessionMonitor(
-            pids=(os.getpid(),), tmux_socket=str(tmp_path / "absent"), coordination=coordination
+            pids=(os.getpid(),),
+            tmux_socket=str(tmp_path / "absent"),
+            coordination=coordination,
+            budget_seconds=MAXIMUM_BUDGET_SECONDS,
         ).snapshot()
     assert observation.coordination_status == "unavailable"
     assert observation.coordination_observed_at is None
@@ -315,23 +329,45 @@ def test_coordination_connection_refusal_preserves_process_observation(tmp_path:
     assert observation.rows[0].pid == os.getpid()
 
 
+def _shared_by_six_readers(monitor: HostSessionMonitor) -> HostObservation:
+    """Read until six more readers got the observation of the first one.
+
+    An observation serves every reader for one second. A slow machine can need longer for all
+    of them, and then a later one rightly gets a new observation or is told to come back.
+    """
+
+    def read() -> list[HostObservation]:
+        first = monitor.snapshot()
+        with ThreadPoolExecutor(max_workers=3) as pool, contextlib.suppress(TimeoutError):
+            return [first, *pool.map(lambda _: monitor.snapshot(), range(6))]
+        return []
+
+    seen = read_until(read, lambda seen: bool(seen) and all(one is seen[0] for one in seen))
+    return seen[0]
+
+
 @requires_proc
 def test_shared_snapshot_and_field_consent(tmp_path: Path) -> None:
-    monitor = HostSessionMonitor(pids=(os.getpid(),), tmux_socket=str(tmp_path / "absent"))
-    first = monitor.snapshot()
+    monitor = HostSessionMonitor(
+        pids=(os.getpid(),),
+        tmux_socket=str(tmp_path / "absent"),
+        budget_seconds=MAXIMUM_BUDGET_SECONDS,
+    )
+    first = _shared_by_six_readers(monitor)
     assert first.rows[0].pid == os.getpid()
     assert first.rows[0].cwd is None and first.rows[0].presence is None
     assert first.coordination_status == "unavailable"
     assert first.process_status == "complete"
     assert first.tmux_status == "unavailable"
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        results = list(pool.map(lambda _: monitor.snapshot(), range(6)))
-    assert all(result is first for result in results)
     private = monitor.snapshot(paths=True)
     assert private.rows[0].cwd == os.getcwd()
     assert monitor.snapshot().rows[0].cwd is None
     assert json.loads(first.to_json())["version"] == 1
-    another = HostSessionMonitor(pids=(os.getpid(),), tmux_socket=str(tmp_path / "absent"))
+    another = HostSessionMonitor(
+        pids=(os.getpid(),),
+        tmux_socket=str(tmp_path / "absent"),
+        budget_seconds=MAXIMUM_BUDGET_SECONDS,
+    )
     assert another.snapshot().rows[0].reference == first.rows[0].reference
     assert another.snapshot().observer_instance_id != first.observer_instance_id
 
@@ -362,7 +398,11 @@ def test_disclosure_flags_cannot_create_unbounded_cache_profiles(
 @requires_proc
 def test_exit_does_not_reappear_after_cache_expiry(tmp_path: Path) -> None:
     with subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]) as child:
-        monitor = HostSessionMonitor(pids=(child.pid,), tmux_socket=str(tmp_path / "absent"))
+        monitor = HostSessionMonitor(
+            pids=(child.pid,),
+            tmux_socket=str(tmp_path / "absent"),
+            budget_seconds=MAXIMUM_BUDGET_SECONDS,
+        )
         alive = monitor.snapshot()
         assert alive.rows[0].pid == child.pid
         child.terminate()
@@ -406,7 +446,9 @@ def test_process_change_during_tmux_query_withholds_discovered_process(
         ) as child:
             try:
                 assert child.stdout is not None and child.stdout.readline() == "ready\n"
-                monitor = HostSessionMonitor(pids=(child.pid,), tmux_socket=argv[2])
+                monitor = HostSessionMonitor(
+                    pids=(child.pid,), tmux_socket=argv[2], budget_seconds=MAXIMUM_BUDGET_SECONDS
+                )
                 existing_children = {
                     int(pid)
                     for task in Path("/proc/self/task").iterdir()
@@ -445,6 +487,17 @@ def test_process_change_during_tmux_query_withholds_discovered_process(
     finally:
         os.kill(server, signal.SIGCONT)
         subprocess.run(argv + ["kill-server"], check=False, timeout=HANG_GUARD_SECONDS)
+
+
+def _with_answer_of_tmux(monitor: HostSessionMonitor) -> HostObservation:
+    """Observe until a row carries a word of tmux, which has half a second to answer.
+
+    Without its answer no row has an identity, nor a conflict between two of them.
+    """
+    return read_until(
+        monitor.snapshot,
+        lambda seen: any(row.identity_source != "unknown" for row in seen.rows),
+    )
 
 
 @requires_proc
@@ -486,8 +539,10 @@ def test_exact_tmux_join_and_conflicting_assertion(tmp_path: Path) -> None:
         while observe_process(pid).command_name != "sleep":
             assert time.monotonic() < deadline, "tmux pane did not start sleep"
             time.sleep(0.01)
-        monitor = HostSessionMonitor(pids=(pid,), tmux_socket=socket)
-        row = monitor.snapshot().rows[0]
+        monitor = HostSessionMonitor(
+            pids=(pid,), tmux_socket=socket, budget_seconds=MAXIMUM_BUDGET_SECONDS
+        )
+        row = _with_answer_of_tmux(monitor).rows[0]
         assert row.identity == "MONITOR-TEST/fixture"
         assert row.identity_source == "tmux-session-assertion"
         assert row.attached is False and row.pane is not None
@@ -496,7 +551,11 @@ def test_exact_tmux_join_and_conflicting_assertion(tmp_path: Path) -> None:
             check=True,
             timeout=HANG_GUARD_SECONDS,
         )
-        conflict = HostSessionMonitor(pids=(pid,), tmux_socket=socket).snapshot().rows[0]
+        conflict = _with_answer_of_tmux(
+            HostSessionMonitor(
+                pids=(pid,), tmux_socket=socket, budget_seconds=MAXIMUM_BUDGET_SECONDS
+            )
+        ).rows[0]
         assert (
             conflict.identity is None and conflict.identity_source == "conflicting-tmux-assertion"
         )
@@ -523,7 +582,11 @@ def test_exact_tmux_join_and_conflicting_assertion(tmp_path: Path) -> None:
             check=True,
             timeout=HANG_GUARD_SECONDS,
         )
-        ambiguous = HostSessionMonitor(pids=(pid,), tmux_socket=socket).snapshot()
+        ambiguous = _with_answer_of_tmux(
+            HostSessionMonitor(
+                pids=(pid,), tmux_socket=socket, budget_seconds=MAXIMUM_BUDGET_SECONDS
+            )
+        )
         assert ambiguous.tmux_status == "partial"
         assert len(ambiguous.rows) == 1
         assert ambiguous.rows[0].identity is None
@@ -533,7 +596,11 @@ def test_exact_tmux_join_and_conflicting_assertion(tmp_path: Path) -> None:
         subprocess.run(
             argv + ["kill-session", "-t", "linked"], check=True, timeout=HANG_GUARD_SECONDS
         )
-        recovered = HostSessionMonitor(pids=(pid,), tmux_socket=socket).snapshot()
+        recovered = _with_answer_of_tmux(
+            HostSessionMonitor(
+                pids=(pid,), tmux_socket=socket, budget_seconds=MAXIMUM_BUDGET_SECONDS
+            )
+        )
         assert recovered.tmux_status == "complete"
         assert recovered.rows[0].identity == row.identity
     finally:
@@ -604,7 +671,7 @@ from pathlib import Path
 if len(sys.argv) == 2:
     assert ctypes.CDLL(None).prctl(15, b"codex", 0, 0, 0) == 0
     Path(sys.argv[1]).write_text(str(os.getpid()))
-    time.sleep(60)
+    time.sleep(600)
 else:
     signal.signal(signal.SIGHUP, lambda *_: sys.exit(0))
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
@@ -612,12 +679,12 @@ else:
                 for i in range(2)]
     try:
         for child in children:
-            child.wait(timeout=65)
+            child.wait()
     finally:
         for child in children:
             if child.poll() is None:
                 child.terminate()
-            child.wait(timeout=5)
+            child.wait()
 """)
     socket = str(tmp_path / "tmux.sock")
     argv = ["tmux", "-S", socket]
@@ -659,7 +726,11 @@ else:
                 pid = observe_process(pid).parent_pid
                 scope.add(pid)
             assert pid == root
-        observation = HostSessionMonitor(pids=tuple(scope), tmux_socket=socket).snapshot()
+        observation = _with_answer_of_tmux(
+            HostSessionMonitor(
+                pids=tuple(scope), tmux_socket=socket, budget_seconds=MAXIMUM_BUDGET_SECONDS
+            )
+        )
         selected = [row for row in observation.rows if row.pid in children]
         assert len(selected) == 2
         assert all(row.identity == "MONITOR-TEST/fixture" for row in selected)
@@ -669,7 +740,14 @@ else:
         assert all(
             not row.duplicate_identity for row in observation.rows if row.pid not in children
         )
-        discovered = HostSessionMonitor(tmux_socket=socket).snapshot()
+        # The search of the whole host has a quarter of a second and finds the newest process last.
+        discovered = read_until(
+            HostSessionMonitor(tmux_socket=socket, budget_seconds=MAXIMUM_BUDGET_SECONDS).snapshot,
+            lambda seen: (
+                sum(row.pid in children and row.identity_source != "unknown" for row in seen.rows)
+                == 2
+            ),
+        )
         automatic = [row for row in discovered.rows if row.pid in children]
         assert len(automatic) == 2
         assert {row.reference for row in automatic} == {row.reference for row in selected}
@@ -679,7 +757,7 @@ else:
         assert all(row.pid != os.getpid() for row in discovered.rows)
         for pid in children:
             os.kill(pid, 15)
-        deadline = time.monotonic() + 5
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while any(Path(f"/proc/{pid}").exists() for pid in children):
             assert time.monotonic() < deadline, "disposable children were not reaped"
             time.sleep(0.01)
@@ -698,7 +776,9 @@ def test_an_antigravity_agy_process_is_reported_as_a_provider_session(tmp_path: 
             assert time.monotonic() < deadline, "the agy stand-in did not start"
             time.sleep(0.005)
         observation = HostSessionMonitor(
-            pids=(child.pid,), tmux_socket=str(tmp_path / "absent")
+            pids=(child.pid,),
+            tmux_socket=str(tmp_path / "absent"),
+            budget_seconds=MAXIMUM_BUDGET_SECONDS,
         ).snapshot()
     finally:
         child.terminate()

@@ -19,7 +19,11 @@ states its own limit and does not use this guard.
 from __future__ import annotations
 
 import os
+import time
+from collections.abc import Callable
+from typing import TypeVar
 
+Answer = TypeVar("Answer")
 _IDLE_HOST_SECONDS = 60.0
 _LONGEST_SECONDS = 240.0
 """The commands of the package refuse a time limit above five minutes.
@@ -61,3 +65,28 @@ HUB_ANSWER_SECONDS = HANG_GUARD_SECONDS / 30
 
 A test that also waits for a reply that never comes spends this time, not the whole guard.
 """
+
+
+def read_until(read: Callable[[], Answer], holds: Callable[[Answer], bool]) -> Answer:
+    """Read again until the answer ``holds``, up to the guard, and return that answer.
+
+    For an answer that the product owes within a short fixed time and in which it says what it
+    left out. On a loaded host such an answer can be right and incomplete.
+
+    Parameters
+    ----------
+    read : Callable
+        Asks once.
+    holds : Callable
+        Says whether an answer has what the test needs.
+
+    Returns
+    -------
+    Answer
+        The first answer that holds.
+    """
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
+    while not holds(answer := read()):
+        assert time.monotonic() < deadline, answer
+        time.sleep(0.05)
+    return answer

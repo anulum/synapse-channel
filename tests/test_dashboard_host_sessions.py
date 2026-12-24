@@ -31,7 +31,7 @@ from synapse_channel import cli
 from synapse_channel.dashboard import DashboardServer, start_dashboard_server
 from synapse_channel.dashboard_access import compatibility_access_policy
 from synapse_channel.dashboard_host_sessions import host_session_response, load_host_grants
-from synapse_channel.host_sessions import HostSessionMonitor
+from synapse_channel.host_sessions import MAXIMUM_BUDGET_SECONDS, HostSessionMonitor
 
 TOKEN = "disposable-host-observation-test-token"
 
@@ -206,7 +206,10 @@ def test_grant_change_during_collection_discards_observation(tmp_path: Path, cha
         return (), ()
 
     monitor = HostSessionMonitor(
-        pids=(os.getpid(),), tmux_socket=str(tmp_path / "absent"), coordination=coordination
+        pids=(os.getpid(),),
+        tmux_socket=str(tmp_path / "absent"),
+        coordination=coordination,
+        budget_seconds=MAXIMUM_BUDGET_SECONDS,
     )
     access = compatibility_access_policy(
         dashboard_token=TOKEN,
@@ -234,7 +237,10 @@ def test_busy_observation_returns_retryable_response_and_recovers(tmp_path: Path
         return (), ()
 
     monitor = HostSessionMonitor(
-        pids=(os.getpid(),), tmux_socket=str(tmp_path / "absent"), coordination=coordination
+        pids=(os.getpid(),),
+        tmux_socket=str(tmp_path / "absent"),
+        coordination=coordination,
+        budget_seconds=MAXIMUM_BUDGET_SECONDS,
     )
     access = compatibility_access_policy(
         dashboard_token=TOKEN,

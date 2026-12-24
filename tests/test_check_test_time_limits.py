@@ -25,7 +25,7 @@ from tools.check_test_time_limits import (
     read_budget,
 )
 
-from hang_guard import HANG_GUARD_SECONDS, hang_guard_seconds
+from hang_guard import HANG_GUARD_SECONDS, hang_guard_seconds, read_until
 
 COUNTED = """
 import asyncio, subprocess
@@ -496,3 +496,10 @@ def test_the_guard_grows_with_the_load_of_the_host_and_never_shrinks() -> None:
 def test_the_guard_stays_below_the_longest_limit_that_the_commands_accept() -> None:
     assert hang_guard_seconds(32.0, 8) == 240.0
     assert hang_guard_seconds(800.0, 8) == 240.0
+
+
+def test_an_incomplete_answer_is_read_again() -> None:
+    """The first answer that holds is returned, and nothing is read after it."""
+    answers = iter(["partial", "partial", "complete", "too late"])
+    assert read_until(lambda: next(answers), lambda answer: answer == "complete") == "complete"
+    assert next(answers) == "too late"

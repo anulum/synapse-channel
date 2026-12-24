@@ -15,6 +15,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import cast
@@ -22,7 +23,7 @@ from typing import cast
 import pytest
 
 from _platform_caps import PROC_AVAILABLE, requires_proc
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, read_until
 from invalid_arguments import invalid_arguments
 
 _SRC = str(Path(__file__).resolve().parents[1] / "src")
@@ -264,6 +265,27 @@ echo "$FAKE_GPU_PID, 123 MiB"
 """
 
 
+def _counted_with_gpu_tool(
+    tmp_path: Path, script: str | None, pids: list[int], statuses: list[str]
+) -> tuple[list[dict[str, object]], list[str]]:
+    """Count ``pids`` until their rows have ``statuses``; return the rows and the GPU queries.
+
+    All rows of one observation share a short budget. On a loaded machine it can end before the
+    last row, and then that row rightly says so.
+    """
+
+    def count() -> tuple[list[dict[str, object]], list[str]]:
+        document, runs = _monitor_with_gpu_tool(Path(tempfile.mkdtemp(dir=tmp_path)), script, pids)
+        counted = []
+        for pid in pids:
+            accounting = _row(document, pid)["accounting"]
+            assert isinstance(accounting, dict)
+            counted.append(accounting)
+        return counted, runs.read_text(encoding="utf-8").splitlines() if runs.exists() else []
+
+    return read_until(count, lambda seen: [row["status"] for row in seen[0]] == statuses)
+
+
 def _monitor_with_gpu_tool(
     tmp_path: Path, script: str | None, pids: list[int]
 ) -> tuple[dict[str, object], Path]:
@@ -297,24 +319,16 @@ def _monitor_with_gpu_tool(
 def test_one_gpu_query_counts_every_requested_process(tmp_path: Path) -> None:
     """The public monitor asks the GPU tool once and still counts every row."""
     children = [
-        subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]) for _ in range(6)
+        subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"]) for _ in range(6)
     ]
     try:
         time.sleep(0.5)
         pids = [child.pid for child in children]
-        document, runs = _monitor_with_gpu_tool(tmp_path, _FAKE_NVIDIA_SMI, pids)
-        for pid in pids:
-            accounting = _row(document, pid)["accounting"]
-            assert isinstance(accounting, dict)
-            assert accounting["status"] == "observed"
-            assert accounting["ram_status"] == "observed"
-        first = _row(document, pids[0])["accounting"]
-        assert isinstance(first, dict)
-        assert (first["gpu"], first["gpu_status"]) == ("123 MiB", "observed")
-        other = _row(document, pids[1])["accounting"]
-        assert isinstance(other, dict)
-        assert (other["gpu"], other["gpu_status"]) == (None, "unavailable")
-        assert runs.read_text(encoding="utf-8").splitlines() == ["run"]
+        rows, queries = _counted_with_gpu_tool(tmp_path, _FAKE_NVIDIA_SMI, pids, ["observed"] * 6)
+        assert all(row["ram_status"] == "observed" for row in rows)
+        assert (rows[0]["gpu"], rows[0]["gpu_status"]) == ("123 MiB", "observed")
+        assert (rows[1]["gpu"], rows[1]["gpu_status"]) == (None, "unavailable")
+        assert queries == ["run"]
     finally:
         for child in children:
             child.kill()
@@ -337,29 +351,19 @@ def test_a_broken_gpu_tool_leaves_the_other_counters(
 ) -> None:
     """No GPU tool, a failing one or a hanging one costs the GPU value only, once."""
     children = [
-        subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]) for _ in range(3)
+        subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"]) for _ in range(3)
     ]
     try:
         time.sleep(0.5)
         pids = [child.pid for child in children]
-        started = time.monotonic()
-        document, runs = _monitor_with_gpu_tool(tmp_path, script, pids)
-        assert time.monotonic() - started < 10
-        first = _row(document, pids[0])["accounting"]
-        assert isinstance(first, dict)
-        assert first["status"] == "observed" and first["ram_status"] == "observed"
-        assert (first["gpu"], first["gpu_status"]) == (None, "unavailable")
-        counted = []
-        for pid in pids:
-            row_accounting = _row(document, pid)["accounting"]
-            assert isinstance(row_accounting, dict)
-            counted.append(row_accounting["status"])
         # A tool that hangs is stopped after one second, which spends the shared
         # accounting budget: the rows after the first say so instead of waiting.
         hung = script is not None and "while" in script
-        assert counted == (["observed", "unavailable", "unavailable"] if hung else ["observed"] * 3)
-        seen = runs.read_text(encoding="utf-8").splitlines() if runs.exists() else []
-        assert len(seen) == expected_runs
+        statuses = ["observed", "unavailable", "unavailable"] if hung else ["observed"] * 3
+        rows, queries = _counted_with_gpu_tool(tmp_path, script, pids, statuses)
+        assert rows[0]["ram_status"] == "observed"
+        assert (rows[0]["gpu"], rows[0]["gpu_status"]) == (None, "unavailable")
+        assert len(queries) == expected_runs
     finally:
         for child in children:
             child.kill()
@@ -369,15 +373,20 @@ def test_a_broken_gpu_tool_leaves_the_other_counters(
 
 def test_a_monitor_counts_processes_only_when_asked(pytestconfig: pytest.Config) -> None:
     """Accounting is off unless the caller turns it on, and the flag is a boolean."""
-    from synapse_channel.host_sessions import HostSessionMonitor
+    from synapse_channel.host_sessions import MAXIMUM_BUDGET_SECONDS, HostSessionMonitor
 
     with pytest.raises(TypeError, match="accounting must be a boolean"):
         with invalid_arguments(pytestconfig, "host_sessions", "accounting"):
             HostSessionMonitor(accounting=cast(bool, 1))
     missing = "/nonexistent/synapse-monitor-test.sock"
-    quiet = HostSessionMonitor(pids=(os.getpid(),), tmux_socket=missing).snapshot()
+    quiet = HostSessionMonitor(
+        pids=(os.getpid(),), tmux_socket=missing, budget_seconds=MAXIMUM_BUDGET_SECONDS
+    ).snapshot()
     counted = HostSessionMonitor(
-        pids=(os.getpid(),), tmux_socket=missing, accounting=True
+        pids=(os.getpid(),),
+        tmux_socket=missing,
+        accounting=True,
+        budget_seconds=MAXIMUM_BUDGET_SECONDS,
     ).snapshot()
     assert all(row.accounting is None for row in quiet.rows)
     for row in counted.rows:

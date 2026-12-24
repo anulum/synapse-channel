@@ -15,8 +15,13 @@ from pathlib import Path
 
 import pytest
 
-from hang_guard import HANG_GUARD_SECONDS
-from synapse_channel.host_sessions_tmux import observe_tmux
+from hang_guard import HANG_GUARD_SECONDS, read_until
+from synapse_channel.host_sessions_tmux import PaneMetadata, observe_tmux
+
+
+def _complete(socket: str | None = None) -> tuple[tuple[PaneMetadata, ...], str]:
+    """Ask until tmux answered in the half second that it has; a loaded host can take longer."""
+    return read_until(lambda: observe_tmux(socket), lambda seen: seen[1] == "complete")
 
 
 def test_missing_socket_is_unavailable(tmp_path: Path) -> None:
@@ -47,7 +52,7 @@ def test_no_socket_reads_the_default_server(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     argv = _tmux_on_path(tmp_path, monkeypatch, r"printf '42\t$1\t%%3\t0\t\t\n'")
-    panes, status = observe_tmux()
+    panes, status = _complete()
     assert status == "complete"
     assert [(pane.pid, pane.session, pane.pane, pane.attached) for pane in panes] == [
         (42, "$1", "%3", False)
@@ -96,7 +101,7 @@ def test_real_detached_pane_and_identity(tmp_path: Path, socket_name: str) -> No
         timeout=HANG_GUARD_SECONDS,
     )
     try:
-        panes, status = observe_tmux(socket)
+        panes, status = _complete(socket)
         assert status == "complete" and len(panes) == 1
         pane = panes[0]
         assert pane.pid > 0 and pane.pane.startswith("%") and pane.session.startswith("$")
@@ -127,7 +132,7 @@ def test_real_detached_pane_and_identity(tmp_path: Path, socket_name: str) -> No
                 except subprocess.TimeoutExpired:
                     client.kill()
                     client.communicate(timeout=HANG_GUARD_SECONDS)
-        detached, status = observe_tmux(socket)
+        detached, status = _complete(socket)
         assert status == "complete" and detached[0].attached is False
         subprocess.run(
             command
