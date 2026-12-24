@@ -1075,20 +1075,19 @@ Cutting a release is owner-gated and runs the mandatory release gate:
    install smoke, release mechanics, post-tag plan). For this public repository
    the heavy phases are the push-then-CI matrix at the exact head SHA, and the GO
    report cites CI-green there. Any blocker is a NO-GO.
-   For 0.99.27, also install the released 0.99.26 wheel into an isolated Python
-   environment and run the manual pre-tag rollback check:
-   `python tools/verify_delivery_rollback.py /path/to/old-venv/bin/python`.
-   Record its output in the private release dossier. It proves that the old hub
-   leaves queued v3 work untouched and the new hub can resume its deadline sweep;
-   it does not claim that the old hub drains v3 work.
 3. **Tag.** Only after the GO report, a distinct-terminal second eye, and the
-   owner's explicit publish-go, cut an **annotated** tag at the exact release
-   commit: `git tag -a vX.Y.Z <commit>`. The tag is tag-triggered — pushing it
-   runs the OIDC trusted-publish to PyPI, which is **irreversible**.
+   owner's explicit publish-go, cut a **signed** tag at the exact release
+   commit: `git tag -s vX.Y.Z <commit>` (see [Signed tags](#signed-tags)). Pushing
+   the tag runs the OIDC trusted-publish to PyPI, which is **irreversible**.
 4. **Verify** post-tag: the PyPI version is live with `yanked=false`, the
    published wheel and sdist SHA-256 digests match the build provenance (the
    release workflow prints them in the GitHub Release notes), and the tag
    dereferences to the exact release commit.
+5. **Adopt.** Move every hub, client and waiter that the project runs itself to the
+   verified release at once, and check them as described in
+   [Verifying a local upgrade](docs/deployment.md#verifying-a-local-upgrade). A
+   running hub, waiter or bridge keeps the former version until it restarts, so
+   compare the version of each process, not only of the installed package.
 
 ### Signed tags
 
