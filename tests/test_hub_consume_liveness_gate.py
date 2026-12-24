@@ -18,6 +18,7 @@ import pytest
 
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
+from stepping_clock import SteppingClock
 from synapse_channel.cli_identity import _identity_reclaim
 from synapse_channel.cli_messaging_send import _send
 from synapse_channel.client.agent import SynapseAgent
@@ -31,16 +32,6 @@ from synapse_channel.machine_identity import machine_identity_agent_kwargs
 
 OPERATOR = "OPS/operator"
 PIN_NAME = "PROJ/wedged"
-
-
-class SteppingClock:
-    """Monotonic hub clock advanced across reaction and recovery windows."""
-
-    def __init__(self) -> None:
-        self.now = 5_000.0
-
-    def __call__(self) -> float:
-        return self.now
 
 
 def _machine(tmp_path: Path, label: str) -> dict[str, Any]:

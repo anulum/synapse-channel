@@ -16,19 +16,10 @@ instead of sampled by sleeping.
 
 from __future__ import annotations
 
+from stepping_clock import SteppingClock
 from synapse_channel.core.name_ownership import DEFAULT_LEASE_OFFLINE_TTL, NameOwnership
 
 NAME = "PROJ/agent-1"
-
-
-class SteppingClock:
-    """A monotonic clock the test advances explicitly."""
-
-    def __init__(self) -> None:
-        self.now = 1_000.0
-
-    def __call__(self) -> float:
-        return self.now
 
 
 def test_a_granted_lease_verifies_only_its_own_token() -> None:
@@ -65,7 +56,7 @@ def test_the_lease_never_lapses_while_its_holder_is_online() -> None:
     clock = SteppingClock()
     table = NameOwnership(clock=clock, offline_ttl=10.0)
     token = table.grant(NAME)
-    clock.now += 1_000_000.0
+    clock.advance(1_000_000.0)
     assert table.is_leased(NAME)
     assert table.matches(NAME, token)
 
@@ -75,7 +66,7 @@ def test_the_lease_survives_a_disconnect_shorter_than_the_ttl() -> None:
     table = NameOwnership(clock=clock, offline_ttl=10.0)
     token = table.grant(NAME)
     table.mark_offline(NAME)
-    clock.now += 9.999
+    clock.advance(9.999)
     assert table.is_leased(NAME)
     assert table.matches(NAME, token)
 
@@ -85,7 +76,7 @@ def test_the_lease_lapses_exactly_at_the_offline_ttl_boundary() -> None:
     table = NameOwnership(clock=clock, offline_ttl=10.0)
     token = table.grant(NAME)
     table.mark_offline(NAME)
-    clock.now += 10.0
+    clock.advance(10.0)
     assert not table.is_leased(NAME)
     assert not table.matches(NAME, token)
     # A lapsed lease is gone, not dormant: coming back online cannot revive it.
@@ -98,9 +89,9 @@ def test_a_reconnect_freezes_the_expiry_window() -> None:
     table = NameOwnership(clock=clock, offline_ttl=10.0)
     token = table.grant(NAME)
     table.mark_offline(NAME)
-    clock.now += 9.0
+    clock.advance(9.0)
     table.mark_online(NAME)
-    clock.now += 1_000.0
+    clock.advance(1_000.0)
     assert table.matches(NAME, token)
 
 
@@ -109,11 +100,11 @@ def test_the_expiry_window_runs_from_the_first_disconnect() -> None:
     table = NameOwnership(clock=clock, offline_ttl=10.0)
     table.grant(NAME)
     table.mark_offline(NAME)
-    clock.now += 9.0
+    clock.advance(9.0)
     # A second offline stamp without an intervening bind must not restart the
     # window, or a periodic reaper touching the name would keep it leased forever.
     table.mark_offline(NAME)
-    clock.now += 1.0
+    clock.advance(1.0)
     assert not table.is_leased(NAME)
 
 
@@ -152,5 +143,5 @@ def test_marks_on_an_unleased_name_are_no_ops() -> None:
     assert not table.is_leased(NAME)
     # An offline stamp recorded before any grant must not have leaked in.
     table.grant(NAME)
-    clock.now += 1_000.0
+    clock.advance(1_000.0)
     assert table.is_leased(NAME)

@@ -27,19 +27,10 @@ from websockets.exceptions import ConnectionClosed
 
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_json, read_until_type, running_hub, send_json
+from stepping_clock import SteppingClock
 from synapse_channel.core.hub import SynapseHub
 
 NAME = "PROJ/lease-owner"
-
-
-class SteppingClock:
-    """A monotonic hub clock the test advances explicitly."""
-
-    def __init__(self) -> None:
-        self.now = 5_000.0
-
-    def __call__(self) -> float:
-        return self.now
 
 
 async def _register(websocket: Any, name: str, **fields: Any) -> None:
@@ -259,7 +250,7 @@ async def test_the_lease_lapses_after_the_offline_ttl_and_the_name_is_reclaimabl
             stale_token = str(grant["owner_lease"])
         await _await_unbound(hub, NAME)
 
-        clock.now += 10.0
+        clock.advance(10.0)
         async with connect(uri) as new_owner:
             await read_json(new_owner)  # welcome
             await _register(new_owner, NAME, lease=True)

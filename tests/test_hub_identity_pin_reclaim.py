@@ -18,6 +18,7 @@ import pytest
 
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
+from stepping_clock import SteppingClock
 from synapse_channel.cli_identity import _identity_reclaim
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.acl import PIN_RECLAIM, AclPolicy, AclRule
@@ -31,16 +32,6 @@ from synapse_channel.machine_identity import machine_identity_agent_kwargs
 
 OPERATOR = "OPS/operator"
 PIN_NAME = "PROJ/wedged"
-
-
-class SteppingClock:
-    """Monotonic hub clock advanced explicitly across the offline lease TTL."""
-
-    def __init__(self) -> None:
-        self.now = 5_000.0
-
-    def __call__(self) -> float:
-        return self.now
 
 
 def _machine(tmp_path: Path, label: str) -> dict[str, Any]:
@@ -169,7 +160,7 @@ async def test_normal_reclaim_waits_for_the_ownership_ttl_then_allows_repin(
         assert hub.identity_pins.pinned(PIN_NAME) is not None
         await _await_registry(hub, OPERATOR, online=False)
 
-        clock.now += 10.0
+        clock.advance(10.0)
         applied = await _identity_reclaim(
             uri=uri,
             operator=OPERATOR,
