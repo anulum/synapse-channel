@@ -397,7 +397,7 @@ def test_durable_slot_race_never_authorizes_continuation(
             if phase == "started":
                 record_protected_execution_step(*args, **kwargs)
             else:
-                competing_options = dict(kwargs, phase="unknown")
+                competing_options: dict[str, Any] = dict(kwargs, phase="unknown")
                 competing_options.pop("evidence_reference")
                 competing_options.pop("verify_completed")
                 record_protected_execution_step(*args, **competing_options)

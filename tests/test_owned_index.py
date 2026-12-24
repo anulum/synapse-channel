@@ -209,8 +209,9 @@ def test_pages_and_lossless_unicode_chunks_refuse_stale_or_foreign_reads() -> No
     ],
 )
 def test_invalid_owned_query_refuses(changes: dict[str, Any]) -> None:
+    query: dict[str, Any] = {"identity": "ALPHA/worker", **changes}
     with pytest.raises(ValueError):
-        OwnedQuery(**({"identity": "ALPHA/worker"} | changes))
+        OwnedQuery(**query)
 
 
 @pytest.mark.parametrize("value", [[], {}, {"version": True}, {"version": 2}])

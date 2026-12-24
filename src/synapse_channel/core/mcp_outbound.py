@@ -538,7 +538,7 @@ class OutboundMcpClient:
         if not tool_allowed(spec, tool):
             raise McpAccessError(f"tool '{tool}' on server '{server}' is not allowed by the config")
 
-        async def call() -> Any:
+        async def call() -> str:
             async with self._opener(spec) as session:
                 if spec.tool_pins:
                     # List and verify in the same session, so the SDK checks the result

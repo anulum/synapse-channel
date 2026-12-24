@@ -189,9 +189,9 @@ dev = [
   "pytest-asyncio==1.5.0",
   "pytest-cov==7.1.0",
   "syrupy==7.0.4",
-  "hypothesis==6.176.0",
+  "hypothesis==6.177.0",
   "typeguard==4.7.0",
-  "mypy==2.4.1",
+  "mypy==2.5.0",
   "pydoclint==0.12.0",
   "ruff==0.17.7",
 ]

@@ -81,6 +81,10 @@ def remote(tmp_path: Path) -> Callable[[str], AbstractAsyncContextManager[Operat
                 if body.get("method") == "tools/call":
                     metadata.append(body["params"].get("_meta", {}))
 
+        hooks: dict[str, list[Callable[..., Any]]] = {"request": [], "response": []}
+        hooks["request"].append(capture)
+        hooks["response"].append(recorder)
+
         try:
             async with (
                 running_hub(hub) as (_, direct),
@@ -103,7 +107,7 @@ def remote(tmp_path: Path) -> Callable[[str], AbstractAsyncContextManager[Operat
                         timeout=HANG_GUARD_SECONDS,
                         trust_env=False,
                         headers={"Authorization": "Bearer " + access_token(issuer, scope=scope)},
-                        event_hooks={"request": [capture], "response": [recorder]},
+                        event_hooks=hooks,
                     ) as client:
                         async with streamable_http_client(url + "/mcp", http_client=client) as (
                             read,

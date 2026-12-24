@@ -254,8 +254,8 @@ async def test_hub_rejects_bad_signature_and_expired_signed_mutation() -> None:
             await read_until_type(websocket, "welcome")
             await websocket.send(json.dumps(signed))
             expired = await read_until_type(websocket, "error")
-            tampered = signed | {"task_id": "T2", "auth": signed["auth"] | {"nonce": "n2"}}
-            tampered["auth"]["timestamp"] = time.time()
+            fresh = signed["auth"] | {"nonce": "n2", "timestamp": time.time()}
+            tampered = signed | {"task_id": "T2", "auth": fresh}
             await websocket.send(json.dumps(tampered))
             bad = await read_until_type(websocket, "error")
 
