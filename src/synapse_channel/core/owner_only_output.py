@@ -11,13 +11,15 @@ Several commands write a signed or evidential document to ``--out``, and others 
 key or a token. They share one rule: the file is created new and for this account
 alone before its first byte is written, the content is flushed and synced, and a
 write that fails part-way leaves no file behind. An existing file is never replaced,
-except by :func:`replace_owner_only_text`, for a report that a command writes again.
+except by :func:`replace_owner_only_text` and :func:`replace_owner_only`, for a file that
+is written again.
 """
 
 from __future__ import annotations
 
 import os
 import secrets
+from collections.abc import Iterable
 from pathlib import Path
 
 from synapse_channel.core.private_file import open_private_file
@@ -58,6 +60,27 @@ def replace_owner_only_text(path: str | Path, text: str) -> None:
     text : str
         Text to write as UTF-8, with its line ends as they are.
     """
+    replace_owner_only(path, (text.encode("utf-8"),))
+
+
+def replace_owner_only(path: str | Path, parts: Iterable[bytes]) -> None:
+    """Write ``parts`` one after the other as :func:`replace_owner_only_text` writes a text.
+
+    A file that is too large to hold in memory is written this way.
+
+    Parameters
+    ----------
+    path : str | Path
+        File to write; missing folders are created. A link is replaced, not followed.
+    parts : Iterable[bytes]
+        Content in order. An iterator may read the former file; it is used up before the
+        new file takes the name.
+
+    Raises
+    ------
+    BaseException
+        What stopped the writing, once the unfinished file is gone.
+    """
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     # The name is short and does not contain the target's, which may use the whole length.
@@ -65,7 +88,7 @@ def replace_owner_only_text(path: str | Path, text: str) -> None:
     descriptor = open_private_file(staged)
     try:
         with os.fdopen(descriptor, "wb") as handle:
-            handle.write(text.encode("utf-8"))
+            handle.writelines(parts)
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(staged, target)

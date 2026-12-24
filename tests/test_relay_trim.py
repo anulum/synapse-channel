@@ -11,6 +11,7 @@ from __future__ import annotations
 import errno
 import signal
 import sys
+import tracemalloc
 from pathlib import Path
 
 import pytest
@@ -78,6 +79,31 @@ def test_trim_replaces_the_log_with_only_the_kept_tail(tmp_path: Path) -> None:
     assert offset == log.stat().st_size
     leftovers = [p.name for p in tmp_path.iterdir() if p.name != "main.ndjson"]
     assert leftovers == []
+
+
+def test_a_last_line_without_an_end_gets_one(tmp_path: Path) -> None:
+    """The next append starts a line of its own after a write that was cut off."""
+    log = tmp_path / "main.ndjson"
+    log.write_bytes(b'{"i":0}\n{"i":1}\n{"i":2')
+    assert trim_jsonl_tail(log, 2) == 1
+    assert log.read_bytes() == b'{"i":1}\n{"i":2\n'
+
+
+def test_a_trim_does_not_hold_the_log_in_memory(tmp_path: Path) -> None:
+    """A trim of a 65 MB log once left 60 MB in each worker thread that ever ran one."""
+    log = tmp_path / "main.ndjson"
+    lines = [b'{"i":%d,"p":"%s"}\n' % (i, b"x" * 4000) for i in range(3000)]
+    log.write_bytes(b"".join(lines))
+    size = log.stat().st_size
+    tracemalloc.start()
+    try:
+        dropped = trim_jsonl_tail(log, 2000)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert dropped == 1000
+    assert log.read_bytes() == b"".join(lines[1000:])
+    assert peak < size / 20
 
 
 @pytest.mark.skipif(

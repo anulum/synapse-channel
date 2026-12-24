@@ -27,11 +27,13 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+from collections import deque
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 from synapse_channel.core.numeric_coercion import safe_int
-from synapse_channel.core.owner_only_output import replace_owner_only_text
+from synapse_channel.core.owner_only_output import replace_owner_only
 from synapse_channel.core.private_file import close_private_file, create_private_file
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.relay_codec import LITE_KEYS, LITE_VERSION, decode_lite, encode_lite
@@ -48,6 +50,9 @@ __all__ = (
     "save_offset",
     "trim_jsonl_tail",
 )
+
+_COPY_BLOCK_BYTES = 1 << 16
+"""Bytes of a log that a trim holds at a time while it copies the tail."""
 
 
 def append_jsonl(path: str | Path, payload: dict[str, Any]) -> None:
@@ -194,7 +199,9 @@ def trim_jsonl_tail(path: str | Path, max_lines: int) -> int:
 
     The kept tail is written to a new file, closed to other accounts like the log,
     and renamed over it, so a crash mid-trim never leaves the relay log half-written:
-    a reader always sees either the old log or the trimmed one.
+    a reader always sees either the old log or the trimmed one. The log is read line by
+    line and copied block by block, so its size does not count: a hub trims in a worker
+    thread, and what one thread once took from the system does not come back.
 
     Parameters
     ----------
@@ -213,13 +220,29 @@ def trim_jsonl_tail(path: str | Path, max_lines: int) -> int:
     src = Path(path)
     if not src.exists():
         return 0
-    lines = src.read_text(encoding="utf-8", errors="replace").splitlines()
-    if len(lines) <= max_lines:
+    starts: deque[int] = deque(maxlen=max_lines)
+    lines = offset = 0
+    with src.open("rb") as handle:
+        for line in handle:
+            starts.append(offset)
+            offset += len(line)
+            lines += 1
+    if lines <= max_lines:
         return 0
-    dropped = len(lines) - max_lines
-    kept = lines[-max_lines:]
-    replace_owner_only_text(src, "\n".join(kept) + "\n")
-    return dropped
+    replace_owner_only(src, _lines_from(src, starts[0]))
+    return lines - max_lines
+
+
+def _lines_from(path: Path, offset: int) -> Iterator[bytes]:
+    """Yield the bytes of a log from ``offset`` on, and an end for a last line without one."""
+    block = b"\n"
+    with path.open("rb") as handle:
+        handle.seek(offset)
+        while part := handle.read(_COPY_BLOCK_BYTES):
+            block = part
+            yield block
+    if not block.endswith(b"\n"):
+        yield b"\n"
 
 
 def normalize_core_command(data: dict[str, Any]) -> dict[str, Any]:
