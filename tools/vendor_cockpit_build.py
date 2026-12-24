@@ -36,7 +36,14 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Callable, Sequence
+from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
+
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.header_year import dated_text
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CLIENT = Path("clients/cockpit")
@@ -68,8 +75,8 @@ _MAP_COMMENT = re.compile(
 _HEADER = """<!--
 SPDX-License-Identifier: AGPL-3.0-or-later
 Commercial license available
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–{year} Miroslav Šotek. All rights reserved.
+© Code 2020–{year} Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 -->
@@ -151,7 +158,7 @@ def licence_text(client: Path, key: str) -> str:
     raise VendorRefusal(f"{key} ships no licence text ({', '.join(LICENCE_FILES)})")
 
 
-def notice(packages: list[Package], client: Path) -> bytes:
+def notice(packages: list[Package], client: Path, year: int) -> str:
     """Return the third-party notice for the bundled packages, refusing any licence off the list."""
     sections = []
     for key, name, version, licence in packages:
@@ -170,16 +177,24 @@ def notice(packages: list[Package], client: Path) -> bytes:
         "AGPL-3.0-or-later. Its bundle includes the npm packages below, each under its "
         "own licence, whose text is reproduced as the package ships it.\n\n"
     )
-    return (_HEADER + "\n" + head + "\n".join(sections)).encode("utf-8")
+    return _HEADER.format(year=year) + "\n" + head + "\n".join(sections)
 
 
-def expected_tree(root: Path, runner: Runner = _run) -> dict[str, bytes]:
-    """Build the client on the pinned Node and return every file the package should carry."""
+def expected_tree(root: Path, runner: Runner, now: datetime) -> dict[str, bytes]:
+    """Build the client on the pinned Node and return every file the package should carry.
+
+    The notice keeps the year of the committed one while the packages stay the same.
+    """
     client = root / CLIENT
     require_node(pinned_node(root / WORKFLOW), runner, client)
     runner(["npm", "run", "build"], client)
     tree = vendored_files(client / "dist")
-    tree[NOTICE] = notice(bundled_packages(client / "package-lock.json"), client)
+    committed = root / TARGET / NOTICE
+    tree[NOTICE] = dated_text(
+        partial(notice, bundled_packages(client / "package-lock.json"), client),
+        committed.read_text(encoding="utf-8") if committed.is_file() else None,
+        now,
+    ).encode("utf-8")
     return tree
 
 
@@ -217,7 +232,11 @@ def write_tree(target: Path, tree: dict[str, bytes]) -> None:
 
 
 def main(
-    argv: Sequence[str] | None = None, *, root: Path = REPO_ROOT, runner: Runner = _run
+    argv: Sequence[str] | None = None,
+    *,
+    root: Path = REPO_ROOT,
+    runner: Runner = _run,
+    now: datetime | None = None,
 ) -> int:
     """Write or check the vendored cockpit; return 0 when it is current, 1 otherwise."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -226,7 +245,7 @@ def main(
     mode.add_argument("--check", action="store_true", help="fail when the vendored build is stale")
     arguments = parser.parse_args(argv)
     try:
-        expected = expected_tree(root, runner)
+        expected = expected_tree(root, runner, datetime.now(UTC) if now is None else now)
     except VendorRefusal as refusal:
         print(f"refused: {refusal}", file=sys.stderr)
         return 1

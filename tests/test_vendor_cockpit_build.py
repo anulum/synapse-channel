@@ -15,6 +15,7 @@ import runpy
 import sys
 import tomllib
 from collections.abc import Callable, Mapping, Sequence
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from types import ModuleType
 
@@ -148,6 +149,27 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 """
     assert notice.startswith(expected_header)
     assert "licensed AGPL-3.0-or-later" in notice
+
+
+def test_the_notice_keeps_its_year_until_the_packages_change(tmp_path: Path) -> None:
+    """The turn of the year alone makes no build stale; a changed package names the new year."""
+    root = _root(tmp_path)
+    run, _calls = _runner()
+    last = datetime(2026, 12, 31, 23, 59, 59, tzinfo=UTC)
+    first = datetime(2027, 1, 1, tzinfo=UTC)
+    notice = root / TOOL.TARGET / TOOL.NOTICE
+    assert TOOL.main(["--write"], root=root, runner=run, now=last) == 0
+    written = notice.read_text(encoding="utf-8")
+    assert written.count("–2026 Miroslav") == 2
+    assert TOOL.main(["--check"], root=root, runner=run, now=first) == 0
+    assert TOOL.main(["--write"], root=root, runner=run, now=first) == 0
+    assert notice.read_text(encoding="utf-8") == written
+    licence = root / "clients" / "cockpit" / "node_modules" / "react" / "LICENSE"
+    licence.write_text("MIT License\n\nCopyright (c) another holder.\n", encoding="utf-8")
+    assert TOOL.main(["--check"], root=root, runner=run, now=first) == 1
+    assert TOOL.main(["--write"], root=root, runner=run, now=first) == 0
+    assert notice.read_text(encoding="utf-8").count("–2027 Miroslav") == 2
+    assert TOOL.main(["--check"], root=root, runner=run, now=first) == 0
 
 
 def test_a_licence_text_with_backticks_gets_a_longer_fence(tmp_path: Path) -> None:

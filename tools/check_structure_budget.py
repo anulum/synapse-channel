@@ -37,9 +37,11 @@ import subprocess
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 from typing import Any
 
+from tools.header_year import dated_text
 from tools.structure_measures import MEASURES, Figures, measure_roots
 from tools.structure_revision import measure_revision
 
@@ -53,15 +55,19 @@ _INITIALISATION_MEASURE = "initialisation_attributes"
 _INITIALISATION_THRESHOLD = 20
 CONFIGURATION = "configuration"
 _EXCEPTION_FIELDS = ("unit", "measure", "allowed", "reason", "owner", "review_by")
-_HEADER = (
-    "# SPDX-License-" + "Identifier: AGPL-3.0-or-later",
-    "# Commercial license available",
-    "# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.",
-    "# © Code 2020–2026 Miroslav Šotek. All rights reserved.",
-    "# ORCID: 0009-0009-3560-0851",
-    "# Contact: www.anulum.li | protoscience@anulum.li",
-    "# SYNAPSE CHANNEL — structure budget ledger",
-)
+
+
+def _header(year: int) -> tuple[str, ...]:
+    """Return the header lines of a ledger that last changed in ``year``."""
+    return (
+        "# SPDX-License-" + "Identifier: AGPL-3.0-or-later",
+        "# Commercial license available",
+        f"# © Concepts 1996–{year} Miroslav Šotek. All rights reserved.",
+        f"# © Code 2020–{year} Miroslav Šotek. All rights reserved.",
+        "# ORCID: 0009-0009-3560-0851",
+        "# Contact: www.anulum.li | protoscience@anulum.li",
+        "# SYNAPSE CHANNEL — structure budget ledger",
+    )
 
 
 class LedgerError(ValueError):
@@ -300,10 +306,10 @@ def parse_ledger(text: str) -> Ledger:
     )
 
 
-def render_ledger(ledger: Ledger) -> str:
-    """Return the canonical text of a ledger: fixed order, sorted keys."""
+def render_ledger(ledger: Ledger, year: int) -> str:
+    """Return the canonical text of a ledger last changed in ``year``: fixed order, sorted keys."""
     lines = [
-        *_HEADER,
+        *_header(year),
         "# Structure budget: recorded figures of units above their threshold.",
         "# Written by `python -m tools.check_structure_budget --update`. A figure may only fall.",
         f"schema = {SCHEMA}",
@@ -737,7 +743,9 @@ def _run(arguments: argparse.Namespace) -> int:
         print(f"structure budget: {len(found)} violation(s)")
         return 1
     if arguments.update:
-        path.write_text(render_ledger(ledger), encoding="utf-8")
+        now = datetime.datetime.now(datetime.UTC)
+        text = dated_text(partial(render_ledger, ledger), path.read_text(encoding="utf-8"), now)
+        path.write_text(text, encoding="utf-8")
     listed = sum(len(units) for units in ledger.ceilings.values())
     print(f"structure budget holds: listed figures {listed}, exceptions {len(ledger.exceptions)}")
     return 0
