@@ -92,7 +92,7 @@ def source_request(url: str, token: str) -> Request:
         Address of the source.
     token : str
         Token for the GitHub API, or an empty string. It is sent to the GitHub API
-        host only and is never repeated to the target of a redirect.
+        over HTTPS on its own port only, never to the target of a redirect.
 
     Returns
     -------
@@ -106,7 +106,7 @@ def source_request(url: str, token: str) -> Request:
             "Accept": "application/json,text/markdown,text/html",
         },
     )
-    if token and urlsplit(url).hostname == "api.github.com":
+    if token and urlsplit(url)[:2] == ("https", "api.github.com"):
         request.add_unredirected_header("Authorization", f"Bearer {token}")
     return request
 

@@ -321,17 +321,23 @@ def test_only_a_declared_source_is_read() -> None:
 
 
 def test_the_workflow_token_goes_to_the_github_api_only() -> None:
-    """A set token is sent to the GitHub API host and to no other source."""
+    """A set token is sent to the GitHub API over HTTPS on its own port, and nowhere else."""
     github_url = "https://api.github.com/repos/example/tool/releases/latest"
     requests = [
         source_request(github_url, ""),
         source_request(github_url, "workflow-token"),
         source_request("https://releases.example.org/notes", "workflow-token"),
+        source_request("http://api.github.com/repos/example/tool", "workflow-token"),
+        source_request("https://api.github.com:8443/repos/example/tool", "workflow-token"),
+        source_request("https://api.github.com@releases.example.org/notes", "workflow-token"),
     ]
 
     assert [request.get_header("Authorization") for request in requests] == [
         None,
         "Bearer workflow-token",
+        None,
+        None,
+        None,
         None,
     ]
 

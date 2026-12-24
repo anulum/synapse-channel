@@ -414,6 +414,7 @@ def test_a_challenge_that_cannot_be_answered_is_refused(
         "https:///token",
         "/token",
         "https://[registry",
+        "https://registry.example:port/token",
     ],
 )
 def test_a_token_address_without_protection_never_sees_the_credentials(
@@ -425,6 +426,48 @@ def test_a_token_address_without_protection_never_sees_the_credentials(
     with pytest.raises(ReferrerError, match="is not an (https )?address"):
         check(Registry(base, REPOSITORY, ("seat", "secret")), IMAGE, [])
     assert origin.authorisations_seen == [""]
+
+
+def test_the_credentials_go_to_no_token_service_that_the_registry_alone_names(
+    served: tuple[Origin, str],
+) -> None:
+    """A protected address is not enough: another port of the same host is another service."""
+    origin, base = served
+    with _served() as (service, address):
+        service.token_answer = _json({"token": "granted"})
+        origin.token, origin.challenge = "granted", _challenge(address)
+        with pytest.raises(ReferrerError, match="nor named with --token-origin"):
+            check(Registry(base, REPOSITORY, ("seat", "secret")), IMAGE, [])
+        assert service.authorisations_seen == []
+
+
+def test_a_separate_token_service_gets_the_credentials_when_it_is_named(
+    served: tuple[Origin, str],
+) -> None:
+    """A registry with a token service of its own works once the caller names that service."""
+    origin, base = served
+    _complete(origin, through="api")
+    with _served() as (service, address):
+        service.token_answer = _json({"token": "granted"})
+        origin.token, origin.challenge = "granted", _challenge(address)
+        registry = Registry(base, REPOSITORY, ("seat", "secret"), [address])
+        check(registry, IMAGE, ["signature"])
+        expected = "Basic " + base64.b64encode(b"seat:secret").decode("ascii")
+        assert service.credentials_seen == [expected]
+    assert set(origin.authorisations_seen) == {"", "Bearer granted"}
+
+
+def test_an_anonymous_token_may_come_from_any_protected_service(
+    served: tuple[Origin, str],
+) -> None:
+    """Without credentials there is nothing to protect, so the registry's word is enough."""
+    origin, base = served
+    _complete(origin, through="api")
+    with _served() as (service, address):
+        service.token_answer = _json({"token": "granted"})
+        origin.token, origin.challenge = "granted", _challenge(address)
+        check(Registry(base, REPOSITORY), IMAGE, ["signature"])
+        assert service.credentials_seen == [""]
 
 
 def test_a_registry_without_protection_is_refused() -> None:
@@ -549,6 +592,27 @@ def test_main_reports_refusals_with_exit_one(
     argv = ["--registry", base, "--repository", REPOSITORY, "--digest", IMAGE, *extra]
     assert main(argv, environment) == 1
     assert reason in capsys.readouterr().err
+
+
+def test_main_sends_the_credentials_to_a_named_token_service_only(
+    served: tuple[Origin, str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """``--token-origin`` decides whether a separate token service sees the credentials."""
+    origin, base = served
+    _complete(origin, through="api")
+    environ = {"REGISTRY_USER": "seat", "REGISTRY_PASSWORD": "secret"}
+    argv = ["--registry", base, "--repository", REPOSITORY, "--digest", IMAGE]
+    argv += ["--username-env", "REGISTRY_USER", "--password-env", "REGISTRY_PASSWORD"]
+    with _served() as (service, address):
+        service.token_answer = _json({"token": "granted"})
+        origin.token, origin.challenge = "granted", _challenge(address)
+        assert main(argv, environ) == 1
+        refusal = capsys.readouterr().err
+        assert "the credentials were not sent" in refusal
+        assert "secret" not in refusal
+        assert service.authorisations_seen == []
+        assert main([*argv, "--token-origin", address], environ) == 0
+        assert len(service.credentials_seen) == 1
 
 
 def test_the_script_runs_as_a_program(served: tuple[Origin, str]) -> None:

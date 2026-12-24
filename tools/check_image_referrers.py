@@ -26,10 +26,12 @@ provenance, ``sbom``: an SPDX document, ``signature``: a cosign image signature)
 the listing as JSON for the release evidence. It never verifies a signature itself;
 ``cosign verify`` and ``gh attestation verify`` do that against the signer's identity.
 Registry tokens are fetched the standard way (``WWW-Authenticate: Bearer``), with basic
-credentials from the environment variables named on the command line. Every address, also
-the one that a challenge or a redirect names, must be ``https``, or ``http`` on the loopback
-interface. A redirect target never receives the token or the credentials, and a challenge
-of its own is not answered.
+credentials from the environment variables named on the command line. The registry's answer
+names the token service, so the credentials go only to the registry's own origin (scheme,
+host and port) or to one that ``--token-origin`` names; any other service is refused. Every
+address, also the one that a challenge or a redirect names, must be ``https``, or ``http`` on
+the loopback interface. A redirect target never receives the token or the credentials, and a
+challenge of its own is not answered.
 """
 
 from __future__ import annotations
@@ -44,7 +46,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from http.client import HTTPMessage
 from pathlib import Path
 from typing import IO
@@ -61,21 +63,26 @@ _DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 _REPOSITORY = re.compile(r"[a-z0-9]+(?:[._-][a-z0-9]+)*(?:/[a-z0-9]+(?:[._-][a-z0-9]+)*)+")
 _CHALLENGE = re.compile(r'(\w+)="([^"]*)"')
 _LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})
+_PORTS = {"http": 80, "https": 443}
 
 
 class ReferrerError(Exception):
     """Raised when the referrers cannot be read or do not hold the required evidence."""
 
 
-def _require_protected(url: str) -> None:
-    """Refuse an address that is neither ``https`` nor ``http`` on the loopback interface."""
+def _protected_origin(url: str) -> tuple[str, str, int]:
+    """Return the scheme, host and port of an address, or refuse an unprotected one.
+
+    An address is protected when it is ``https``, or ``http`` on the loopback interface.
+    """
     try:
         parts = urllib.parse.urlsplit(url)
-        host = parts.hostname
+        host, port = parts.hostname, parts.port
     except ValueError as error:
         raise ReferrerError(f"{url!r} is not an address: {error}") from error
     if not host or not (parts.scheme == "https" or (parts.scheme == "http" and host in _LOOPBACK)):
         raise ReferrerError(f"{url!r} is not an https address")
+    return parts.scheme, host, _PORTS[parts.scheme] if port is None else port
 
 
 class _ProtectedRedirect(urllib.request.HTTPRedirectHandler):
@@ -91,7 +98,7 @@ class _ProtectedRedirect(urllib.request.HTTPRedirectHandler):
         newurl: str,
     ) -> urllib.request.Request | None:
         """Return the request for the new address, without the authorisation of the old one."""
-        _require_protected(newurl)
+        _protected_origin(newurl)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -100,7 +107,7 @@ _OPENER = urllib.request.build_opener(_ProtectedRedirect)
 
 def _request(url: str, accept: str | None, authorisation: str | None) -> urllib.request.Request:
     """Prepare one ``GET`` whose authorisation stays with the address it is meant for."""
-    _require_protected(url)
+    _protected_origin(url)
     request = urllib.request.Request(url, headers={} if accept is None else {"Accept": accept})
     if authorisation is not None:
         # an ordinary header goes along with a redirect, to whatever host that names
@@ -119,14 +126,22 @@ class Registry:
         Repository path, such as ``anulum/synapse-channel``.
     credentials : tuple[str, str] | None, default=None
         Basic credentials for the token request, or ``None`` for an anonymous token.
+    token_origins : Collection[str], default=()
+        Addresses of separate token services that may receive the credentials, such as
+        ``https://auth.docker.io``. The registry's own origin always may.
     """
 
     def __init__(
-        self, base: str, repository: str, credentials: tuple[str, str] | None = None
+        self,
+        base: str,
+        repository: str,
+        credentials: tuple[str, str] | None = None,
+        token_origins: Collection[str] = (),
     ) -> None:
         self.base = base.rstrip("/")
         self.repository = repository
         self.credentials = credentials
+        self.token_origins = token_origins
         self.token: str | None = None
 
     def _send(self, url: str, accept: str) -> tuple[int, bytes, str]:
@@ -143,6 +158,15 @@ class Registry:
         except urllib.error.URLError as error:
             raise ReferrerError(f"cannot reach {url}: {error.reason}") from error
 
+    def _require_token_origin(self, realm: str) -> None:
+        """Refuse a token service that may not see the credentials."""
+        allowed = {_protected_origin(address) for address in (self.base, *self.token_origins)}
+        if _protected_origin(realm) not in allowed:
+            raise ReferrerError(
+                f"the registry names the token service {realm!r}, which is neither its own "
+                "origin nor named with --token-origin; the credentials were not sent"
+            )
+
     def _authorise(self, challenge: str) -> None:
         """Fetch a bearer token for the ``WWW-Authenticate`` challenge."""
         scheme, _, parameters = challenge.partition(" ")
@@ -153,6 +177,7 @@ class Registry:
         url = fields["realm"] + ("?" + urllib.parse.urlencode(query) if query else "")
         basic = None
         if self.credentials is not None:
+            self._require_token_origin(fields["realm"])
             pair = ":".join(self.credentials).encode("utf-8")
             basic = "Basic " + base64.b64encode(pair).decode("ascii")
         request = _request(url, None, basic)
@@ -451,6 +476,12 @@ def main(argv: Sequence[str] | None = None, environ: Mapping[str, str] | None = 
     )
     parser.add_argument("--username-env", default=None, help="Variable holding the username.")
     parser.add_argument("--password-env", default=None, help="Variable holding the password.")
+    parser.add_argument(
+        "--token-origin",
+        action="append",
+        default=[],
+        help="A token service apart from the registry that may receive the credentials.",
+    )
     parser.add_argument("--output", type=Path, default=None, help="Write the listing here.")
     args = parser.parse_args(argv)
     try:
@@ -458,7 +489,7 @@ def main(argv: Sequence[str] | None = None, environ: Mapping[str, str] | None = 
         credentials = _credentials(
             os.environ if environ is None else environ, args.username_env, args.password_env
         )
-        registry = Registry(args.registry, args.repository, credentials)
+        registry = Registry(args.registry, args.repository, credentials, args.token_origin)
         listing = check(registry, args.digest, args.require)
     except ReferrerError as error:
         print(f"image referrers: {error}", file=sys.stderr)
