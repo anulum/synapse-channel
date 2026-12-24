@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from synapse_channel.core.approvals import APPROVAL_NOTE_KIND, format_approval_note
+from synapse_channel.core.decision_notes import DecisionNotes
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.operation_attempt_facts import current_approval
 from synapse_channel.core.operation_attempts import ApprovalFact
@@ -72,13 +73,13 @@ def _bypass(store: EventStore, author: str, subject: str = DIGEST) -> int:
 def test_no_decision_and_a_latest_request_or_rejection_mean_no_approval(
     store: EventStore,
 ) -> None:
-    assert current_approval(store, POLICY, DIGEST) is None
+    assert current_approval(DecisionNotes(store), POLICY, DIGEST) is None
     _decision(store, "approved")
     _decision(store, "requested")
-    assert current_approval(store, POLICY, DIGEST) is None
+    assert current_approval(DecisionNotes(store), POLICY, DIGEST) is None
     _decision(store, "approved")
     _decision(store, "rejected", author="P/other")
-    assert current_approval(store, POLICY, DIGEST) is None
+    assert current_approval(DecisionNotes(store), POLICY, DIGEST) is None
 
 
 def test_an_approval_with_a_fresh_accepted_verdict_passes_the_gate_now(
@@ -86,19 +87,21 @@ def test_an_approval_with_a_fresh_accepted_verdict_passes_the_gate_now(
 ) -> None:
     _accepted_review(store)
     seq = _decision(store, "approved", subject=DIGEST)
-    assert current_approval(store, POLICY, DIGEST) == ApprovalFact(seq, APPROVER, False, ())
+    assert current_approval(DecisionNotes(store), POLICY, DIGEST) == ApprovalFact(
+        seq, APPROVER, False, ()
+    )
 
 
 def test_the_gate_is_evaluated_now_and_even_when_the_hub_has_it_off(store: EventStore) -> None:
     seq = _decision(store, "approved")
     unreviewed = ApprovalFact(seq, APPROVER, False, ("no verdict recorded",))
-    assert current_approval(store, POLICY, DIGEST) == unreviewed
+    assert current_approval(DecisionNotes(store), POLICY, DIGEST) == unreviewed
     off = VerdictHubPolicy(gate_enabled=False)
-    assert current_approval(store, off, DIGEST) == unreviewed
+    assert current_approval(DecisionNotes(store), off, DIGEST) == unreviewed
     _accepted_review(store)
     fix = format_correction(CorrectionRecord("P", INPUT, "2" * 64, "input re-exported"))
     _note(store, REVIEWER, CORRECTION_NOTE_KIND, fix)
-    approval = current_approval(store, POLICY, DIGEST)
+    approval = current_approval(DecisionNotes(store), POLICY, DIGEST)
     assert approval is not None
     assert len(approval.gate_reasons) == 1
     stale = rf"{REVIEWER}: stale input, unacknowledged corrections [0-9a-f]{{64}}"
@@ -110,7 +113,7 @@ def test_other_notes_and_other_digests_are_not_decisions(store: EventStore) -> N
     _decision(store, "rejected", subject="e" * 64)
     _note(store, APPROVER, "status", "approval subject=sha256:" + DIGEST + " state=rejected")
     _note(store, APPROVER, APPROVAL_NOTE_KIND, "not an approval note")
-    approval = current_approval(store, POLICY, DIGEST)
+    approval = current_approval(DecisionNotes(store), POLICY, DIGEST)
     assert approval is not None and approval.seq == seq
 
 
@@ -122,11 +125,11 @@ def test_a_bypass_by_the_approver_since_its_previous_note_marks_the_approval(
     _bypass(store, "P/other")
     _bypass(store, APPROVER, subject="e" * 64)
     seq = _decision(store, "approved")
-    approval = current_approval(store, POLICY, DIGEST)
+    approval = current_approval(DecisionNotes(store), POLICY, DIGEST)
     assert approval is not None and (approval.seq, approval.bypassed) == (seq, False)
     _bypass(store, APPROVER, subject=f"sha256:{DIGEST}")
     seq = _decision(store, "approved")
-    approval = current_approval(store, POLICY, DIGEST)
+    approval = current_approval(DecisionNotes(store), POLICY, DIGEST)
     assert approval is not None and (approval.seq, approval.bypassed) == (seq, True)
 
 
@@ -140,15 +143,15 @@ def test_the_kind_fixed_beside_the_note_is_read_and_a_note_without_one_is_automa
 ) -> None:
     """An approval from before kinds were recorded counts as automated, the safe reading."""
     _decision(store, "approved")
-    before = current_approval(store, POLICY, DIGEST)
+    before = current_approval(DecisionNotes(store), POLICY, DIGEST)
     assert before is not None and before.kind == "automated"
     _kind(store, APPROVER, "person")
     _kind(store, "P/other", "automated")
     _kind(store, APPROVER, "automated", subject="e" * 64)
     seq = _decision(store, "approved")
-    person = current_approval(store, POLICY, DIGEST)
+    person = current_approval(DecisionNotes(store), POLICY, DIGEST)
     assert person is not None and (person.seq, person.kind) == (seq, "person")
     _kind(store, APPROVER, "someone")
     _decision(store, "approved")
-    unknown = current_approval(store, POLICY, DIGEST)
+    unknown = current_approval(DecisionNotes(store), POLICY, DIGEST)
     assert unknown is not None and unknown.kind == "automated"

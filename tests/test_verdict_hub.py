@@ -13,6 +13,7 @@ from pathlib import Path
 
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.core.approvals import APPROVAL_NOTE_KIND, format_approval_note
+from synapse_channel.core.decision_notes import DecisionNotes
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.ledger import ProgressNote
@@ -21,7 +22,6 @@ from synapse_channel.core.verdict_hub import (
     VerdictHubPolicy,
     admission_refusal,
     approval_refusal,
-    recorded_notes,
     subject_digest,
 )
 from synapse_channel.core.verdict_records import (
@@ -47,7 +47,7 @@ def test_journal_records_drive_admission_and_authority(tmp_path: Path) -> None:
     store = EventStore(tmp_path / "hub.db")
     _append(store, "LAB/writer", "note", "plain progress is ignored")
     _append(store, "OTHER/seat", EVIDENCE_NOTE_KIND, format_evidence(EvidenceRecord(RAW, "LAB")))
-    notes = recorded_notes(store)
+    notes = DecisionNotes(store).recorded()
     assert [note.kind for note in notes] == [EVIDENCE_NOTE_KIND]
     policy = VerdictHubPolicy(verdict_authority={"LAB": frozenset({"OTHER/auditor"})})
     fix = format_correction(CorrectionRecord("LAB", RAW, RAW_FIXED, "re-exported"))

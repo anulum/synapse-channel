@@ -42,13 +42,14 @@ from synapse_channel.core.approvals import (
     format_approval_note,
 )
 from synapse_channel.core.attention import project_hub_attention
+from synapse_channel.core.decision_notes import DecisionNotes
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.operation_attempt_facts import current_approval
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.universal_receipts import universal_receipts_from_events
-from synapse_channel.core.verdict_hub import VerdictHubPolicy, recorded_notes
+from synapse_channel.core.verdict_hub import VerdictHubPolicy
 from synapse_channel.core.verdict_records import (
     EVIDENCE_NOTE_KIND,
     VERDICT_NOTE_KIND,
@@ -126,8 +127,8 @@ def _readings(store: EventStore) -> dict[str, Any]:
     events = tuple(store.iter_events())
     return {
         "approvals": build_approval_report(events).by_subject,
-        "current": current_approval(store, POLICY, ABSTRACT),
-        "notes": recorded_notes(store),
+        "current": current_approval(DecisionNotes(store), POLICY, ABSTRACT),
+        "notes": DecisionNotes(store).recorded(),
         "verdicts": build_verdict_report(events, POLICY)["verdicts"],
         "approver_kinds": [e for e in events if e.kind == EventKind.APPROVAL_KIND],
         "attention": [

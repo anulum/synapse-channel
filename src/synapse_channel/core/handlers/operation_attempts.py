@@ -63,7 +63,6 @@ if TYPE_CHECKING:
     from synapse_channel.core.handlers.operation_contexts import (
         OperationAttemptContext as OperationAttemptContext,
     )
-    from synapse_channel.core.persistence import EventStore
 
 
 NO_JOURNAL = "no_journal"
@@ -83,14 +82,14 @@ class _Outcome:
 
 def _facts(
     hub: OperationAttemptContext,
-    store: EventStore,
     request: AttemptRequest,
     sender: str,
     attempts: AttemptLedger,
     now: float,
 ) -> tuple[AttemptFacts, bool]:
     """Read everything the decision needs, under the mutation lock."""
-    approval = current_approval(store, hub.verdict_policy, request.intent_sha256)
+    notes = hub.operation_records.decision_notes
+    approval = current_approval(notes, hub.verdict_policy, request.intent_sha256)
     view = attempts.view(request.operation_id, None if approval is None else approval.seq)
     stopped_by, stop_line = attempts.stop_facts(request.operation_id)
     _level, level_line = attempts.level_facts(request.operation_id)
@@ -142,15 +141,14 @@ async def handle_operation_attempt(
     except OperationAttemptError as exc:
         await _refuse(hub, sender, data, websocket, INVALID_REQUEST, str(exc))
         return
-    store = hub.journal
-    if store is None:
+    if hub.journal is None:
         await _refuse(hub, sender, data, websocket, NO_JOURNAL, "this hub keeps no journal")
         return
     attempts = hub.operation_records.attempts
 
     def mutate(candidate: AttemptLedger) -> _Outcome:
         now = wall_clock()
-        facts, applied = _facts(hub, store, request, sender, candidate, now)
+        facts, applied = _facts(hub, request, sender, candidate, now)
         decision = decide(request, facts, requester=sender)
         if decision.answer == EARLIER_ATTEMPT_UNRECONCILED and applied:
             decision = Decision(

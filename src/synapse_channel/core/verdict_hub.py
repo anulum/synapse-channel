@@ -7,8 +7,9 @@
 # SYNAPSE_CHANNEL — hub-side admission of verdict records and the approval gate
 """Admit evidence, verdict and correction notes, and gate approvals on fresh verdicts.
 
-The hub calls these helpers before it appends a progress note. They read the
-already-recorded notes from the durable journal, never from the bounded
+The hub calls these helpers before it appends a progress note. They judge the
+already-recorded notes of the durable journal, which
+:class:`~synapse_channel.core.decision_notes.DecisionNotes` reads, never the bounded
 in-memory board, so authority and staleness survive restarts and pruning.
 
 * :func:`admission_refusal` returns why a new record must be refused (malformed
@@ -35,10 +36,7 @@ import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
-from synapse_channel.core.journal import EventKind
-from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.verdict_records import (
-    VERDICT_RECORD_KINDS,
     VerdictRecordError,
     validate_record_body,
 )
@@ -107,24 +105,6 @@ def parse_verdict_authority(specs: Iterable[str]) -> dict[str, frozenset[str]]:
             raise ValueError(f"verdict authority must be NAMESPACE=SEAT, got {spec!r}")
         allowed.setdefault(namespace.strip(), set()).add(seat.strip())
     return {namespace: frozenset(seats) for namespace, seats in allowed.items()}
-
-
-def recorded_notes(store: EventStore) -> list[RecordedNote]:
-    """Return every evidence, verdict and correction note in the journal, in order."""
-    notes: list[RecordedNote] = []
-    for event in store.iter_events(kinds=(EventKind.LEDGER_PROGRESS,)):
-        kind = str(event.payload.get("kind") or "")
-        if kind not in VERDICT_RECORD_KINDS:
-            continue
-        notes.append(
-            RecordedNote(
-                seq=event.seq,
-                author=str(event.payload.get("author") or ""),
-                kind=kind,
-                text=str(event.payload.get("text") or ""),
-            )
-        )
-    return notes
 
 
 def _candidate(notes: list[RecordedNote], author: str, kind: str, text: str) -> RecordedNote:

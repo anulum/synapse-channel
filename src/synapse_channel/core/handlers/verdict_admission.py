@@ -51,7 +51,6 @@ from synapse_channel.core.verdict_hub import (
     admission_refusal,
     approval_refusal,
     newly_stale,
-    recorded_notes,
     subject_digest,
 )
 from synapse_channel.core.verdict_records import CORRECTION_NOTE_KIND, VERDICT_RECORD_KINDS
@@ -79,13 +78,13 @@ def progress_refusal(
     if kind in VERDICT_RECORD_KINDS:
         if journal is None:
             return NO_JOURNAL_REFUSAL, []
-        notes = recorded_notes(journal)
+        notes = hub.operation_records.decision_notes.recorded()
         reason = admission_refusal(notes, hub.verdict_policy, author=sender, kind=kind, text=text)
     elif kind == APPROVAL_NOTE_KIND and journal is not None:
         fields = parse_approval_note(text)
         if fields is None or fields["state"] != STATE_APPROVED:
             return None, []
-        notes = recorded_notes(journal)
+        notes = hub.operation_records.decision_notes.recorded()
         reason = (
             _stopped_refusal(hub, fields["subject"])
             or _ladder_refusal(hub, sender, fields["subject"])

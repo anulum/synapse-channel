@@ -74,6 +74,7 @@ from synapse_channel.core.authorisation_intent import (
     IntentStatement,
     parse_intent_statement,
 )
+from synapse_channel.core.decision_notes import DecisionNotes
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.execution_outcome import ExecutionOutcome, outcome_from_json
 from synapse_channel.core.journal import EventKind
@@ -552,11 +553,15 @@ def _target_of(effect: str, payload: Mapping[str, Any]) -> dict[str, str]:
 
 
 class OperationLedger:
-    """Declared operations, their per-bucket record counts and their attempts, restored in order."""
+    """Declared operations, their per-bucket record counts and their attempts, restored in order.
+
+    The ledger also holds the notes on which the approval of an operation rests.
+    """
 
     def __init__(self, store: EventStore | None) -> None:
         self._entries: dict[str, _Entry] = {}
         self._attempts = AttemptLedger(None)
+        self._decision_notes = DecisionNotes(store)
         if store is None:
             return
         for event in store.iter_events(kinds=RESTORED_KINDS):
@@ -627,6 +632,11 @@ class OperationLedger:
     def attempts(self) -> AttemptLedger:
         """Return the attempts of the declared operations."""
         return self._attempts
+
+    @property
+    def decision_notes(self) -> DecisionNotes:
+        """Return the evidence, verdict, correction and approval notes of the journal."""
+        return self._decision_notes
 
     def task_of(self, operation_id: str) -> str | None:
         """Return the task an operation was declared on, or ``None``."""
