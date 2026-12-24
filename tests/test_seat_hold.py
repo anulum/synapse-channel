@@ -606,12 +606,14 @@ async def test_a_stop_ends_the_agents_whole_process_group(tmp_path: Path) -> Non
         child = await spawn_agent(_python(code), os.getpid())
         stop = asyncio.Event()
         try:
-            await _until(pids.exists)
+            await _until(lambda: pids.exists() and len(pids.read_text().split()) == 2)
             agent_pid, grandchild_pid = (int(p) for p in pids.read_text().split())
             asyncio.get_running_loop().call_later(0.1, stop.set)
             status = await supervise(holder, child, stop=stop, timing=FAST)
         finally:
             await holder.release()
+            if child.returncode is None:
+                await seat_hold.stop_agent(child, grace=1.0)
     assert status == 128 + signal.SIGTERM
     await _until(lambda: not _alive(grandchild_pid))
     assert not _alive(agent_pid)

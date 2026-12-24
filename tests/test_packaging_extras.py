@@ -166,7 +166,7 @@ def base_package_runtime(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path
         check=True,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,
     )
     wheelhouse = directory / "wheels"
     subprocess.run(
@@ -176,7 +176,7 @@ def base_package_runtime(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path
         check=True,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,
     )
     wheels = list(wheelhouse.glob("synapse_channel-*.whl"))
     assert len(wheels) == 1
@@ -203,7 +203,7 @@ def base_package_runtime(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path
             check=True,
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=HANG_GUARD_SECONDS,
         )
     listed = subprocess.run(
         [str(python), "-I", "-m", "pip", "list", "--format=json", "--disable-pip-version-check"],

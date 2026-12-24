@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from _platform_caps import requires_proc
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, HUB_ANSWER_SECONDS
 from synapse_channel.waker_commands import command_timeout, run_waker_command
 
 
@@ -58,20 +58,28 @@ def test_timeout_reaps_local_process_group_with_pipe_holding_child(
         "pid = os.fork(); "
         "Path(sys.argv[1]).write_text(str(pid)) if pid != 0 else None; "
         "os._exit(0) if pid != 0 and sys.argv[2] == 'exit' else None; "
-        "time.sleep(20)"
+        "time.sleep(float(sys.argv[3]))"
     )
+    outlives_the_guard = str(HANG_GUARD_SECONDS * 2)
     began = time.monotonic()
     with pytest.raises(subprocess.TimeoutExpired):
         run_waker_command(
-            [sys.executable, "-c", code, str(pid_file), "exit" if leader_exits else "wait"],
+            [
+                sys.executable,
+                "-c",
+                code,
+                str(pid_file),
+                "exit" if leader_exits else "wait",
+                outlives_the_guard,
+            ],
             capture_output=True,
             text=True,
-            timeout=1.0,
+            timeout=HUB_ANSWER_SECONDS,
         )
-    assert time.monotonic() - began < 5
+    assert time.monotonic() - began < HANG_GUARD_SECONDS
     pid = int(pid_file.read_text())
     # A dead adopted child may briefly remain a zombie until the host reaper runs.
-    deadline = time.monotonic() + 2
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while True:
         try:
             state = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
