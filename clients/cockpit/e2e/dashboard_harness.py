@@ -18,6 +18,7 @@ import os
 import signal
 import sys
 import time
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -30,7 +31,7 @@ from websockets.asyncio.client import connect
 import synapse_channel.dashboard_setup_http as setup_http
 import synapse_channel.dashboard_setup_writes as setup_writes
 from synapse_channel.core.approvals import format_approval_note
-from synapse_channel.core.attention import project_hub_attention
+from synapse_channel.core.attention import AttentionEvidence, project_hub_attention
 from synapse_channel.core.attention_store import sync_evidence
 from synapse_channel.core.finding_records import Finding
 from synapse_channel.core.hub import SynapseHub
@@ -47,9 +48,11 @@ HOST = "127.0.0.1"
 DEFAULT_DASHBOARD_PORT = 18765
 DEFAULT_HUB_PORT = 18766
 DASHBOARD_NAME = "cockpit-e2e-dashboard"
+"""The dashboard's identity on the hub; it pulls an observed peer's log as ``<name>-observed``."""
 HUB_ANSWER_SECONDS = 10.0
 """How long the dashboard waits for the hub; a loaded disk can hold a write for more than two."""
-"""The dashboard's identity on the hub; it pulls an observed peer's log as ``<name>-observed``."""
+OBSERVER_PASS_SECONDS = 60.0
+"""How often the attention observer passes; the queue calls it late after five minutes."""
 
 SEEDED_FINDINGS = (
     {
@@ -150,28 +153,29 @@ def _access_policy(root: Path, tokens: dict[str, str]) -> Path:
     return policy_path
 
 
-def _attention_store(journal: EventStore, scratch: Path) -> Path:
-    """Project the journal's attention evidence into the dashboard's store, and return it."""
-    attention_store = scratch / "attention" / "queue.db"
-    observed_at = time.time()
-    sync_evidence(
-        attention_store,
-        source="hub",
-        evidence=project_hub_attention(journal.iter_events(), now=observed_at),
-        now=observed_at,
-    )
-    return attention_store
+def _observe(store: Path, evidence: Sequence[AttentionEvidence]) -> None:
+    """Complete one observer pass over ``evidence`` in the dashboard's attention store."""
+    sync_evidence(store, source="hub", evidence=evidence, now=time.time())
 
 
-def _seed_journal(journal: EventStore, scratch: Path) -> Path:
-    """Journal the gate's audit, approval and finding evidence, and return the attention store.
+async def _keep_observing(store: Path, evidence: Sequence[AttentionEvidence]) -> None:
+    """Repeat the pass while the dashboard is served, as a running observer does.
+
+    With the first pass alone the queue would rightly call the observer late as soon
+    as the browser tests before the attention journey took five minutes.
+    """
+    while True:
+        await asyncio.sleep(OBSERVER_PASS_SECONDS)
+        await asyncio.to_thread(_observe, store, evidence)
+
+
+def _seed_journal(journal: EventStore) -> tuple[AttentionEvidence, ...]:
+    """Journal the gate's audit, approval and finding evidence, and return what asks attention.
 
     Parameters
     ----------
     journal : EventStore
         The hub's journal, written before the hub serves it.
-    scratch : pathlib.Path
-        The harness's scratch folder, where the attention store is written.
     """
     record_operator_relay(
         journal,
@@ -208,7 +212,7 @@ def _seed_journal(journal: EventStore, scratch: Path) -> Path:
             # The record the hub journals: parsed, then stamped with an attested origin.
             finding = Finding.from_dict(seeded).attested(by="cockpit-e2e/reviewer", at=time.time())
             record_finding(journal, finding.as_dict())
-    return _attention_store(journal, scratch)
+    return project_hub_attention(journal.iter_events(), now=time.time())
 
 
 async def _journal_operations(path: Path) -> None:
@@ -416,12 +420,15 @@ async def _serve() -> None:
     if os.environ.get("SYNAPSE_COCKPIT_E2E_OPERATIONS") == "1":
         await _journal_operations(scratch_path / "hub.db")
     journal = EventStore(scratch_path / "hub.db")
-    _seed_journal(journal, scratch_path)
+    evidence = _seed_journal(journal)
+    attention_store = scratch_path / "attention" / "queue.db"
+    _observe(attention_store, evidence)
     cap = os.environ.get("SYNAPSE_COCKPIT_E2E_TASK_CAP")
     hub = SynapseHub(
         hub_id="cockpit-e2e", journal=journal, board_task_cap=int(cap) if cap else None
     )
     hub_task = asyncio.create_task(hub.serve(HOST, hub_port))
+    observing = asyncio.create_task(_keep_observing(attention_store, evidence))
     dashboard = None
     peers = contextlib.AsyncExitStack()
     try:
@@ -446,9 +453,10 @@ async def _serve() -> None:
         if dashboard is not None:
             dashboard.close()
         await peers.aclose()
-        hub_task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await hub_task
+        for task in (observing, hub_task):
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
         journal.close()
         scratch.cleanup()
 
