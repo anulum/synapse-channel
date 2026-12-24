@@ -130,6 +130,11 @@ jobs:
           chmod 0755 "$tool"
           tools/run_hadolint.sh "$tool"
       - run: python -m bandit -q -r src -c pyproject.toml
+      # Outside the package only medium and high findings count: its programs start other
+      # programs all the time, which Bandit reports with low severity.
+      - run: >-
+          python -m bandit -q -r tools clients examples integrations
+          -c pyproject.toml --severity-level medium
       - name: Semgrep policy (rule cases, then the scan)
         # Semgrep has its own hash-locked environment, apart from the dev tools. The
         # lock names every package; --no-deps, because Semgrep's metadata refuses the

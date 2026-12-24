@@ -27,7 +27,7 @@ from .instrumentation import CONFIGURATION, RECORDING_ROLES, instrumentation_sel
 from .instrumentation_launch import RecordingLaunch
 from .instrumentation_outputs import RecordingOutput, create_recording_output, seal_recording_output
 from .instrumentation_recording import CoverageRecording, prepare_recording
-from .instrumentation_retention import publish_recording_outputs
+from .instrumentation_retention import SEALED_FOLDER_MODE, publish_recording_outputs
 from .roles import NAMES, Role
 
 
@@ -245,7 +245,7 @@ class InstrumentationCampaign:
         ]
         digest, sources_digest = self._write_manifest(datasets)
         os.fchmod(self._incoming, 0o500)
-        os.fchmod(self._sealed, 0o555)
+        os.fchmod(self._sealed, SEALED_FOLDER_MODE)
         retention = publish_recording_outputs(self._sealed, self._run_id)
         return {
             "collection_complete": True,

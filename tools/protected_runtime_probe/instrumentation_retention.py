@@ -23,6 +23,8 @@ from .instrumentation_recording import MAX_RECORDING_BYTES
 from .storage import bind_readonly, open_directory, parse_descriptor_mount_id, unbind
 
 _PARENT = Path("/opt/synapse-channel/protected-runtime-qualification-evidence")
+SEALED_FOLDER_MODE = 0o555
+"""Root owns the sealed recordings; the accounts that judge them read them and nothing else."""
 
 
 def _mount_id(descriptor: int) -> int:
@@ -148,7 +150,7 @@ def _require_sealed_inventory(directory: int) -> None:
     if (
         not stat.S_ISDIR(info.st_mode)
         or (info.st_uid, info.st_gid) != (0, 0)
-        or stat.S_IMODE(info.st_mode) != 0o555
+        or stat.S_IMODE(info.st_mode) != SEALED_FOLDER_MODE
         or set(os.listdir(directory)) != names
     ):
         raise ValueError("recording exposure requires the complete root-sealed directory")

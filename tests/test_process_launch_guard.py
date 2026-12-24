@@ -26,6 +26,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src"
+TOOLS = ROOT / "tools"
 CHOKE_POINT = "src/synapse_channel/core/process_launch.py"
 _NOSEC = re.compile(r"#\s*nosec\b")
 """Bandit's own marker form: ``#`` and ``nosec`` with any spacing between them."""
@@ -57,13 +58,15 @@ PERMANENT = {
     "src/synapse_channel/seat_fence.py": frozenset({"os.execvp"}),
 }
 
-#: Every source ``# nosec`` line, per file. A batch that removes markers lowers its counts.
+#: Every line of the package and the tools that silences Bandit, per file. A batch that
+#: removes such lines lowers its counts.
 NOSEC_LINES = {
     "src/synapse_channel/core/at_rest_format.py": 1,
     "src/synapse_channel/core/policy_engine.py": 1,
     "src/synapse_channel/core/process_launch.py": 3,
     "src/synapse_channel/core/secret_files.py": 1,
     "src/synapse_channel/result_verification_effects.py": 1,
+    "tools/opencode_compatibility_smoke.py": 3,
 }
 
 
@@ -197,11 +200,11 @@ def test_the_choke_point_stands_alone_and_never_uses_a_shell() -> None:
             assert isinstance(node.value, ast.Constant) and node.value.value is False
 
 
-def test_every_source_nosec_line_is_ledgered() -> None:
-    """No unreviewed ``# nosec`` line can join the source, and removed ones are recorded."""
+def test_every_line_that_silences_bandit_is_ledgered() -> None:
+    """No unreviewed one can join the package or the tools, and removed ones are recorded."""
     counted = {
         path.relative_to(ROOT).as_posix(): count
-        for path in sorted(SOURCE.rglob("*.py"))
+        for path in sorted([*SOURCE.rglob("*.py"), *TOOLS.rglob("*.py")])
         if (count := nosec_lines(path.read_text(encoding="utf-8")))
     }
     assert counted == NOSEC_LINES
