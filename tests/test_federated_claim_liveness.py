@@ -30,6 +30,7 @@ from websockets.asyncio.client import ClientConnection
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, connect_agent, read_until_type, running_hub, send_json
 from self_signed_support import write_peer_certificate
+from stepping_clock import SteppingClock
 from synapse_channel.core.claim_holder_presence import HOLDER_OFFLINE_ACTOR
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.multihub_claim_wire import (
@@ -42,7 +43,7 @@ from synapse_channel.core.protocol import MessageType
 from test_federation_serving_binds_the_object import _A, _claim, _owner, _policy
 from test_hub_operator_relay import _connect
 
-_WINDOW = 0.4
+_WINDOW = 10.0
 _PEER = "peer"
 
 
@@ -70,6 +71,13 @@ async def _until_peer_left(hub: SynapseHub) -> None:
             await asyncio.sleep(0.01)
 
 
+async def _until_peer_joined(hub: SynapseHub) -> None:
+    """Wait until the owner has bound the peer's connection to its name."""
+    async with asyncio.timeout(HANG_GUARD_SECONDS):
+        while _PEER not in hub.clients.agent_sockets:
+            await asyncio.sleep(0.01)
+
+
 async def _sweep_by_local_claim(agent: AgentHandle, task_id: str) -> None:
     """Make a local claim, which runs the owner's abandoned-claim sweep before it is decided."""
     await agent.agent.claim(task_id, worktree="/repo", paths=[f"local/{task_id}.py"])
@@ -81,13 +89,16 @@ async def _sweep_by_local_claim(agent: AgentHandle, task_id: str) -> None:
     )
 
 
-def _owner_hub(tmp_path: Path, *, journal: EventStore | None = None) -> SynapseHub:
-    """Return the owner of ALPHA, trusting the peer to forward ALPHA claims, with a short window."""
+def _owner_hub(
+    tmp_path: Path, clock: SteppingClock, *, journal: EventStore | None = None
+) -> SynapseHub:
+    """Return the owner of ALPHA on ``clock``, trusting the peer to forward ALPHA claims."""
     pin, der = write_peer_certificate(tmp_path)
     return _owner(
         _policy(pin, der, trusted=_A, scope=[("claim", _A)]),
         journal=journal,
         lease_offline_ttl=_WINDOW,
+        clock=clock,
     )
 
 
@@ -95,11 +106,12 @@ async def test_a_forwarded_claim_stands_past_the_window_while_its_peer_stays_con
     tmp_path: Path,
 ) -> None:
     """The peer stays connected past the window; its forwarded claim stands, local orphans go."""
-    hub = _owner_hub(tmp_path)
+    clock = SteppingClock()
+    hub = _owner_hub(tmp_path, clock)
     async with running_hub(hub) as (_, uri):
         async with await _connect(uri, _PEER) as ws:
             assert await _forward_on(ws, _forwarded("tF")) is True
-            await asyncio.sleep(_WINDOW + 0.2)
+            clock.advance(_WINDOW)
             # The next forward runs the abandoned-claim sweep before it is decided.
             assert await _forward_on(ws, _forwarded("tG")) is True
             assert hub.state.claims["tF"].owner == f"{_A}/alice"
@@ -112,10 +124,11 @@ async def test_a_forwarded_claim_is_released_a_window_after_its_peer_left(
     tmp_path: Path,
 ) -> None:
     """The window runs from the peer's departure, not from the hub's start."""
-    hub = _owner_hub(tmp_path)
+    clock = SteppingClock()
+    hub = _owner_hub(tmp_path, clock)
     async with running_hub(hub) as (_, uri):
         # Let the hub's own start fall a whole window into the past first.
-        await asyncio.sleep(_WINDOW + 0.2)
+        clock.advance(_WINDOW)
         async with await _connect(uri, _PEER) as ws:
             assert await _forward_on(ws, _forwarded("tF")) is True
         await _until_peer_left(hub)
@@ -124,8 +137,8 @@ async def test_a_forwarded_claim_is_released_a_window_after_its_peer_left(
             await _sweep_by_local_claim(carol, "tH")
             assert hub.state.claims["tF"].owner == f"{_A}/alice"
 
-            await asyncio.sleep(_WINDOW + 0.2)
             carol.recorder.messages.clear()
+            clock.advance(_WINDOW)
             await _sweep_by_local_claim(carol, "tI")
             released = await carol.recorder.wait_for(
                 lambda m: m.get("type") == MessageType.RELEASE_GRANTED and m.get("task_id") == "tF"
@@ -142,13 +155,16 @@ async def test_a_peer_that_returns_inside_the_window_keeps_its_forwarded_claims(
     tmp_path: Path,
 ) -> None:
     """A short peer reconnect gap does not cost the claims it forwarded."""
-    hub = _owner_hub(tmp_path)
+    clock = SteppingClock()
+    hub = _owner_hub(tmp_path, clock)
     async with running_hub(hub) as (_, uri):
         async with await _connect(uri, _PEER) as ws:
             assert await _forward_on(ws, _forwarded("tF")) is True
         await _until_peer_left(hub)
+        clock.advance(_WINDOW / 2)
         async with await _connect(uri, _PEER) as ws:
-            await asyncio.sleep(_WINDOW + 0.2)
+            await _until_peer_joined(hub)
+            clock.advance(_WINDOW)
             assert await _forward_on(ws, _forwarded("tG")) is True
             assert hub.state.claims["tF"].owner == f"{_A}/alice"
 
@@ -156,15 +172,17 @@ async def test_a_peer_that_returns_inside_the_window_keeps_its_forwarded_claims(
 async def test_a_restored_forwarded_claim_still_lives_by_its_peer(tmp_path: Path) -> None:
     """After an owner restart the journal still binds the claim to the peer that forwarded it."""
     path = tmp_path / "owner.db"
-    first = _owner_hub(tmp_path, journal=EventStore(path))
+    clock = SteppingClock()
+    first = _owner_hub(tmp_path, clock, journal=EventStore(path))
     async with running_hub(first) as (_, uri):
         async with await _connect(uri, _PEER) as ws:
             assert await _forward_on(ws, _forwarded("tF")) is True
-    second = _owner_hub(tmp_path, journal=EventStore(path))
+    second = _owner_hub(tmp_path, clock, journal=EventStore(path))
     assert second.state.claims["tF"].owner == f"{_A}/alice"
     async with running_hub(second) as (_, uri):
         async with await _connect(uri, _PEER) as ws:
-            await asyncio.sleep(_WINDOW + 0.2)
+            await _until_peer_joined(second)
+            clock.advance(_WINDOW)
             assert await _forward_on(ws, _forwarded("tG")) is True
             assert second.state.claims["tF"].owner == f"{_A}/alice"
 
@@ -173,7 +191,8 @@ async def test_the_state_view_shows_a_forwarded_claim_held_while_its_peer_is_con
     tmp_path: Path,
 ) -> None:
     """The holder columns of a state snapshot follow the forwarding peer, as the sweep does."""
-    hub = _owner_hub(tmp_path)
+    clock = SteppingClock()
+    hub = _owner_hub(tmp_path, clock)
     async with running_hub(hub) as (_, uri):
         carol = await connect_agent(f"{_A}/carol", uri)
         try:
@@ -185,14 +204,14 @@ async def test_the_state_view_shows_a_forwarded_claim_held_while_its_peer_is_con
             await _until_peer_left(hub)
             away = (await _state_claims(carol))["tF"]
             assert away["holder_online"] is False
-            assert 0.0 <= away["holder_offline_seconds"] < _WINDOW
+            assert away["holder_offline_seconds"] == 0.0
         finally:
             await carol.close()
 
 
 async def test_the_forwarding_peer_is_journalled_but_never_shown(tmp_path: Path) -> None:
     """The journal records the forwarding peer; the grant, broadcast and state view do not."""
-    hub = _owner_hub(tmp_path)
+    hub = _owner_hub(tmp_path, SteppingClock())
     async with running_hub(hub) as (_, uri):
         carol = await connect_agent(f"{_A}/carol", uri)
         try:

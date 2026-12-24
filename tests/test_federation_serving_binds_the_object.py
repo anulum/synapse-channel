@@ -19,16 +19,17 @@ namespace-authorised too, though it changes no coordination state.
 from __future__ import annotations
 
 import ast
-import asyncio
 import importlib
 import inspect
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
 import pytest
+from websockets.asyncio.server import serve
 
 from hub_e2e_helpers import read_until_type, running_hub, send_json
 from self_signed_support import write_peer_certificate
+from stepping_clock import SteppingClock
 from synapse_channel.core.dead_letter_forwarding import FORWARDING_FIELD, forwarding_notice
 from synapse_channel.core.federation import FederationBundle, FederationPeer, ScopeGrant
 from synapse_channel.core.hub import SynapseHub
@@ -102,6 +103,7 @@ def _owner(
     journal: EventStore | None = None,
     asserting: Callable[[str], Iterable[str]] | None = None,
     lease_offline_ttl: float = 900.0,
+    clock: Callable[[], float] | None = None,
 ) -> SynapseHub:
     """Return the owner of ``ALPHA`` and ``BRAVO``, holding one claim in each."""
     hub = SynapseHub(
@@ -113,6 +115,7 @@ def _owner(
         journal=journal,
         observed_asserting_hubs=asserting,
         lease_offline_ttl=lease_offline_ttl,
+        clock=clock,
     )
     hub.state.claim(f"{_A}/holder", "tA", paths=("alpha/held.py",))
     hub.state.claim(f"{_B}/holder", "tB", paths=("bravo/held.py",))
@@ -301,13 +304,18 @@ async def test_an_abandoned_claim_of_another_namespace_is_freed_only_for_its_nam
     The owner releases a claim whose holder stayed offline past the lease window before it
     decides a forwarded claim. A forward stated for ALPHA must be refused before that
     release can hand it BRAVO's task; a forward from BRAVO itself may take it over.
+
+    The hub answers through its handler alone. A running server also frees such claims by
+    itself, at its start and every few seconds, and a task that is free is open to ALPHA.
     """
     pin, der = write_peer_certificate(tmp_path)
     policy = _policy(pin, der, trusted=_A, also_trusted=(_B,), scope=[("claim", _A), ("claim", _B)])
-    hub = _owner(policy, lease_offline_ttl=0.05)
+    clock = SteppingClock()
+    hub = _owner(policy, lease_offline_ttl=10.0, clock=clock)
     hub.state.claim(f"{_B}/sleeper", "tX", paths=("bravo/x.py",))
-    async with running_hub(hub) as (_, uri):
-        await asyncio.sleep(0.2)
+    async with serve(hub.handler, "127.0.0.1", 0) as server:
+        uri = f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+        clock.advance(10.0)
         from_alpha = await _forward(uri, _claim(_A, "tX", claimant=f"{_A}/alice", body_task="tX"))
         assert from_alpha is False
         assert hub.state.claims["tX"].owner == f"{_B}/sleeper"

@@ -7,7 +7,7 @@
 # SYNAPSE_CHANNEL — claims of disconnected holders on a real hub
 """A disconnected holder keeps its claims for the lease window, then loses them.
 
-Every test runs a real hub with a short ``lease_offline_ttl`` and real agents, so the
+Every test runs a real hub and real agents on a clock the test advances, so the
 claim-and-drop case, the takeover, the reconnect and the journal recovery are exercised
 through the public claim path, not by calling state methods.
 """
@@ -24,6 +24,7 @@ import pytest
 
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
+from stepping_clock import SteppingClock
 from synapse_channel.core.claim_holder_presence import (
     HOLDER_OFFLINE_ACTOR,
     release_abandoned_claims,
@@ -35,7 +36,7 @@ from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.state_models import TaskClaim
 
-_WINDOW = 0.4
+_WINDOW = 10.0
 
 
 async def _claim(handle: AgentHandle, task: str, paths: list[str]) -> dict[str, Any]:
@@ -56,27 +57,41 @@ async def _claims(handle: AgentHandle) -> dict[str, dict[str, Any]]:
     return {claim["task_id"]: claim for claim in snapshot["snapshot"]["active_claims"]}
 
 
+async def _until(hub: SynapseHub, name: str, *, online: bool) -> None:
+    """Wait until the hub has recorded that ``name`` is connected, or that it left."""
+    async with asyncio.timeout(HANG_GUARD_SECONDS):
+        while (name in hub.clients.agent_sockets) is not online:
+            await asyncio.sleep(0.01)
+
+
+async def _drop(hub: SynapseHub, holder: AgentHandle) -> None:
+    """Disconnect ``holder`` and wait until the hub has recorded its departure."""
+    await holder.close()
+    await _until(hub, holder.agent.name, online=False)
+
+
 async def test_an_offline_holder_keeps_its_claim_until_the_window_then_loses_it(
     tmp_path: Path,
 ) -> None:
     """Claim, drop, conflict refused and visible as offline, then released and journalled."""
     store = EventStore(tmp_path / "hub.db")
-    hub = SynapseHub(hub_id="syn-n3", journal=store, lease_offline_ttl=_WINDOW)
+    clock = SteppingClock()
+    hub = SynapseHub(hub_id="syn-n3", journal=store, clock=clock, lease_offline_ttl=_WINDOW)
     async with running_hub(hub) as (_hub, uri):
         holder = await connect_agent("P/holder", uri)
         other = await connect_agent("P/other", uri)
         try:
             assert (await _claim(holder, "T-HOLD", ["src"]))["type"] == MessageType.CLAIM_GRANTED
-            await holder.close()
+            await _drop(hub, holder)
             other.recorder.messages.clear()
             refused = await _claim(other, "T-OTHER", ["src/a.py"])
             assert refused["type"] == MessageType.CLAIM_DENIED
             held = (await _claims(other))["T-HOLD"]
             assert held["holder_online"] is False
-            assert held["holder_offline_seconds"] >= 0.0
+            assert held["holder_offline_seconds"] == 0.0
 
-            await asyncio.sleep(_WINDOW + 0.1)
             other.recorder.messages.clear()
+            clock.advance(_WINDOW)
             granted = await _claim(other, "T-OTHER", ["src/a.py"])
             released = await other.recorder.wait_for(
                 lambda m: (
@@ -92,7 +107,7 @@ async def test_an_offline_holder_keeps_its_claim_until_the_window_then_loses_it(
     assert by_name["synapse_claims_released_abandoned_total"] == 1
     assert granted["type"] == MessageType.CLAIM_GRANTED
     assert (released["task_id"], released["owner"]) == ("T-HOLD", "P/holder")
-    assert released["holder_offline_seconds"] >= _WINDOW
+    assert released["holder_offline_seconds"] == _WINDOW
     assert set(remaining) == {"T-OTHER"}
     assert remaining["T-OTHER"]["holder_online"] is True
     assert remaining["T-OTHER"]["holder_offline_seconds"] is None
@@ -107,36 +122,39 @@ async def test_an_offline_holder_keeps_its_claim_until_the_window_then_loses_it(
 
 
 async def test_a_holder_that_returns_inside_the_window_keeps_its_claims() -> None:
-    """Reconnecting before the window ends resets it; nothing is released."""
-    hub = SynapseHub(hub_id="syn-n3", lease_offline_ttl=_WINDOW)
+    """Reconnecting before the window ends resets it; the next absence counts from zero."""
+    clock = SteppingClock()
+    hub = SynapseHub(hub_id="syn-n3", clock=clock, lease_offline_ttl=_WINDOW)
     async with running_hub(hub) as (_hub, uri):
         holder = await connect_agent("P/holder", uri)
         other = await connect_agent("P/other", uri)
         try:
             await _claim(holder, "T-HOLD", ["src"])
-            await holder.close()
-            await asyncio.sleep(_WINDOW / 2)
+            await _drop(hub, holder)
+            clock.advance(_WINDOW / 2)
             holder = await connect_agent("P/holder", uri)
-            await asyncio.sleep(_WINDOW / 2 + 0.1)
+            await _until(hub, "P/holder", online=True)
+            clock.advance(_WINDOW)
             other.recorder.messages.clear()
             refused = await _claim(other, "T-OTHER", ["src/a.py"])
             held = (await _claims(other))["T-HOLD"]
+            await _drop(hub, holder)
+            clock.advance(_WINDOW / 2)
+            other.recorder.messages.clear()
+            refused_again = await _claim(other, "T-OTHER", ["src/a.py"])
         finally:
             await close_agents(holder, other)
     assert refused["type"] == MessageType.CLAIM_DENIED
     assert held["holder_online"] is True
+    assert refused_again["type"] == MessageType.CLAIM_DENIED
     assert hub.counters.claims_released_abandoned == 0
 
 
 async def test_after_a_restart_a_restored_claim_counts_from_hub_start(tmp_path: Path) -> None:
-    """A hub that restarts cannot know when the holder left, so the window starts at boot.
-
-    The restart, the reconnect and the first claim must all fit inside the window, so this
-    test gives it two seconds: 0.4 s was too short on a loaded macOS runner.
-    """
-    window = 2.0
+    """A hub that restarts cannot know when the holder left, so the window starts at boot."""
+    clock = SteppingClock()
     first_store = EventStore(tmp_path / "hub.db")
-    first = SynapseHub(hub_id="syn-n3", journal=first_store, lease_offline_ttl=window)
+    first = SynapseHub(hub_id="syn-n3", journal=first_store, clock=clock, lease_offline_ttl=_WINDOW)
     async with running_hub(first) as (_hub, uri):
         holder = await connect_agent("P/holder", uri)
         try:
@@ -145,15 +163,16 @@ async def test_after_a_restart_a_restored_claim_counts_from_hub_start(tmp_path: 
             await close_agents(holder)
     first_store.close()
 
+    clock.advance(_WINDOW)
     store = EventStore(tmp_path / "hub.db")
-    hub = SynapseHub(hub_id="syn-n3", journal=store, lease_offline_ttl=window)
+    hub = SynapseHub(hub_id="syn-n3", journal=store, clock=clock, lease_offline_ttl=_WINDOW)
     try:
         async with running_hub(hub) as (_hub, uri):
             other = await connect_agent("P/other", uri)
             try:
                 early = await _claim(other, "T-OTHER", ["src/a.py"])
-                await asyncio.sleep(window + 0.1)
                 other.recorder.messages.clear()
+                clock.advance(_WINDOW)
                 late = await _claim(other, "T-OTHER", ["src/a.py"])
             finally:
                 await close_agents(other)
@@ -166,15 +185,16 @@ async def test_after_a_restart_a_restored_claim_counts_from_hub_start(tmp_path: 
 
 async def test_a_hub_without_a_journal_releases_abandoned_claims_in_memory() -> None:
     """An in-memory hub applies the same window; there is simply nothing to journal."""
-    hub = SynapseHub(hub_id="syn-n3", lease_offline_ttl=_WINDOW)
+    clock = SteppingClock()
+    hub = SynapseHub(hub_id="syn-n3", clock=clock, lease_offline_ttl=_WINDOW)
     async with running_hub(hub) as (_hub, uri):
         holder = await connect_agent("P/holder", uri)
         other = await connect_agent("P/other", uri)
         try:
             await _claim(holder, "T-HOLD", ["src"])
-            await holder.close()
-            await asyncio.sleep(_WINDOW + 0.1)
+            await _drop(hub, holder)
             other.recorder.messages.clear()
+            clock.advance(_WINDOW)
             granted = await _claim(other, "T-OTHER", ["src/a.py"])
         finally:
             await close_agents(other)
