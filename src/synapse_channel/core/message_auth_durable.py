@@ -42,7 +42,6 @@ from __future__ import annotations
 
 import contextlib
 import math
-import os
 import threading
 from enum import StrEnum
 from pathlib import Path
@@ -52,6 +51,7 @@ from typing import Protocol
 from synapse_channel.core.member_text import MemberText
 from synapse_channel.core.persistence import BUSY_TIMEOUT_MS
 from synapse_channel.core.persistence_sqlcipher import connect_event_store
+from synapse_channel.core.private_file import close_private_file
 from synapse_channel.core.replay_clock import ReplayClock
 
 
@@ -397,5 +397,4 @@ class DurableMessageAuthReplayStore:
     def _restrict(path: str) -> None:
         if path == ":memory:" or path.startswith("file:"):
             return
-        with contextlib.suppress(OSError):
-            os.chmod(path, 0o600)
+        close_private_file(path)

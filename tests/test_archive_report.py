@@ -10,8 +10,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
 from synapse_channel.core.archive_report import (
     ArchiveReportOptions,
     render_archive_report,
@@ -311,20 +309,3 @@ def test_write_archive_report_replaces_file_and_restricts_permissions(tmp_path: 
     from synapse_channel.core.secure_path import assert_owner_only_file_path
 
     assert_owner_only_file_path(target, purpose="archive report")
-
-
-def test_write_archive_report_cleans_temporary_file_on_replace_failure(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    target = tmp_path / "compact.html"
-
-    def fail_replace(src: str | Path, dst: str | Path) -> None:
-        raise OSError(f"refuse replace {src} -> {dst}")
-
-    monkeypatch.setattr("synapse_channel.core.archive_report.os.replace", fail_replace)
-
-    with pytest.raises(OSError, match="refuse replace"):
-        write_archive_report(target, "<!doctype html><html></html>")
-
-    assert not target.exists()
-    assert list(tmp_path.glob("compact.html.*.tmp")) == []

@@ -8,7 +8,6 @@
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 
@@ -95,34 +94,6 @@ def test_failed_command_degrades_the_receipt() -> None:
         git_tree="",
     )
     assert any("exit=3" in entry for entry in receipt["known_failures"])
-
-
-def test_cli_writes_an_owner_only_atomic_receipt(tmp_path: Path) -> None:
-    from synapse_channel import cli_verify_release
-
-    payload = json.dumps({"task_id": "T1"})
-    output = tmp_path / "nested" / "receipt.json"
-    cli_verify_release._write_receipt_file(output, payload)
-    assert output.exists()
-    assert output.stat().st_mode & 0o077 == 0
-    assert not list((tmp_path / "nested").glob("*.tmp"))
-    assert json.loads(output.read_text())["task_id"] == "T1"
-
-
-def test_cli_receipt_write_cleans_up_temp_on_failure(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from synapse_channel import cli_verify_release
-
-    def _boom(*_args: object, **_kwargs: object) -> None:
-        raise OSError("disk full")
-
-    monkeypatch.setattr("synapse_channel.cli_verify_release.os.replace", _boom)
-    output = tmp_path / "receipt.json"
-    with pytest.raises(OSError, match="disk full"):
-        cli_verify_release._write_receipt_file(output, "{}")
-    assert not list(tmp_path.glob("*.tmp"))
-    assert not output.exists()
 
 
 def test_git_stdout_swallows_a_subprocess_error(

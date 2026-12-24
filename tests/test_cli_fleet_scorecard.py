@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 from synapse_channel.cli import main
-from synapse_channel.cli_fleet_scorecard import _collector_endpoints, _write_bundle
+from synapse_channel.cli_fleet_scorecard import _collector_endpoints
 from synapse_channel.core.accounting import format_usage_note
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import EventStore
@@ -175,9 +175,7 @@ def test_local_configuration_errors_fail_before_store_read(
 
 
 def test_report_and_output_failures_are_visible(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     missing = tmp_path / "missing.db"
     assert main(["fleet-scorecard", str(missing), "--out", str(tmp_path / "x")]) == 2
@@ -202,12 +200,10 @@ def test_report_and_output_failures_are_visible(
     )
     assert "missing trend store" in capsys.readouterr().err
 
-    def refuse(_path: Path, _document: dict[str, object]) -> None:
-        raise OSError("disk read-only")
-
-    monkeypatch.setattr("synapse_channel.cli_fleet_scorecard._write_bundle", refuse)
-    assert main(["fleet-scorecard", str(hub), "--out", str(tmp_path / "x")]) == 2
-    assert "disk read-only" in capsys.readouterr().err
+    folder = tmp_path / "folder"
+    folder.mkdir()
+    assert main(["fleet-scorecard", str(hub), "--out", str(folder)]) == 2
+    assert f"could not write {folder}: " in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("failing_signal", ["metrics", "traces"])
@@ -253,19 +249,3 @@ def test_otlp_failure_is_visible(
 def test_collector_base_url_is_fail_closed(endpoint: str, match: str) -> None:
     with pytest.raises(ValueError, match=match):
         _collector_endpoints(endpoint)
-
-
-def test_atomic_writer_removes_its_temporary_file_on_replace_failure(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    output = tmp_path / "scorecard.json"
-
-    def refuse(_source: object, _destination: object) -> None:
-        raise OSError("replace refused")
-
-    monkeypatch.setattr("synapse_channel.cli_fleet_scorecard.os.replace", refuse)
-
-    with pytest.raises(OSError, match="replace refused"):
-        _write_bundle(output, {"ok": True})
-    assert not output.exists()
-    assert list(tmp_path.iterdir()) == []

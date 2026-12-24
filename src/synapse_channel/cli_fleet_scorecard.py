@@ -17,9 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
-import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -29,9 +27,11 @@ from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.causality import DEFAULT_MAX_GRAPH_NODES
 from synapse_channel.core.causality_otel import SERVICE_NAME
 from synapse_channel.core.fleet_scorecard import (
+    FleetScorecard,
     fleet_scorecard_to_json,
     run_fleet_scorecard,
 )
+from synapse_channel.core.owner_only_output import replace_owner_only_text
 from synapse_channel.otel_export import DEFAULT_EXPORT_TIMEOUT, push_projection
 from synapse_channel.otel_metrics_export import push_metric_points
 
@@ -68,7 +68,7 @@ def _cmd_fleet_scorecard(args: argparse.Namespace) -> int:
     if args.out is not None:
         output = Path(args.out)
         try:
-            _write_bundle(output, fleet_scorecard_to_json(scorecard))
+            replace_owner_only_text(output, _bundle_text(scorecard))
         except OSError as exc:
             print(f"fleet-scorecard: could not write {output}: {exc}", file=sys.stderr)
             return 2
@@ -139,26 +139,9 @@ def _collector_endpoints(base: str) -> tuple[str, str]:
     return f"{root}/v1/traces", f"{root}/v1/metrics"
 
 
-def _write_bundle(path: Path, document: dict[str, object]) -> None:
-    """Atomically write one owner-only scorecard JSON bundle.
-
-    The bundle can contain task identities and opt-in cost evidence. A sibling
-    temporary file is created ``0600``, flushed, and renamed so neither a
-    partial nor a newly world-readable bundle is observable.
-    """
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
-    temporary = Path(temp_name)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(document, handle, indent=2, sort_keys=True)
-            handle.write("\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
-    except BaseException:
-        temporary.unlink(missing_ok=True)
-        raise
+def _bundle_text(scorecard: FleetScorecard) -> str:
+    """Return the JSON bundle, which can name tasks and hold costs the operator chose to add."""
+    return json.dumps(fleet_scorecard_to_json(scorecard), indent=2, sort_keys=True) + "\n"
 
 
 def add_parsers(subparsers: _SubParsers) -> None:

@@ -24,6 +24,7 @@ from typing import Any
 from synapse_channel.core.attention import AttentionEvidence
 from synapse_channel.core.attention_store import default_attention_store, sync_evidence
 from synapse_channel.core.journal import EventKind
+from synapse_channel.core.owner_only_output import replace_owner_only_text
 from synapse_channel.core.protocol import loads_document
 
 DEFAULT_ON_STALL = "notify"
@@ -319,7 +320,6 @@ def save_lifetime(path: Path, book: ProgressLifetime) -> None:
     book : ProgressLifetime
         Lifetime to store.
     """
-    path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "started_at": book.started_at,
         "steps": book.steps,
@@ -327,5 +327,4 @@ def save_lifetime(path: Path, book: ProgressLifetime) -> None:
         "seeded": sorted(book.seeded),
         "stalled": sorted(book.stalled),
     }
-    path.write_text(json.dumps(payload), encoding="utf-8")
-    path.chmod(0o600)
+    replace_owner_only_text(path, json.dumps(payload))

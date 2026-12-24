@@ -683,6 +683,7 @@ jobs:
           tests/test_durable_dir.py
           tests/test_ergonomics.py
           tests/test_event_row_mac.py
+          tests/test_execution_progress.py
           tests/test_host_sessions.py
           tests/test_host_sessions_proc.py
           tests/test_host_sessions_tree.py

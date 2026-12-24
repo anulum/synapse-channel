@@ -10,14 +10,17 @@
 Several commands write a signed or evidential document to ``--out``, and others a
 key or a token. They share one rule: the file is created new and for this account
 alone before its first byte is written, the content is flushed and synced, and a
-write that fails part-way leaves no file behind. An existing file is never replaced.
+write that fails part-way leaves no file behind. An existing file is never replaced,
+except by :func:`replace_owner_only_text`, for a report that a command writes again.
 """
 
 from __future__ import annotations
 
 import os
+import tempfile
 from pathlib import Path
 
+from synapse_channel.core.private_file import close_private_file
 from synapse_channel.core.secure_path import open_new_owner_only_file
 
 
@@ -39,6 +42,37 @@ def write_new_owner_only_text(path: str | Path, text: str, *, secret: bool = Fal
     file = Path(path).expanduser()
     file.parent.mkdir(parents=True, exist_ok=True)
     _fill(file, text, strict=secret)
+
+
+def replace_owner_only_text(path: str | Path, text: str) -> None:
+    """Write ``text`` to ``path`` whole, for this account alone, in place of a former file.
+
+    The text goes to a new file beside ``path``, closed to other accounts before its
+    first byte, and takes the name at the end. A reader sees the former file or the
+    whole new one. A failure leaves the former file as it was, and nothing else.
+
+    Parameters
+    ----------
+    path : str | Path
+        File to write; missing folders are created. A link is replaced, not followed.
+    text : str
+        Text to write as UTF-8, with its line ends as they are.
+    """
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    # The name is short and does not contain the target's, which may use the whole length.
+    descriptor, name = tempfile.mkstemp(dir=target.parent, prefix=".private-", suffix=".tmp")
+    staged = Path(name)
+    try:
+        with os.fdopen(descriptor, "wb") as handle:
+            close_private_file(staged)
+            handle.write(text.encode("utf-8"))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(staged, target)
+    except BaseException:
+        staged.unlink(missing_ok=True)
+        raise
 
 
 def write_new_secret(path: Path, secret: str | bytes) -> None:

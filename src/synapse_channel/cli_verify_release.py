@@ -15,12 +15,12 @@ import json
 import os
 import shlex
 import sys
-import tempfile
 from pathlib import Path
 from typing import Any
 
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.merkle import MerkleRoot, root_to_json, run_root
+from synapse_channel.core.owner_only_output import replace_owner_only_text
 from synapse_channel.core.receipt_body_signing import sign_receipt_body
 from synapse_channel.core.receipt_log_binding import (
     ReceiptLogBindingError,
@@ -40,25 +40,6 @@ from synapse_channel.core.release_verification import (
 )
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 from synapse_channel.release_receipt_client import record_release_receipt_via_hub
-
-
-def _write_receipt_file(output: Path, payload: str) -> None:
-    """Atomically write the receipt with owner-only permissions.
-
-    The receipt records verification command argv and output digests; an argv can
-    carry a secret, so the file is created ``0600`` via ``mkstemp`` and renamed
-    into place, so a reader never observes a partial or world-readable receipt.
-    """
-    output.parent.mkdir(parents=True, exist_ok=True)
-    fd, temp_name = tempfile.mkstemp(dir=output.parent, prefix=f".{output.name}.", suffix=".tmp")
-    temp = Path(temp_name)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(payload + "\n")
-        os.replace(temp, output)
-    except BaseException:
-        temp.unlink(missing_ok=True)
-        raise
 
 
 def _resolve_hub_token(args: argparse.Namespace) -> str | None:
@@ -191,7 +172,8 @@ def _cmd_verify_release(args: argparse.Namespace) -> int:
     payload = json.dumps(receipt, sort_keys=True)
     if args.output:
         output = Path(args.output)
-        _write_receipt_file(output, payload)
+        # The receipt records the arguments of the commands, which can hold a secret.
+        replace_owner_only_text(output, payload + "\n")
         print(f"verified release receipt: {output}")
     else:
         print(payload)

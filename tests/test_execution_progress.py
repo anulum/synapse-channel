@@ -19,6 +19,7 @@ import pytest
 from synapse_channel.cli import main
 from synapse_channel.core.attention_store import default_attention_store
 from synapse_channel.core.persistence import EventStore
+from synapse_channel.core.secure_path import assert_owner_only_file_path
 
 
 def _private_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -85,7 +86,7 @@ def test_two_beats_then_a_lower_step_is_refused(
     book = json.loads(_sidecar(database).read_text(encoding="utf-8"))
     assert book["started_at"] == 10
     assert book["steps"] == {"task-a": 2}
-    assert _sidecar(database).stat().st_mode & 0o777 == 0o600
+    assert_owner_only_file_path(_sidecar(database), purpose="progress sidecar")
 
 
 def test_default_stall_notifies_and_a_second_sweep_stays_still(

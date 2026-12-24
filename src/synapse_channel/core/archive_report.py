@@ -17,9 +17,6 @@ payloads to the browser.
 
 from __future__ import annotations
 
-import contextlib
-import os
-import tempfile
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -31,11 +28,9 @@ from typing import Any
 from synapse_channel.core.compaction import CompactionResult
 from synapse_channel.core.event_row_recovery import CorruptEventRow
 from synapse_channel.core.journal import EventKind
+from synapse_channel.core.owner_only_output import replace_owner_only_text
 from synapse_channel.core.persistence import StoredEvent
 from synapse_channel.core.receipts import RELEASE_RECEIPT_PREFIX
-
-REPORT_FILE_MODE = 0o600
-"""Filesystem mode used for archive reports because they may contain local evidence."""
 
 TIMELINE_EXCLUDED_KINDS = frozenset(
     {
@@ -359,22 +354,4 @@ def write_archive_report(path: str | Path, html_text: str) -> None:
     html_text : str
         Complete report body to write.
     """
-    destination = Path(path)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(
-        dir=str(destination.parent), prefix=f"{destination.name}.", suffix=".tmp"
-    )
-    tmp_path = Path(tmp_name)
-    try:
-        with contextlib.suppress(OSError):
-            tmp_path.chmod(REPORT_FILE_MODE)
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(html_text)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp_path, destination)
-        os.chmod(destination, REPORT_FILE_MODE)
-    except BaseException:
-        with contextlib.suppress(OSError):
-            tmp_path.unlink()
-        raise
+    replace_owner_only_text(path, html_text)

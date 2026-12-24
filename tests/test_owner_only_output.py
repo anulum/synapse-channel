@@ -36,7 +36,11 @@ from synapse_channel.core.identity_keys import (
     generate_signing_key,
     write_signing_key,
 )
-from synapse_channel.core.owner_only_output import write_new_owner_only_text, write_new_secret
+from synapse_channel.core.owner_only_output import (
+    replace_owner_only_text,
+    write_new_owner_only_text,
+    write_new_secret,
+)
 from synapse_channel.core.receipt_signing import generate_receipt_signing_key
 from synapse_channel.core.role_keys import create_role_key
 from synapse_channel.core.secure_path import (
@@ -89,6 +93,25 @@ def test_the_hub_accepts_the_row_key_that_it_made(
     """A hub that starts again reads its key back, also from a shared folder."""
     write(shared / "key")
     load_row_mac_key(shared / "key")
+
+
+def test_a_report_written_again_replaces_an_open_file_by_a_closed_one(shared: Path) -> None:
+    """The former file was open to others; its access does not pass to the new one."""
+    replace_owner_only_text(shared / "plain", "zwei\r\nZeilen: ü\n")
+
+    assert (shared / "plain").read_bytes() == "zwei\r\nZeilen: ü\n".encode()
+    assert_owner_only_file_path(shared / "plain", purpose="a replaced file")
+    assert [file.name for file in shared.iterdir()] == ["plain"]
+
+
+def test_a_report_that_cannot_take_its_name_leaves_nothing(shared: Path) -> None:
+    """The system refuses to put a file in the place of a folder."""
+    (shared / "taken").mkdir()
+
+    with pytest.raises(OSError):
+        replace_owner_only_text(shared / "taken", "text")
+
+    assert sorted(file.name for file in shared.iterdir()) == ["plain", "taken"]
 
 
 def test_private_signing_keys_are_closed_to_others(shared: Path) -> None:

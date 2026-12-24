@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 import os
-import tempfile
 from collections.abc import Mapping
 from contextlib import suppress
 from pathlib import Path
@@ -19,6 +18,7 @@ from typing import Any, cast
 
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.http_response import read_bounded
+from synapse_channel.core.owner_only_output import replace_owner_only_text
 from synapse_channel.core.protocol import loads_bounded
 
 A2A_MAX_RESPONSE_BYTES = 1_048_576
@@ -131,28 +131,9 @@ def write_a2a_receipt(path: str | Path, receipt: Mapping[str, Any]) -> Path:
     """
     target = Path(path)
     document = serialize_a2a_receipt(receipt)
-    temporary: Path | None = None
     try:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            dir=target.parent,
-            prefix=".a2a-",
-            suffix=".tmp",
-            delete=False,
-        ) as handle:
-            temporary = Path(handle.name)
-            handle.write(document)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, target)
-        temporary = None
-        _fsync_parent(target)
+        replace_owner_only_text(target, document)
     except Exception as exc:
         raise A2AReceiptWriteError("A2A receipt write failed") from exc
-    finally:
-        if temporary is not None:
-            with suppress(OSError):
-                temporary.unlink(missing_ok=True)
+    _fsync_parent(target)
     return target
