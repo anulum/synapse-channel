@@ -114,3 +114,92 @@ implemented = ["src/synapse_channel/mcp_registry.py", "src/synapse_channel/mcp_r
 wired = [{ kind = "cli", name = "mcp-registry" }]
 qualified = []
 released = []
+
+[[capability]]
+id = "verdicts"
+title = "Verdicts, corrections and the approval gate"
+described = ["docs/verdicts.md"]
+implemented = ["src/synapse_channel/core/verdict_records.py", "src/synapse_channel/core/verdict_staleness.py", "src/synapse_channel/core/verdict_hub.py"]
+wired = [
+  { kind = "cli", name = "verdict" },
+  { kind = "imported_by", name = "src/synapse_channel/core/handlers/planning.py" },
+]
+qualified = []
+released = []
+
+[[capability]]
+id = "approvals"
+title = "Approval requests and decisions"
+described = ["docs/cli.md", "docs/verdicts.md"]
+implemented = ["src/synapse_channel/core/approvals.py", "src/synapse_channel/core/approval_load.py"]
+wired = [
+  { kind = "cli", name = "approval" },
+  { kind = "imported_by", name = "src/synapse_channel/core/handlers/planning.py" },
+]
+qualified = []
+released = []
+
+[[capability]]
+id = "two-person-relay"
+title = "Two-person approval of an operator relay"
+described = ["docs/multi-hub-sync.md", "docs/cli.md"]
+implemented = ["src/synapse_channel/core/operator_relay_approval.py"]
+wired = [{ kind = "cli", name = "hub" }]
+qualified = []
+released = []
+
+# No hub path and no command reads these two yet: the envelope has its own
+# tests and vectors in two languages, the batch has its own tests.
+[[capability]]
+id = "signed-approval-sets"
+title = "Signed approval envelopes, M-of-N sets and single use"
+described = ["docs/narrow-waist-contracts.md"]
+implemented = ["src/synapse_channel/core/approval_envelope.py"]
+wired = []
+qualified = []
+released = []
+
+[[capability]]
+id = "approval-batches"
+title = "Signed batches of reversible approvals"
+described = ["docs/ecosystem.md"]
+implemented = ["src/synapse_channel/core/approval_batch.py"]
+wired = []
+qualified = []
+released = []
+
+[[capability]]
+id = "event-log-proofs"
+title = "Merkle root, inclusion proofs and checkpoints of the event log"
+described = ["docs/cli.md"]
+implemented = ["src/synapse_channel/core/merkle.py", "src/synapse_channel/core/merkle_checkpoint.py"]
+wired = [{ kind = "cli", name = "merkle" }]
+qualified = []
+released = []
+
+[[capability]]
+id = "event-log-export"
+title = "Export of the event log to files and plain SQLite"
+described = ["docs/export.md"]
+implemented = ["src/synapse_channel/core/journal_export.py"]
+wired = [{ kind = "cli", name = "export" }]
+qualified = []
+released = []
+
+[[capability]]
+id = "evidence-bundles"
+title = "Signed forensic evidence bundles"
+described = ["docs/cli.md"]
+implemented = ["src/synapse_channel/core/forensic_bundle.py"]
+wired = [{ kind = "cli", name = "bundle" }]
+qualified = []
+released = []
+
+[[capability]]
+id = "evidence-receipts"
+title = "Evidence receipts that verify without the hub"
+described = ["docs/aef-verification.md"]
+implemented = ["src/synapse_channel/core/aef_emission.py", "src/synapse_channel/core/aef_sth.py", "src/synapse_channel/core/aef_verification.py"]
+wired = [{ kind = "cli", name = "aef" }, { kind = "cli", name = "hub" }]
+qualified = []
+released = []

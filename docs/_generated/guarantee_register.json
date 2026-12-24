@@ -232,15 +232,196 @@
           "name": "mcp-registry"
         }
       ]
+    },
+    {
+      "described": [
+        "docs/verdicts.md"
+      ],
+      "id": "verdicts",
+      "implemented": [
+        "src/synapse_channel/core/verdict_records.py",
+        "src/synapse_channel/core/verdict_staleness.py",
+        "src/synapse_channel/core/verdict_hub.py"
+      ],
+      "qualified": [],
+      "released": [],
+      "stage": "wired",
+      "title": "Verdicts, corrections and the approval gate",
+      "wired": [
+        {
+          "kind": "cli",
+          "name": "verdict"
+        },
+        {
+          "kind": "imported_by",
+          "name": "src/synapse_channel/core/handlers/planning.py"
+        }
+      ]
+    },
+    {
+      "described": [
+        "docs/cli.md",
+        "docs/verdicts.md"
+      ],
+      "id": "approvals",
+      "implemented": [
+        "src/synapse_channel/core/approvals.py",
+        "src/synapse_channel/core/approval_load.py"
+      ],
+      "qualified": [],
+      "released": [],
+      "stage": "wired",
+      "title": "Approval requests and decisions",
+      "wired": [
+        {
+          "kind": "cli",
+          "name": "approval"
+        },
+        {
+          "kind": "imported_by",
+          "name": "src/synapse_channel/core/handlers/planning.py"
+        }
+      ]
+    },
+    {
+      "described": [
+        "docs/multi-hub-sync.md",
+        "docs/cli.md"
+      ],
+      "id": "two-person-relay",
+      "implemented": [
+        "src/synapse_channel/core/operator_relay_approval.py"
+      ],
+      "qualified": [],
+      "released": [],
+      "stage": "wired",
+      "title": "Two-person approval of an operator relay",
+      "wired": [
+        {
+          "kind": "cli",
+          "name": "hub"
+        }
+      ]
+    },
+    {
+      "described": [
+        "docs/narrow-waist-contracts.md"
+      ],
+      "id": "signed-approval-sets",
+      "implemented": [
+        "src/synapse_channel/core/approval_envelope.py"
+      ],
+      "qualified": [],
+      "released": [],
+      "stage": "implemented",
+      "title": "Signed approval envelopes, M-of-N sets and single use",
+      "wired": []
+    },
+    {
+      "described": [
+        "docs/ecosystem.md"
+      ],
+      "id": "approval-batches",
+      "implemented": [
+        "src/synapse_channel/core/approval_batch.py"
+      ],
+      "qualified": [],
+      "released": [],
+      "stage": "implemented",
+      "title": "Signed batches of reversible approvals",
+      "wired": []
+    },
+    {
+      "described": [
+        "docs/cli.md"
+      ],
+      "id": "event-log-proofs",
+      "implemented": [
+        "src/synapse_channel/core/merkle.py",
+        "src/synapse_channel/core/merkle_checkpoint.py"
+      ],
+      "qualified": [],
+      "released": [],
+      "stage": "wired",
+      "title": "Merkle root, inclusion proofs and checkpoints of the event log",
+      "wired": [
+        {
+          "kind": "cli",
+          "name": "merkle"
+        }
+      ]
+    },
+    {
+      "described": [
+        "docs/export.md"
+      ],
+      "id": "event-log-export",
+      "implemented": [
+        "src/synapse_channel/core/journal_export.py"
+      ],
+      "qualified": [],
+      "released": [],
+      "stage": "wired",
+      "title": "Export of the event log to files and plain SQLite",
+      "wired": [
+        {
+          "kind": "cli",
+          "name": "export"
+        }
+      ]
+    },
+    {
+      "described": [
+        "docs/cli.md"
+      ],
+      "id": "evidence-bundles",
+      "implemented": [
+        "src/synapse_channel/core/forensic_bundle.py"
+      ],
+      "qualified": [],
+      "released": [],
+      "stage": "wired",
+      "title": "Signed forensic evidence bundles",
+      "wired": [
+        {
+          "kind": "cli",
+          "name": "bundle"
+        }
+      ]
+    },
+    {
+      "described": [
+        "docs/aef-verification.md"
+      ],
+      "id": "evidence-receipts",
+      "implemented": [
+        "src/synapse_channel/core/aef_emission.py",
+        "src/synapse_channel/core/aef_sth.py",
+        "src/synapse_channel/core/aef_verification.py"
+      ],
+      "qualified": [],
+      "released": [],
+      "stage": "wired",
+      "title": "Evidence receipts that verify without the hub",
+      "wired": [
+        {
+          "kind": "cli",
+          "name": "aef"
+        },
+        {
+          "kind": "cli",
+          "name": "hub"
+        }
+      ]
     }
   ],
   "schema_version": "synapse-guarantee-register.v1",
   "summary": {
     "described": 0,
-    "implemented": 1,
+    "implemented": 3,
     "none": 0,
     "qualified": 0,
     "released": 0,
-    "wired": 10
+    "wired": 17
   }
 }

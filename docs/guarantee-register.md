@@ -80,4 +80,13 @@ artefact.
 | Wake relay | wired | `src/synapse_channel/cli_waker_relay.py` (imported_by) | — | — |
 | Protected-write driver | implemented | — | — | — |
 | Signed MCP registry inspection | wired | `mcp-registry` (cli) | — | — |
+| Verdicts, corrections and the approval gate | wired | `verdict` (cli), `src/synapse_channel/core/handlers/planning.py` (imported_by) | — | — |
+| Approval requests and decisions | wired | `approval` (cli), `src/synapse_channel/core/handlers/planning.py` (imported_by) | — | — |
+| Two-person approval of an operator relay | wired | `hub` (cli) | — | — |
+| Signed approval envelopes, M-of-N sets and single use | implemented | — | — | — |
+| Signed batches of reversible approvals | implemented | — | — | — |
+| Merkle root, inclusion proofs and checkpoints of the event log | wired | `merkle` (cli) | — | — |
+| Export of the event log to files and plain SQLite | wired | `export` (cli) | — | — |
+| Signed forensic evidence bundles | wired | `bundle` (cli) | — | — |
+| Evidence receipts that verify without the hub | wired | `aef` (cli), `hub` (cli) | — | — |
 <!-- guarantee-register:end -->

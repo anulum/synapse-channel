@@ -126,7 +126,7 @@ Check the dependency selected by the consumer before combining releases.
 
 | Project | Visibility | Latest release | Maturity | How far it is proven |
 | --- | --- | --- | --- | --- |
-| SYNAPSE-CHANNEL | Public | 0.99.81 | Beta, before 1.0 | Per capability in the [guarantee register](guarantee-register.md): ten capabilities are wired and one is implemented; none is yet qualified, because no qualification receipt has been committed. CI runs on Linux, macOS and Windows. |
+| SYNAPSE-CHANNEL | Public | 0.99.81 | Beta, before 1.0 | Per capability in the [guarantee register](guarantee-register.md): seventeen capabilities are wired and three are implemented but not yet wired; none is yet qualified, because no qualification receipt has been committed. CI runs on Linux, macOS and Windows. |
 | SYNAPSE-CHANNEL-FLEET | Private delivery | 0.14.0 | Alpha | Fleet 0.14.0 requires Core 0.99.74. A newer Core release needs its own compatibility checks. |
 | ORDINANTIA | Local | none (0.1.0 in source) | Pre-alpha | Offline work selection, reviewed handoffs and release checks exercised locally. |
 | IURISPRUDENTIA | Design only | none | Architecture documented | Proposed research and referral workflow. No product or operational service. |
