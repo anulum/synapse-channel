@@ -15,6 +15,7 @@ import json
 import multiprocessing
 import os
 import stat
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -46,6 +47,7 @@ from synapse_channel.core.secure_path import apply_owner_only_dir
 OLD_SHA = "a" * 64
 NEW_SHA = "b" * 64
 THIRD_SHA = "c" * 64
+Race = Callable[[Any, list[tuple[Any, ...]]], list[Any]]
 
 
 def _private_chain(root: Path, name: str = "chain") -> Path:
@@ -56,30 +58,47 @@ def _private_chain(root: Path, name: str = "chain") -> Path:
     return directory
 
 
-def _run_racer(function: Any, index: int, job: tuple[Any, ...], barrier: Any, results: Any) -> None:
-    """Wait at ``barrier`` so all processes race simultaneously, then push the result."""
-    barrier.wait()
-    results.put((index, function(job)))
+def _run_racer(index: int, jobs: Any, barrier: Any, results: Any) -> None:
+    """Take one job per round, wait until every process holds its own, then run it."""
+    for function, job in iter(jobs.get, None):
+        barrier.wait()
+        results.put((index, function(job)))
 
 
-def _race(function: Any, jobs: list[tuple[Any, ...]]) -> list[Any]:
-    """Run every job in its own process, released together via a barrier."""
+@pytest.fixture
+def race() -> Iterator[Race]:
+    """Give a function that runs six jobs in six waiting processes, released together.
+
+    The processes stay for all rounds: a new process per job costs far more than the race.
+    """
+    count = 6
     ctx = multiprocessing.get_context(
         "fork" if "fork" in multiprocessing.get_all_start_methods() else None
     )
-    barrier = ctx.Barrier(len(jobs))
-    results: Any = ctx.SimpleQueue()
+    barrier = ctx.Barrier(count)
+    results: Any = ctx.Queue()
+    queues: list[Any] = [ctx.SimpleQueue() for _ in range(count)]
     processes = [
-        ctx.Process(target=_run_racer, args=(function, idx, job, barrier, results))
-        for idx, job in enumerate(jobs)
+        ctx.Process(target=_run_racer, args=(index, queue, barrier, results))
+        for index, queue in enumerate(queues)
     ]
     for process in processes:
         process.start()
-    for process in processes:
-        process.join(timeout=HANG_GUARD_SECONDS)
-        assert process.exitcode == 0
-    collected = dict(results.get() for _ in processes)
-    return [collected[idx] for idx in range(len(jobs))]
+
+    def one_round(function: Any, jobs: list[tuple[Any, ...]]) -> list[Any]:
+        for queue, job in zip(queues, jobs, strict=True):
+            queue.put((function, job))
+        collected = dict(results.get(timeout=HANG_GUARD_SECONDS) for _ in jobs)
+        return [collected[index] for index in range(count)]
+
+    try:
+        yield one_round
+    finally:
+        for queue in queues:
+            queue.put(None)
+        for process in processes:
+            process.join(timeout=HANG_GUARD_SECONDS)
+    assert [process.exitcode for process in processes] == [0] * count
 
 
 def _chain_racer(args: tuple[str, int, str, str, str, str]) -> tuple[str, str, str]:
@@ -193,7 +212,9 @@ def test_single_step_chain_invariants_and_carried_artefact_seal(tmp_path: Path) 
     assert read_generation(chain, 4) == winner.record
 
 
-def test_two_hundred_concurrent_rounds_of_five_effects_against_one_seal(tmp_path: Path) -> None:
+def test_two_hundred_concurrent_rounds_of_five_effects_against_one_seal(
+    tmp_path: Path, race: Race
+) -> None:
     """Run 200 barrier-synchronised rounds of 5 effects vs 1 seal plus the broken control."""
     rounds = 200
     chain = _private_chain(tmp_path, "race-chain")
@@ -214,7 +235,7 @@ def test_two_hundred_concurrent_rounds_of_five_effects_against_one_seal(tmp_path
         jobs.append(
             (str(chain), base, f"op-{round_number}", f"r{round_number}-p0", KIND_SEALED, OLD_SHA)
         )
-        outcomes = _race(_chain_racer, jobs)
+        outcomes = race(_chain_racer, jobs)
         winners = [
             (attempt, kind) for attempt, kind, status in outcomes if status == STATUS_CREATED
         ]
@@ -260,7 +281,7 @@ def test_two_hundred_concurrent_rounds_of_five_effects_against_one_seal(tmp_path
                 OLD_SHA,
             )
         )
-        outcomes = _race(_check_then_write_racer, jobs)
+        outcomes = race(_check_then_write_racer, jobs)
         if sum(status == STATUS_CREATED for _, _, status in outcomes) != 1:
             multi_winner_rounds += 1
     assert multi_winner_rounds > 0
