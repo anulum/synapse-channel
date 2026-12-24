@@ -10,14 +10,16 @@
 from __future__ import annotations
 
 import logging
+import os
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from synapse_channel.core.event_row_mac import RowMacAuthenticator
 from synapse_channel.core.event_row_recovery import CorruptEventRow
-from synapse_channel.core.private_file import close_private_file
+from synapse_channel.core.private_file import close_private_file, prepare_private_file
 
 if TYPE_CHECKING:
     from synapse_channel.core.persistence import DeliveryReceiptState, StoredEvent
@@ -89,6 +91,37 @@ def create_families(storage: StoreConnection) -> StorageFamilies:
         ReceiptTable(storage),
         OperationTable(storage),
     )
+
+
+def prepare_file(path: str) -> None:
+    """Create a new database file closed to other accounts, before SQLite opens it.
+
+    Parameters
+    ----------
+    path : str
+        Filesystem path of the database. The ``:memory:`` database and a ``file:``
+        address are skipped, and an existing file is left as it is.
+    """
+    if not path.startswith((":memory:", "file:")):
+        prepare_private_file(path)
+
+
+@contextmanager
+def closing_new_side_files(path: str) -> Iterator[None]:
+    """Close the ``-wal`` and ``-shm`` files that the first reading of a store makes.
+
+    SQLite makes them itself, on Windows with the access list of the folder. One that
+    was there before belongs to a hub that runs, which has closed it.
+
+    Parameters
+    ----------
+    path : str
+        Filesystem path of the database.
+    """
+    absent = [side for side in (f"{path}-wal", f"{path}-shm") if not os.path.exists(side)]
+    yield
+    for side in absent:
+        restrict_file(side)
 
 
 def restrict_file(path: str) -> None:

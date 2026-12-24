@@ -33,9 +33,10 @@ from typing import Any, TypeVar
 
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.merkle_checkpoint import checkpoint_path_for
+from synapse_channel.core.owner_only_output import replace_owner_only_text
 from synapse_channel.core.persistence_sqlcipher import connect_event_store
 from synapse_channel.core.persistence_store_format import read_journal_instance
-from synapse_channel.core.private_file import close_private_file, create_private_file
+from synapse_channel.core.private_file import create_private_file
 from synapse_channel.core.protocol import loads_document
 
 MANIFEST_NAME = "manifest.json"
@@ -234,11 +235,7 @@ def create_backup(database: Path, destination: Path, *, checkpoint: Path | None 
         document["checkpoint_seq"] = attested
         document["root"] = _root(instance, head_seq, attested, *digests)
     manifest_path = destination / MANIFEST_NAME
-    manifest_path.write_text(
-        json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-    )
-    os.chmod(manifest_path, 0o600)
-    close_private_file(manifest_path)  # On Windows the mode above protects nothing.
+    replace_owner_only_text(manifest_path, json.dumps(document, indent=2, sort_keys=True) + "\n")
     return manifest_path
 
 

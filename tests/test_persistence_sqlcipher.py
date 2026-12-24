@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import sqlite3
 from collections.abc import Iterator
@@ -17,6 +18,7 @@ from typing import Any
 
 import pytest
 
+from file_watch_support import watched
 from synapse_channel import cli
 from synapse_channel.core.at_rest_format import KEY_BYTES
 from synapse_channel.core.at_rest_keys import generate_key_file, load_key_file
@@ -348,28 +350,26 @@ def test_migrate_accepts_a_raw_key(tmp_path: Path) -> None:
 
 
 def test_owner_restriction_ignores_a_chmod_failure(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Keep the migrated rows readable when every mode update is refused."""
+    """Keep the migrated rows readable when the system refuses every change of a mode."""
     plain = tmp_path / "plain.db"
     enc = tmp_path / "enc.db"
     key = os.urandom(KEY_BYTES)
     with EventStore(plain) as store:
         store.append("chat", {"marker": "copied"})
-    attempts: list[tuple[Path, int]] = []
+    refused: list[object] = []
 
-    def refuse(path: Path, mode: int) -> None:
-        """Observe each chmod and return a permission error."""
-        attempts.append((path, mode))
-        raise PermissionError("chmod refused")
+    def refuse(event: str, args: tuple[object, ...]) -> None:
+        if event == "os.chmod":
+            refused.append(args[0])
+            raise PermissionError("the system changes no mode")
 
-    with monkeypatch.context() as mode_update:
-        mode_update.setattr(os, "chmod", refuse)
+    with watched(refuse), caplog.at_level(logging.WARNING, "synapse_channel.core.private_file"):
         assert migrate_plaintext_to_sqlcipher(plain, enc, key=key) == {"rows": 1}
 
-    staging, published = attempts
-    assert staging[0].name.endswith(".converting") and staging[1] == 0o600
-    assert published == (enc, 0o600)
+    assert str(enc) in map(str, refused)
+    assert [record.args for record in caplog.records] == [(str(tmp_path),)]
     with EventStore(enc, key=key) as migrated:
         assert migrated.encrypted
         assert migrated.read_all()[0].payload == {"marker": "copied"}

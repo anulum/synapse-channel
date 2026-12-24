@@ -39,6 +39,7 @@ from synapse_channel.core.hybrid_keys import ROOT, HybridKey, read_document, ver
 from synapse_channel.core.owner_only_output import write_new_owner_only_text
 from synapse_channel.core.role_keys import RoleRequest
 from synapse_channel.core.root_shares import SHARES, combine, split
+from synapse_channel.core.secure_path import SecurePathCreateError
 
 CERTIFICATE_TYPE = "application/vnd.gotm.delegation-certificate.v1+json"
 REVOCATIONS_TYPE = "application/vnd.gotm.revocations.v1+json"
@@ -283,10 +284,24 @@ def approved_plan(file: Path, digest: str) -> dict[str, object]:
     return document
 
 
-def _write(folder: Path, name: str, document: dict[str, object]) -> Path:
+def _write(folder: Path, name: str, document: dict[str, object], *, secret: bool = False) -> Path:
     file = folder / name
-    write_new_owner_only_text(file, json.dumps(document, indent=2) + "\n")
+    write_new_owner_only_text(file, json.dumps(document, indent=2) + "\n", secret=secret)
     return file
+
+
+def _require_private_media(shares: Sequence[Path]) -> None:
+    """Refuse a medium that cannot keep a share to this account, before a key exists."""
+    for folder in shares:
+        trial = folder / ".root-share.trial"
+        try:
+            write_new_owner_only_text(trial, "", secret=True)
+        except SecurePathCreateError as error:
+            raise RootCeremonyError(
+                f"the medium of {folder} cannot close a file to other accounts; "
+                "format it with a file system that has permissions, such as ext4"
+            ) from error
+        trial.unlink()
 
 
 def _issue(root: HybridKey, planned: dict[str, object], public: Path) -> None:
@@ -341,7 +356,9 @@ def restore(first: Path, second: Path, *, trial: bool) -> HybridKey:
 def perform(planned: dict[str, object], *, public: Path, shares: Sequence[Path]) -> str:
     """Make the root key, its statement, the certificates and the three shares.
 
-    A file that exists or cannot be written raises ``OSError``.
+    A share is a secret: it goes only into a file that this account alone may read,
+    and every medium has to prove that before the key is made. A file that exists or
+    cannot be written raises ``OSError``.
 
     Parameters
     ----------
@@ -360,17 +377,19 @@ def perform(planned: dict[str, object], *, public: Path, shares: Sequence[Path])
     Raises
     ------
     RootCeremonyError
-        If the plan is for an existing root key.
+        If the plan is for an existing root key, or the medium of a share cannot
+        close a file to other accounts.
     """
     epoch, planned_root = planned.get("epoch"), planned.get("statement")
     if not isinstance(epoch, int) or not isinstance(planned_root, dict):
         raise RootCeremonyError("the plan is for an existing root key")
     trial = planned["trial"] is True
+    _require_private_media(shares)
     root = HybridKey.generate(ROOT, epoch)
     names = {"root_stem": root.stem, "root_key_bundle": root.bundle, "dry_run": trial}
     statement = {**planned_root, **names}
     written = [
-        _write(folder, f"root-share-{number}.json", share)
+        _write(folder, f"root-share-{number}.json", share, secret=True)
         for number, folder, share in zip(
             SHARES, shares, split(root.seeds, root.stem, trial=trial), strict=True
         )

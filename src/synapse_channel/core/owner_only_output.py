@@ -17,10 +17,10 @@ except by :func:`replace_owner_only_text`, for a report that a command writes ag
 from __future__ import annotations
 
 import os
-import tempfile
+import secrets
 from pathlib import Path
 
-from synapse_channel.core.private_file import close_private_file
+from synapse_channel.core.private_file import open_private_file
 from synapse_channel.core.secure_path import open_new_owner_only_file
 
 
@@ -61,11 +61,10 @@ def replace_owner_only_text(path: str | Path, text: str) -> None:
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     # The name is short and does not contain the target's, which may use the whole length.
-    descriptor, name = tempfile.mkstemp(dir=target.parent, prefix=".private-", suffix=".tmp")
-    staged = Path(name)
+    staged = target.parent / f".private-{secrets.token_hex(8)}.tmp"
+    descriptor = open_private_file(staged)
     try:
         with os.fdopen(descriptor, "wb") as handle:
-            close_private_file(staged)
             handle.write(text.encode("utf-8"))
             handle.flush()
             os.fsync(handle.fileno())

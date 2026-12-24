@@ -42,6 +42,7 @@ from synapse_channel.core.aef_verification import (
 )
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.persistence import BUSY_TIMEOUT_MS
+from synapse_channel.core.persistence_connection import restrict_file
 from synapse_channel.core.persistence_sqlcipher import connect_event_store
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.receipt_signing import ReceiptSigningKey, receipt_key_id
@@ -331,7 +332,7 @@ class AefReceiptLog:
         self.close()
 
     def _configure(self) -> None:
-        self._restrict(self.path)
+        restrict_file(self.path)
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA synchronous=FULL")
         self._conn.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
@@ -360,8 +361,8 @@ class AefReceiptLog:
             self._conn.rollback()
             raise AefEmissionError("AEF log metadata does not match the requested hub and key")
         self._conn.commit()
-        self._restrict(f"{self.path}-wal")
-        self._restrict(f"{self.path}-shm")
+        restrict_file(f"{self.path}-wal")
+        restrict_file(f"{self.path}-shm")
 
     def _build_receipt(
         self,
@@ -439,15 +440,6 @@ class AefReceiptLog:
                 f"native AEF receipt failed self-verification: {verdict.verdict.value}"
             )
         return receipt
-
-    @staticmethod
-    def _restrict(path: str) -> None:
-        if path.startswith(":memory:"):
-            return
-        with contextlib.suppress(OSError):
-            from synapse_channel.core.secure_path import apply_owner_only_file
-
-            apply_owner_only_file(path)
 
 
 def _public_key_bytes(signing_key: ReceiptSigningKey) -> bytes:

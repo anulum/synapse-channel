@@ -24,6 +24,7 @@ from types import TracebackType
 
 from synapse_channel.core.aef_verdict import AefVerdictCode
 from synapse_channel.core.persistence import BUSY_TIMEOUT_MS
+from synapse_channel.core.persistence_connection import restrict_file
 from synapse_channel.core.persistence_sqlcipher import connect_event_store
 
 _LOG_ID = re.compile(r"[0-9a-f]{64}")
@@ -55,7 +56,7 @@ class AefDurableReceiptIndex:
         self.path = str(path)
         self._conn, self._encrypted = connect_event_store(self.path, key=key, key_file=key_file)
         self._lock = threading.Lock()
-        self._restrict(self.path)
+        restrict_file(self.path)
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA synchronous=FULL")
         self._conn.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
@@ -68,8 +69,8 @@ class AefDurableReceiptIndex:
             "UNIQUE(log_id, receipt_id))"
         )
         self._conn.commit()
-        self._restrict(f"{self.path}-wal")
-        self._restrict(f"{self.path}-shm")
+        restrict_file(f"{self.path}-wal")
+        restrict_file(f"{self.path}-shm")
 
     @property
     def encrypted(self) -> bool:
@@ -147,12 +148,3 @@ class AefDurableReceiptIndex:
             raise ValueError("AEF durable index sequence must be a positive integer")
         if not isinstance(receipt_id, str) or _RECEIPT_ID.fullmatch(receipt_id) is None:
             raise ValueError("AEF durable index receipt id is malformed")
-
-    @staticmethod
-    def _restrict(path: str) -> None:
-        if path.startswith(":memory:"):
-            return
-        with contextlib.suppress(OSError):
-            from synapse_channel.core.secure_path import apply_owner_only_file
-
-            apply_owner_only_file(path)

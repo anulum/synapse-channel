@@ -403,10 +403,6 @@ def test_indexed_legacy_fields_reject_invalid_or_conflicting_values(
         assert _append_grant(log, "retry", 1)["seq"] == 1
 
 
-def test_in_memory_permission_restriction_is_a_noop() -> None:
-    AefReceiptLog._restrict(":memory:")
-
-
 def _append_in_own_connection(
     path: Path, key: ReceiptSigningKey, task_id: str, legacy_seq: int
 ) -> dict[str, object]:

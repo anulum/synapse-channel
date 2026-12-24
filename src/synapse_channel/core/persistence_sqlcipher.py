@@ -36,6 +36,7 @@ from synapse_channel import __version__
 from synapse_channel.core.at_rest_format import KEY_BYTES
 from synapse_channel.core.at_rest_keys import load_key_file
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.persistence_connection import closing_new_side_files, prepare_file
 from synapse_channel.core.persistence_store_format import (
     forget_copied_journal_instance,
     record_store_format,
@@ -191,6 +192,14 @@ def apply_sqlcipher_key(conn: Any, key: bytes) -> None:
         ) from exc
 
 
+def _connect_target(path: str | Path, *, read_only: bool) -> str:
+    """Return the address to open; a new database file is there already, closed to others."""
+    if read_only:
+        return _read_only_uri(path)
+    prepare_file(str(path))
+    return str(path)
+
+
 def connect_sqlcipher(
     path: str | Path,
     key: bytes,
@@ -226,7 +235,7 @@ def connect_sqlcipher(
         When ``read_only`` is set and ``path`` is not an existing file.
     """
     sqlcipher = import_sqlcipher_module()
-    target = _read_only_uri(path) if read_only else str(path)
+    target = _connect_target(path, read_only=read_only)
     conn = sqlcipher.connect(target, check_same_thread=check_same_thread, uri=read_only)
     try:
         apply_sqlcipher_key(conn, key)
@@ -287,7 +296,7 @@ def connect_event_store(
     if material is None and key_file is not None:
         material = load_key_file(key_file)
     if material is None:
-        target = _read_only_uri(path) if read_only else str(path)
+        target = _connect_target(path, read_only=read_only)
         try:
             conn = sqlite3.connect(target, check_same_thread=check_same_thread, uri=read_only)
             _check_store_open(conn, path, probe_plaintext=True)
@@ -318,12 +327,14 @@ def _check_store_open(conn: Any, path: str | Path, *, probe_plaintext: bool = Fa
     """Read the schema on a plaintext open and check either driver's format floor.
 
     Close the acquired connection if either check fails. SQLite can open an
-    encrypted file descriptor successfully and reject the first schema read.
+    encrypted file descriptor successfully and reject the first schema read. That
+    read makes the side files, also for a command that only reads.
     """
     try:
-        if probe_plaintext:
-            conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
-        refuse_newer_store_format(conn, path=path, reader_release=__version__)
+        with closing_new_side_files(str(path)):
+            if probe_plaintext:
+                conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
+            refuse_newer_store_format(conn, path=path, reader_release=__version__)
     except BaseException:
         conn.close()
         raise

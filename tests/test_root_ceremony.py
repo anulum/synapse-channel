@@ -13,6 +13,7 @@ import base64
 import copy
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
@@ -23,6 +24,7 @@ from typing import Any
 import pytest
 
 from _platform_caps import requires_proc
+from file_watch_support import watched
 from synapse_channel import cli
 from synapse_channel.core.hybrid_keys import (
     ROLE_DAYS,
@@ -192,6 +194,24 @@ def test_a_live_ceremony_refuses_this_machine(
     assert _run("root", "create", *approved, *media[:2]) == 2
     assert "three folders" in capsys.readouterr().out
     assert [file for folder in folders for file in folder.iterdir()] == []
+
+
+@pytest.mark.parametrize("name", [".root-share.trial", "root-share-1.json"])
+def test_a_medium_that_does_not_close_its_files_gets_no_share(tmp_path: Path, name: str) -> None:
+    """A second name would keep the share alive, so the ceremony ends without a root key."""
+    planned = plan([], epoch=1, start=START, days=1000, trial=True)
+    shares, second = _shares(tmp_path), tmp_path / "second"
+
+    def link(_event: str, _args: tuple[object, ...]) -> None:
+        if (shares[0] / name).exists() and not second.exists():
+            os.link(shares[0] / name, second)
+
+    with watched(link), pytest.raises((RootCeremonyError, OSError), match="other accounts|links"):
+        perform(planned, public=tmp_path / "public", shares=shares)
+
+    assert second.read_bytes() == b""
+    assert not (tmp_path / "public").exists()
+    assert [file for folder in shares if folder.exists() for file in folder.iterdir()] == []
 
 
 def _machine(folder: Path, *, route: str = "", route6: str = "", swap: str = "") -> Path:

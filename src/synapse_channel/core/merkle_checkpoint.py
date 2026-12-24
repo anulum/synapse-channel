@@ -49,7 +49,7 @@ from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.merkle import RunningRoot
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.persistence_reader import ReadableEventLog
-from synapse_channel.core.private_file import close_private_file
+from synapse_channel.core.private_file import close_private_file, prepare_private_file
 
 __all__ = [
     "DEFAULT_CHECKPOINT_INTERVAL",
@@ -146,6 +146,7 @@ class MerkleCheckpointStore:
     def __init__(self, path: Path, *, clock: Any = time.time) -> None:
         self.path = Path(path)
         self.clock = clock
+        prepare_private_file(self.path)
         self._conn = sqlite3.connect(str(self.path))
         self._conn.execute("PRAGMA synchronous=FULL")
         self._conn.execute(

@@ -516,15 +516,18 @@ On Windows these modes restrict nobody. A new file for a key or a token is made
 there with a protected access list of its own, which admits only the account that
 runs the command and the system account. On every platform the file is closed
 before its first byte is written, and a file system that cannot restrict it to
-one account, such as FAT, gets no secret. The files of `synapse export` and its plain
+one account, such as FAT, gets no secret: the ceremony for a root key tries every
+medium of a share before it makes the key. The files of `synapse export` and its plain
 SQLite copy get the same access list on Windows, and so do the hub's store with its
 `-wal` and `-shm` files, its checkpoints, its backups, the relay log, the saved state
 of the A2A bridge, seat registrations, work-state packets, the replay store of signed
 messages, the progress record beside a journal, archive reports, fleet scorecards, and
 the receipts of releases and of A2A requests. From the store on, these files are closed
-where the file system can do it: on FAT they stay open. SQLite makes its side files
-itself, so for a moment they have the access list of their folder. Keep the store in a
-folder that only your account may read.
+where the file system can do it: on FAT they stay open, and the log names the folder.
+On every platform a new one is closed before its first byte, so nobody can open it
+early and go on reading. Only the side files are the work of SQLite itself: on Windows
+they have the access list of their folder for a moment. Keep the store in a folder
+that only your account may read.
 
 ### Runtime evidence map
 

@@ -24,11 +24,10 @@ batch and rekeys a touch early, never under-counts and risks a nonce collision. 
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
-from synapse_channel.core.private_file import close_private_file
+from synapse_channel.core.owner_only_output import replace_owner_only_text
 
 DEFAULT_COUNTER_BATCH = 1024
 """Messages reserved per persisted write: the crash over-count ceiling and the fsync stride."""
@@ -136,15 +135,7 @@ class PersistentMessageCounter:
 
     def _persist(self, value: int) -> None:
         """Atomically write ``value`` to the sidecar with an owner-only, fsynced replace."""
-        tmp = self._path.with_name(f"{self._path.name}.tmp")
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        close_private_file(tmp)
-        try:
-            os.write(fd, str(value).encode("ascii"))
-            os.fsync(fd)
-        finally:
-            os.close(fd)
-        os.replace(tmp, self._path)
+        replace_owner_only_text(self._path, str(value))
 
     @property
     def count(self) -> int:

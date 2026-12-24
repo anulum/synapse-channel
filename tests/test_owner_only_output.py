@@ -15,12 +15,12 @@ from __future__ import annotations
 
 import contextlib
 import os
-import sys
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
+from file_watch_support import watched
 from native_access_support import shared_folder
 from synapse_channel.cli import main
 from synapse_channel.core.aead_envelope import init_key_ring_file
@@ -141,27 +141,6 @@ def _staged(file: Path) -> None:
     write_owner_only(file, b"key")
 
 
-_WATCH: list[Callable[[str, tuple[object, ...]], None]] = []
-
-
-def _observe(event: str, args: tuple[object, ...]) -> None:
-    """Call the watching test before a file is opened or restricted, never for its own acts."""
-    if _WATCH and event in {"open", "os.chmod"}:
-        watch = _WATCH.pop()
-        watch(event, args)
-        _WATCH.append(watch)
-
-
-sys.addaudithook(_observe)
-
-
-@pytest.fixture
-def watch() -> Iterator[Callable[[Callable[[str, tuple[object, ...]], None]], None]]:
-    """Return a way to watch the next acts; the watching ends with the test."""
-    yield _WATCH.append
-    _WATCH.clear()
-
-
 @pytest.mark.parametrize(
     "write",
     [
@@ -170,9 +149,7 @@ def watch() -> Iterator[Callable[[Callable[[str, tuple[object, ...]], None]], No
     ],
 )
 def test_a_secret_goes_into_a_file_that_was_never_open_to_others(
-    shared: Path,
-    watch: Callable[[Callable[[str, tuple[object, ...]], None]], None],
-    write: Callable[[Path], object],
+    shared: Path, write: Callable[[Path], object]
 ) -> None:
     """The opening that takes the secret makes the file, or finds it empty and closed."""
     openings: list[str] = []
@@ -188,15 +165,13 @@ def test_a_secret_goes_into_a_file_that_was_never_open_to_others(
             else:
                 openings.append("absent")
 
-    watch(look)
-    write(shared / "secret")
+    with watched(look):
+        write(shared / "secret")
     assert openings[-1] == ("closed to others, 0 bytes" if os.name == "nt" else "absent")
     assert_owner_only_file_path(shared / "secret", purpose="a secret")
 
 
-def test_a_file_put_in_its_place_gets_no_secret(
-    shared: Path, watch: Callable[[Callable[[str, tuple[object, ...]], None]], None]
-) -> None:
+def test_a_file_put_in_its_place_gets_no_secret(shared: Path) -> None:
     """Whoever may write to the folder can replace the new file, and learns nothing."""
     target = shared / "key"
     decoys: list[Path] = []
@@ -207,16 +182,13 @@ def test_a_file_put_in_its_place_gets_no_secret(
             target.unlink()
             target.write_text("decoy", encoding="utf-8")
 
-    watch(replace)
-    with contextlib.suppress(SecurePathCreateError):
+    with watched(replace), contextlib.suppress(SecurePathCreateError):
         write_new_secret(target, "secret")
     assert decoys == [target]
     assert not target.exists() or target.read_text(encoding="utf-8") == "decoy"
 
 
-def test_a_file_with_a_second_name_gets_no_secret(
-    shared: Path, watch: Callable[[Callable[[str, tuple[object, ...]], None]], None]
-) -> None:
+def test_a_file_with_a_second_name_gets_no_secret(shared: Path) -> None:
     """A name that somebody else gave to the new file would keep the key alive."""
     target, second = shared / "key", shared / "second"
 
@@ -224,8 +196,8 @@ def test_a_file_with_a_second_name_gets_no_secret(
         if target.exists() and not second.exists():
             os.link(target, second)
 
-    watch(link)
-    with pytest.raises(IdentityKeyError, match="cannot write identity key .* 2 hard links"):
+    refusal = pytest.raises(IdentityKeyError, match="cannot write identity key .* 2 hard links")
+    with watched(link), refusal:
         write_signing_key(target, generate_signing_key())
     assert not target.exists()
     assert second.read_bytes() == b""

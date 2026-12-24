@@ -9,28 +9,36 @@
 
 They hold every message in the clear, wherever the operator puts them. On
 Windows a file mode protects nothing, so each test uses a folder whose new files
-other accounts may read.
+other accounts may read. Whoever opens a file before it is closed may go on reading
+it, so the tests look at every file before its first byte as well as at the end.
 """
 
 from __future__ import annotations
 
+import logging
+import os
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
+from _platform_caps import requires_proc
+from file_watch_support import watched
 from native_access_support import shared_folder
 from synapse_channel import cli
 from synapse_channel.a2a_outbound_response import write_a2a_receipt
 from synapse_channel.a2a_store import A2ATaskStore
+from synapse_channel.core.aef_replay_store import AefDurableReceiptIndex
 from synapse_channel.core.archive_report import write_archive_report
 from synapse_channel.core.at_rest_counter import PersistentMessageCounter
 from synapse_channel.core.backup_manifest import create_backup
 from synapse_channel.core.merkle_checkpoint import MerkleCheckpointStore, checkpoint_path_for
 from synapse_channel.core.message_auth_durable import DurableMessageAuthReplayStore
 from synapse_channel.core.persistence import EventStore
+from synapse_channel.core.private_file import close_private_file, open_private_file
 from synapse_channel.core.relay import append_jsonl, trim_jsonl_tail
-from synapse_channel.core.secure_path import assert_owner_only_file_path
+from synapse_channel.core.secure_path import SecurePathError, assert_owner_only_file_path
 from synapse_channel.native_seat_register import register
 
 
@@ -40,106 +48,147 @@ def shared(tmp_path: Path) -> Path:
     return shared_folder(tmp_path / "shared")
 
 
-def _assert_closed(*paths: Path) -> None:
-    for path in paths:
-        assert_owner_only_file_path(path, purpose=path.name)
-
-
-def test_an_open_store_and_its_side_files_are_closed_to_others(shared: Path) -> None:
-    database = shared / "hub.db"
-    store = EventStore(database)
+def _store(folder: Path) -> None:
+    """Look at the side files too, which are gone when the store is closed."""
+    store = EventStore(folder / "hub.db")
     try:
         store.append("chat", {"payload": "private"})
-
-        _assert_closed(database, shared / "hub.db-wal", shared / "hub.db-shm")
+        for name in ("hub.db", "hub.db-wal", "hub.db-shm"):
+            assert_owner_only_file_path(folder / name, purpose=name)
     finally:
         store.close()
 
 
-def test_a_backup_is_closed_to_others(shared: Path) -> None:
-    database = shared / "hub.db"
-    store = EventStore(database)
-    store.append("chat", {"payload": "private"})
-    store.close()
-    anchor = MerkleCheckpointStore(checkpoint_path_for(database))
-    anchor.close()
-    folder = shared_folder(shared / "backup")
-
-    create_backup(database, folder)
-
-    copies = sorted(folder.iterdir())
-    assert len(copies) == 3
-    _assert_closed(*copies)
+def _backup(folder: Path) -> None:
+    _store(folder)
+    MerkleCheckpointStore(checkpoint_path_for(folder / "hub.db")).close()
+    create_backup(folder / "hub.db", shared_folder(folder / "backup"))
+    assert len(list((folder / "backup").iterdir())) == 3
 
 
-def test_a_checkpoint_store_is_closed_to_others(shared: Path) -> None:
-    path = shared / "hub.db.checkpoints"
-    MerkleCheckpointStore(path).close()
-
-    _assert_closed(path)
-
-
-def test_a_relay_log_stays_closed_to_others_when_it_is_trimmed(shared: Path) -> None:
-    log = shared / "relay.jsonl"
+def _relay(folder: Path) -> None:
     for number in range(3):
-        append_jsonl(log, {"number": number})
-    _assert_closed(log)
-
-    trim_jsonl_tail(log, 1)
-
-    _assert_closed(log)
+        append_jsonl(folder / "relay.jsonl", {"number": number})
+    assert trim_jsonl_tail(folder / "relay.jsonl", 1) == 2
 
 
-def test_the_state_of_a_bridge_is_closed_to_others(shared: Path) -> None:
-    state = shared / "a2a.json"
-    A2ATaskStore(state).put({"id": "t1", "contextId": "c1", "status": {"state": "submitted"}})
-
-    _assert_closed(state)
-
-
-def test_the_message_count_of_a_key_is_closed_to_others(shared: Path) -> None:
-    sidecar = shared / "key.count"
-    PersistentMessageCounter(sidecar).increment()
-
-    _assert_closed(sidecar)
+def _bridge(folder: Path) -> None:
+    store = A2ATaskStore(folder / "a2a.json")
+    for number in ("t1", "t2"):
+        store.put({"id": number, "contextId": "c1", "status": {"state": "submitted"}})
 
 
-def test_a_seat_registration_is_closed_to_others(shared: Path) -> None:
-    _assert_closed(register(shared, native_session="session-1", seat="project/seat"))
+def _count(folder: Path) -> None:
+    PersistentMessageCounter(folder / "key.count").increment()
 
 
-def test_a_packet_of_work_state_is_closed_to_others(shared: Path) -> None:
-    packet = shared / "packet.json"
-
-    assert cli.main(["work-state", "build", "--task", "T1", "--out", str(packet)]) == 0
-
-    _assert_closed(packet)
+def _seat(folder: Path) -> None:
+    register(folder, native_session="session-1", seat="project/seat")
 
 
-def test_the_replay_store_of_signed_messages_is_closed_to_others(shared: Path) -> None:
-    path = shared / "replay.db"
-    with DurableMessageAuthReplayStore(path, max_entries=8, window_seconds=60.0):
-        _assert_closed(path)
+def _packet(folder: Path) -> None:
+    packet = str(folder / "packet.json")
+    assert cli.main(["work-state", "build", "--task", "T1", "--out", packet]) == 0
 
 
-def test_the_progress_record_beside_a_journal_is_closed_to_others(shared: Path) -> None:
-    journal = shared / "hub.db"
-    beat = ["progress", "beat", "--db", str(journal), "--task", "T1", "--step"]
+def _replay(folder: Path) -> None:
+    DurableMessageAuthReplayStore(folder / "replay.db", max_entries=8, window_seconds=60.0).close()
+
+
+def _receipt_index(folder: Path) -> None:
+    AefDurableReceiptIndex(folder / "index.db").close()
+
+
+def _progress(folder: Path) -> None:
+    beat = ["progress", "beat", "--db", str(folder / "hub.db"), "--task", "T1", "--step"]
     for step in ("1", "2"):
         assert cli.main([*beat, step, "--now", step]) == 0
 
-        _assert_closed(shared / "hub.db.execution-progress.json")
 
-
-def test_reports_about_the_history_are_closed_to_others(shared: Path) -> None:
-    journal, receipt, card = shared / "hub.db", shared / "receipt.json", shared / "card.json"
-    EventStore(journal).close()
+def _reports(folder: Path) -> None:
+    EventStore(folder / "hub.db").close()
+    write_archive_report(folder / "archive.html", "<!doctype html><html></html>")
+    write_a2a_receipt(folder / "a2a.json", {"task": "T1"})
+    card = ["fleet-scorecard", str(folder / "hub.db"), "--out", str(folder / "card.json")]
+    assert cli.main(card) == 0
     check = f'"{Path(sys.executable).as_posix()}" -c pass'
+    release = ["verify-release", "T1", "--name", "P/a", "--run", check]
+    assert cli.main([*release, "--output", str(folder / "receipt.json")]) == 0
 
-    write_archive_report(shared / "archive.html", "<!doctype html><html></html>")
-    write_a2a_receipt(shared / "a2a.json", {"task": "T1"})
-    assert cli.main(["fleet-scorecard", str(journal), "--out", str(card)]) == 0
-    release = ["verify-release", "T1", "--name", "P/a", "--run", check, "--output", str(receipt)]
-    assert cli.main(release) == 0
 
-    _assert_closed(shared / "archive.html", shared / "a2a.json", card, receipt)
+@pytest.mark.parametrize(
+    "write",
+    [
+        *(_store, _backup, _relay, _bridge, _count, _seat),
+        *(_packet, _replay, _receipt_index, _progress, _reports),
+    ],
+)
+def test_private_files_are_closed_to_others_from_their_first_moment(
+    shared: Path, write: Callable[[Path], None]
+) -> None:
+    """No file is there before it is closed, and at the end every one is closed."""
+    found: list[str] = []
+
+    def look(event: str, args: tuple[object, ...]) -> None:
+        path, flags = Path(str(args[0])), args[2] if event == "open" else os.O_RDWR
+        writes = isinstance(flags, int) and flags & (os.O_WRONLY | os.O_RDWR)
+        if not writes or shared not in path.parents or path.is_dir():
+            return
+        if path.exists():
+            try:
+                assert_owner_only_file_path(path, purpose=path.name)
+            except SecurePathError as error:
+                found.append(f"{event}: {error}")
+        elif event == "sqlite3.connect" or os.name == "nt":
+            found.append(f"{event} makes {path.name}, which nothing has closed")
+
+    with watched(look):
+        write(shared)
+
+    assert found == []
+    left = [path for path in shared.rglob("*") if path.is_file()]
+    assert left
+    for path in left:
+        assert_owner_only_file_path(path, purpose=path.name)
+
+
+def test_an_open_store_is_closed_to_others_when_it_is_opened_again(shared: Path) -> None:
+    """A store of an earlier release may still be open to them."""
+    (shared / "hub.db").touch()
+    with pytest.raises(SecurePathError):
+        assert_owner_only_file_path(shared / "hub.db", purpose="an earlier store")
+
+    _store(shared)
+
+    assert_owner_only_file_path(shared / "hub.db", purpose="the store")
+
+
+def test_a_file_that_the_system_does_not_close_is_still_written(shared: Path) -> None:
+    """The history stays usable, also where a file cannot be proved to be closed."""
+    path, second = shared / "relay.jsonl", shared / "second"
+
+    def link(_event: str, _args: tuple[object, ...]) -> None:
+        if path.exists() and not second.exists():
+            os.link(path, second)
+
+    with watched(link):
+        descriptor = open_private_file(path)
+    os.write(descriptor, b"line")
+    os.close(descriptor)
+
+    assert (path.read_bytes(), second.read_bytes()) == (b"line", b"")
+    assert_owner_only_file_path(path, purpose="the file that was made instead")
+
+
+@requires_proc
+def test_a_folder_whose_files_stay_open_is_named_once(caplog: pytest.LogCaptureFixture) -> None:
+    """Linux refuses to change the mode of these two files, like a file system without modes."""
+    folder = Path("/proc") / str(os.getpid())
+    with caplog.at_level(logging.WARNING, "synapse_channel.core.private_file"):
+        for name in ("status", "stat", "absent"):
+            close_private_file(folder / name)
+
+    assert [record.getMessage() for record in caplog.records] == [
+        f"private files in {folder} cannot be closed to other accounts; "
+        "use a folder that only this account may read"
+    ]

@@ -48,6 +48,9 @@ new key signs its own request, so nobody can ask for a key that they do not hold
   radio off. The ceremony refuses to start while a network route or swap exists.
 - Bring four empty media: one for the public files and one for each of the three
   shares. A live ceremony refuses two folders on one medium.
+- Format the media of the shares with a file system that has permissions, such as
+  ext4. The ceremony refuses a medium that cannot close a file to other accounts,
+  such as FAT or exFAT, before it makes the key. The public medium may have either.
 
 ## 3. Approve the plan
 

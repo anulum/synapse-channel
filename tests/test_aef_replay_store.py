@@ -134,10 +134,6 @@ def test_plaintext_property_and_closed_connection_failure_are_fail_closed(
         index.classify_and_remember(_LOG_ID, 1, _RECEIPT_1)
 
 
-def test_in_memory_permission_restriction_is_a_noop() -> None:
-    AefDurableReceiptIndex._restrict(":memory:")
-
-
 def _classify_in_own_connection(path: Path, receipt_id: str) -> AefVerdictCode | None:
     with AefDurableReceiptIndex(path) as index:
         return index.classify_and_remember(_LOG_ID, 1, receipt_id)
