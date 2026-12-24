@@ -1331,6 +1331,12 @@ close code `1013` (`outbound delivery timeout`) for one second, then aborts the
 stalled transport and drains the write task. Healthy sockets continue independently;
 receivers must reconnect and replay their durable mailbox after a disconnect.
 
+The sender of a message waits for the writes to its recipients, because its receipt
+reports them. For every other client the hub waits half a second at most. A write
+that takes longer goes on by itself, in order and with the same deadline, so a
+suspended terminal delays neither the messages between others nor a client that
+registers.
+
 The default replay queue holds 1,000 frames per socket. Cancelled frames free
 space for new arrivals. Deferred broadcasts still count toward the limit.
 A full queue closes the socket with code `1013` and reason `outbound replay budget`.

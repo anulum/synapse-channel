@@ -12,7 +12,7 @@ import asyncio
 import contextlib
 import json
 import socket
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -29,9 +29,14 @@ from hub_e2e_helpers import (
     running_hub,
     watch_stall,
 )
+from synapse_channel.cli import main
 from synapse_channel.core.directed_delivery_liveness import RECIPIENT_TRANSPORT_UNAVAILABLE
 from synapse_channel.core.hub import SynapseHub
+from synapse_channel.core.hub_broadcast import BYSTANDER_WAIT_SECONDS, HubBroadcaster
+from synapse_channel.core.hub_clients import HubClientRegistry
+from synapse_channel.core.hub_relay import RelayMirror
 from synapse_channel.core.journal import EventKind
+from synapse_channel.core.outbound_send import DEFAULT_SEND_TIMEOUT, OutboundSender
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
 
@@ -46,10 +51,12 @@ class _SmallBuffers(ServerConnection):
 
 
 @contextlib.asynccontextmanager
-async def _small_buffer_server(hub: SynapseHub) -> AsyncIterator[tuple[str, Server]]:
-    """Exercise the real public hub handler over low-buffer local TCP."""
+async def _small_buffer_server(
+    handler: Callable[[ServerConnection], Awaitable[None]],
+) -> AsyncIterator[tuple[str, Server]]:
+    """Exercise a real handler, such as the public one of a hub, over low-buffer local TCP."""
     async with serve(
-        hub.handler,
+        handler,
         "127.0.0.1",
         0,
         create_connection=_SmallBuffers,
@@ -140,7 +147,7 @@ async def test_failed_recipient_write_is_negative_and_same_id_can_retry(
         private_directed_messages=private,
         dead_letter_escalation_threshold=1 if not private else 10,
     )
-    async with _small_buffer_server(hub) as (uri, server):
+    async with _small_buffer_server(hub.handler) as (uri, server):
         sender = await connect_agent("P/sender", uri)
         observer = await connect_agent("P/other", uri)
         try:
@@ -229,6 +236,105 @@ async def test_failed_recipient_write_is_negative_and_same_id_can_retry(
     store.close()
 
 
+async def test_a_bystander_that_stopped_reading_does_not_make_a_delivery_unknown(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The receipt is written long before the hub gives up on the bystander."""
+    store = EventStore(tmp_path / "hub.db")
+    async with _small_buffer_server(SynapseHub(journal=store).handler) as (uri, server):
+        recipient = await connect_agent("P/recipient", uri)
+        try:
+            async with _unread_client(uri) as unread:
+                await read_until_type(unread, "welcome")
+                await unread.send(json.dumps({"sender": "P/bystander", "type": "heartbeat"}))
+                await recipient.recorder.wait_for(lambda m: m.get("agent") == "P/bystander")
+                async with _blocked_peer(server, unread, "P/bystander"):
+                    arguments = ["send", "--uri", uri, "--name", "P/sender"]
+                    arguments += ["--target", "P/recipient", "--wait-seconds", "0"]
+                    for option in ("--ready-timeout", "--receipt-timeout"):
+                        arguments += [option, str(HANG_GUARD_SECONDS)]
+                    arguments.append("hello")
+                    code = await asyncio.to_thread(main, arguments)
+            await recipient.recorder.wait_for(lambda m: m.get("payload") == "hello")
+        finally:
+            await close_agents(recipient)
+    assert (code, capsys.readouterr().out) == (0, "")
+    written = {event.kind: event.ts for event in store.read_all()}
+    store.close()
+    held = written[EventKind.DELIVERY_RECEIPT_IMMEDIATE] - written[EventKind.CHAT]
+    assert held < DEFAULT_SEND_TIMEOUT
+
+
+@contextlib.asynccontextmanager
+async def _slow_client() -> AsyncIterator[tuple[HubBroadcaster, ClientConnection]]:
+    """Bind one real client that stopped reading to a broadcaster with long deadlines."""
+    clients = HubClientRegistry(
+        max_clients=8,
+        max_unauth_clients=None,
+        max_connections_per_host=None,
+        takeover_cooldown=0.0,
+        clock=lambda: 0.0,
+    )
+    bound = asyncio.Event()
+
+    async def bind(websocket: ServerConnection) -> None:
+        clients.connected_clients.add(websocket)
+        clients.socket_agent[websocket] = "SLOW"
+        bound.set()
+        await websocket.wait_closed()
+
+    broadcaster = HubBroadcaster(
+        clients,
+        RelayMirror(None, 8),
+        system=lambda payload, **extra: {"payload": payload, **extra},
+        online_agents=list,
+        sender=OutboundSender(send_timeout=HANG_GUARD_SECONDS),
+    )
+    async with _small_buffer_server(bind) as (uri, _), _unread_client(uri) as unread:
+        await asyncio.wait_for(bound.wait(), HANG_GUARD_SECONDS)
+        unread.transport.pause_reading()
+        yield broadcaster, unread
+
+
+def _numbered(number: int) -> dict[str, object]:
+    """Return a frame of a quarter of a mebibyte that carries its number."""
+    return {"type": "chat", "number": number, "payload": "x" * 262144}
+
+
+async def _frames_until_behind(broadcaster: HubBroadcaster) -> int:
+    """Send frames until one leaves without the slow client; return how many were sent.
+
+    How much a system takes before a write waits differs: one stops at its buffers,
+    another takes a whole frame of any size first.
+    """
+    for number in range(64):
+        if not await broadcaster.broadcast(_numbered(number)):
+            return number + 1
+    raise AssertionError("the client that stopped reading never fell behind")
+
+
+async def test_a_slow_client_gets_in_order_what_the_fan_out_did_not_wait_for() -> None:
+    """Four frames leave without the slow client, and it reads every frame afterwards."""
+    async with _slow_client() as (broadcaster, slow):
+        behind = await _frames_until_behind(broadcaster)
+        for number in range(behind, behind + 3):
+            assert await broadcaster.broadcast(_numbered(number)) == frozenset()
+        slow.transport.resume_reading()
+        read = [json.loads(await slow.recv())["number"] for _ in range(behind + 3)]
+    assert read == list(range(behind + 3))
+
+
+async def test_the_fan_out_waits_for_a_client_whose_outcome_is_reported() -> None:
+    """A slow recipient is not called unavailable while its write goes on."""
+    async with _slow_client() as (broadcaster, slow):
+        frame = _numbered(await _frames_until_behind(broadcaster))
+        fanout = asyncio.create_task(broadcaster.broadcast(frame, recipients=["SLOW"]))
+        await asyncio.sleep(3 * BYSTANDER_WAIT_SECONDS)
+        assert not fanout.done()
+        slow.transport.resume_reading()
+        assert await asyncio.wait_for(fanout, HANG_GUARD_SECONDS) == {"SLOW"}
+
+
 @pytest.mark.parametrize("private", [False, True])
 async def test_one_hundred_native_clients_exchange_two_hundred_receipted_messages(
     private: bool,
@@ -291,7 +397,7 @@ async def test_channel_receipt_and_retry_use_completed_concurrent_member_writes(
     """Real channel members get truthful receipts without serial stalled fan-out."""
     store = EventStore(tmp_path / "channel.db")
     hub = SynapseHub(journal=store)
-    async with _small_buffer_server(hub) as (uri, server):
+    async with _small_buffer_server(hub.handler) as (uri, server):
         sender = await connect_agent("P/sender", uri)
         other = await connect_agent("P/z-healthy", uri)
         try:

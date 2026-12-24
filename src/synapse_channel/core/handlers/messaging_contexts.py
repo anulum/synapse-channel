@@ -103,10 +103,15 @@ class MessagingContext(DeliveryFeedbackContext, ForwardOriginContext, Protocol):
         """Return the acl policy used by this handler family."""
 
     @abstractmethod
-    async def broadcast_directed(
-        self, data: dict[str, Any], *, names: Iterable[str], sender_socket: Any
+    async def broadcast_chat(
+        self,
+        data: dict[str, Any],
+        *,
+        recipients: Iterable[str],
+        observers: Iterable[str] | None,
+        sender_socket: Any,
     ) -> frozenset[str]:
-        """Return successful writes to recipients and granted observers only."""
+        """Return successful writes, waiting for ``recipients`` up to the write deadline."""
 
     @property
     @abstractmethod

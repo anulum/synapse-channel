@@ -15,28 +15,11 @@ import pytest
 
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.core.acl import OBSERVE, AclPolicy, AclRule
-from synapse_channel.core.handlers.chat_delivery import _directed_audience
 from synapse_channel.core.hub import SynapseHub
 
 
 def _is_chat(payload: str) -> Callable[[dict[str, Any]], bool]:
     return lambda message: message.get("type") == "chat" and message.get("payload") == payload
-
-
-class TestDirectedAudience:
-    def test_includes_recipients_their_sidecars_and_observers(self) -> None:
-        assert _directed_audience(["A", "B"], ["OPS/mon"]) == [
-            "A",
-            "A-rx",
-            "A-pane-rx",
-            "B",
-            "B-rx",
-            "B-pane-rx",
-            "OPS/mon",
-        ]
-
-    def test_empty_recipients_yields_only_observers(self) -> None:
-        assert _directed_audience([], ["OPS/mon"]) == ["OPS/mon"]
 
 
 class TestObservingIdentities:
@@ -69,11 +52,12 @@ async def test_directed_message_reaches_only_its_recipient_under_routing() -> No
             await close_agents(alpha, beta, gamma)
 
 
-async def test_directed_message_reaches_a_pane_bridge_without_a_bare_socket() -> None:
+@pytest.mark.parametrize("sidecar", ["BETA-rx", "BETA-pane-rx"])
+async def test_directed_message_reaches_a_sidecar_without_a_bare_socket(sidecar: str) -> None:
     hub = SynapseHub(hub_id="rr-pane", private_directed_messages=True)
     async with running_hub(hub) as (_hub, uri):
         alpha = await connect_agent("ALPHA", uri)
-        pane = await connect_agent("BETA-pane-rx", uri)
+        pane = await connect_agent(sidecar, uri)
         try:
             await alpha.agent.chat("wake pane", target="BETA")
             await pane.recorder.wait_for(_is_chat("wake pane"))
@@ -123,3 +107,19 @@ async def test_granted_observer_receives_directed_traffic_under_routing() -> Non
             await monitor.recorder.wait_for(_is_chat("watched"))
         finally:
             await close_agents(alpha, beta, monitor)
+
+
+async def test_granted_observer_sees_a_message_to_a_recipient_that_is_not_there() -> None:
+    hub = SynapseHub(
+        hub_id="rr",
+        private_directed_messages=True,
+        acl_policy=AclPolicy([AclRule(OBSERVE, "agent", "*", "OPS")]),
+    )
+    async with running_hub(hub) as (_hub, uri):
+        alpha = await connect_agent("ALPHA", uri)
+        monitor = await connect_agent("OPS/mon", uri)
+        try:
+            await alpha.agent.chat("into the void", target="BETA")
+            await monitor.recorder.wait_for(_is_chat("into the void"))
+        finally:
+            await close_agents(alpha, monitor)

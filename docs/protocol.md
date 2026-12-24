@@ -1309,6 +1309,9 @@ loss of an unseen message body.
 
 Outbound writes have a five-second drain deadline and a one-second graceful close
 attempt before a stalled transport is aborted (`1013`, `outbound delivery timeout`).
+A receipt therefore follows its message by at most about six seconds. Only the
+writes to recipients count for that time: for other clients the hub waits half a
+second at most, and their open writes go on in order.
 
 During replay, each socket can queue up to 1,000 frames by default. Cancelling a
 queued send frees its slot for the next frame. A deferred broadcast keeps its

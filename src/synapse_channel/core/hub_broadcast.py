@@ -26,10 +26,18 @@ from typing import Any
 
 from synapse_channel.core.hub_clients import HubClientRegistry
 from synapse_channel.core.hub_relay import RelayMirror
-from synapse_channel.core.outbound_send import OutboundSender
+from synapse_channel.core.outbound_send import OutboundFrameDeferred, OutboundSender
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.receipt_receiver_evidence import TransportWrites
 from synapse_channel.core.wake_capability import WAKE_UNKNOWN
+
+BYSTANDER_WAIT_SECONDS = 0.5
+"""Seconds one fan-out waits for clients whose outcome its caller does not report.
+
+A client that stopped reading would otherwise hold the sender, and every client that
+registers meanwhile, until the write deadline closes it. The short wait keeps a sender
+from outrunning slow readers without limit.
+"""
 
 
 class HubBroadcaster:
@@ -50,6 +58,8 @@ class HubBroadcaster:
         update with the hub id.
     online_agents : Callable[[], list[str]]
         Returns the current roster of registered agent names for the presence update.
+    sender : OutboundSender | None, default=None
+        Owner of the write deadlines; ``None`` uses the default deadlines.
     """
 
     def __init__(
@@ -59,12 +69,14 @@ class HubBroadcaster:
         *,
         system: Callable[..., dict[str, Any]],
         online_agents: Callable[[], list[str]],
+        sender: OutboundSender | None = None,
     ) -> None:
         self._clients = clients
         self._relay = relay
         self._system = system
         self._online_agents = online_agents
-        self._sender = OutboundSender()
+        self._sender = OutboundSender() if sender is None else sender
+        self._writes: set[asyncio.Task[None]] = set()
 
     async def send_json(self, websocket: Any, data: dict[str, Any]) -> None:
         """Serialise and send one message to a single socket."""
@@ -82,13 +94,28 @@ class HubBroadcaster:
         """
         await self._sender.send_backlog(websocket, [json.dumps(frame) for frame in frames])
 
-    async def broadcast(self, data: dict[str, Any]) -> frozenset[str]:
+    async def broadcast(
+        self, data: dict[str, Any], *, recipients: Iterable[str] = ()
+    ) -> frozenset[str]:
         """Mirror and fan out one frame, returning successful bound socket names.
 
         The message is mirrored to the relay log first — even with no socket
         connected — so the log captures it for a later observer. It then goes to the
         registry's fan-out sockets: every connected socket on an open hub, and only
         the authenticated, name-bound ones on a secured hub.
+
+        Parameters
+        ----------
+        data : dict[str, Any]
+            Frame to mirror and send.
+        recipients : Iterable[str], default=()
+            Names whose write the caller reports. The fan-out waits for each of them
+            up to the write deadline, and for every other client only briefly.
+
+        Returns
+        -------
+        frozenset[str]
+            Names whose socket had taken the frame when the fan-out returned.
         """
         await self._relay.mirror_async(data)
         clients = self._clients.fanout_clients()
@@ -97,7 +124,9 @@ class HubBroadcaster:
             return frozenset()
         raw = json.dumps(data)
         capabilities = self._receipt_capabilities(data, owners.values())
-        results = await self._send_fanout(clients, raw)
+        reported = set(recipients)
+        awaited = {socket for socket, name in owners.items() if name in reported}
+        results = await self._send_fanout(clients, raw, awaited)
         successful = frozenset(
             name
             for socket, result in zip(clients, results, strict=True)
@@ -135,7 +164,12 @@ class HubBroadcaster:
             return False
 
     async def send_directed(
-        self, data: dict[str, Any], *, names: Iterable[str], sender_socket: Any = None
+        self,
+        data: dict[str, Any],
+        *,
+        names: Iterable[str],
+        observers: Iterable[str] = (),
+        sender_socket: Any = None,
     ) -> frozenset[str]:
         """Send one directed message to a named audience only, never the whole hub.
 
@@ -143,21 +177,26 @@ class HubBroadcaster:
         :meth:`broadcast` does — so the durable feed still captures every directed
         message for the journal, a feeds-backed dashboard, and the federation
         follower; only the *live socket* fan-out is narrowed. It is delivered to the
-        socket of each name in ``names`` that is online (recipients, their ``-rx``
-        waiter sidecars, and any granted observers, resolved by the caller) and, when
-        given, back to ``sender_socket`` so the sender still sees its own message.
-        Each socket is sent at most once, and a name with no live socket is skipped.
+        socket of each name in ``names`` (recipients and their ``-rx`` waiter sidecars)
+        and in ``observers`` (granted ones) that is online, and, when given, back to
+        ``sender_socket`` so the sender still sees its own message. Each socket is sent
+        at most once, and a name with no live socket is skipped. The write to an
+        observer or to the sender holds the fan-out only briefly.
         """
         await self._relay.mirror_async(data)
         sockets: set[Any] = set()
         if sender_socket is not None:
             sockets.add(sender_socket)
+        reported = set(names)
+        awaited: set[Any] = set()
         owners: dict[Any, set[str]] = {}
-        for name in names:
+        for name in reported.union(observers):
             websocket = self._clients.agent_sockets.get(name)
             if websocket is not None:
                 sockets.add(websocket)
                 owners.setdefault(websocket, set()).add(name)
+                if name in reported:
+                    awaited.add(websocket)
         if not sockets:
             return frozenset()
         raw = json.dumps(data)
@@ -165,7 +204,7 @@ class HubBroadcaster:
         capabilities = self._receipt_capabilities(
             data, (name for names in owners.values() for name in names)
         )
-        results = await self._send_fanout(audience, raw)
+        results = await self._send_fanout(audience, raw, awaited)
         successful = frozenset(
             name
             for socket, result in zip(audience, results, strict=True)
@@ -174,19 +213,44 @@ class HubBroadcaster:
         )
         return self._receipt_writes(successful, capabilities)
 
-    async def _send_fanout(self, sockets: tuple[Any, ...], raw: str) -> list[BaseException | None]:
-        """Send one frame to each socket without waiting out that socket's replay.
+    async def _send_fanout(
+        self, sockets: tuple[Any, ...], raw: str, awaited: set[Any]
+    ) -> list[BaseException | None]:
+        """Send one frame to each socket and wait for the ``awaited`` ones.
 
         A socket already in replay keeps the frame queued behind the replay and
         writes it after the backlog, in order. Fan-out waits for it at most one
         write deadline, and a frame still queued then records no receipt, so
         the rest of the fan-out is not held for the backlog.
+
+        A write that is still open when the fan-out returns goes on by itself, in
+        order, and ends with its own deadline. It counts as not delivered.
         """
-        results = await asyncio.gather(
-            *(self._sender.send(socket, raw, fanout=True) for socket in sockets),
-            return_exceptions=True,
-        )
-        return list(results)
+        writes = [
+            asyncio.create_task(self._sender.send(socket, raw, fanout=True)) for socket in sockets
+        ]
+        self._writes.update(writes)
+        for write in writes:
+            write.add_done_callback(self._settle_write)
+        await asyncio.wait(writes, timeout=BYSTANDER_WAIT_SECONDS)
+        reported = [
+            write for socket, write in zip(sockets, writes, strict=True) if socket in awaited
+        ]
+        if reported:
+            await asyncio.wait(reported)
+        return [self._outcome(write) for write in writes]
+
+    def _settle_write(self, write: asyncio.Task[None]) -> None:
+        """Release a finished write and collect a failure nobody waits for."""
+        self._writes.discard(write)
+        self._outcome(write)
+
+    @staticmethod
+    def _outcome(write: asyncio.Task[None]) -> BaseException | None:
+        """Return why a write did not deliver, or ``None`` when it did."""
+        if not write.done():
+            return OutboundFrameDeferred("the write goes on without its sender")
+        return asyncio.CancelledError() if write.cancelled() else write.exception()
 
     def _receipt_capabilities(
         self, data: dict[str, Any], names: Iterable[str | None]

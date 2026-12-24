@@ -975,11 +975,24 @@ class SynapseHub(HubConfigView):
         """Fan out with bounded writes, returning successful bound socket names."""
         return await self._broadcaster.broadcast(data)
 
-    async def broadcast_directed(
-        self, data: dict[str, Any], *, names: Iterable[str], sender_socket: Any
+    async def broadcast_chat(
+        self,
+        data: dict[str, Any],
+        *,
+        recipients: Iterable[str],
+        observers: Iterable[str] | None,
+        sender_socket: Any,
     ) -> frozenset[str]:
-        """Return successful writes to recipients and granted observers only."""
-        return await self._broadcaster.send_directed(data, names=names, sender_socket=sender_socket)
+        """Return successful writes, waiting for ``recipients`` up to the write deadline.
+
+        ``observers`` narrows the audience to the recipients, these observers and the
+        sender; ``None`` sends the chat to every client.
+        """
+        if observers is None:
+            return await self._broadcaster.broadcast(data, recipients=recipients)
+        return await self._broadcaster.send_directed(
+            data, names=recipients, observers=observers, sender_socket=sender_socket
+        )
 
     async def _broadcast_presence(self, event: str, agent: str | None = None) -> None:
         """Broadcast a presence update naming who joined or left."""

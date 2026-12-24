@@ -9,7 +9,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -180,16 +180,15 @@ async def _send_receipt(request: ChatDeliveryRequest, delivery: _LocalDelivery) 
 
 async def _fanout(request: ChatDeliveryRequest, delivery: _LocalDelivery) -> frozenset[str]:
     hub = request.hub
-    if hub.private_directed_messages and delivery.directed:
-        # Recipients, their receiver sidecars and granted observers are the audience.
-        # Relay and journal retain visibility without broadcasting to every socket.
-        audience = _directed_audience(
-            delivery.recipients, hub.observing_identities(delivery.target)
-        )
-        return await hub.broadcast_directed(
-            request.data, names=audience, sender_socket=request.websocket
-        )
-    return await hub.broadcast(request.data)
+    # Recipients, their receiver sidecars and granted observers are a private audience.
+    # Relay and journal retain visibility without broadcasting to every socket.
+    private = hub.private_directed_messages and delivery.directed
+    return await hub.broadcast_chat(
+        request.data,
+        recipients=_recipient_sockets(delivery.recipients),
+        observers=hub.observing_identities(delivery.target) if private else None,
+        sender_socket=request.websocket,
+    )
 
 
 async def _delivery_feedback(request: ChatDeliveryRequest, delivery: _LocalDelivery) -> None:
@@ -248,20 +247,14 @@ async def deliver_local_chat(request: ChatDeliveryRequest) -> tuple[DeliveryLive
     return delivery.decision, delivery.directed
 
 
-def _directed_audience(recipients: list[str], observers: Iterable[str]) -> list[str]:
-    """Return the live delivery names for a directed message under recipient routing.
+def _recipient_sockets(recipients: list[str]) -> list[str]:
+    """Return the names under which the recipients of a chat may hold a socket.
 
     Each recipient is reached on its own socket, durable mailbox sidecar, and distinct
-    pane bridge, and any granted observers are appended. The broadcaster deduplicates
-    by socket, so an observer that is also a recipient, or a recipient with no live
-    sidecar, is handled without special-casing here.
+    pane bridge. The broadcaster deduplicates by socket and skips a name without a live
+    one, so a recipient with no sidecar is handled without special-casing here.
     """
-    names: list[str] = []
-    for name in recipients:
-        names.append(name)
-        names.extend(waiter_sidecar_names(name))
-    names.extend(observers)
-    return names
+    return [each for name in recipients for each in (name, *waiter_sidecar_names(name))]
 
 
 def _matching_online_recipients(
