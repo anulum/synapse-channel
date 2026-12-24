@@ -27,6 +27,7 @@ import pytest
 from _platform_caps import PROC_AVAILABLE, requires_posix_mode_bits, requires_proc
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
+from synapse_channel import cli
 from synapse_channel.dashboard import DashboardServer, start_dashboard_server
 from synapse_channel.dashboard_access import compatibility_access_policy
 from synapse_channel.dashboard_host_sessions import host_session_response, load_host_grants
@@ -264,7 +265,10 @@ def test_busy_observation_returns_retryable_response_and_recovers(tmp_path: Path
     shared_observation(lambda: {"observation_id": monitor.snapshot().observation_id}, recovered)
 
 
-def test_connected_terminal_reads_the_same_http_observation(tmp_path: Path) -> None:
+def test_connected_terminal_reads_the_same_http_observation(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The command runs here: the end of a process alone can outlast an observation."""
     path = tmp_path / "grants.json"
     policy(path, {"compatibility": {"paths": False, "context": False}})
     token = tmp_path / "bearer"
@@ -272,26 +276,11 @@ def test_connected_terminal_reads_the_same_http_observation(tmp_path: Path) -> N
     token.chmod(0o600)
     server = serve(path)
     port = str(server.server.server_address[1])
+    command = ["pid-monitor", "--dashboard-port", port, "--token-file", str(token), "--json"]
 
     def in_terminal() -> dict[str, object]:
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "synapse_channel.cli",
-                "pid-monitor",
-                "--dashboard-port",
-                port,
-                "--token-file",
-                str(token),
-                "--json",
-            ],
-            text=True,
-            capture_output=True,
-            timeout=HANG_GUARD_SECONDS,
-        )
-        assert result.returncode == 0, result.stderr
-        return dict(json.loads(result.stdout))
+        assert cli.main(command) == 0
+        return dict(json.loads(capsys.readouterr().out))
 
     def in_browser() -> dict[str, object]:
         status, _, raw = request(server, "/host-sessions.json")
