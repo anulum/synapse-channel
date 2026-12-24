@@ -173,6 +173,12 @@ In a `codex` pane the probe reads the input row, the rows that touch it, the foo
 and the row that a running turn shows above the input. An answer higher up never
 blocks the wake, and a draft in the input row does.
 
+A prompt that `claude` or `codex` suggests in its empty input is no draft. Both
+draw it in faint type, and the probe reads the type of the row. Names in the status
+rows of the footer do not count either: a folder, a branch or a session title may
+contain a word such as `allow`. Only the keys that a running turn or a question
+offers there block the wake.
+
 The probe still refuses busy, modal,
 unknown, or cross-identity panes and requires the exact fixed routing prompt to
 remain visible, allowing only terminal line wrapping, before Enter is sent.

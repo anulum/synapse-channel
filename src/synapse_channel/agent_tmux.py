@@ -31,6 +31,7 @@ from collections.abc import Mapping, Sequence
 from functools import partial
 
 from synapse_channel import agent_pane_state as _pane_classification
+from synapse_channel.agent_pane_capture import visible_screen
 from synapse_channel.agent_pane_state import (
     bound_pane_state,
     bound_screen_safety,
@@ -102,7 +103,11 @@ def build_wake_prompt(identity: str) -> str:
 
 
 def _capture_pane(config: AgentTmuxConfig, *, runner: CommandRunner) -> tuple[str | None, str]:
-    """Capture the current visible pane without returning its contents in errors."""
+    """Capture the current visible pane without returning its contents in errors.
+
+    The capture keeps its styles, so that the client's own hint in an empty
+    composer is told apart from typed text; the bound holds for the plain text.
+    """
     proc = runner(
         [
             config.tmux_bin,
@@ -111,6 +116,7 @@ def _capture_pane(config: AgentTmuxConfig, *, runner: CommandRunner) -> tuple[st
             config.session,
             "-p",
             "-J",
+            "-e",
         ],
         capture_output=True,
         text=True,
@@ -118,9 +124,10 @@ def _capture_pane(config: AgentTmuxConfig, *, runner: CommandRunner) -> tuple[st
     )
     if proc.returncode != 0:
         return None, "pane capture failed"
-    if len(proc.stdout) > PANE_CAPTURE_MAX_CHARS:
+    screen = visible_screen(proc.stdout)
+    if len(screen) > PANE_CAPTURE_MAX_CHARS:
         return None, "pane capture exceeded the safety bound"
-    return proc.stdout, "pane captured"
+    return screen, "pane captured"
 
 
 def _pane_is_safe_for_submit(

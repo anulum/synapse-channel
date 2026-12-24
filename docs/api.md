@@ -776,8 +776,11 @@ that a model received or completed work.
 
 A `codex` pane is read from its composer, the rows that touch it and the footer; the
 running-turn row (`esc to interrupt`) above them is busy. Its composer counts as empty
-only when it is blank or shows one of the texts that the client itself puts there. A
-release with a new text of that kind leaves the wake queued until the text is known.
+when it is blank or shows only a text that the client itself puts there.
+`agent_pane_capture` recognises such a text, in `codex` and in `claude`, by its faint
+type; a single character in normal type makes it a draft. A footer row of separate fields
+counts only for its key hints (`esc to interrupt`, `press … to cancel`), because its other
+fields are names of the user's own.
 
 `AgentTmuxConfig.opencode_editor_readback` opts new pinned POSIX OpenCode mini
 clients into native input verification. The startup coordinator qualifies an
@@ -830,6 +833,8 @@ bound is closed at once.
 ::: synapse_channel.dashboard_http_live
 
 ::: synapse_channel.pane_wake
+
+::: synapse_channel.agent_pane_capture
 
 ::: synapse_channel.agent_pane_state
 

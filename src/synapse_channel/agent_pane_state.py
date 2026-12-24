@@ -35,7 +35,10 @@ PROVIDER_IDLE_PATTERNS = {
 """Provider-specific idle composer markers; unknown providers fail closed."""
 
 _COMPOSER_RULE = re.compile(r"(?m)^[ \t]*─{20,}[ \t]*$")
-"""A horizontal rule row on an Antigravity or Claude CLI screen."""
+"""A horizontal rule row on an Antigravity CLI screen."""
+
+_CLAUDE_RULE = re.compile(r"(?m)^[ \t]*(?:─{20,}|─{2,} [^\n]*\S ─+)[ \t]*$")
+"""A rule row of a ``claude`` screen; the upper one carries the title of a named session."""
 
 _AGY_BUSY_FOOTER = re.compile(r"(?im)^[ \t]*esc to cancel\b")
 """The Antigravity CLI footer while a turn runs or a dialog waits for an answer."""
@@ -49,6 +52,23 @@ _UNSAFE_PANE_PATTERN = re.compile(
     r")"
 )
 """Conservative modal/busy markers that override every idle marker."""
+
+_STATUS_ROW = re.compile(r"(?m)^(?![ \t]*(?:\d+[.)]|[·✢✳✶✻✽]))(?![^\n]*\w\?)[^\n]*[·│|][^\n]*$")
+"""A footer row of separate fields, which is no question, no choice and no spinner."""
+
+_FOOTER_KEYS = re.compile(r"(?i)\bpress .*? to cancel\b|\besc(?: to)? interrupt\b")
+"""The keys a footer offers only while a turn runs or a question waits."""
+
+
+def _footer_markers(footer: str) -> str:
+    """Return the footer with every status row reduced to its key hints.
+
+    A status row shows names that a user chose: a folder, a branch, the title of
+    the session. A word such as ``allow`` in one of them says nothing about the
+    pane. Rows of any other form are kept whole for the modal checks.
+    """
+    return _STATUS_ROW.sub(lambda row: " ".join(_FOOTER_KEYS.findall(row[0])), footer)
+
 
 _CODEX_UPDATE_MODAL_PATTERN = re.compile(
     r"(?is)Update available!\s*\S+\s*->\s*\S+.*Skip until next version.*"
@@ -97,9 +117,10 @@ def _claude_live_region(screen: str) -> tuple[str, str | None]:
 
     A running turn can show an empty box with a spinner above it. Only a
     completed turn delimits history. The versioned mode label is inert only
-    below the lower rule. Keep the rest of the footer for modal checks.
+    below the lower rule. Of the footer's status rows only the key hints count;
+    its other rows stay for the modal checks.
     """
-    rules = list(_COMPOSER_RULE.finditer(screen))
+    rules = list(_CLAUDE_RULE.finditer(screen))
     if not rules:
         # A screen without a box: the prompt is the last line, below any earlier output.
         plain = screen.strip().removesuffix("? for shortcuts").strip()
@@ -117,9 +138,8 @@ def _claude_live_region(screen: str) -> tuple[str, str | None]:
     start = ends[-1].end() if ends else 0
     # The quota notice uses "working" in a suggestion above the box.
     context = _CLAUDE_CREDIT_TIP.sub("", history[start:])
-    return context + screen[upper.start() : lower.end()] + _CLAUDE_MODE.sub(r"\1", footer), box[
-        1:
-    ].strip()
+    markers = _footer_markers(_CLAUDE_MODE.sub(r"\1", footer))
+    return f"{context}\n{box}\n{markers}", box[1:].strip()
 
 
 def _codex_live_region(screen: str) -> tuple[str, str | None]:
@@ -127,19 +147,22 @@ def _codex_live_region(screen: str) -> tuple[str, str | None]:
 
     The client keeps earlier turns above the composer, separated by a blank row. A
     question takes the composer's place and marks one answer with the same
-    ``›``, so the rows that touch the marked row belong to it. Without a marked
-    row the whole screen is read and there is no composer text.
+    ``›``, so the rows that touch the marked row belong to it. Of the footer's
+    status rows only the key hints count. Without a marked row the whole screen
+    is read and there is no composer text.
     """
     prompts = list(_CODEX_PROMPT_ROW.finditer(screen))
     if not prompts:
         return screen, None
     row = prompts[-1]
-    blocks = re.split(r"\n[ \t]*\n", screen[row.end() :].rstrip())
+    below = screen[row.end() :].rstrip()
+    blocks = re.split(r"\n[ \t]*\n", below)
     if len(blocks) > 1 and _CODEX_FOOTER.search(blocks[-1]):
-        blocks.pop()
+        footer = blocks.pop()
+        below = below.removesuffix(footer) + _footer_markers(footer)
     blank_rows = list(re.finditer(r"(?m)^[ \t]*\n", screen[: row.start()]))
     start = blank_rows[-1].end() if blank_rows else 0
-    return screen[start:], " ".join(" ".join(blocks).split())
+    return screen[start : row.end()] + below, " ".join(" ".join(blocks).split())
 
 
 def _codex_pane_state(screen: str) -> str:

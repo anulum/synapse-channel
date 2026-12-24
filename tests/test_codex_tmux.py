@@ -55,7 +55,14 @@ def test_codex_config_defaults_to_the_codex_launch_command(tmp_path: Path) -> No
     assert agent_tmux_provider.agent_binary(config) == "codex"
 
 
-def test_inject_wake_through_codex_surface_uses_safe_bracketed_delivery(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "composer",
+    [r"› \n", r"› \033[2mA hint of a later release\033[0m\r\033[2C"],
+    ids=["empty", "with a hint of the client"],
+)
+def test_inject_wake_through_codex_surface_uses_safe_bracketed_delivery(
+    tmp_path: Path, composer: str
+) -> None:
     tmux = shutil.which("tmux")
     if tmux is None:
         pytest.skip("tmux is not installed")
@@ -63,7 +70,7 @@ def test_inject_wake_through_codex_surface_uses_safe_bracketed_delivery(tmp_path
     provider = tmp_path / "codex-fixture-recording"
     submissions = tmp_path / "codex-fixture-recording.submissions"
     provider.write_text(
-        "#!/bin/sh\nprintf '\\033[999B› \\n'\nwhile IFS= read -r line; do\n"
+        f"#!/bin/sh\nprintf '\\033[999B{composer}'\nwhile IFS= read -r line; do\n"
         '  printf \'%s\\n\' "$line" >> "$0.submissions"\n'
         "  printf '%s\\n› \\n' \"$line\"\ndone\n",
         encoding="utf-8",

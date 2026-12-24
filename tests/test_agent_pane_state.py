@@ -787,3 +787,55 @@ def test_claude_credit_tip_only_suppresses_the_exact_notice_above_input() -> Non
     assert pane_state("claude", _claude_box(before=tip + "\nWorking")) == "blocked"
     assert pane_state("claude", _claude_box(after=tip)) == "blocked"
     assert pane_state("claude", _claude_box(before=tip + " Allow?")) == "blocked"
+
+
+_NAMED_FOOTERS = {
+    "claude": lambda name: _claude_box(
+        after=f"  alice@host:/srv/{name} │ hub ✓\n  cache warm │ {name} the deny rules\n"
+        "  ⏵⏵ auto mode on · 2 shells · ← 3 agents · ↓ to manage\n"
+    ),
+    "codex": lambda name: _codex("").replace("· Standard", f"· ~/{name} · {name}/fix · Standard"),
+}
+"""Idle screens whose footer names a folder, a branch or the title of a session."""
+
+
+@pytest.mark.parametrize("provider", list(_NAMED_FOOTERS))
+@pytest.mark.parametrize("name", ["allow-list", "trust", "working", "approve", "permission"])
+def test_a_name_in_the_status_rows_never_blocks_an_idle_pane(provider: str, name: str) -> None:
+    screen = _NAMED_FOOTERS[provider](name)
+    assert name in screen
+    assert screen_is_safe_for_submit(provider, screen) == (
+        True,
+        f"{provider} idle composer verified",
+    )
+
+
+@pytest.mark.parametrize("provider", list(_NAMED_FOOTERS))
+@pytest.mark.parametrize(
+    "row",
+    [
+        "  ⏵⏵ auto mode on · 1 shell · esc to interrupt · ← 3 agents",
+        "  main · press ctrl+c to cancel",
+        "  Allow this tool? · y/n",
+        "  1. Yes · 2. No",
+        "  Trust this folder",
+    ],
+)
+def test_a_running_turn_or_a_question_in_the_footer_still_blocks(provider: str, row: str) -> None:
+    screen = _NAMED_FOOTERS[provider]("project").rstrip("\n") + f"\n{row}\n"
+    assert pane_state(provider, screen) == "blocked"
+
+
+@pytest.mark.parametrize("title", ["film, part 0", "allow the deny rules?", "a"])
+def test_a_named_claude_session_keeps_a_readable_composer(title: str) -> None:
+    """The upper rule carries the title of a named session, down to a short rest of the rule."""
+    for left in ("─" * 40, "──"):
+        for text, expected in (("", "idle"), ("draft", "unknown")):
+            screen = _claude_box(text).replace("─" * 80, f"{left} {title} ─", 1)
+            assert pane_state("claude", screen) == expected
+        staged = _claude_box(_HINT).replace("─" * 80, f"{left} {title} ─", 1)
+        assert screen_is_safe_for_submit("claude", staged, required_text=_HINT)[0]
+
+
+def test_a_spinner_below_the_claude_box_still_blocks() -> None:
+    assert pane_state("claude", _claude_box(after="  ✻ Crunching… (3s · 12 tokens)\n")) == "blocked"
