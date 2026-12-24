@@ -81,8 +81,21 @@ An `approved` decision on a subject that names a SHA-256 object
 (`synapse approval decide --subject sha256:HEX --approve` or the bare hash) is
 refused unless every reviewer's latest verdict on that object of the approver's
 project namespace — the one with the highest `--sequence` — is accepted and
-fresh. Requests and rejections are never gated,
-and other subjects are unaffected.
+fresh, and at least one of these reviewers is not an author of the object. Requests
+and rejections are never gated, and other subjects are unaffected.
+
+The authors of an object are all seats that a counted verdict on it names with
+`--author`. The verdict of an author can refuse the object and never passes it
+alone: the hub answers "reviewed by nobody but its author". A later verdict that
+names somebody else takes no name back. The hub compares the names it bound to
+the connections; it does not know who really wrote the object. A reviewer who
+names a wrong author says so in the journal under the own name. How strong a name
+is depends on the [identity binding](identity-and-acl.md).
+
+Whoever works alone has no second seat for this. `--verdict-gate off` is the
+honest setting there: every such approval is journalled as a bypass. An
+operation attempt still cannot rest on it: the hub answers `unknown` while the
+gate is off or when the approval came through a bypass.
 
 An approval granted before its subject turned stale is not revoked. `synapse
 verdict status` reports it under `granted_then_stale`. A request to open an
@@ -120,8 +133,9 @@ synapse verdict status ./synapse.db --subject HEX --json
 ```
 
 The report lists every verdict with its state and unacknowledged corrections,
-the gate decision per subject, the stale notices, refused records and gate
-bypasses, and approvals granted before their subject turned stale. Subjects are
+marks the verdict of an author as `self-review`, and shows the gate decision per
+subject, the stale notices, refused records and gate bypasses, and granted
+approvals that the gate would refuse today. Subjects are
 listed as `NAMESPACE:SHA256`. Pass the same `--verdict-authority` options the
 hub uses so the report applies the same rules.
 

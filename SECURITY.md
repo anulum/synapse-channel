@@ -338,6 +338,22 @@ covers what SYNAPSE records. It does not cover what a person or an agent does
 after reading a message: content from outside the group stays untrusted input for
 whoever acts on it.
 
+### An author does not approve the own work alone
+
+The approval gate passes a SHA-256 subject only when at least one accepted, fresh
+verdict comes from a seat that no counted verdict on this object names as its
+author. The verdict of an author can still refuse the object. Up to and including
+0.99.81 the gate did not look who gave the verdict, so one seat could record a
+verdict on its own object and approve it; `synapse verdict status` lists such
+approvals under `granted_then_stale`.
+
+The gate compares the names the hub bound to the connections and the author that a
+verdict names. It is as strong as that binding: pair it with `--token` and
+`--require-message-auth` on an exposed hub. It does not detect one person behind
+two seats, nor a reviewer who names a wrong author; the journal keeps who said so.
+`--verdict-gate off` switches it off, and each approval is then journalled as a
+bypass.
+
 ### No physical-effect operations
 
 An operation record declares one of five software effects: `file`,

@@ -60,7 +60,7 @@ def _decision(store: EventStore, state: str, *, author: str = APPROVER, subject:
 def _accepted_review(store: EventStore) -> None:
     for digest in (INPUT, DIGEST):
         _note(store, REVIEWER, EVIDENCE_NOTE_KIND, format_evidence(EvidenceRecord(digest, "P")))
-    verdict = VerdictRecord("P", DIGEST, "accepted", (INPUT,), (), REVIEWER, 1)
+    verdict = VerdictRecord("P", DIGEST, "accepted", (INPUT,), (), "P/actor", 1)
     _note(store, REVIEWER, VERDICT_NOTE_KIND, format_verdict(verdict))
 
 

@@ -154,8 +154,7 @@ async def review(reviewer: AgentHandle, digest: str, *, project: str = "P") -> N
     """Declare the input and the intent in ``project`` and record an accepted verdict on it."""
     for item in (INPUT, digest):
         await note(reviewer, EVIDENCE_NOTE_KIND, format_evidence(EvidenceRecord(item, project)))
-    author = f"{project}/reviewer"
-    verdict = VerdictRecord(project, digest, "accepted", (INPUT,), (), author, 1)
+    verdict = VerdictRecord(project, digest, "accepted", (INPUT,), (), WORKER, 1)
     await note(reviewer, VERDICT_NOTE_KIND, format_verdict(verdict))
 
 

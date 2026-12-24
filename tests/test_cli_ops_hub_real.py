@@ -102,7 +102,7 @@ async def _approve(hub: SuiteHub, digest: str, *, approver: str = APPROVER) -> N
         await _note(
             REVIEWER, hub, EVIDENCE_NOTE_KIND, format_evidence(EvidenceRecord(item, PROJECT))
         )
-    verdict = VerdictRecord(PROJECT, digest, "accepted", (REVIEW_INPUT,), (), REVIEWER, 1)
+    verdict = VerdictRecord(PROJECT, digest, "accepted", (REVIEW_INPUT,), (), EXECUTOR, 1)
     await _note(REVIEWER, hub, VERDICT_NOTE_KIND, format_verdict(verdict))
     approval = format_approval_note(subject=f"sha256:{digest}", state="approved", reason="ops run")
     await _note(approver, hub, APPROVAL_NOTE_KIND, approval)

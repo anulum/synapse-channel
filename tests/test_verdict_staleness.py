@@ -26,6 +26,7 @@ from synapse_channel.core.verdict_records import (
 )
 from synapse_channel.core.verdict_staleness import (
     MAX_DEPENDENCY_DEPTH,
+    SELF_REVIEW_REASON,
     STATE_FRESH,
     STATE_INPUTS_UNRECORDED,
     STATE_STALE,
@@ -76,9 +77,10 @@ def _verdict(
     reviewer: str = REVIEWER,
     sequence: int = 1,
     namespace: str = "LAB",
+    author: str = WRITER,
 ) -> RecordedNote:
     record = VerdictRecord(
-        namespace, subject, outcome, tuple(sorted(inputs)), acknowledged, WRITER, sequence
+        namespace, subject, outcome, tuple(sorted(inputs)), acknowledged, author, sequence
     )
     return RecordedNote(seq, reviewer, VERDICT_NOTE_KIND, format_verdict(record))
 
@@ -252,6 +254,34 @@ def test_gate_counts_each_reviewers_latest_verdict_without_arrival_order() -> No
     assert empty.reasons == ("no verdict recorded",)
     elsewhere = [_verdict(1, ABSTRACT, (RAW,), reviewer="OTHER/reviewer", namespace="OTHER")]
     assert not _gate(elsewhere)
+
+
+def test_an_author_alone_never_passes_the_own_subject() -> None:
+    """Somebody else has to accept it as well; a rejection by its author still counts."""
+    own = _verdict(1, ABSTRACT, (RAW,), reviewer=WRITER)
+    alone = gate_decision(fold_verdicts([own], _policy()), "LAB", ABSTRACT)
+    assert alone.reasons == (SELF_REVIEW_REASON,)
+    assert _gate([own, _verdict(2, ABSTRACT, (RAW,))])
+    doubt = _verdict(1, ABSTRACT, (RAW,), outcome="rejected", reviewer=WRITER)
+    both = gate_decision(
+        fold_verdicts([doubt, _verdict(2, ABSTRACT, (RAW,))], _policy()), "LAB", ABSTRACT
+    )
+    assert both.reasons == (f"{WRITER}: rejected",)
+
+
+def test_a_seat_once_named_as_author_stays_one() -> None:
+    """A later verdict that names somebody else does not turn an author into a reviewer."""
+    own = _verdict(1, ABSTRACT, (RAW,), reviewer=WRITER)
+    renamed = _verdict(2, ABSTRACT, (RAW,), reviewer=WRITER, author=OWNER, sequence=2)
+    assert not _gate([own, renamed])
+    crossed = [
+        _verdict(1, ABSTRACT, (RAW,), reviewer=WRITER, author=REVIEWER),
+        _verdict(2, ABSTRACT, (RAW,), reviewer=REVIEWER, author=WRITER),
+    ]
+    assert not _gate(crossed)
+    assert _gate([*crossed, _verdict(3, ABSTRACT, (RAW,), reviewer=OWNER)])
+    elsewhere = _verdict(2, SUMMARY, (RAW,), reviewer=REVIEWER, author=REVIEWER)
+    assert _gate([_verdict(1, ABSTRACT, (RAW,)), elsewhere])
 
 
 def test_unrecorded_inputs_and_unbounded_chains_fail_closed() -> None:

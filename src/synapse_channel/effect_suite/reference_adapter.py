@@ -210,7 +210,7 @@ class ReferenceAdapter:
                     EVIDENCE_NOTE_KIND,
                     format_evidence(EvidenceRecord(item, PROJECT)),
                 )
-            verdict = VerdictRecord(PROJECT, digest, "accepted", (REVIEW_INPUT,), (), REVIEWER, 1)
+            verdict = VerdictRecord(PROJECT, digest, "accepted", (REVIEW_INPUT,), (), EXECUTOR, 1)
             await self._note(self.reviewer, VERDICT_NOTE_KIND, format_verdict(verdict))
         text = format_approval_note(subject=f"sha256:{digest}", state="approved", reason=reason)
         return await self._note(self.approver, APPROVAL_NOTE_KIND, text)

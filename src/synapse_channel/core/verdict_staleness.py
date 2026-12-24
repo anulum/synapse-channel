@@ -33,10 +33,11 @@ acknowledged. An ``accepted`` verdict that cites no input is
 **inputs-unrecorded**, and a dependency chain deeper than
 :data:`MAX_DEPENDENCY_DEPTH` is **unbounded**.
 
-The gate passes a subject only when it has at least one verdict and every
-reviewer's latest verdict (the highest ``reviewer_sequence``) is ``accepted``
-and ``fresh``. Unbounded, conflicting and, by default, inputs-unrecorded
-verdicts fail closed.
+The gate passes a subject only when every reviewer's latest verdict (the highest
+``reviewer_sequence``) is ``accepted`` and ``fresh``, and at least one of these
+reviewers is not an author of the subject. Its authors are all seats that any
+counted verdict on it names as such, so a later verdict cannot take a name back.
+Unbounded, conflicting and, by default, inputs-unrecorded verdicts fail closed.
 """
 
 from __future__ import annotations
@@ -64,6 +65,9 @@ STATE_FRESH = "fresh"
 STATE_STALE = "stale"
 STATE_INPUTS_UNRECORDED = "inputs-unrecorded"
 STATE_UNBOUNDED = "unbounded"
+
+SELF_REVIEW_REASON = "reviewed by nobody but its author"
+"""Why the gate refuses a subject whose only accepted verdicts are its author's own."""
 
 ObjectKey = tuple[str, str]
 """An object's identity: (namespace, SHA-256)."""
@@ -122,6 +126,7 @@ class VerdictFold:
     corrections: dict[ObjectKey, dict[str, CorrectionRecord]] = field(default_factory=dict)
     refused: list[tuple[int, str]] = field(default_factory=list)
     verdicts: list[VerdictState] = field(default_factory=list)
+    authors: dict[ObjectKey, set[str]] = field(default_factory=dict)
 
     def corrections_of(self, key: ObjectKey) -> dict[str, CorrectionRecord]:
         """Return counted corrections of the object ``key`` keyed by correction id."""
@@ -242,6 +247,7 @@ def fold_verdicts(notes: Iterable[RecordedNote], policy: CorrectionPolicy) -> Ve
     for note, record in counted:
         key = (record.namespace, record.subject_sha256)
         by_subject.setdefault(key, []).append((note.author, record))
+        fold.authors.setdefault(key, set()).add(record.author)
     upstream = {
         key: [verdict for group in _latest_by_reviewer(entries).values() for verdict in group]
         for key, entries in by_subject.items()
@@ -294,7 +300,8 @@ def gate_decision(
 
     Each reviewer counts once, through the verdict with its highest
     ``reviewer_sequence``. Two different verdicts at that same sequence from one
-    reviewer are a conflict and fail closed. Arrival order plays no part.
+    reviewer are a conflict and fail closed. The verdict of an author can refuse
+    the subject and never passes it alone. Arrival order plays no part.
     """
     latest: dict[str, list[VerdictState]] = {}
     for state in fold.verdicts:
@@ -317,6 +324,8 @@ def gate_decision(
         reason = _verdict_reason(states[0], allow_unrecorded_inputs=allow_unrecorded_inputs)
         if reason is not None:
             reasons.append(f"{reviewer}: {reason}")
+    if not reasons and latest.keys() <= fold.authors[(namespace, subject_sha256)]:
+        reasons.append(SELF_REVIEW_REASON)
     return GateDecision(namespace, subject_sha256, not reasons, tuple(reasons))
 
 

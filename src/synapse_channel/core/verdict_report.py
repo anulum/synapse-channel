@@ -99,13 +99,14 @@ def build_verdict_report(
             "subject_sha256": state.record.subject_sha256,
             "reviewer": state.reviewer,
             "author": state.record.author,
+            "self_review": state.reviewer in fold.authors[key],
             "outcome": state.record.outcome,
             "reviewer_sequence": state.record.reviewer_sequence,
             "state": state.state,
             "unacknowledged_corrections": list(state.unacknowledged_corrections),
         }
         for state in fold.verdicts
-        if (state.record.namespace, state.record.subject_sha256) in gates
+        if (key := (state.record.namespace, state.record.subject_sha256)) in gates
     ]
     return {
         "subjects": {
@@ -132,6 +133,7 @@ def render_verdict_report(report: dict[str, Any]) -> str:
         lines.append(
             f"  verdict seq={item['seq']} reviewer={item['reviewer']} "
             f"outcome={item['outcome']} state={item['state']}"
+            + (" self-review" if item["self_review"] else "")
         )
     for item in report["granted_then_stale"]:
         lines.append(f"granted then stale: {item['subject']} ({'; '.join(item['reasons'])})")

@@ -18,6 +18,7 @@ from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.universal_receipts import universal_receipts_from_events
+from synapse_channel.core.verdict_hub import VerdictHubPolicy
 from synapse_channel.core.verdict_records import (
     CORRECTION_NOTE_KIND,
     EVIDENCE_NOTE_KIND,
@@ -29,6 +30,8 @@ from synapse_channel.core.verdict_records import (
     format_evidence,
     format_verdict,
 )
+from synapse_channel.core.verdict_report import build_verdict_report, render_verdict_report
+from synapse_channel.core.verdict_staleness import SELF_REVIEW_REASON
 
 RAW = "1" * 64
 RAW_FIXED = "2" * 64
@@ -133,6 +136,36 @@ async def test_correction_stales_the_review_and_blocks_the_approval(tmp_path: Pa
         finally:
             await close_agents(approver)
     reopened.close()
+
+
+async def test_the_own_verdict_of_an_author_approves_nothing(tmp_path: Path) -> None:
+    """The same three commands with one seat alone, and then with a second one."""
+    store = EventStore(tmp_path / "hub.db")
+    async with running_hub(SynapseHub(journal=store)) as (_hub, uri):
+        writer = await connect_agent(WRITER, uri)
+        reviewer = await connect_agent(REVIEWER, uri)
+        try:
+            await writer.agent.post_progress("STUDY", _verdict(), kind=VERDICT_NOTE_KIND)
+            await _posted(writer, _verdict())
+            await writer.agent.post_progress(ABSTRACT, _approve(), kind=APPROVAL_NOTE_KIND)
+            refusal = await _error(writer, "approval gate")
+            assert refusal["payload"].endswith(SELF_REVIEW_REASON)
+
+            await reviewer.agent.post_progress("STUDY", _verdict(), kind=VERDICT_NOTE_KIND)
+            await reviewer.recorder.wait_for(
+                lambda m: (
+                    m.get("type") == "ledger_progress_posted" and m["note"]["author"] == REVIEWER
+                )
+            )
+            await writer.agent.post_progress(ABSTRACT, _approve(), kind=APPROVAL_NOTE_KIND)
+            await _posted(writer, _approve())
+        finally:
+            await close_agents(writer, reviewer)
+    report = build_verdict_report(tuple(store.iter_events()), VerdictHubPolicy())
+    assert [item["self_review"] for item in report["verdicts"]] == [True, False]
+    shown = [line for line in render_verdict_report(report).splitlines() if "seq=" in line]
+    assert [line.endswith("state=fresh self-review") for line in shown] == [True, False]
+    store.close()
 
 
 async def test_switched_off_gate_and_hub_without_journal(tmp_path: Path) -> None:
