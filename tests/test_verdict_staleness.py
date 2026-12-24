@@ -312,17 +312,21 @@ def test_malformed_records_are_refused_and_ignored() -> None:
     assert len(fold.verdicts) == 1
 
 
-def test_fold_cost_stays_bounded_for_a_full_manifest() -> None:
-    """A 100 000-member manifest folds and gates within a few seconds."""
-    manifest = "6" * 64
-    members = tuple(f"{index:064x}" for index in range(1, 100_001))
-    notes = [
-        _evidence(1, manifest, members=members),
-        _evidence(2, members[-1]),
-        _verdict(3, ABSTRACT, (manifest,)),
-        _correction(4, members[-1], RAW_FIXED),
-    ]
-    started = time.perf_counter()
-    passed = _gate(notes)
-    assert time.perf_counter() - started < 10.0
-    assert not passed
+def test_the_cost_of_a_manifest_grows_with_its_members_alone() -> None:
+    """Twenty times the members cost about twenty times the work, never the square of it."""
+
+    def cost(count: int) -> float:
+        manifest = "6" * 64
+        members = tuple(f"{index:064x}" for index in range(1, count + 1))
+        notes = [
+            _evidence(1, manifest, members=members),
+            _evidence(2, members[-1]),
+            _verdict(3, ABSTRACT, (manifest,)),
+            _correction(4, members[-1], RAW_FIXED),
+        ]
+        started = time.process_time()
+        assert not _gate(notes)
+        return time.process_time() - started
+
+    cost(100)  # The first reading also pays for what is made once.
+    assert cost(100_000) < 100 * cost(5_000)
