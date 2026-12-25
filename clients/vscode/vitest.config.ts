@@ -7,12 +7,13 @@
 // SYNAPSE_CHANNEL — VS Code client coverage policy
 
 import { defineConfig } from "vitest/config";
-import { onThisHost } from "../cockpit/test/hostTime.ts";
+import { HANG_GUARD_MS } from "../cockpit/test/hostTime.ts";
 
 export default defineConfig({
   test: {
-    testTimeout: onThisHost(30_000),
-    hookTimeout: onThisHost(30_000),
+    // A guard against a hang, as in the cockpit: a test ends when it is done.
+    testTimeout: HANG_GUARD_MS,
+    hookTimeout: HANG_GUARD_MS,
     coverage: {
       provider: "v8",
       include: [

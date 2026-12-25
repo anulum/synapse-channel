@@ -8,7 +8,7 @@
 
 import { defineConfig } from "vitest/config";
 
-import { onThisHost } from "./test/hostTime.ts";
+import { HANG_GUARD_MS } from "./test/hostTime.ts";
 
 // The cockpit's testable surface is its pure data logic AND its behavioural
 // component layer. Logic tests run in the default node environment; component
@@ -19,7 +19,10 @@ import { onThisHost } from "./test/hostTime.ts";
 // reach honestly, so a numeric gate there would invite performative tests).
 export default defineConfig({
   test: {
-    testTimeout: onThisHost(15_000),
+    // A test ends when it is done, so these limits are a guard against a hang and no
+    // measure of speed: a host that stands still for half a minute is not a hang.
+    testTimeout: HANG_GUARD_MS,
+    hookTimeout: HANG_GUARD_MS,
     include: ["test/**/*.test.ts", "test/**/*.test.tsx"],
     setupFiles: ["test/setup.ts"],
     coverage: {
