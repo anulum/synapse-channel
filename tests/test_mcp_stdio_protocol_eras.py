@@ -21,14 +21,16 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
-from mcp import ClientSession, StdioServerParameters
+from mcp import ClientSession, MCPError, StdioServerParameters
 from mcp.client.stdio import stdio_client
-from mcp.types import TextContent
+from mcp.types import REQUEST_TIMEOUT, DiscoverResult, TextContent
 from mcp.types.version import LATEST_HANDSHAKE_VERSION, MODERN_PROTOCOL_VERSIONS
 
 from cli_e2e_helpers import isolated_hub, mcp_bridge_arguments, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import __version__
 from synapse_channel.mcp.registration import registered_mcp_tool_names
 
@@ -42,6 +44,21 @@ def _bridge(hub_uri: str) -> StdioServerParameters:
         args=mcp_bridge_arguments(hub_uri, "--name", "ERABRIDGE"),
         env=dict(os.environ),
     )
+
+
+async def _discover(session: ClientSession) -> DiscoverResult:
+    """Open the session with ``server/discover``; ask again while the bridge still starts.
+
+    The SDK waits ten seconds for the answer and takes no other limit. A busy host can
+    need longer to start the interpreter of the bridge.
+    """
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
+    while True:
+        try:
+            return await session.discover()
+        except MCPError as refusal:
+            if refusal.code != REQUEST_TIMEOUT or time.monotonic() > deadline:
+                raise
 
 
 async def test_initialize_negotiates_the_latest_handshake_revision(tmp_path: Path) -> None:
@@ -66,7 +83,7 @@ async def test_server_discover_opens_the_stateless_revision_with_the_same_tools(
         assert declared.ok(), declared.output
         async with stdio_client(_bridge(hub.uri)) as (read, write):
             async with ClientSession(read, write) as session:
-                discovered = await session.discover()
+                discovered = await _discover(session)
                 assert MODERN_PROTOCOL_VERSIONS == (STATELESS,)
                 assert discovered.supported_versions == [STATELESS]
                 assert session.protocol_version == STATELESS
