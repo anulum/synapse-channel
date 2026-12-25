@@ -20,11 +20,11 @@
     "test": "node --experimental-strip-types --test index.test.mjs"
   },
   "overrides": {
-    "brace-expansion": "5.0.12",
+    "brace-expansion": "5.1.6",
     "cross-spawn": "7.1.2",
-    "minimatch": "11.0.10",
+    "minimatch": "11.0.23",
     "semver": "7.8.6",
-    "undici": "8.12.3",
+    "undici": "8.14.1",
     "ws": "8.23.0"
   }
 }

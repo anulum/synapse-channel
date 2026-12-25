@@ -32,12 +32,15 @@ Pi 0.87.1 ships an upstream shrinkwrap that can reinstall brace-expansion 5.0.9,
 cross-spawn 7.0.6, minimatch 10.2.6, Undici 8.10.2 and ws 8.21.0 despite newer outer-lock
 entries. The verification command checks the five reviewed registry archives
 against the outer lock's SHA-512 digests, then installs the exact files of
-brace-expansion 5.0.12, cross-spawn 7.1.2 (GHSA-ghv9-86vm-4v8m, command
-injection on Windows when a batch file is spawned), minimatch 11.0.10
-(GHSA-g3hv-75wg-m249, GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4,
-GHSA-hqmv-qgp3-jx75 and GHSA-3924-r96c-gp9w), Undici 8.12.3 and ws 8.23.0 (GHSA-37g9-w4hg-h9qr,
-unbounded automatic pong responses). minimatch
-11 needs `@isaacs/nonrecursive-glob-match` (`1.1.0` for 11.0.10), which the shrinkwrap does not
+brace-expansion 5.1.6, cross-spawn 7.1.2 (GHSA-ghv9-86vm-4v8m, command
+injection on Windows when a batch file is spawned), minimatch 11.0.23, Undici
+8.14.1 and ws 8.23.0 (GHSA-37g9-w4hg-h9qr, unbounded automatic pong
+responses). The minimatch release repairs, beside earlier faults, two caches
+that kept too much memory (GHSA-69rp-mmxg-f33g and GHSA-x3pc-7mcg-p4r2). The
+Undici release repairs wrong certificate checks (GHSA-fgj4-8x8v-fqhm and
+GHSA-5p8q-mfqp-v63m), answers kept for the wrong user or host, and several
+ways to stop a process. minimatch
+11 needs `@isaacs/nonrecursive-glob-match` (`1.1.11` for 11.0.23), which the shrinkwrap does not
 list; `npm ci` installs it from its own outer-lock entry and digest. It
 preserves the admitted Pi version and unrelated dependencies. The pins
 replace the installed module tree, which Pi's library entry and its external

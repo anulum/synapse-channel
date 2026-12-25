@@ -30,10 +30,10 @@ from https_site_support import Answer, PublicSites
 SCRIPT = Path(__file__).resolve().parent.parent / "tools/sync_pi_dependency_pins.py"
 RELATIVE = "node_modules/@earendil-works/pi-coding-agent/node_modules/"
 VERSIONS = {
-    "brace-expansion": "5.0.12",
+    "brace-expansion": "5.1.6",
     "cross-spawn": "7.1.2",
-    "minimatch": "11.0.10",
-    "undici": "8.12.3",
+    "minimatch": "11.0.23",
+    "undici": "8.14.1",
     "ws": "8.23.0",
 }
 SHRINKWRAPPED = {
@@ -300,7 +300,7 @@ def test_cli_accepts_directory_records_and_empty_regular_files(tmp_path: Path) -
     result = _run(tmp_path, archive, dependency="undici")
     assert result.returncode == 0, result.stderr
     assert (target / "index.js").read_bytes() == b""
-    assert json.loads((target / "package.json").read_text())["version"] == "8.12.3"
+    assert json.loads((target / "package.json").read_text())["version"] == VERSIONS["undici"]
 
 
 @pytest.mark.parametrize("bound", ["compressed", "expanded", "member-count", "unpacked"])
@@ -317,7 +317,7 @@ def test_cli_bounds_authenticated_archive_work_before_installing(
         )
     else:
         with tarfile.open(archive, "w:gz") as bundle:
-            manifest = json.dumps({"name": "undici", "version": "8.12.3"}).encode()
+            manifest = json.dumps({"name": "undici", "version": VERSIONS["undici"]}).encode()
             member = tarfile.TarInfo("package/package.json")
             member.size = len(manifest)
             bundle.addfile(member, io.BytesIO(manifest))
