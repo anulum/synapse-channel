@@ -32,7 +32,7 @@ RELATIVE = "node_modules/@earendil-works/pi-coding-agent/node_modules/"
 VERSIONS = {
     "brace-expansion": "5.1.6",
     "cross-spawn": "7.1.2",
-    "minimatch": "11.0.23",
+    "minimatch": "11.0.26",
     "undici": "8.14.1",
     "ws": "8.23.4",
 }
