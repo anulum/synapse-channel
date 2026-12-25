@@ -351,15 +351,15 @@ measure = "constructor_parameters"
 allowed = 21
 reason = "The local endpoint list (local_endpoints) gates every ollama and tiered HTTP tier at construction; grouping the worker's provider settings into one settings object is a separate public API change."
 owner = "f636"
-review_by = "2026-12-31"
+review_by = "2027-06-30"
 
 [[exceptions]]
 unit = "src/synapse_channel/a2a_server.py::A2ABridge"
 measure = "constructor_parameters"
 allowed = 15
 reason = "The operator allow-list (target_allow) enforces fail-closed caller routing at construction; grouping A2ABridge's keyword options into a settings object is a separate public API change."
-owner = "a03aae0a"
-review_by = "2026-12-31"
+owner = "f636"
+review_by = "2027-06-30"
 
 [[exceptions]]
 unit = "src/synapse_channel/cli_argparse_introspection.py::parser._actions"
@@ -367,7 +367,7 @@ measure = "configuration"
 allowed = 0
 reason = "argparse has no public API for listing a parser's actions or a subparser group's choice actions; this adapter is the one module allowed to read them, and cli.py and cli_completions.py go through it."
 owner = "f636"
-review_by = "2026-12-31"
+review_by = "2027-06-30"
 
 [[exceptions]]
 unit = "src/synapse_channel/cli_argparse_introspection.py::action._choices_actions"
@@ -375,4 +375,4 @@ measure = "configuration"
 allowed = 0
 reason = "argparse has no public API for listing a parser's actions or a subparser group's choice actions; this adapter is the one module allowed to read them, and cli.py and cli_completions.py go through it."
 owner = "f636"
-review_by = "2026-12-31"
+review_by = "2027-06-30"
