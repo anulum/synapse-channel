@@ -180,14 +180,16 @@ def _source_by_filename(sources: Sequence[SourceModule]) -> dict[str, tuple[Sour
 
 
 def _merge_owner(
-    owners: dict[str, dict[str, PendingOwner]],
-    source: SourceModule,
+    source_owners: dict[str, PendingOwner],
     test_path: str,
     reason: str,
     imported_symbol_names: Iterable[str] = (),
 ) -> None:
-    """Add one owner edge while preserving deterministic merged evidence."""
-    source_owners = owners.setdefault(source.source, {})
+    """Add one test to the owners of one source, together with what is known of it.
+
+    Only that source is handed over: a check of the types at run time reads the whole
+    argument at every call, and the map of all sources grows with every import.
+    """
     previous = source_owners.get(test_path)
     reasons = {reason}
     imported = set(imported_symbol_names)
@@ -258,8 +260,7 @@ def build_ownership_map(repo_root: Path = REPO_ROOT) -> tuple[OwnershipRecord, .
             source = module_index.get(imported.module)
             if source is not None:
                 _merge_owner(
-                    owners,
-                    source,
+                    owners.setdefault(source.source, {}),
                     test_relpath,
                     f"imports {imported.module}",
                     imported.symbols,
@@ -269,8 +270,7 @@ def build_ownership_map(repo_root: Path = REPO_ROOT) -> tuple[OwnershipRecord, .
                 nested_source = module_index.get(f"{imported.module}.{symbol}")
                 if nested_source is not None:
                     _merge_owner(
-                        owners,
-                        nested_source,
+                        owners.setdefault(nested_source.source, {}),
                         test_relpath,
                         f"imports {nested_source.module}",
                     )
@@ -278,7 +278,7 @@ def build_ownership_map(repo_root: Path = REPO_ROOT) -> tuple[OwnershipRecord, .
         fallback = fallback_source_for_test(test_path, filename_index)
         if fallback is not None:
             source, reason = fallback
-            _merge_owner(owners, source, test_relpath, reason)
+            _merge_owner(owners.setdefault(source.source, {}), test_relpath, reason)
 
     return _owner_records(sources, owners)
 
