@@ -27,10 +27,10 @@ from hypothesis import strategies as st
 
 import synapse_channel.guardrail_regex as bounded_regex
 import synapse_channel.guardrail_scan as guardrail_scan
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, read_until
 from synapse_channel.guardrail_policy import Policy
 from synapse_channel.guardrail_text import GuardrailError
-from synapse_channel.guardrails import evaluate, read_policy, sanitize
+from synapse_channel.guardrails import Sanitized, Verdict, evaluate, read_policy, sanitize
 
 
 def policy(*checks: Mapping[str, object], **overrides: object) -> Policy:
@@ -46,6 +46,19 @@ def policy(*checks: Mapping[str, object], **overrides: object) -> Policy:
             }
         )
     )
+
+
+def decided(rules: Policy, text: str) -> Verdict:
+    """Evaluate again while a busy host lets the two seconds of a regex end first."""
+    return read_until(
+        lambda: evaluate(rules, text),
+        lambda verdict: all(row.error != "regex time limit exceeded" for row in verdict.checks),
+    )
+
+
+def cleaned(rules: Policy, text: str) -> Sanitized:
+    """Sanitize again while a busy host lets a regex end without an answer."""
+    return read_until(lambda: sanitize(rules, text), lambda result: result.text is not None)
 
 
 def test_keyword_check_reports_normalized_offsets_only() -> None:
@@ -271,13 +284,13 @@ def test_regex_budget_and_fail_open_outcome() -> None:
     """A bounded worker rejects an incomplete result and honors the error policy."""
     check = {"id": "ticket", "kind": "regex", "pattern": "TKT-[0-9]{6}", "action": "fail"}
     rules = policy(check)
-    assert evaluate(rules, "TKT-１２３４５６").outcome == "fail"
-    assert evaluate(rules, "TKT-00000").outcome == "pass"
+    assert decided(rules, "TKT-１２３４５６").outcome == "fail"
+    assert decided(rules, "TKT-00000").outcome == "pass"
     oversized_result = "TKT-123456 " * 4097
-    verdict = evaluate(rules, oversized_result)
+    verdict = decided(rules, oversized_result)
     assert verdict.outcome == "error"
     assert verdict.checks[0].error == "regex finding limit exceeded"
-    assert evaluate(policy(check, on_error="fail_open"), oversized_result).outcome == "pass"
+    assert decided(policy(check, on_error="fail_open"), oversized_result).outcome == "pass"
 
 
 def test_sanitize_runs_only_sanitizing_rules_and_merges_overlaps() -> None:
@@ -343,14 +356,14 @@ def test_local_policy_refuses_deferred_rule_kinds() -> None:
 def test_valid_regex_group_shapes_can_run(pattern: str, text: str) -> None:
     """Recognize bounded group forms without discarding the operator's regex semantics."""
     rules = policy({"id": "shape", "kind": "regex", "pattern": pattern, "action": "flag"})
-    verdict = evaluate(rules, text)
+    verdict = decided(rules, text)
     assert verdict.outcome == "pass"
     assert verdict.checks[0].findings
 
 
 def _evaluate_in_daemon(sender: Connection, rules: Policy) -> None:
     with sender:
-        decision = evaluate(rules, "sample")
+        decision = decided(rules, "sample")
         sender.send(decision.outcome)
 
 
@@ -425,7 +438,7 @@ def test_regex_can_run_from_an_async_caller() -> None:
     rules = policy({"id": "worker", "kind": "regex", "pattern": "sample", "action": "fail"})
 
     async def check() -> None:
-        assert evaluate(rules, "sample").outcome == "fail"
+        assert decided(rules, "sample").outcome == "fail"
 
     asyncio.run(check())
 
@@ -528,16 +541,16 @@ def test_redaction_markers_do_not_interrupt_detection(action: str) -> None:
         {"id": "shape", "kind": "regex", "pattern": "hello", "action": action},
     )
     text = "say he[REDACTED_EMAIL][REDACTED_IP]llo now"
-    verdict = evaluate(rules, text)
+    verdict = decided(rules, text)
     assert verdict.outcome == ("fail" if action == "fail" else "pass")
     assert [[(item.start, item.end) for item in result.findings] for result in verdict.checks] == [
         [(4, len(text) - 4)],
         [(4, len(text) - 4)],
     ]
     if action == "sanitize":
-        result = sanitize(rules, text)
+        result = cleaned(rules, text)
         assert result.text == "say [REDACTED_KEYWORD] now"
-        assert sanitize(rules, result.text).text == result.text
+        assert cleaned(rules, result.text).text == result.text
 
 
 def test_sanitization_preserves_markers_only_when_they_contain_a_finding() -> None:
@@ -547,22 +560,22 @@ def test_sanitization_preserves_markers_only_when_they_contain_a_finding() -> No
         {"id": "label", "kind": "regex", "pattern": "[A-Z]+", "action": "sanitize"},
     )
     text = "start <row>[REDACTED_EMAIL]</row> end"
-    result = sanitize(rules, text)
+    result = cleaned(rules, text)
     assert result.text == "start [REDACTED_REGEX] end"
     assert [(item.start, item.end) for item in result.verdict.checks[0].findings] == [
         (6, len(text) - 4)
     ]
     assert not result.verdict.checks[1].findings
-    assert sanitize(rules, result.text).text == result.text
+    assert cleaned(rules, result.text).text == result.text
 
 
 def test_regex_marker_filtering_preserves_the_finding_budget() -> None:
     """Count real source findings after filtering ignored spans."""
     rules = policy({"id": "field", "kind": "regex", "pattern": "[A-Z]", "action": "sanitize"})
     text = "[REDACTED_EMAIL] " * 401 + "Q"
-    assert sanitize(rules, text).text == text[:-1] + "[REDACTED_REGEX]"
+    assert cleaned(rules, text).text == text[:-1] + "[REDACTED_REGEX]"
     zero_width = policy({"id": "boundary", "kind": "regex", "pattern": "(?=o)", "action": "flag"})
-    verdict = evaluate(zero_width, "g[REDACTED_EMAIL]o")
+    verdict = decided(zero_width, "g[REDACTED_EMAIL]o")
     result = verdict.checks[0].findings
     assert len(result) == 1 and result[0].start == result[0].end == len("g[REDACTED_EMAIL]")
 

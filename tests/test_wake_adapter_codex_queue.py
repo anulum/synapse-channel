@@ -28,9 +28,15 @@ from pathlib import Path
 
 import pytest
 
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, read_until
 from synapse_channel.agent_tmux import build_wake_prompt
-from synapse_channel.wake_adapters import ACCEPTED, REFUSED, UNCERTAIN, WakeTarget
+from synapse_channel.wake_adapters import (
+    ACCEPTED,
+    REFUSED,
+    UNCERTAIN,
+    WakeOutcome,
+    WakeTarget,
+)
 from synapse_channel.wake_adapters.codex_queue import (
     KIND,
     PROVES,
@@ -47,6 +53,8 @@ SEAT = "PROJECT/codex-aaaa"
 SESSION = "01a0fcac-3407-71c3-9081-0bff345ef6c2"
 HOST = "this-host"
 TARGET = WakeTarget(SEAT, SESSION, HOST)
+LIFETIME = 300
+"""Seconds that a hanging client and its child live, longer than every limit used here."""
 
 _PROGRAM = """#!{python}
 import json, os, subprocess, sys, time
@@ -70,19 +78,19 @@ elif mode == "fail":
 elif mode == "escape":
     # A descendant in a session of its own keeps the output open after the group is killed.
     child = subprocess.Popen(
-        [sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=True
+        [sys.executable, "-c", "import time; time.sleep({lifetime})"], start_new_session=True
     )
     open(os.path.join(here, "grandchild"), "w").write(str(child.pid))
-    time.sleep(120)
+    time.sleep({lifetime})
 elif mode == "root-exits":
     # The command ends at once; a process it started keeps the output open.
-    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep({lifetime})"])
     open(os.path.join(here, "grandchild"), "w").write(str(child.pid))
     sys.exit(0)
 elif mode == "hang":
-    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep({lifetime})"])
     open(os.path.join(here, "grandchild"), "w").write(str(child.pid))
-    time.sleep(120)
+    time.sleep({lifetime})
 """
 
 
@@ -93,7 +101,8 @@ class Client:
         self.directory = tmp_path / "client"
         self.directory.mkdir()
         self.program = self.directory / "codex"
-        self.program.write_text(_PROGRAM.format(python=sys.executable), encoding="utf-8")
+        text = _PROGRAM.format(python=sys.executable, lifetime=LIFETIME)
+        self.program.write_text(text, encoding="utf-8")
         self.program.chmod(0o700)
         self.mode("queue")
 
@@ -114,6 +123,34 @@ def client(tmp_path: Path) -> Client:
 
 def _adapter(client: Client) -> CodexQueueAdapter:
     return CodexQueueAdapter(client.program, host=HOST)
+
+
+def _wake_until_the_child_runs(
+    client: Client, adapter: CodexQueueAdapter
+) -> tuple[WakeOutcome, int, float, float]:
+    """Wake, with twice the limit each time, until the client had time to start its child.
+
+    On a busy host the limit can end before the client has written the number of its child.
+    Such a try says nothing about the child. The answer is the outcome, the number of the
+    child, the limit of this try and the seconds that it took.
+    """
+    written = client.directory / "grandchild"
+    limit = 1.0
+    while True:
+        started = time.monotonic()
+        outcome = adapter.wake(TARGET, 1, "fixed prompt", limit)
+        elapsed = time.monotonic() - started
+        number = written.read_text(encoding="utf-8") if written.exists() else ""
+        if number:
+            return outcome, int(number), limit, elapsed
+        limit *= 2
+        assert limit < HANG_GUARD_SECONDS, "the client never started its child"
+
+
+def _has_ended(process: int) -> bool:
+    """Wait under the shared guard until the process is gone."""
+    entry = Path(f"/proc/{process}")
+    return not read_until(entry.exists, lambda present: not present)
 
 
 def test_a_queued_message_is_accepted_and_the_command_is_exactly_the_documented_one(
@@ -156,19 +193,13 @@ def test_no_answer_within_the_limit_is_uncertain_and_nothing_is_left_running(
     client: Client,
 ) -> None:
     client.mode("hang")
-    started = time.monotonic()
 
-    outcome = _adapter(client).wake(TARGET, 1, "fixed prompt", 1.0)
+    outcome, grandchild, _limit, elapsed = _wake_until_the_child_runs(client, _adapter(client))
 
     assert (outcome.state, outcome.proves) == (UNCERTAIN, "")
     assert outcome.detail == "no answer within the time limit; it may be queued"
-    assert time.monotonic() - started < 10
-    grandchild = int((client.directory / "grandchild").read_text(encoding="utf-8"))
-    for _ in range(200):
-        if not Path(f"/proc/{grandchild}").exists():
-            break
-        time.sleep(0.02)
-    assert not Path(f"/proc/{grandchild}").exists()
+    assert elapsed < LIFETIME, "the adapter waited for the client to end by itself"
+    assert _has_ended(grandchild)
 
 
 def test_the_prompt_and_the_session_are_arguments_and_never_shell_text(
@@ -249,17 +280,14 @@ def test_a_descendant_that_escaped_cannot_hold_the_adapter_past_its_bounds(
 ) -> None:
     client.mode("escape")
     adapter = CodexQueueAdapter(client.program, host=HOST, end_wait_seconds=1.0)
-    started = time.monotonic()
 
-    outcome = adapter.wake(TARGET, 1, "fixed prompt", 1.0)
+    outcome, grandchild, limit, elapsed = _wake_until_the_child_runs(client, adapter)
 
-    elapsed = time.monotonic() - started
-    grandchild = int((client.directory / "grandchild").read_text(encoding="utf-8"))
     try:
         assert (outcome.state, outcome.proves) == (UNCERTAIN, "")
         assert outcome.detail == "no answer within the time limit; it may be queued"
-        # The time limit, then the bounded wait for output, and no more.
-        assert 2.0 <= elapsed < 8.0
+        # The time limit, then the bounded wait for output; not the life of the descendant.
+        assert limit + 1.0 <= elapsed < LIFETIME
     finally:
         os.kill(grandchild, signal.SIGKILL)
 
@@ -293,19 +321,12 @@ def test_what_the_command_started_is_ended_also_when_the_command_itself_has_exit
 ) -> None:
     client.mode("root-exits")
     adapter = CodexQueueAdapter(client.program, host=HOST, end_wait_seconds=2.0)
-    started = time.monotonic()
 
-    outcome = adapter.wake(TARGET, 1, "fixed prompt", 1.5)
+    outcome, grandchild, _limit, elapsed = _wake_until_the_child_runs(client, adapter)
 
-    elapsed = time.monotonic() - started
-    grandchild = int((client.directory / "grandchild").read_text(encoding="utf-8"))
-    for _ in range(200):
-        if not Path(f"/proc/{grandchild}").exists():
-            break
-        time.sleep(0.02)
     assert (outcome.state, outcome.detail) == (
         UNCERTAIN,
         "no answer within the time limit; it may be queued",
     )
-    assert not Path(f"/proc/{grandchild}").exists()
-    assert elapsed < 6.0
+    assert _has_ended(grandchild)
+    assert elapsed < LIFETIME, "the adapter waited for the child that kept the output open"

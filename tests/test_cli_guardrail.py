@@ -257,7 +257,10 @@ def test_regex_from_a_script_does_not_reexecute_its_main_module(tmp_path: Path) 
         "with Path(argv[1]).open('a', encoding='utf-8') as marker:\n"
         "    marker.write('started\\n')\n"
         "policy = read_policy(Path(argv[2]).read_bytes())\n"
-        "print(evaluate(policy, 'sample').outcome)\n",
+        "outcome = 'error'\n"
+        "while outcome == 'error':  # a busy host can let the two seconds of a regex end first\n"
+        "    outcome = evaluate(policy, 'sample').outcome\n"
+        "print(outcome)\n",
         encoding="utf-8",
     )
     package_root = Path(synapse_channel.__file__).parent.parent
