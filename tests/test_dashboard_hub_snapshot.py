@@ -9,66 +9,50 @@
 
 from __future__ import annotations
 
-import asyncio
-from collections.abc import Awaitable, Callable
 from typing import Any
 
-import pytest
-
-import synapse_channel.dashboard_hub_snapshot as hub_snapshot_module
+from cli_query_reply_helpers import query_reply_proxy
+from hang_guard import HANG_GUARD_SECONDS
+from hub_e2e_helpers import close_agents, connect_agent, running_hub
+from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.dashboard_hub_snapshot import DashboardSnapshot, fetch_dashboard_snapshot
 
-Collect = Callable[[dict[str, Any]], Awaitable[None]]
 
+async def test_an_old_hubs_unknown_id_and_malformed_cards_are_not_kept() -> None:
+    """A real hub answers; its name and three cards change on the way to the client."""
+    card = {"agent": "harbour/api", "skills": []}
 
-class _OldHubAgent:
-    """A client whose hub predates the welcome's hub id and sends one malformed manifest card."""
+    def aged(frame: dict[str, Any]) -> dict[str, Any]:
+        if frame["type"] == MessageType.WELCOME:
+            return {name: value for name, value in frame.items() if name != "hub_id"}
+        if frame["type"] == MessageType.MANIFEST_SNAPSHOT:
+            return {**frame, "manifest": [card, "not a card", 7, None]}
+        return frame
 
-    def __init__(self, _name: str, collect: Collect, **_options: object) -> None:
-        self._collect = collect
-        self.running = True
-        self.hub_id = "unknown"
+    async with running_hub(SynapseHub()) as (_hub, uri):
+        seat = await connect_agent("harbour/api", uri)
+        try:
+            async with query_reply_proxy(uri, response_type=(), lose_reply=False, change=aged) as (
+                proxy,
+                trace,
+            ):
+                snapshot = await fetch_dashboard_snapshot(
+                    uri=proxy,
+                    name="SYNAPSE-CHANNEL/dashboard",
+                    token=None,
+                    ready_timeout=HANG_GUARD_SECONDS,
+                    response_timeout=HANG_GUARD_SECONDS,
+                )
+        finally:
+            await close_agents(seat)
 
-    async def connect(self) -> None:
-        while self.running:
-            await asyncio.sleep(0.01)
-
-    async def wait_until_ready(self, *, timeout: float) -> bool:
-        return True
-
-    async def request_who(self) -> None:
-        await self._collect({"type": MessageType.WHO_SNAPSHOT, "online_agents": ["harbour/api"]})
-
-    async def request_state(self) -> None:
-        await self._collect({"type": MessageType.STATE_SNAPSHOT, "snapshot": {"claims": {}}})
-
-    async def request_board(self) -> None:
-        await self._collect({"type": MessageType.BOARD_SNAPSHOT, "board": {"tasks": {}}})
-
-    async def request_manifest(self) -> None:
-        cards: list[object] = [{"agent": "harbour/api", "skills": []}, "not a card", 7, None]
-        await self._collect({"type": MessageType.MANIFEST_SNAPSHOT, "manifest": cards})
-
-
-async def test_an_old_hubs_unknown_id_and_malformed_cards_are_not_kept(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(hub_snapshot_module, "SynapseAgent", _OldHubAgent)
-
-    snapshot = await fetch_dashboard_snapshot(
-        uri="ws://127.0.0.1:1",
-        name="SYNAPSE-CHANNEL/dashboard",
-        token=None,
-        ready_timeout=0.5,
-        response_timeout=0.5,
-    )
-
+    assert trace.replies.count(MessageType.WELCOME) == 1
     # The client's placeholder is not a hub id: the document says "not reported", not "unknown".
     assert snapshot.hub_id == ""
     # Only mapping cards are capability cards; anything else is dropped, not served.
-    assert snapshot.manifest == [{"agent": "harbour/api", "skills": []}]
-    assert snapshot.online_agents == ["harbour/api"]
+    assert snapshot.manifest == [card]
+    assert "harbour/api" in snapshot.online_agents
 
 
 def test_the_document_keeps_no_peer_marker_and_no_projection_inputs() -> None:

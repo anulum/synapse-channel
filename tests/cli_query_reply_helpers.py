@@ -5,15 +5,16 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — real lock reply forwarding fixture
-"""Forward production hub frames while losing a selected query reply."""
+"""Forward production hub frames while losing or changing a selected query reply."""
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
+from typing import Any
 
 from websockets.asyncio.client import connect
 from websockets.asyncio.server import ServerConnection, serve
@@ -36,10 +37,12 @@ async def query_reply_proxy(
     response_type: str | tuple[str, ...],
     lose_reply: bool,
     close_code: int | None = None,
+    change: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
 ) -> AsyncIterator[tuple[str, ReplyTrace]]:
     """Forward the real handshake and requests, optionally dropping selected replies.
 
     A string selects a single reply kind. A tuple selects any of its kinds.
+    ``change`` gets every frame of the hub and returns what the client receives for it.
     The trace records every original upstream reply, including dropped replies.
     """
     selected = (response_type,) if isinstance(response_type, str) else response_type
@@ -66,7 +69,7 @@ async def query_reply_proxy(
                             return
                         if lose_reply:
                             continue
-                    await client.send(raw)
+                    await client.send(raw if change is None else json.dumps(change(frame)))
 
             tasks = [asyncio.create_task(inbound()), asyncio.create_task(outbound())]
             try:

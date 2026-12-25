@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import urllib.request
 from collections.abc import Coroutine
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,9 @@ from typing import Any
 import pytest
 
 from _platform_caps import requires_posix_mode_bits
+from cli_e2e_helpers import A2A_AGENT_CARD_PATH, isolated_a2a_serve
+from cli_query_reply_helpers import query_reply_proxy
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, free_port, running_hub
 from synapse_channel import cli, cli_a2a
 from synapse_channel.a2a_conformance import SPEC_VERSION
@@ -243,37 +247,42 @@ async def test_fetch_manifest_returns_empty_for_empty_live_manifest() -> None:
     assert manifest == []
 
 
-async def test_fetch_manifest_ignores_malformed_manifest_frame() -> None:
-    class MalformedManifestAgent:
-        def __init__(self, name: str, callback: Any, **_: Any) -> None:
-            self.name = name
-            self.callback = callback
-            self.running = True
+@pytest.mark.parametrize(
+    ("manifest", "skill"),
+    [(None, "synapse-fast"), ({"unexpected": "shape"}, "synapse-coordination")],
+)
+async def test_the_bridge_offers_its_general_skill_when_the_manifest_is_no_list(
+    manifest: dict[str, str] | None, skill: str
+) -> None:
+    """The real program gets the hub's manifest as it is, then another shape in its place."""
 
-        async def connect(self) -> None:
-            await self.callback(
-                {
-                    "type": MessageType.MANIFEST_SNAPSHOT,
-                    "manifest": {"unexpected": "shape"},
-                }
-            )
+    def changed(frame: dict[str, Any]) -> dict[str, Any]:
+        if manifest is None or frame["type"] != MessageType.MANIFEST_SNAPSHOT:
+            return frame
+        return {**frame, "manifest": manifest}
 
-        async def wait_until_ready(self, *, timeout: float) -> bool:
-            return True
+    def served_card(uri: str) -> dict[str, Any]:
+        with isolated_a2a_serve(uri) as base:
+            address = f"{base}{A2A_AGENT_CARD_PATH}"
+            with urllib.request.urlopen(address, timeout=HANG_GUARD_SECONDS) as response:
+                card: dict[str, Any] = json.load(response)
+        return card
 
-        async def request_manifest(self) -> None:
-            return None
+    async with running_hub(SynapseHub()) as (_hub, uri):
+        handle = await _advertise_agent(uri, "FAST")
+        try:
+            async with query_reply_proxy(
+                uri,
+                response_type=MessageType.MANIFEST_SNAPSHOT,
+                lose_reply=False,
+                change=changed,
+            ) as (proxy, trace):
+                card = await asyncio.to_thread(served_card, proxy)
+        finally:
+            await close_agents(handle)
 
-    manifest = await cli_a2a._fetch_manifest(
-        uri="ws://not-used",
-        name="A2A-BOOT",
-        token=None,
-        agent_factory=MalformedManifestAgent,
-        attempts=1,
-        poll_interval=0.0,
-    )
-
-    assert manifest == []
+    assert trace.replies.count(MessageType.MANIFEST_SNAPSHOT) == 1
+    assert [offered["id"] for offered in card["skills"]] == [skill]
 
 
 async def test_inbound_handler_ignores_missing_bridge_and_forwards_when_present() -> None:

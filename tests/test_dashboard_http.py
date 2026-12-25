@@ -20,7 +20,7 @@ from urllib.request import Request, urlopen
 import pytest
 
 import synapse_channel.dashboard as dashboard_module
-import synapse_channel.dashboard_hub_snapshot as hub_snapshot_module
+from cli_query_reply_helpers import query_reply_proxy
 from dashboard_helpers import _authorized_get, _http_get
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
@@ -29,6 +29,7 @@ from synapse_channel.core.hub_config import HubConfig, config_fingerprint
 from synapse_channel.core.hub_config_limits import HubLimits
 from synapse_channel.core.journal import EventKind, record_operator_relay
 from synapse_channel.core.persistence import EventStore
+from synapse_channel.core.protocol import MessageType
 from synapse_channel.dashboard import (
     fetch_dashboard_snapshot,
     start_dashboard_server,
@@ -167,42 +168,31 @@ async def test_dashboard_snapshot_carries_the_hub_pinning_tag() -> None:
     assert payload["config_epoch"] == config_fingerprint(config)
 
 
-async def test_dashboard_snapshot_reports_missing_hub_responses(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    class SilentAgent:
-        def __init__(self, *_args: object, **_kwargs: object) -> None:
-            self.running = True
+async def test_dashboard_snapshot_reports_missing_hub_responses() -> None:
+    """All four answers of a real hub get lost on their way, and the refusal names each."""
+    kinds = (
+        MessageType.WHO_SNAPSHOT,
+        MessageType.STATE_SNAPSHOT,
+        MessageType.BOARD_SNAPSHOT,
+        MessageType.MANIFEST_SNAPSHOT,
+    )
+    async with (
+        running_hub(SynapseHub()) as (_hub, uri),
+        query_reply_proxy(uri, response_type=kinds, lose_reply=True) as (proxy, _trace),
+    ):
+        with pytest.raises(dashboard_module.DashboardUnavailable) as refused:
+            await fetch_dashboard_snapshot(
+                uri=proxy,
+                name="SYNAPSE-CHANNEL/dashboard",
+                token=None,
+                ready_timeout=HANG_GUARD_SECONDS,
+                response_timeout=0.0,
+            )
 
-        async def connect(self) -> None:
-            while self.running:
-                await asyncio.sleep(1)
-
-        async def wait_until_ready(self, *, timeout: float) -> bool:
-            return True
-
-        async def request_who(self) -> None:
-            return None
-
-        async def request_state(self) -> None:
-            return None
-
-        async def request_board(self) -> None:
-            return None
-
-        async def request_manifest(self) -> None:
-            return None
-
-    monkeypatch.setattr(hub_snapshot_module, "SynapseAgent", SilentAgent)
-
-    with pytest.raises(dashboard_module.DashboardUnavailable, match="hub did not return"):
-        await fetch_dashboard_snapshot(
-            uri="ws://127.0.0.1:1",
-            name="SYNAPSE-CHANNEL/dashboard",
-            token=None,
-            ready_timeout=0.01,
-            response_timeout=0.01,
-        )
+    assert (
+        str(refused.value)
+        == f"hub did not return dashboard snapshot(s): {', '.join(sorted(kinds))}"
+    )
 
 
 async def test_dashboard_http_server_serves_real_html_and_json() -> None:
