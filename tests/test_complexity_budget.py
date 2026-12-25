@@ -26,6 +26,7 @@ TOOLS = (
     "__init__.py",
     "check_complexity_budget.py",
     "check_structure_budget.py",
+    "header_year.py",
     "structure_budget_walk.py",
     "structure_initialisation.py",
     "structure_measures.py",
