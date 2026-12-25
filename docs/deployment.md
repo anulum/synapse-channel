@@ -1323,7 +1323,9 @@ At its normal level the hub writes one line for each admitted frame that is not 
 service call, with the body of a channel message and of an attachment left out. A frame that a connection sends
 all the time is the exception: a heartbeat or a receipt (`ack`) of a connection that
 already holds a name is written only with `--log-level DEBUG`. The heartbeat that
-registers a name keeps its line, so the log still shows when each seat came.
+registers a name keeps its line, so the log still shows when each seat came. That a
+connection was opened or closed is written with `--log-level DEBUG` too. A refused or
+failed connection is always logged.
 
 ## Outbound backpressure
 

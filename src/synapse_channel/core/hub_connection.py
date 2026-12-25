@@ -176,7 +176,7 @@ class HubConnection:
         self._clients.add_client(websocket)
         # Before any frame is read: the TLS state may be gone once the peer closes.
         capture_peer_certificate(websocket)
-        logger.info(
+        logger.debug(
             "Client connected: %s (total=%d)",
             id(websocket),
             len(self._clients.connected_clients),
@@ -206,7 +206,7 @@ class HubConnection:
             if self._rate_limiter is not None:
                 self._rate_limiter.forget(name)
             await self._broadcast_presence("left", name)
-        logger.info(
+        logger.debug(
             "Client disconnected: %s (total=%d)",
             id(websocket),
             len(self._clients.connected_clients),

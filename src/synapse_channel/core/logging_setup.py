@@ -134,6 +134,21 @@ class HandshakeAbortFilter(logging.Filter):
         return not _is_benign_disconnect(exc)
 
 
+class ConnectionLineFilter(logging.Filter):
+    """Keep the lines about each opened and closed connection for debugging.
+
+    The websockets server writes them at ``INFO``. A waiter that connects again fills
+    the log with them, and they name no seat. Everything else that the server says,
+    such as a rejected connection or an error, passes.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        """Return ``False`` for such a line unless the ``synapse`` logger is at ``DEBUG``."""
+        if record.getMessage() not in {"connection open", "connection closed"}:
+            return True
+        return logging.getLogger(ROOT_LOGGER_NAME).isEnabledFor(logging.DEBUG)
+
+
 def configure_logging(
     *,
     log_format: str = DEFAULT_LOG_FORMAT,
@@ -170,6 +185,7 @@ def configure_logging(
         JsonFormatter() if log_format == "json" else logging.Formatter(_TEXT_FORMAT)
     )
     handler.addFilter(HandshakeAbortFilter())
+    handler.addFilter(ConnectionLineFilter())
     logger.addHandler(handler)
     logger.propagate = False
     return logger
