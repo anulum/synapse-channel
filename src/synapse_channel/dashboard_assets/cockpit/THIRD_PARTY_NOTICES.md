@@ -259,7 +259,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## rolldown 1.4.0 — MIT
+## rolldown 1.5.1 — MIT
 
 ```text
 MIT License
@@ -315,7 +315,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## vite 8.4.3 — MIT
+## vite 8.4.4 — MIT
 
 ```text
 # Vite core license
