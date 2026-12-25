@@ -2403,9 +2403,9 @@ sqlcipher3==0.7.0 ; sys_platform == 'linux' \
     --hash=sha256:f9528a5c1406565b92685d52a43c7e3056655b2edb0122ce7e57b6018cf48349 \
     --hash=sha256:ffa61e045ab228fa855b8522c67c5a7af4c992313e9e8d2994147a223a14b723
     # via synapse-channel (pyproject.toml)
-sse-starlette==4.0.1 \
-    --hash=sha256:6541e721b83e15231fff916d9880249e60a857076ef4366e0006b379584074c5 \
-    --hash=sha256:9c17694696fc98f91a5bf2b358c9e2d6c9269e44ad452f4f8feb5c124dcc9e38
+sse-starlette==4.0.2 \
+    --hash=sha256:525f5965119cfe176966e305a54cd21ffe804df812e8d77263626c4e15859cc5 \
+    --hash=sha256:e35ab25d2e5331e7e3bdb86dff5b962561445e599f0e3877bc63721dd5d8b0d3
     # via mcp
 starlette==1.11.2 \
     --hash=sha256:1b1fea89bb142be4c71d5f5570ad4f113a418c5909c5bb351a69a041a4cd89dc \
