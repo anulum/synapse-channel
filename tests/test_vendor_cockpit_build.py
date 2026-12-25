@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import runpy
 import sys
@@ -17,24 +16,13 @@ import tomllib
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
-from types import ModuleType
 
 import pytest
+from tools import vendor_cockpit_build
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOL_PATH = ROOT / "tools" / "vendor_cockpit_build.py"
-
-
-def _load() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("vendor_cockpit_build", TOOL_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["vendor_cockpit_build"] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-TOOL = _load()
+TOOL = vendor_cockpit_build
 
 DIST = {
     "index.html": b"<!doctype html><title>cockpit</title>\n",
