@@ -10,7 +10,7 @@ SYNAPSE CHANNEL — news fragment
 
 **The development locks carry the repaired releases of six packages whose advisories
 stand only in their own repositories.** No audit tool reports them, because the global
-databases do not list them yet: starlette 1.11.2, python-multipart 0.0.36, httpx2 2.18.2,
+databases do not list them yet: starlette 1.11.2, python-multipart 0.0.37, httpx2 2.18.2,
 mkdocs-material 9.8.3, and for the interoperability client urllib3 2.8.1 and pydantic
 2.14.4. The package sets lower bounds only, so an installation gets the repaired
 releases on its own; `pip install --upgrade starlette python-multipart` renews an older

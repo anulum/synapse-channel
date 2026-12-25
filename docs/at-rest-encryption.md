@@ -72,7 +72,7 @@ main database, WAL, and indexes stay ciphertext on disk while the hub holds the
 file open:
 
 ```bash
-pip install 'synapse-channel[sqlcipher]'   # or sqlcipher3==0.6.5
+pip install 'synapse-channel[sqlcipher]'   # or sqlcipher3==0.7.0
 synapse encrypt-key generate ~/synapse/hub.key
 # new store:
 synapse hub --db ~/synapse/hub.db --db-key-file ~/synapse/hub.key

@@ -59,7 +59,7 @@ jobs:
       security-events: write
     steps:
       - name: Harden the runner (egress audit)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -88,7 +88,7 @@ jobs:
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: synapse-channel:scan
-          grype-version: v0.122.1
+          grype-version: v0.124.0
           # Findings assessed as not_affected in the image's OpenVEX document are set
           # aside with their justification; affected ones stay reported.
           vex: .github/container-vex.openvex.json
@@ -119,7 +119,7 @@ jobs:
       IMAGE_NAME: ghcr.io/anulum/synapse-channel
     steps:
       - name: Harden the runner (egress audit)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -189,7 +189,7 @@ jobs:
           image: ${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
           format: spdx-json
           output-file: container-release/synapse-channel-${{ steps.release.outputs.tag }}-image.spdx.json
-          syft-version: v1.50.0
+          syft-version: v1.58.0
           upload-artifact: false
           upload-release-assets: false
       - name: Attest the published image build provenance
@@ -210,7 +210,7 @@ jobs:
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          cosign-release: v3.1.6
+          cosign-release: v3.1.7
       - name: Sign the published image with cosign
         id: signature
         env:
@@ -327,7 +327,7 @@ jobs:
       matrix:
         registry:
           - registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
-          - registry:3@sha256:5632e29d4a6e320ed59c1a137df0eb5180f5902d27f737f7ff0e337b5c4efa04
+          - registry:3@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
     services:
       registry:
         image: ${{ matrix.registry }}
@@ -335,7 +335,7 @@ jobs:
           - 5000:5000
     steps:
       - name: Harden the runner (egress audit)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -344,7 +344,7 @@ jobs:
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          cosign-release: v3.1.6
+          cosign-release: v3.1.7
       - name: Push a throwaway image to the local registry
         id: image
         run: |
@@ -362,7 +362,7 @@ jobs:
           cosign generate-key-pair
           printf '%s' '{"buildDefinition":{"buildType":"https://example.test/smoke"},"runDetails":{"builder":{"id":"https://example.test/smoke"}}}' > provenance.json
           printf '%s' '{"spdxVersion":"SPDX-2.3","SPDXID":"SPDXRef-DOCUMENT","name":"smoke","dataLicense":"CC0-1.0","documentNamespace":"https://example.test/smoke","creationInfo":{"created":"2026-01-01T00:00:00Z","creators":["Tool: smoke"]}}' > sbom.spdx.json
-          # cosign 3.1.6 signs offline with a key only without a signing config and
+          # cosign 3.1.7 signs offline with a key only without a signing config and
           # without a transparency log upload; both flags are deprecated there in favour
           # of an offline flag still to come.
           common=(--key cosign.key --yes --use-signing-config=false --tlog-upload=false --allow-http-registry)
@@ -390,7 +390,7 @@ jobs:
       contents: read
     steps:
       - name: Harden the runner (egress audit)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

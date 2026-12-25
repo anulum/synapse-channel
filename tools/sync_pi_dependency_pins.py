@@ -67,7 +67,7 @@ PINS = {
     "cross-spawn": DependencyPin("cross-spawn", "7.1.2", LIMIT),
     "minimatch": DependencyPin("minimatch", "11.0.23", LIMIT),
     "undici": DependencyPin("undici", "8.14.1", 4 * 1024 * 1024),
-    "ws": DependencyPin("ws", "8.23.0", LIMIT),
+    "ws": DependencyPin("ws", "8.23.4", LIMIT),
 }
 
 

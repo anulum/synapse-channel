@@ -8,9 +8,10 @@ Contact: www.anulum.li | protoscience@anulum.li
 SYNAPSE CHANNEL — news fragment
 -->
 
-**The locked dependencies moved to the newest releases that are at least a week
-old.** Among them are gRPC 1.86.1, wasmtime 51.0.0, OpenTelemetry 1.46.2,
-boto3 1.45.3, cryptography 51.0.1, coverage 7.18.0 and MkDocs Material 9.8.3 with
-PyMdown Extensions 14.0. The JavaScript client and the editor extension are built with
-TypeScript 7.1.2, and the cockpit in the package with Vite 8.4.4. The supported version
-ranges of an installation are unchanged.
+**The locked dependencies moved to their newest compatible releases.** Among them
+are gRPC 1.86.1, wasmtime 51.0.0, OpenTelemetry 1.46.2, boto3 1.45.8, cryptography
+51.0.1, protobuf 7.37.1, coverage 7.18.0 and MkDocs Material 9.8.3 with PyMdown
+Extensions 14.0.1. The JavaScript client and the editor extension are built with
+TypeScript 7.1.2, and the cockpit in the package with Vite 8.4.6. The workflows run
+Node.js 26.15.1. `CONTRIBUTING.md` lists the versions that stay behind,
+with their reasons.

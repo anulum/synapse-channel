@@ -320,6 +320,51 @@ async def test_call_tool_against_a_real_stdio_mcp_server(tmp_path: Path) -> None
     assert "echo: hi" in output
 
 
+_UNDECODABLE_SERVER = """
+import json
+import sys
+
+for line in sys.stdin:
+    request = json.loads(line)
+    if "id" not in request:
+        continue
+    answer = {"jsonrpc": "2.0", "id": request["id"]}
+    if request["method"] == "initialize":
+        answer["result"] = {
+            "protocolVersion": request["params"]["protocolVersion"],
+            "capabilities": {"tools": {}},
+            "serverInfo": {"name": "undecodable", "version": "1"},
+        }
+    elif request["method"] == "tools/list":
+        answer["result"] = {"tools": [{"name": "say", "inputSchema": {"type": "object"}}]}
+    elif request["method"] == "tools/call":
+        text = request["params"]["arguments"]["text"]
+        answer["result"] = {"content": [{"type": "text", "text": text}], "isError": False}
+    else:
+        answer["error"] = {"code": -32601, "message": "Method not found"}
+    sent = json.dumps(answer).encode("ascii").replace(b"BAD", bytes([0xFF]))
+    sys.stdout.buffer.write(sent + bytes([10]))
+    sys.stdout.buffer.flush()
+"""
+
+
+@requires_sealed_launch
+async def test_a_reply_with_undecodable_bytes_is_refused_not_altered(tmp_path: Path) -> None:
+    script = tmp_path / "undecodable_server.py"
+    script.write_text(_UNDECODABLE_SERVER, encoding="utf-8")
+    spec = McpServerSpec(
+        name="bytes",
+        command=str(Path(sys.executable).resolve()),
+        args=(str(script),),
+        allowed_tools=frozenset({"say"}),
+    )
+    client = OutboundMcpClient({"bytes": spec}, session_opener=default_session_opener)
+
+    assert await client.call_tool("bytes", "say", {"text": "good"}) == "good"
+    with pytest.raises(McpToolError, match="failed during MCP startup or transport"):
+        await client.call_tool("bytes", "say", {"text": "one BAD byte"})
+
+
 async def test_tool_discovery_timeout_is_enforced() -> None:
     class HangingSession(FakeSession):
         async def list_tools(self, *, params: Any = None) -> Any:

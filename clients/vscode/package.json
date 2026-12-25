@@ -151,14 +151,14 @@
     "postcss": "^8.5.28",
     "typescript": "^7.1.2",
     "vitest": "^5.0.1",
-    "ws": "8.23.3"
+    "ws": "8.23.4"
   },
   "overrides": {
     "ovsx": {
       "@vscode/vsce": "$@vscode/vsce"
     },
-    "@azure/msal-node": "7.2.4",
+    "@azure/msal-node": "7.2.5",
     "minimatch": "11.0.23",
-    "vite": "^8.4.4"
+    "vite": "^8.4.6"
   }
 }

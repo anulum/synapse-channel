@@ -34,7 +34,7 @@ entries. The verification command checks the five reviewed registry archives
 against the outer lock's SHA-512 digests, then installs the exact files of
 brace-expansion 5.1.6, cross-spawn 7.1.2 (GHSA-ghv9-86vm-4v8m, command
 injection on Windows when a batch file is spawned), minimatch 11.0.23, Undici
-8.14.1 and ws 8.23.0 (GHSA-37g9-w4hg-h9qr, unbounded automatic pong
+8.14.1 and ws 8.23.4 (GHSA-37g9-w4hg-h9qr, unbounded automatic pong
 responses). The minimatch release repairs, beside earlier faults, two caches
 that kept too much memory (GHSA-69rp-mmxg-f33g and GHSA-x3pc-7mcg-p4r2). The
 Undici release repairs wrong certificate checks (GHSA-fgj4-8x8v-fqhm and

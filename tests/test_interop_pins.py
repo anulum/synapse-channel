@@ -51,7 +51,7 @@ def _copy_pins(tmp_path: Path) -> Path:
 @pytest.mark.parametrize(
     ("edit", "message"),
     [
-        (lambda text: text.replace("| 1.2.3 |", "| 1.3.0 |"), "pin is"),
+        (lambda text: text.replace("| 1.4.1 |", "| 1.5.0 |"), "pin is"),
         (lambda text: text.replace("| `a2a-sdk` |", "| `other-sdk` |"), "names"),
         (lambda text: text.replace("<!-- interop-matrix:start -->", ""), "no interop matrix"),
     ],

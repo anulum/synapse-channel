@@ -133,7 +133,7 @@ def test_all_extra_unions_the_feature_extras() -> None:
 
 def test_mcp_extra_installs_manifest_signature_verification() -> None:
     assert set(_extras()["mcp"]) == {
-        "mcp==2.3.0",
+        "mcp==2.4.1",
         "anyio>=4.9; python_version < '3.14'",
         "anyio>=4.10; python_version >= '3.14'",
         "pydantic>=2.12.0",

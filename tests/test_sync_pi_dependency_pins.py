@@ -34,7 +34,7 @@ VERSIONS = {
     "cross-spawn": "7.1.2",
     "minimatch": "11.0.23",
     "undici": "8.14.1",
-    "ws": "8.23.0",
+    "ws": "8.23.4",
 }
 SHRINKWRAPPED = {
     "brace-expansion": "5.0.9",

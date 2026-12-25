@@ -125,7 +125,7 @@ def test_mcp_surface_audit_detects_missing_documented_template(tmp_path: Path) -
 
 @pytest.mark.parametrize(
     "runtime_requirement",
-    ("mcp>=2.0.0", "mcp>=2.3.0", "mcp==1.30.0"),
+    ("mcp>=2.0.0", "mcp>=2.4.1", "mcp==1.30.0"),
 )
 def test_mcp_surface_audit_rejects_registry_runtime_constraint_drift(
     tmp_path: Path,
@@ -146,7 +146,7 @@ def test_mcp_surface_audit_accepts_semantically_equal_registry_requirement(
     tmp_path: Path,
 ) -> None:
     registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
-    registry["packages"][0]["runtimeArguments"][0]["value"] = "MCP == 2.3.0"
+    registry["packages"][0]["runtimeArguments"][0]["value"] = "MCP == 2.4.1"
     equivalent_registry = tmp_path / "server.json"
     equivalent_registry.write_text(json.dumps(registry), encoding="utf-8")
 
@@ -160,7 +160,7 @@ def test_mcp_surface_audit_rejects_malformed_registry_runtime_constraint(
     tmp_path: Path,
 ) -> None:
     registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
-    registry["packages"][0]["runtimeArguments"][0]["value"] = "mcp=>2.3.0"
+    registry["packages"][0]["runtimeArguments"][0]["value"] = "mcp=>2.4.1"
     drifted_registry = tmp_path / "server.json"
     drifted_registry.write_text(json.dumps(registry), encoding="utf-8")
 
@@ -177,27 +177,27 @@ def test_mcp_surface_audit_rejects_package_extra_constraint_drift(
 ) -> None:
     pyproject = PYPROJECT.read_text(encoding="utf-8")
     positions = tuple(
-        index for index in range(len(pyproject)) if pyproject.startswith('"mcp==2.3.0"', index)
+        index for index in range(len(pyproject)) if pyproject.startswith('"mcp==2.4.1"', index)
     )
     assert len(positions) == 3
     start = positions[extra_occurrence]
-    exact_requirement = '"mcp==2.3.0"'
+    exact_requirement = '"mcp==2.4.1"'
     drifted_pyproject = tmp_path / "pyproject.toml"
     drifted_pyproject.write_text(
-        pyproject[:start] + '"mcp>=2.3.0"' + pyproject[start + len(exact_requirement) :],
+        pyproject[:start] + '"mcp>=2.4.1"' + pyproject[start + len(exact_requirement) :],
         encoding="utf-8",
     )
 
     result = _run_audit("--check", "--pyproject", str(drifted_pyproject))
 
     assert result.returncode == 1
-    assert "extra must declare exactly mcp==2.3.0" in result.stderr
+    assert "extra must declare exactly mcp==2.4.1" in result.stderr
 
 
 @pytest.mark.parametrize(
     ("required_phrase", "drifted_phrase"),
     (
-        ("mcp==2.3.0` runtime hint", "mcp>=2.0.0` runtime hint"),
+        ("mcp==2.4.1` runtime hint", "mcp>=2.0.0` runtime hint"),
         (
             "dependency `websockets` on Python 3.11 or newer:",
             "dependency `websockets` on Python 3.10 or newer:",

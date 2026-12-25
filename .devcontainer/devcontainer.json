@@ -5,7 +5,7 @@
   },
   "features": {
     "ghcr.io/devcontainers/features/node@sha256:20ac718cc67e7999a9d3fbb8387f1a3a5d53ecbd41fe7c075ebadb8e9b431b17": {
-      "version": "26.14.0"
+      "version": "26.15.1"
     }
   },
   "postCreateCommand": "python -m pip install --require-hashes -r .github/requirements/requirements-dev.txt && python -m pip install --no-deps -e .",

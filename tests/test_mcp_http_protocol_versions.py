@@ -7,7 +7,7 @@
 # SYNAPSE_CHANNEL — MCP protocol version negotiation and JSON-RPC error codes
 """Version negotiation and error codes of the production HTTPS MCP router.
 
-These tests pin what MCP SDK 2.3.0 behind the production router actually
+These tests pin what MCP SDK 2.4.1 behind the production router actually
 answers on the wire, including one known deviation, so that an SDK upgrade
 that changes any of them fails here instead of silently changing the
 published contract:
@@ -62,7 +62,7 @@ def _initialize(version: str) -> dict[str, Any]:
 
 
 async def test_versions_and_error_codes_on_the_production_router(tmp_path: Path) -> None:
-    """Negotiation, header validation and JSON-RPC errors as SDK 2.3.0 answers them."""
+    """Negotiation, header validation and JSON-RPC errors as SDK 2.4.1 answers them."""
     issuer = Ed25519PrivateKey.generate()
     grants = tmp_path / "grants.json"
     trust = provision(grants, issuer)

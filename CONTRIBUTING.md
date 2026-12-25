@@ -141,6 +141,31 @@ in a local kernel and fails on any error or unexecuted code cell.
 The [tutorial](docs/tutorial.md) uses a disposable hub, so it needs no
 running service.
 
+### Versions kept behind the newest release
+
+Before every push the whole tool chain is compared with its sources: Python and npm
+locks, Actions, hooks, container images, interpreters and the tools the workflows
+download. Every version moves to the newest compatible release, in every place that
+names it. A version may stay behind only with a reason in this list:
+
+- **Python 3.12** in the jobs without a version matrix and in the development
+  container. The matrix covers 3.11 to 3.15. These jobs change together.
+- **`mcp` 1.30.0 and the pins that follow from Semgrep** in
+  `requirements-semgrep.txt`. Semgrep asks for these versions; two of them are replaced
+  by repaired ones in `semgrep-overrides.in`. The lock serves Semgrep alone.
+- **`importlib-metadata` below 10.2.** 10.2.0 adds a dependency whose published
+  metadata names no author, maintainer or project address.
+- **`@types/vscode` 1.101.0.** It equals the oldest editor the extension supports
+  (`engines.vscode`), so newer interfaces cannot be used by mistake.
+- **`@types/node`** follows the Node.js release line that runs the code, which for the
+  editor extension and the Pi extension is 22.
+- **`@vscode/test-electron` 3.1.0.** 4.0.0 needs a run in a real editor first.
+- **`cross-spawn` 7.1.2** for the Pi host. Pi asks for release line 7.
+- **The agent hosts** (`integrations/vendor-watch/compatibility.json`). Each is admitted
+  after its own check; the file carries the reason for each.
+- **Old on purpose:** the lowest supported dependencies, two earlier releases of this
+  package and the Wasmtime fixture. These locks test old versions.
+
 ## Reviewing generated reports
 
 The development lock includes Syrupy. Three tests compare generated reports
@@ -217,7 +242,7 @@ The Python 3.12 shards also install four exact agent hosts, so that their
 real-host tests run instead of skipping:
 
 - Codex CLI: `npm ci --ignore-scripts` in `integrations/codex-cli` under Node
-  26.14.0, with `SYNAPSE_TEST_CODEX_BIN` at its `node_modules/.bin/codex`;
+  26.15.1, with `SYNAPSE_TEST_CODEX_BIN` at its `node_modules/.bin/codex`;
 - Pi: the same in `integrations/pi`, then `tools/sync_pi_dependency_pins.py`,
   with `SYNAPSE_TEST_PI_BIN` at its `node_modules/.bin/pi`;
 - Claude Code 2.1.311: the same in `integrations/claude-code`, with a `claude`
@@ -610,7 +635,7 @@ installed authority, migration exclusion or recovery custody.
   check locally.
 - **Container build recipes.** CI and local preflight run `tools/run_hadolint.sh`
   over the tracked Dockerfiles and Containerfiles, including the fuzz builder.
-  Install Hadolint 2.16.1 to run the same check locally.
+  Install Hadolint 2.17.0 to run the same check locally.
 - **Configuration and Markdown.** The same pre-commit hooks run yamllint,
   Markdownlint and Taplo locally and on the tracked tree in CI. Run them on
   demand with `pre-commit run <hook> --all-files` using the IDs `yamllint`,

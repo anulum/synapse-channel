@@ -54,7 +54,7 @@ from synapse_channel.core.mcp_config_trust import load_trusted_mcp_config
 from synapse_channel.core.mcp_tool_pins import tool_descriptor_bytes, tool_descriptor_digest
 
 MCP_EXTRA_HINT = "outbound MCP calls need the optional extra: pip install 'synapse-channel[mcp]'"
-MCP_SDK_VERSION = "2.3.0"
+MCP_SDK_VERSION = "2.4.1"
 """Exact SDK release whose stdio environment merge contract is enforced."""
 
 MCP_SDK_TERMINATION_TIMEOUT = 2.0
@@ -208,6 +208,8 @@ async def default_session_opener(spec: McpServerSpec) -> AsyncIterator[McpSessio
             args=list(spec.args),
             env=child_environment(spec),
             cwd=launch.cwd,
+            # The SDK replaces undecodable bytes by default, which would hand on altered text.
+            encoding_error_handler="strict",
         )
         async with client_stdio.stdio_client(params, errlog=sys.stderr) as (read, write):
             async with mcp_root.ClientSession(read, write) as session:

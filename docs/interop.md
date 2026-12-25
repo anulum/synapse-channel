@@ -20,11 +20,11 @@ not only by what the client reports.
 <!-- interop-matrix:start -->
 | Client | Version | Transport | Journey | Identities |
 | --- | --- | --- | --- | --- |
-| `mcp-python-sdk` | 2.3.0 | stdio | claim-conflict-message-release | names asserted under one hub token |
-| `mcp-python-sdk` | 2.3.0 | Streamable HTTP | claim-conflict-message-release | signed subjects mapped to seats |
-| `mcp-typescript-sdk` | 1.32.2 | stdio | claim-conflict-message-release | names asserted under one hub token |
-| `mcp-typescript-sdk` | 1.32.2 | Streamable HTTP | claim-conflict-message-release | signed subjects mapped to seats |
-| `a2a-sdk` | 1.2.3 | HTTP+JSON | card-send-get-list-cancel | bearer-protected bridge |
+| `mcp-python-sdk` | 2.4.1 | stdio | claim-conflict-message-release | names asserted under one hub token |
+| `mcp-python-sdk` | 2.4.1 | Streamable HTTP | claim-conflict-message-release | signed subjects mapped to seats |
+| `mcp-typescript-sdk` | 1.32.3 | stdio | claim-conflict-message-release | names asserted under one hub token |
+| `mcp-typescript-sdk` | 1.32.3 | Streamable HTTP | claim-conflict-message-release | signed subjects mapped to seats |
+| `a2a-sdk` | 1.4.1 | HTTP+JSON | card-send-get-list-cancel | bearer-protected bridge |
 <!-- interop-matrix:end -->
 
 **claim-conflict-message-release** runs these steps:
@@ -114,8 +114,7 @@ recorder refuses to write a record in which one of the run's secrets appears.
 
 ## Pins and updates
 
-Each client is pinned to the newest release that was at least 14 days old when
-it was pinned. The pins live only in the files CI installs from:
+Each client is pinned to the newest release on the day of the pin. The pins live only in the files CI installs from:
 
 - `.github/requirements/requirements-dev.txt` for `mcp`;
 - `clients/interop-mcp-ts/package-lock.json` for the TypeScript SDK;

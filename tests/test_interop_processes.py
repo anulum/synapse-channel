@@ -173,7 +173,7 @@ def test_the_typescript_client_receives_paths_never_tokens(tmp_path: Path) -> No
             "https://other"
         )
     version, integrity = interop_mcp_ts.sdk_pin()
-    assert version == "1.32.2" and integrity.startswith("sha512-")
+    assert version == "1.32.3" and integrity.startswith("sha512-")
 
 
 @requires_posix_mode_bits

@@ -262,7 +262,7 @@ attached every panel waits honestly and the spine baseline stays flat.
 
 Use Node 22.22.2 or newer on the Node 22 line, Node 24.15 or newer on the
 Node 24 line, or Node 26 or newer. The jsdom 30 test environment sets this
-floor; the dedicated CI workflow uses Node 26.14.0.
+floor; the dedicated CI workflow uses Node 26.15.1.
 
 ```bash
 npm run build      # strict typecheck (app + node configs), then vite build -> dist/
@@ -278,7 +278,7 @@ npm run preview    # serves the PRODUCTION build on :8772 with the same proxy
 The wheel ships a production build in
 `src/synapse_channel/dashboard_assets/cockpit/`, so the dashboard has a cockpit
 without a source checkout. `tools/vendor_cockpit_build.py` makes it: it refuses
-any Node other than the version this workflow pins (26.14.0), runs
+any Node other than the version this workflow pins (26.15.1), runs
 `npm run build`, copies the build without its source maps, and writes
 `THIRD_PARTY_NOTICES.md` beside it. The notice names each npm package whose code
 the build carries (the lock's packages that are not only for development, and
@@ -288,7 +288,7 @@ or that ships no licence text, is refused. After a change to the client, run
 from the repository root, after `npm ci` in this directory:
 
 ```bash
-python tools/vendor_cockpit_build.py --write   # on Node 26.14.0
+python tools/vendor_cockpit_build.py --write   # on Node 26.15.1
 ```
 
 The cockpit CI runs it with `--check` and fails when a fresh build differs from

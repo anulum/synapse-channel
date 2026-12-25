@@ -241,9 +241,9 @@ def test_container_runtime_lock_matches_the_base_project_dependency() -> None:
     assert "websockets==17.4" in lock
     # The CPython 3.15 manylinux x86_64 wheel the container image installs.
     assert "--hash=sha256:3acc45494c08a4d27375a2c28474537f68910219f42624a08011221b04623d04" in lock
-    assert "sqlcipher3==0.6.5" in lock
+    assert "sqlcipher3==0.7.0" in lock
     # The CPython 3.15 manylinux_2_28 x86_64 SQLCipher wheel the image installs.
-    assert "--hash=sha256:08f4b34260fde88a375140a505526500af91e0f3222ee63e4c62a07a0c54c78d" in lock
+    assert "--hash=sha256:2c7b95db848e3a369ad822edc1e5de2f5bd74a67309d78a2cb2ef7f3c68f4379" in lock
     assert "--extra sqlcipher --extra encryption" in lock
     packages = [
         line.split("==", 1)[0]
@@ -335,7 +335,7 @@ def test_release_image_is_attested_and_bound_to_release_assets() -> None:
         "packages": "write",
     }
     assert "anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56" in source
-    assert "syft-version: v1.50.0" in source
+    assert "syft-version: v1.58.0" in source
     assert source.count("actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6") == 2
     assert source.count("push-to-registry: true") == 2
     assert "tools/container_release_manifest.py" in source
@@ -363,7 +363,7 @@ def test_release_image_is_signed_verified_and_its_referrers_are_required() -> No
     installer = "sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4"
 
     assert release_source.count(installer) == 1
-    assert "cosign-release: v3.1.6" in release_source
+    assert "cosign-release: v3.1.7" in release_source
     assert '"workflow_dispatch:refs/heads/main" | "release:refs/tags/$RELEASE_TAG") ;;' in (
         release_source
     )
