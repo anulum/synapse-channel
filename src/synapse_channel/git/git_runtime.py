@@ -83,7 +83,8 @@ def run_git(
         The subcommand and its arguments, a fixed vector; no shell is involved.
     input_text : str | None, default=None
         Text given to the command's standard input, for example the lines of an
-        ``update-ref --stdin`` transaction; ``None`` gives it none.
+        ``update-ref --stdin`` transaction; ``None`` gives it none. Git reads
+        exactly this text, with the same line breaks on every platform.
 
     Returns
     -------
@@ -96,14 +97,13 @@ def run_git(
         When the call does not finish within :data:`GIT_DEADLINE_SECONDS`.
     """
     try:
-        return process_launch.run(
+        # Bytes, not text: on Windows a text stream turns every line feed into a
+        # carriage return and a line feed, and git would store another object.
+        completed = process_launch.run(
             [git, "-C", str(repository), *args],
-            input=input_text,
+            input=None if input_text is None else input_text.encode("utf-8", "surrogateescape"),
             stdout=process_launch.PIPE,
             stderr=process_launch.PIPE,
-            text=True,
-            encoding="utf-8",
-            errors="surrogateescape",
             timeout=GIT_DEADLINE_SECONDS,
             check=False,
         )
@@ -111,6 +111,18 @@ def run_git(
         raise GitError(
             f"git {args[0]} did not finish within {GIT_DEADLINE_SECONDS:g} seconds"
         ) from exc
+    return process_launch.CompletedProcess(
+        completed.args,
+        completed.returncode,
+        _output_text(completed.stdout),
+        _output_text(completed.stderr),
+    )
+
+
+def _output_text(output: bytes) -> str:
+    """Decode the output of a command and give every line the same line break."""
+    text = output.decode("utf-8", "surrogateescape")
+    return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def _default_git_runner(args: list[str]) -> str:

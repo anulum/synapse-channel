@@ -87,7 +87,7 @@ def test_a_success_that_the_ref_does_not_show_is_not_applied(
 
     def silent_update(command: list[str], **kwargs: Any) -> Any:
         if "update-ref" in command:
-            return subprocess.CompletedProcess(command, 0, "", "")
+            return subprocess.CompletedProcess(command, 0, b"", b"")
         return real_run(command, **kwargs)
 
     monkeypatch.setattr(subprocess, "run", silent_update)

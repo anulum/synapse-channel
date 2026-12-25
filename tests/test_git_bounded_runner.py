@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import shutil
 import subprocess
 from pathlib import Path
@@ -46,6 +47,30 @@ def test_standard_input_reaches_the_command(repository: Path) -> None:
     blob = written.stdout.strip()
     assert written.returncode == 0 and len(blob) == 40
     assert run_git(git, repository, ["cat-file", "-p", blob]).stdout == "marker\n"
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b"one\ntwo\n", b"one\r\ntwo\r\n", b"one\rtwo", "Šotek\n".encode(), b"\xff\xfe\n", b""],
+    ids=["line-feeds", "windows-breaks", "carriage-return", "utf-8", "not-utf-8", "empty"],
+)
+def test_git_stores_exactly_the_bytes_of_the_text(tmp_path: Path, content: bytes) -> None:
+    git = git_executable()
+    created = run_git(git, tmp_path, ["init", "-q", "--object-format=sha1"])
+    assert created.returncode == 0, created.stderr
+    text = content.decode("utf-8", "surrogateescape")
+    stored = run_git(git, tmp_path, ["hash-object", "--stdin"], input_text=text)
+    blob = f"blob {len(content)}\0".encode() + content
+    expected = hashlib.sha1(blob, usedforsecurity=False).hexdigest()
+    assert (stored.returncode, stored.stdout) == (0, f"{expected}\n")
+
+
+def test_every_line_of_the_output_ends_the_same_way(repository: Path) -> None:
+    git = git_executable()
+    options = ["hash-object", "-w", "--stdin"]
+    blob = run_git(git, repository, options, input_text="one\r\ntwo\rthree\n").stdout.strip()
+    shown = run_git(git, repository, ["cat-file", "blob", blob])
+    assert shown.stdout == "one\ntwo\nthree\n"
 
 
 def test_a_host_without_git_is_refused_with_words(monkeypatch: pytest.MonkeyPatch) -> None:

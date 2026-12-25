@@ -675,6 +675,8 @@ jobs:
           tests/test_cli_lock_process.py
           tests/test_cli_lock_process_cancellation.py
           tests/test_cli_native_hook.py
+          tests/test_cli_operation_seal.py
+          tests/test_cli_operation_stop_seal.py
           tests/test_cli_pid_monitor.py
           tests/test_cli_token_set.py
           tests/test_codex_mcp_package.py
@@ -684,6 +686,8 @@ jobs:
           tests/test_ergonomics.py
           tests/test_event_row_mac.py
           tests/test_execution_progress.py
+          tests/test_git_attempt_marker_changes.py
+          tests/test_git_bounded_runner.py
           tests/test_host_sessions.py
           tests/test_host_sessions_proc.py
           tests/test_host_sessions_tree.py
