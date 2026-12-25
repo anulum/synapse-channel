@@ -2044,6 +2044,13 @@ the flag, including receiptless older hubs: their former default exit `0` become
 separately from explicit failure. Connection/admission or invalid local input
 before sending still exits `1`.
 
+Exit `1` after a negative receipt does not mean that the message is lost. A hub with
+a journal keeps it, and the printed line then names the stored event, so do not send
+it again. A waiter with `--mailbox` gets the message at its next connection. A name
+that has never read its mailbox is told how many earlier messages wait, and
+`--since 0` reads them. Without a journal the line names no event and the message is
+gone.
+
 `--receipt-timeout` bounds the complete send and receipt exchange, including a
 blocked write: default 10 seconds, finite and greater than 0, at most 300. The
 hub gives a recipient that stopped reading five seconds for the write and one for

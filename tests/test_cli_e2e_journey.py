@@ -16,10 +16,12 @@ the same event log a coordination journey writes.
 from __future__ import annotations
 
 import json
+import re
 import subprocess  # syntax-checks generated completion scripts
 from pathlib import Path
 
 from cli_e2e_helpers import WAIT_FOR_THE_HUB, isolated_hub, run_cli
+from home_redirect import redirect_home
 
 
 def test_self_contained_demo_prints_success(tmp_path: Path) -> None:
@@ -184,7 +186,40 @@ def test_send_to_absent_target_reports_failed_delivery(tmp_path: Path) -> None:
             "send", *WAIT_FOR_THE_HUB, "--name", "USER", "--target", "NOBODY", "ping", uri=hub.uri
         )
         assert sent.returncode == 1
-        assert sent.stdout == "delivery failed: no online recipient matched NOBODY\n"
+        assert re.fullmatch(
+            r"delivery failed: no online recipient matched NOBODY; the hub kept the message as "
+            r"event \d+ for the mailbox of the recipient, do not send it again\n",
+            sent.stdout,
+        )
+
+
+def test_a_kept_message_reaches_the_recipient_without_a_second_send(tmp_path: Path) -> None:
+    """The line about a kept message is true: the next mailbox replay hands it over once."""
+    with isolated_hub(tmp_path) as hub:
+        sent = run_cli(
+            "send", *WAIT_FOR_THE_HUB, "--name", "USER", "--target", "LATER", "ping", uri=hub.uri
+        )
+        assert sent.returncode == 1 and "the hub kept the message" in sent.stdout
+        woken = run_cli(
+            *("arm", "--name", "LATER-rx", "--for", "LATER"),
+            *("--mailbox", "--since", "0", "--max-wakes", "1"),
+            uri=hub.uri,
+            env=redirect_home({}, tmp_path / "home"),
+        )
+    assert woken.ok(), woken.output
+    assert woken.stdout.count("ping") == 1
+
+
+def test_a_room_without_listeners_is_not_said_to_have_a_mailbox(tmp_path: Path) -> None:
+    """Nobody replays a broadcast from a mailbox, so the line stays as the hub wrote it."""
+    with isolated_hub(tmp_path) as hub:
+        sent = run_cli(
+            *("send", *WAIT_FOR_THE_HUB, "--name", "USER", "--target", "all"),
+            *("--require-recipient", "ping"),
+            uri=hub.uri,
+        )
+    assert sent.returncode == 1
+    assert sent.stdout == "delivery failed: no online recipient matched all\n"
 
 
 def test_health_probe_is_silent_but_zero_on_a_live_hub(tmp_path: Path) -> None:

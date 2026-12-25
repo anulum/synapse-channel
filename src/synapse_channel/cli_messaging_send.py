@@ -98,6 +98,24 @@ def _unknown_write_result(agent: SynapseAgent, target: str, client_msg_id: str) 
     return 3
 
 
+def _receipt_line(receipt: dict[str, Any], target: str) -> str:
+    """Return what a receipt says, and for a kept message that it needs no second copy.
+
+    A hub with a journal keeps a message that reaches nobody now and names its event;
+    the recipient reads it from its mailbox. A room has no mailbox of its own, so its
+    line stays as the hub wrote it.
+    """
+    said = str(receipt.get("payload") or "delivery receipt received")
+    event = receipt.get("message_seq")
+    kept = isinstance(event, int) and not isinstance(event, bool)
+    if receipt["delivered"] or not kept or not is_directed_target(target):
+        return said
+    return (
+        f"{said}; the hub kept the message as event {event} for the mailbox of the "
+        "recipient, do not send it again"
+    )
+
+
 RefusalHook = Callable[[dict[str, Any], str, str], None]
 """Called with a negative receipt, the sender name and the client message id."""
 
@@ -405,7 +423,7 @@ async def _send(
             return 3
         if receipt is not None:
             if require_recipient or not receipt["delivered"]:
-                print(terminal_text(receipt.get("payload") or "delivery receipt received"))
+                print(terminal_text(_receipt_line(receipt, target)))
             if not receipt["delivered"]:
                 if on_refusal is not None:
                     on_refusal(receipt, sender_name, client_msg_id)
