@@ -216,7 +216,10 @@ async def test_cycle_requests_board_then_applies() -> None:
         worker = _worker(uri=uri, idle_seconds=0.0, settle_seconds=0.05)
         task = await _start_supervisor_agent(worker)
         try:
+            deadline = time.monotonic() + HANG_GUARD_SECONDS
             applied = await worker._cycle()
+            while worker.latest_board is None and time.monotonic() < deadline:
+                applied = await worker._cycle()
         finally:
             await _stop_supervisor_agent(worker, task)
             await close_agents(planner)

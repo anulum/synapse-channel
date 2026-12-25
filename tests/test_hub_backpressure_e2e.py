@@ -40,6 +40,13 @@ from synapse_channel.core.outbound_send import DEFAULT_SEND_TIMEOUT, OutboundSen
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
 
+HUNDRED_CLIENTS_SECONDS = 2 * HANG_GUARD_SECONDS
+"""A guard against a hang for a hundred clients that share one event loop with their hub.
+
+They pass on some thirty thousand frames, and the guard of the host is taken before the run
+begins, so load that comes later is not in it.
+"""
+
 
 class _SmallBuffers(ServerConnection):
     """Use real finite TCP send buffers to reproduce an unread receiver."""
@@ -368,14 +375,14 @@ async def test_one_hundred_native_clients_exchange_two_hundred_receipted_message
                         lambda m: (
                             m.get("type") == MessageType.CHAT and m.get("client_msg_id") == identity
                         ),
-                        timeout=HANG_GUARD_SECONDS,
+                        timeout=HUNDRED_CLIENTS_SECONDS,
                     ),
                     sender.recorder.wait_for(
                         lambda m: (
                             m.get("type") == MessageType.DELIVERY_RECEIPT
                             and m.get("client_msg_id") == identity
                         ),
-                        timeout=HANG_GUARD_SECONDS,
+                        timeout=HUNDRED_CLIENTS_SECONDS,
                     ),
                 )
                 assert received["sender"] == sender.agent.name

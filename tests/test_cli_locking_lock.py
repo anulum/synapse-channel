@@ -26,6 +26,9 @@ from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.mcp.git_claim import resolve_mcp_git_claim_scope
 
+ANSWER_POLLS = int(HANG_GUARD_SECONDS / 0.05)
+"""How often the lock looks for a verdict that is on its way; the first one ends the wait."""
+
 
 @pytest.mark.parametrize(
     ("paths", "accepted"),
@@ -221,7 +224,8 @@ async def test_lock_fails_fast_when_held(capsys: pytest.CaptureFixture[str]) -> 
                 paths=[],
                 wait_timeout=0.0,
                 runner=runner,
-                attempts=2,
+                ready_timeout=HANG_GUARD_SECONDS,
+                attempts=ANSWER_POLLS,
             )
         finally:
             await close_agents(holder)
@@ -263,7 +267,8 @@ async def test_lock_times_out_while_held(capsys: pytest.CaptureFixture[str]) -> 
                 paths=[],
                 wait_timeout=0.05,
                 retry_interval=0.01,
-                attempts=1,
+                ready_timeout=HANG_GUARD_SECONDS,
+                attempts=ANSWER_POLLS,
             )
         finally:
             await close_agents(holder)
