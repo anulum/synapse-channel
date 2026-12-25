@@ -43,7 +43,7 @@ remain unchanged.
    4013. Keep one data home for every command that must present that key.
    `synapse doctor` names this holder in the `machine-key-home` check.
 
-3. Install Taplo 0.10.0 and Vale 3.30.0 and put them on `PATH`. The Markdown
+3. Install Taplo 0.10.0 and Vale 3.33.1 and put them on `PATH`. The Markdown
    formatting hook uses Node.js 22 or newer. Then install the git hooks:
 
    ```bash
@@ -163,6 +163,9 @@ names it. A version may stay behind only with a reason in this list:
 - **`cross-spawn` 7.1.2** for the Pi host. Pi asks for release line 7.
 - **The agent hosts** (`integrations/vendor-watch/compatibility.json`). Each is admitted
   after its own check; the file carries the reason for each.
+- **The editors of the OpenCode journeys** (`integrations/opencode/compatibility.json`):
+  Neovim, Emacs, Zed and IntelliJ IDEA with their extensions. A version is admitted
+  after its journey has passed in the real editor.
 - **Old on purpose:** the lowest supported dependencies, two earlier releases of this
   package and the Wasmtime fixture. These locks test old versions.
 

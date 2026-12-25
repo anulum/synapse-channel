@@ -64,8 +64,8 @@ def pinned_to_stand_ins(monkeypatch: pytest.MonkeyPatch) -> bytes:
 
 
 def test_the_pins_name_the_release_and_hold_full_digests() -> None:
-    assert installer.OSV_SCANNER_VERSION == "2.7.1"
-    assert installer.RELEASE_URL.endswith("/google/osv-scanner/releases/download/v2.7.1")
+    assert installer.OSV_SCANNER_VERSION == "2.8.1"
+    assert installer.RELEASE_URL.endswith("/google/osv-scanner/releases/download/v2.8.1")
     for digest in (installer.OSV_SCANNER_CHECKSUM_DIGEST, installer.OSV_SCANNER_BINARY_DIGEST):
         assert len(digest) == 64 and set(digest) <= set("0123456789abcdef")
 
@@ -78,7 +78,7 @@ def test_the_pinned_release_installs_owner_only_and_atomically(
     assert destination.read_bytes() == BINARY
     assert stat.S_IMODE(destination.stat().st_mode) == 0o700
     assert [path.name for path in destination.parent.iterdir()] == ["osv-scanner"]
-    assert "installed OSV-Scanner 2.7.1" in capsys.readouterr().out
+    assert "installed OSV-Scanner 2.8.1" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
