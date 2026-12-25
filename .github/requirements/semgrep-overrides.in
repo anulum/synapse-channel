@@ -4,7 +4,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SYNAPSE CHANNEL — repaired versions of two packages that Semgrep 1.189.0 holds at
+# SYNAPSE CHANNEL — repaired versions of two packages that Semgrep 1.190.0 holds at
 # versions with published advisories (mcp==1.29.0, wcmatch~=8.3). The lock is
 # compiled with them, so it is installed with --no-deps.
 mcp==1.30.0

@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — hash-locked Python import graph tooling
 # Regenerate with:
-#   printf 'import-linter==2.17\n' | uv pip compile - \
+#   printf 'import-linter==2.18\n' | uv pip compile - \
 #     -c .github/requirements/requirements-dev.txt --universal --generate-hashes \
 #     --python-version 3.11 --no-header
 click==8.5.1 \
@@ -109,9 +109,9 @@ grimp==3.21 \
     --hash=sha256:fd181b833e43a6426f24a80988d0eea60bca8a9d31ccebac007d1b306ec35fc8 \
     --hash=sha256:ffd4535227058dd96ccf439f9d3f20636442d59f757fc1b1d3fbc96bd06038ad
     # via import-linter
-import-linter==2.17 \
-    --hash=sha256:0e23a0b646bd422c0aaafdf6bfbb129563a055c1968edb3109c8811a32d98802 \
-    --hash=sha256:74a4640c96b71965624d296508c3274655d3e4c2593c27b8330dd0570ebd6886
+import-linter==2.18 \
+    --hash=sha256:34977e6775593cbf33d687a89bb14416c2b64d17616fb133f960e33ea1883bac \
+    --hash=sha256:679dc9c428511edbca2bd6911534b3a855f55800a4ec5997bcd22e12e1e16399
 markdown-it-py==4.4.0 \
     --hash=sha256:54aabf22be5c222fb6267aa11bed4c616658c7cee1ba0dc9bd87a1e3258395ad \
     --hash=sha256:fd3818d620986c906b06e15cd8d2013a55fe58c948ce1fe6f2ebf926145a0503
