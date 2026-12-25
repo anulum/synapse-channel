@@ -144,21 +144,21 @@
     "@types/ws": "8.18.2",
     "@vitest/coverage-v8": "^5.0.1",
     "@vscode/test-electron": "3.1.0",
-    "@vscode/vsce": "4.1.0",
-    "fflate": "0.8.3",
-    "ovsx": "1.3.0",
+    "@vscode/vsce": "4.1.1",
+    "fflate": "0.8.4",
+    "ovsx": "1.5.0",
     "pngjs": "7.0.0",
     "postcss": "^8.5.28",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vitest": "^5.0.1",
-    "ws": "8.23.0"
+    "ws": "8.23.3"
   },
   "overrides": {
     "ovsx": {
       "@vscode/vsce": "$@vscode/vsce"
     },
-    "@azure/msal-node": "7.1.0",
-    "minimatch": "11.0.10",
-    "vite": "~8.3.7"
+    "@azure/msal-node": "7.2.4",
+    "minimatch": "11.0.16",
+    "vite": "^8.4.4"
   }
 }

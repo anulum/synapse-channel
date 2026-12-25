@@ -5,11 +5,12 @@
     "node": ">=22"
   },
   "devDependencies": {
-    "markdownlint-cli2": "0.23.3"
+    "markdownlint-cli2": "0.24.2"
   },
   "overrides": {
     "katex": "0.19.1",
-    "markdown-it": "15.0.3",
+    "markdown-it": "15.1.0",
+    "re2js": "2.13.0",
     "smol-toml": "1.9.1"
   }
 }
