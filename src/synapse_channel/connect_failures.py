@@ -72,6 +72,7 @@ class _ObservableConnection(ObservableConnection, Protocol):
 class _WelcomedConnection(Protocol):
     """The client surface :func:`welcomed` waits on."""
 
+    @abstractmethod
     async def wait_until_ready(self, timeout: float = 5.0) -> bool:
         """Return whether the hub's welcome arrived within ``timeout`` seconds."""
 
