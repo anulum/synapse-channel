@@ -9,7 +9,7 @@ SYNAPSE CHANNEL — news fragment
 -->
 
 **The locks of three development tools leave releases with published advisories.**
-The reviewed pins of the Pi host move to Undici 8.14.1, minimatch 11.0.26 and
+The reviewed pins of the Pi host move to Undici 8.14.1, minimatch 11.0.27 and
 brace-expansion 5.1.6; the older Undici checked some certificates wrongly
 (GHSA-fgj4-8x8v-fqhm, GHSA-5p8q-mfqp-v63m). The Markdown linter takes markdown-it
 15.2.1 (GHSA-fr4w-pm8g-6jv6) and the packager of the editor extension minimatch

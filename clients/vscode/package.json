@@ -158,7 +158,7 @@
       "@vscode/vsce": "$@vscode/vsce"
     },
     "@azure/msal-node": "7.2.5",
-    "minimatch": "11.0.26",
+    "minimatch": "11.0.27",
     "vite": "^8.4.6"
   }
 }
