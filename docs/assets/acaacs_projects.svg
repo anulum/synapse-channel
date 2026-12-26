@@ -24,7 +24,7 @@
 <text x="61" y="283" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="700" fill="#112c45" text-anchor="start" data-limit="431">SYNAPSE-CHANNEL</text>
 <text x="506" y="283" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="400" fill="#41586d" text-anchor="start" data-limit="362">Claims and event history</text>
 <rect x="880" y="257" width="256" height="36" rx="18" fill="#e5f1ff" stroke="none"/>
-<text x="1008" y="282" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#165b96" text-anchor="middle" data-limit="238">Public  0.99.81</text>
+<text x="1008" y="282" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#165b96" text-anchor="middle" data-limit="238">Public  0.99.82</text>
 <rect x="48" y="310" width="1106" height="60" rx="6" fill="#ffffff" stroke="none"/>
 <text x="61" y="348" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="700" fill="#112c45" text-anchor="start" data-limit="431">SYNAPSE-CHANNEL-FLEET</text>
 <text x="506" y="348" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="400" fill="#41586d" text-anchor="start" data-limit="362">Multi-host operation</text>

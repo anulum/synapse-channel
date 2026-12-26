@@ -24,6 +24,415 @@ writes them here as the new version's section.
 
 <!-- towncrier release notes start -->
 
+## [0.99.82] - 2026-12-26
+
+Synapse Channel 0.99.82 repairs the approval gate and keeps a hub with a long log
+quick and small. The verdict of an author no longer approves the author's own work,
+and `synapse approval decide` says when the hub refuses a decision. A verdict takes
+milliseconds instead of holding the hub while it reads its log, one client that
+stopped reading holds nobody else, and a hub starts with about 60 MB and no longer
+grows by the size of its relay log. Private files are closed to other accounts before
+their first byte, on Windows as well. The owner can make an offline root key and
+certify role keys with it. The container image runs on Python 3.15.3. The first start
+after the update adds an index to the event log: allow it some minutes when the log
+holds a gigabyte or more.
+
+### Added
+
+- **A release that fixes a vulnerability carries its advisory as a CSAF 2.0
+  document.** `SECURITY.md` promised this file; now the release build writes it from
+  a reviewed register, `.github/security-advisories.json`, beside the SBOM, VEX and
+  lifecycle documents. It calculates the CVSS v3.1 score and the SSVC decision,
+  and checks the register and the document against the published schemas of OASIS
+  and FIRST. The register is empty: no advisory has been published so far.
+- **Host packages install on a newer host when you name its version.** `synapse
+  adapters claude-plugin install` and `upgrade`, and `synapse integrations install`
+  and `diagnose`, accept the tested host version alone. Hosts update themselves, so
+  an installed copy was often refused with no way forward.
+  `--accept-host-version VERSION` admits one other exact version for one command;
+  the result still names the tested version beside the installed one.
+- **The benchmarks and every release describe themselves as an RO-Crate 1.3.**
+  `benchmarks/ro-crate-metadata.json` lists each benchmark script and each kept result
+  and names the script that made it. From the next release on,
+  `synapse-channel-vX.Y.Z-ro-crate-metadata.json` lists the files of the release with
+  their addresses. Both state the size and the SHA-256 digest of every file.
+- **The owner can make an offline root key and certify role keys with it.**
+  `synapse identity role-key` makes the key of a role and a request for a
+  certificate. `synapse identity root` shows a plan, makes the root key for the plan
+  that the owner approved, and writes it only as three shares, of which any two
+  restore it. A medium that cannot close a file to other accounts, such as FAT, gets no
+  share. The root key also signs the list of revoked role keys, and
+  `root plan --revoke` makes that list longer. Every key pairs Ed25519 with ML-DSA. A live ceremony refuses a machine
+  with a network route or swap; `--trial` rehearses it anywhere. The new page *Root
+  key ceremony* gives the steps.
+- **The repository lists who may sign it.** `.github/allowed_signers` names the two
+  SSH keys that signed the release tags since `v0.99.51` and the commits since
+  2026-12-13, each with its time window, so anyone can verify a tag or a commit
+  without asking for a key. The release build now refuses a tag that is unsigned,
+  renamed or signed by a key that `main` does not list.
+- **`synapse benchmark --runs N` states how certain its numbers are.** The probes
+  are repeated in rounds, and each metric is the mean of the runs with its
+  expanded uncertainty at a level of confidence of 95 %. JSON scorecards carry
+  `runs` and `uncertainty` for every result. The default stays one run, which now
+  says that it states no uncertainty.
+
+### Changed
+
+- **A hub reads its log once for the start checkpoint, not twice.** It verified the log
+  against the latest checkpoint and then folded the same events again for the new one. It
+  now goes on from the verified events. This also closes a gap: a log that was rewritten
+  between the two steps used to be anchored as sound, and is now refused at the next
+  start.
+- **Internal handler contracts are now runtime protocols with abstract members.** Eleven
+  modules kept them inside `if TYPE_CHECKING:` blocks, where no test could reach them. A
+  test now compares each handler contract with a real hub, and the coverage gate counts
+  these definitions. Dispatch still imports none of them.
+
+  Two contracts now call the parameter `data`, as the hub does, no longer `frame`:
+  `synapse_channel.core.handlers.operation_contexts.OperationRecordContext.send_json` and
+  `synapse_channel.core.handlers.operation_contexts.OperationStateContext.send_json`. An
+  implementation of either contract has to rename it.
+- **Mutation testing guards five critical modules.** A weekly CI run changes one
+  operator or constant at a time in authentication, access rules, the signed form
+  of a message, the Merkle tree and the backup manifest. It fails when the tests
+  of a module notice fewer changes than its recorded floor.
+- **Reads of chosen event kinds skip the rest of the log.** The event log has a new index
+  over kind, sequence and time. In a log of 200,000 events a read of a kind that 1 % of them
+  have now takes a quarter of the time. A read of nearly the whole log needs up to a quarter
+  more processor time in SQLite. The first open for writing after the upgrade builds the
+  index and reads the log once; the file grows by about 2 %.
+- **The `mcp` extra installs MCP SDK 2.4.1, and the `sqlcipher` extra sqlcipher3
+  0.7.0.** The outbound client accepts exactly this SDK, whose handling of the server's
+  environment was read again. SDK 2.4.1 would replace undecodable bytes in a server's
+  reply; the outbound client asks for strict decoding, so such a call fails and no altered
+  text is handed on. sqlcipher3 0.7.0 brings SQLCipher 4.22.0. Encrypted stores of the
+  former version open unchanged, and the former version opens stores written by the new one.
+- **The default limit of an MCP operation over HTTP has a name.** The parameter
+  `operation_timeout` of `synapse_channel.mcp.http_application.build_http_mcp_app` and of
+  `synapse_channel.mcp.http_server.HttpMcpServer.__init__` now takes its default from
+  `DEFAULT_OPERATION_TIMEOUT`. The value stays 15 seconds, so a caller changes nothing.
+- **The hub no longer writes a log line for every heartbeat and receipt.** With many
+  waiting seats these lines were more than half of the log and filled the disk of the
+  host. They are written with `--log-level DEBUG` now. Messages, claims, refusals and the
+  heartbeat that registers a name are logged as before.
+- **The hub writes opened and closed connections with `--log-level DEBUG` only.** A waiter
+  that connects again and again filled the log with four lines each time, and none of them
+  named a seat. The heartbeat that registers a name, refused connections and errors are
+  logged as before.
+- **The locked dependencies moved to their newest compatible releases.** Among them
+  are gRPC 1.86.1, wasmtime 51.0.0, OpenTelemetry 1.46.2, boto3 1.45.8, cryptography
+  51.0.1, protobuf 7.37.1, coverage 7.18.0 and MkDocs Material 9.8.3 with PyMdown
+  Extensions 14.0.1. The JavaScript client and the editor extension are built with
+  TypeScript 7.1.2, and the cockpit in the package with Vite 8.4.6. The cockpit takes its
+  typefaces from Fontsource 6.0.0, which ships WOFF2 files alone. The packaged cockpit has
+  54 files instead of 77 and is 18 % smaller. The workflows run Node.js 26.15.1.
+  `CONTRIBUTING.md` lists the versions that stay behind, with their reasons.
+- **The types of a hub query are named in one module.** `Matcher` and `Sender` are gone
+  from three modules of the MCP bridge: `synapse_channel.mcp.snapshot_queries.Matcher`,
+  `synapse_channel.mcp.snapshot_queries.Sender`,
+  `synapse_channel.mcp.advisory_actions.Matcher`,
+  `synapse_channel.mcp.advisory_actions.Sender`, `synapse_channel.mcp.status.Matcher` and
+  `synapse_channel.mcp.status.Sender`. Import them from
+  `synapse_channel.mcp.reply_exchange`; they mean the same there.
+- **The unit of the hub takes its memory limit from the host.** It says `MemoryMax=50%`
+  instead of 4 GiB, and sets no processor quota. The former size came from the
+  measurement of one machine. A growing event store could reach it, and the hub
+  would then have been stopped at every start on a host with memory to spare.
+  `synapse init --install-user-services` writes the new text; a drop-in with a
+  limit of your own stays in force.
+- **The vendor-discovery baseline records the weekly review of 2026-12-21.** It holds 1,370
+  unreviewed MCP and provider signals, four new withdrawals and one new provenance hold. No
+  integration was admitted.
+- **`SynapseHub.broadcast_chat` replaces `broadcast_directed`.** The new method takes the
+  recipients, whose writes the receipt reports, apart from the observers of a private
+  message; without observers the chat goes to every client. A program that embeds the
+  hub and called `synapse_channel.core.hub.SynapseHub.broadcast_directed` passes the
+  former `names` as `recipients` and `observers=()`. The contracts of the handlers
+  changed in the same way:
+  `synapse_channel.core.handlers.messaging_contexts.MessagingContext.broadcast_directed`,
+  `synapse_channel.core.handlers.messaging_contexts.MailboxHandoverContext.broadcast_directed`
+  and
+  `synapse_channel.core.handlers.messaging_contexts.MessageForwardContext.broadcast_directed`.
+- **`synapse send` waits ten seconds for its receipt by default instead of two.** The
+  hub needs up to six seconds to find out that a recipient does not read, so the
+  former default ended before the answer and reported `delivery unknown`. A
+  delivered message returns as fast as before, and the end of the connection ends
+  the wait at once. `--receipt-timeout` sets another limit. The alerts about
+  allowances use the same limit. A program that calls
+  `synapse_channel.cli_messaging_send._send` without `receipt_timeout` waits ten
+  seconds as well.
+- **pyright checks the package beside mypy.** CI runs pyright 1.1.414 in standard
+  mode over `src/`, installed from the integrity-hashed lock in `.github/pyright/`
+  with no install scripts; Dependabot proposes its updates monthly. Its first run
+  reported 245 findings, all fixed without an ignore. `Protocol` methods that
+  return a value are now abstract, so a class that inherits such a protocol and
+  leaves one out fails when it is instantiated instead of returning `None`. Setup
+  refusals carry their closed set of codes in the new attribute `refusal`; `code`
+  keeps its value.
+
+  `synapse_channel.a2a_http_handler.A2AHTTPHandler.log_message` calls its first parameter
+  `format`, as the standard library does, no longer `_format`. Only a call that names the
+  parameter has to change.
+
+### Removed
+
+- **`synapse_channel.a2a_store.STATE_FILE_MODE` is gone.** It was the file mode of the
+  saved state of the A2A bridge, which protects nothing on Windows. The bridge closes
+  that file on every system. A caller that used the constant can write `0o600` itself.
+- **`synapse_channel.cli_verdicts.post_record` is gone.** It posted a note and took any
+  matching note of the hub as its answer. `synapse_channel.cli_ledger_note.post_ledger_note`
+  replaces it for every command that writes to the ledger: it takes the answer about the
+  note of its own seat alone and bounds the wait with `answer_timeout`.
+- **`synapse_channel.core.archive_report.REPORT_FILE_MODE` is gone.** It was the file
+  mode of an archive report, which protects nothing on Windows. `write_archive_report`
+  closes the report on every system. A caller that used the constant can write `0o600`
+  itself.
+- **`synapse_channel.core.identity_keys.SIGNING_KEY_FILE_MODE` is gone.** It was the
+  file mode of a new signing key. A mode alone does not protect a key on Windows, so
+  the key is now written by a function that closes the file on every system. A caller
+  that used the constant can write `0o600` itself; `write_signing_key` works as before.
+- **`synapse_channel.core.verdict_hub.recorded_notes` is gone.** It read the whole log at each
+  call. Use `DecisionNotes(journal).recorded()` from `synapse_channel.core.decision_notes`.
+  `synapse_channel.core.operation_attempt_facts.current_approval` takes the same object as its
+  first argument instead of the event store, under the name `notes`.
+
+### Fixed
+
+- **A command that makes one connection says at once that no hub is there.**
+  `synapse who`, `status`, `send`, `health`, `ack`, `release` and the other
+  commands that connect once used to sit out the whole ready timeout, five seconds
+  by default, although the connection had been refused right away. They end now
+  with the attempt, and so do `synapse lock`, the Git claim commands and the
+  other commands that take a name first. Waiting clients, which connect again by themselves, keep their
+  pace.
+- **A digest or an attempt identifier that ends with a line break is refused as
+  malformed.** The settlement ledger took such an attempt as a second one beside the real
+  one, and the check of a forensic bundle refused the value only later, by the hash or the
+  signature. An error class whose code ends with a line break is refused too.
+- **A hub no longer grows by the size of its relay log.** Each trim read the whole log into the
+  memory of a worker thread, which kept most of it. After two days with a log of 65 MB a hub held
+  about 850 MB in this way. A trim now copies the kept lines block by block.
+- **A verdict or an approval no longer stops the hub while it reads its log.** Before it took
+  one verdict, correction, approval or operation attempt, the hub read every progress note of
+  its log again and served nobody in the meantime. One verdict held a hub with 796,000 events
+  for 41 seconds. The hub now reads these notes once at its start and then only the events that
+  came since. Python callers get them from `synapse_channel.core.decision_notes.DecisionNotes`.
+- **A wake through tmux reaches an idle pane that shows a name or a suggested prompt.**
+  Three things kept idle `claude` and `codex` panes closed for every wake: a
+  suggested prompt in the empty input read as a draft, the title of a named session
+  in the rule above the input, and a folder, branch or title in the footer with a
+  word such as `allow` or `working`. Drafts, questions and running turns still keep
+  the pane closed.
+- **An MCP tool that got no answer from the hub now returns an error.** The tools that
+  read returned a sentence such as "the hub did not return the board" as if it were the
+  board, and a claim, a release, a handoff or a change of a task that stayed without an
+  answer looked successful to a client that checks `isError`. Both now carry
+  `isError: true` with the same text, and reading a resource ends with a protocol error.
+  The machine-readable outcome of a mutation is unchanged. Over HTTP a client gets the
+  same fixed error as before.
+- **An idle `codex` pane is woken again.** `synapse agent-tmux` searched the whole screen
+  for words such as "Permission" and for numbered lines, so a start notice or an answer
+  with a list kept an idle pane blocked. It now reads only the input row, what touches it
+  and the footer, and it still waits while a turn runs or a question is open.
+
+  **A wake no longer sends a draft in a `codex` pane.** An earlier wake that was still on
+  the screen counted as the text of the input row, so Enter could have sent what the owner
+  was typing. The input row must now hold exactly the wake text, and a pane with a draft in
+  it is not woken.
+- **Installing the user services again no longer loses your own options.**
+  `synapse init --install-user-services` and the other installers replaced a
+  changed unit without a word, for example a hub unit with
+  `--max-connections-per-host`. The former text now stays beside the new one, and
+  the installer names every option that the new command lacks.
+- **On Windows, an attempt can now be sealed.** Git keeps the marker of an attempt
+  under the digest of its bytes. On Windows the line breaks of the marker changed on
+  their way to Git, so `synapse operation stop --seal`, `synapse operation seal` and
+  `synapse effect-suite run` ended with "git stored the applied marker as …, expected
+  …". Git now reads exactly the same bytes on every platform. The fault came with the
+  markers in 0.99.52.
+- **One client that stopped reading no longer holds all the others.** The hub wrote
+  every message to every client and went on only after the slowest write. A
+  suspended terminal therefore delayed each message, and each new connection, by up
+  to six seconds, until the hub closed it. Commands reported `delivery unknown` or
+  `Could not reach hub` meanwhile. The hub now waits for the recipient of a message as
+  before, and for everybody else half a second. The other writes go on by themselves,
+  in order and with the same deadline.
+- **The dashboard no longer calls a write lost that the hub may have recorded.** When the
+  hub answered an operator write later than `--response-timeout`, 2 seconds by default, the
+  dashboard returned `503` and the cockpit said "Not recorded", although the write could be in
+  the log. A write now waits at least 10 seconds. Without an answer by then, or when the
+  connection closes during the write, the dashboard returns `504` with the status
+  `unconfirmed`. The cockpit then tells the operator to check before they repeat the write, and
+  it does the same when the dashboard's own answer is lost or cannot be read. `503` with the
+  status `unreachable` now means that nothing was sent.
+- **The documentation site is published after every push to `main` again.** Since
+  2026-12-14 the workflow built the site and then skipped its publication, because the
+  jobs that archive a release are skipped on a push. Only an archived release still
+  updated the site. The publishing job now asks for the result of the build alone.
+- **The filter of the cockpit's host sessions survives a late answer.** When the
+  dashboard answered later than the last observation was valid, as on a busy host, the
+  panel dropped the text that was being typed together with the expired rows. The filter
+  and the focus now stay. A lost grant or another credential still clears them.
+- **The start of a hub needs little memory, however long its log is.** The start held every
+  message, receipt and stored answer of the log at once and then kept only the newest of them. A
+  hub with a log of 1.4 GB needed 2.2 GB for that. It now holds what it keeps, about 60 MB. An answer that is older
+  than the kept ones is read from the log when a repeated request asks for it, as before.
+- **`synapse approval decide` says when the hub refuses the decision.** `approval decide`,
+  `approval request` and `accounting record` sent their note and returned 0 without a word, also
+  when the hub refused it, so an approval that the verdict gate had stopped looked granted. They
+  now wait for the answer as the `verdict` commands do, print `recorded` or the hub's reason, and
+  return 1 for a refusal and for a missing answer. `--answer-timeout` bounds the wait. A missing
+  answer is not a refusal: the message names the command that shows whether the hub recorded the
+  note, so nobody posts it twice. The `verdict` commands no longer take the same words of another
+  seat, or on another task, for their own answer.
+- **`synapse arm --mailbox --since SEQ` no longer replays the same messages for ever.** The
+  start sequence was used again after every wake, so a waiter whose mailbox held a message
+  newer than SEQ woke, printed it, connected again and got it once more, about twice a
+  second. The start now holds for the first connection; every later one resumes from the
+  cursor file. A waiter that was started with `--since` should be started again after the
+  upgrade.
+- **`synapse backup create` now copies the anti-rollback checkpoint with the log.**
+  Before, the backup held the log only, and a checkpoint copied by hand after the
+  log made the hub refuse the restored pair as cut short. The command copies the
+  checkpoint first and the log second, names the copy so that a hub finds it, and
+  covers both in the manifest (`synapse-backup-manifest.v2`). `--checkpoint-db`
+  names a checkpoint store kept elsewhere.
+- **`synapse identity keygen --hybrid --dry-run` says what is missing when OpenSSL offers
+  no Ed25519 or ML-DSA.** With an OpenSSL configuration that allows approved algorithms
+  only, but does not load their provider, the command ended in a traceback. It now prints
+  one line and returns exit code 2, as it does for an OpenSSL that is too old. Nothing is
+  written in either case.
+- **`synapse lock` no longer refuses a lease it was granted itself.** When the hub's
+  grant arrived too late or was lost, the retry sent a new request, was refused with
+  "already claimed by" its own name, and left the lease held until it expired. The
+  retry now repeats the same request, so the hub returns its original verdict, and a
+  renewal confirms the recovered lease before the command starts. A claim that never
+  gets a verdict now returns `3` instead of `1` and prints the command that frees the
+  lease the hub may hold.
+- **`synapse lock` survives a refused renewal connection.** On an overloaded host the hub
+  may not accept the short connection that renews the lease. The owned command was then
+  stopped at once, although its lease was still valid and nothing had been sent. The
+  connection is now tried again until the last confirmed lease ends, and the stop line
+  counts the refused connections. A renewal that was sent and has no clear answer still
+  stops the command.
+- **`synapse mcp --request-timeout` now holds over HTTP.** The HTTP bridge gave up on
+  the hub's answer after five seconds, whatever limit it was given, and without the
+  option it used five seconds instead of the documented 15. A hub on a slow disk was
+  then reported as refusing. The limit of an operation now also bounds the wait for the
+  hub; without the option it is 15 seconds over HTTP and five on stdio.
+- **`synapse operation` no longer says that an unanswered request failed.** `attempt`,
+  `level`, `stop` and `seal` printed "failed" when the hub gave no answer, although it may have
+  recorded the request. They now print "unconfirmed". The exit code stays 2, and the printed
+  request key still repeats an attempt, a level or a stop without a second effect.
+- **`synapse send` says when the hub kept a message that reached nobody.** The line
+  `delivery failed: no online recipient matched ...` came with exit code `1` although a hub
+  with a journal had stored the message, and the recipient got it at its next mailbox
+  replay. A sender that tried again sent it several times. The line now names the stored
+  event and says that no second copy is needed. The exit code stays `1`.
+- **`synapse service hub-restart` no longer calls a dependent unchanged too
+  early.** The command compared the dependents as soon as the hub answered. A
+  listener that had not noticed the restart yet still ran, so the report could say
+  that all was well shortly before the listener stopped. The command now watches
+  every dependent until it runs as a new process, at most for `--settle-timeout`.
+
+### Security
+
+- **A new private file is closed to other accounts before anything is written into
+  it.** The hub's store, its checkpoints and the replay store of signed messages were
+  made by SQLite with the mode that the umask leaves, and closed a moment later. Another
+  account that opened the file in that moment, in a folder that it may enter, could go
+  on reading. Synapse now makes the file itself, closed, and SQLite fills it. On Windows
+  the same holds for backups, the relay log, reports and receipts, and for the `-wal` and
+  `-shm` files of a store, also when the store is refused for its key or its format. If a
+  file system cannot close files, such as FAT, the log names the folder once. If it can
+  and a new file still stays open, the command ends and writes nothing.
+- **On Windows, `synapse export to-sqlite` creates its plain copy for your account alone.**
+  The copy holds every message in the clear, and it was created with a file mode, which
+  Windows ignores: in a folder that other accounts may read, they could read the copy too.
+  If you made such a copy in a shared folder on Windows, delete it or restrict it. On Linux
+  and macOS nothing was open. A target that cannot be created is now reported in one line
+  instead of a traceback.
+- **On Windows, archive reports, fleet scorecards, receipts of releases and of A2A
+  requests, the replay store of signed messages and the progress record beside a journal
+  are closed to other accounts.** They promised that and relied on a file mode, which
+  Windows ignores: in a folder that other accounts may read, they could read them too. A
+  report that is written again takes the place of the open one; delete older reports in
+  shared folders. On Linux and macOS these files were closed already.
+- **On Windows, new key files are closed to other accounts.** `synapse aef pq-key new`
+  and the hub's row-authentication key relied on a file mode, which Windows ignores. In
+  a folder that other accounts may read, they could read the key too, and Synapse then
+  refused to load the file that it had made itself. In a user's own profile folder the
+  keys were closed already. Both are now created with an access list of their own. If
+  you made such a key in a shared folder on Windows, make a new one. On Linux and macOS
+  nothing was open; a private key is now refused on a file system without permissions,
+  such as FAT.
+
+  Tokens written with `--secret-out`, identity keys, receipt-signing keys, sealing key
+  rings and at-rest key files were closed right after they were written. For that moment
+  another account could open them in a shared folder. They are now closed before the
+  first byte is written.
+- **On Windows, the hub's store, its checkpoints, its backups, the relay log, the saved
+  state of the A2A bridge, seat registrations and work-state packets are closed to other
+  accounts.** They were created with a file mode, which Windows ignores: in a
+  folder that other accounts may read, they could read them too. In a user's own
+  profile folder nothing was open. The next start of the hub closes an existing store;
+  an older backup or relay log in a shared folder keeps its access list, so restrict or
+  delete it. On Linux and macOS nothing changes.
+- **The CI Semgrep lock carries python-dotenv 1.2.5.** An advisory of 2026-12-26
+  (GHSA-3f4c-pq79-c39p) names earlier versions: `dotenv list --format=shell` printed the
+  names of variables without escaping them, so a prepared `.env` file could run a command
+  in a shell that reads the output. Nothing in Core or in its CI calls that command.
+- **The CI Semgrep lock carries wcmatch 13.0.2.** An advisory of 2026-12-22
+  (GHSA-5fhc-4v76-7q52) covers every version before 13.0.0: a long path can keep a
+  pattern with several `**` busy for seconds. A second one (GHSA-h4vr-vm2g-mqw3) covers
+  13.0.1 and earlier: a numeric range can do the same. Semgrep uses the package in CI to
+  choose the files it reads. The package itself never used it.
+- **The container image runs on Python 3.15.3 instead of 3.13.18.** Python 3.13 gets no
+  regular releases any more, so its image kept two flaws that 3.15.3 repairs: a host name
+  with a null byte in `socket.getaddrinfo` (CVE-2026-116566) and a wrong `Content-Length`
+  that `http.client` accepted (CVE-2026-103995). One is still open in every release of
+  Python: a response with several `Content-Length` headers (CVE-2026-147483). The image
+  takes Debian's fixes up to 22 December.
+- **The development locks carry the repaired releases of six packages whose advisories
+  stand only in their own repositories.** No audit tool reports them, because the global
+  databases do not list them yet: starlette 1.11.2, python-multipart 0.0.37, httpx2 2.18.2,
+  mkdocs-material 9.8.3, and for the interoperability client urllib3 2.8.1 and pydantic
+  2.14.4. The package sets lower bounds only, so an installation gets the repaired
+  releases on its own; `pip install --upgrade starlette python-multipart` renews an older
+  one. The MCP server over HTTPS reads no forms, has no compound routes and lets no path
+  with a line break past the bearer check, which a test now covers.
+- **The lock of the TypeScript interop client carries hono 4.13.28 and
+  `@hono/node-server` 2.2.0.** An advisory of 2026-12-22 (GHSA-fchq-xxfc-3c5m) covers
+  every 4.x version of hono before 4.13.26: its AWS Lambda adapter took the `Host`
+  header into the request path unchecked. Three more of the same day cover 4.13.27,
+  among them a response body that a `HEAD` request leaves running
+  (GHSA-mw99-gmf7-9h45). Ten advisories cover the Node server before 2.1.13.
+  `express-rate-limit` moves to 8.7.6 and `qs` to 6.17.2 for the same reason. The MCP
+  SDK brings these packages into this client, which only the interop checks in CI run.
+  The package itself never contained them.
+- **The locks of three development tools leave releases with published advisories.**
+  The reviewed pins of the Pi host move to Undici 8.14.1, minimatch 11.0.27 and
+  brace-expansion 5.1.6; the older Undici checked some certificates wrongly
+  (GHSA-fgj4-8x8v-fqhm, GHSA-5p8q-mfqp-v63m). semver 7.8.6 (GHSA-rfgr-cjwv-66j6) is
+  now really installed there: 0.99.79 named it in the lock, but Pi's own shrinkwrap
+  kept 7.8.5. The check of the pins now refuses every package that differs from the lock. The Markdown linter takes markdown-it
+  15.2.1 (GHSA-fr4w-pm8g-6jv6) and the packager of the editor extension minimatch
+  11.0.23 (GHSA-69rp-mmxg-f33g). None of these packages is part of the Python package
+  or of the extension.
+- **The six dependency-advisory exceptions for the CI Semgrep lock are gone.** Semgrep
+  still asks for versions of mcp and wcmatch with published advisories. Its lock now
+  carries the repaired versions, and OSV-Scanner reads that lock like every other. The
+  package itself never used these versions.
+- **The verdict of an author no longer approves the author's own work.** The approval gate asked
+  for an accepted verdict on a SHA-256 subject and did not look who gave it, so one seat could
+  record a verdict on its own object and approve it. Now at least one accepted, fresh verdict has
+  to come from a seat that no verdict on this object names as its author. `synapse verdict status`
+  marks such a verdict as `self-review` and lists under "granted then stale" the approvals that
+  the gate would refuse today. `--author` names the seat that made the object, not the reviewer:
+  an integration that names the reviewer there is refused and has to name the real author. Whoever
+  works alone switches the gate off with `--verdict-gate off`; each approval is then journalled as
+  a bypass.
+
 ## [0.99.81] - 2026-12-21
 
 Synapse Channel 0.99.81 tightens participant memory recall. A REMANENTIA hit now

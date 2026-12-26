@@ -1326,6 +1326,16 @@ fails until the entry is removed or granted anew, and a test of the committed
 entries fails with it. OSV-Scanner reads the same locks in CI and knows no
 exceptions.
 
+Some advisories reach no audit tool, because the GitHub Advisory Database does
+not carry them. One of them is open for a package that the optional extras
+`mcp`, `all` and `dev` install:
+[GHSA-g36m-r6gw-cj73](https://github.com/agronholm/anyio/security/advisories/GHSA-g36m-r6gw-cj73)
+for AnyIO 4.5.0 to 4.16.0. AnyIO starts a command that is given as one path
+object through the shell. On 26 December 2026 no repaired release exists.
+SYNAPSE CHANNEL starts no process through AnyIO, and the MCP package starts its
+processes with a list, which the advisory does not concern. The next review is
+due on 24 January 2027, or with the first repaired release.
+
 The register is empty. Until 2026-12-22 it held six entries for Semgrep's own
 lock, because Semgrep pins `mcp==1.29.0` and requires `wcmatch~=8.3` (also in
 1.190.0), both with published advisories. The lock now carries mcp 1.30.0 and wcmatch

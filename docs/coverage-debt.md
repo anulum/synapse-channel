@@ -8,17 +8,17 @@ Contact: www.anulum.li | protoscience@anulum.li
 SYNAPSE CHANNEL — files below 100 % real coverage
 -->
 
-# SYNAPSE CHANNEL main at f5c49c0d: files below 100 % real coverage
+# SYNAPSE CHANNEL main at 4ca27e75: files below 100 % real coverage
 
 This page lists every file of SYNAPSE CHANNEL main below 100 % real coverage, as measured by the hosted coverage report.
 
-- **Source:** `f5c49c0d75cd9bb84a660a2700d950dfdc5772e5`.
-- **Measured by:** the hosted combined Linux and Windows coverage report. [CI run 50868489561](https://github.com/anulum/synapse-channel/actions/runs/50868489561)
-- **Report SHA-256:** `20ef0842c265734135d387d5da7696bc3f1c7c40d6889a8b865ef1d9fbd2fdc4` for `coverage.json`.
-- **Totals:** 99.95100 % covered.
-  - Statements: 121384, of which 57 are missing.
-  - Branches: 33748, of which 19 are missing and 5 are partial.
-- **Files below 100 %:** 6.
+- **Source:** `4ca27e75be825f47a415ccd627b6254e6a222103`.
+- **Measured by:** the hosted combined Linux and Windows coverage report. [CI run 51761072841](https://github.com/anulum/synapse-channel/actions/runs/51761072841)
+- **Report SHA-256:** `2eaa926f4b60ad971cb53ee98e308a53dafbcb3c54ee782762c93da4f54c5481` for `coverage.json`.
+- **Totals:** 99.95160 % covered.
+  - Statements: 123121, of which 56 are missing.
+  - Branches: 33914, of which 20 are missing and 6 are partial.
+- **Files below 100 %:** 8.
 
 Each publication updates this list from the complete hosted report. The
 coverage floor rises through tests that exercise real behavior.
@@ -29,8 +29,10 @@ coverage floor rises through tests that exercise real behavior.
 | 17 | 84.68 | `src/synapse_channel/core/protected_write_operator_socket.py` | 13 | 4 | 0 |
 | 16 | 73.77 | `src/synapse_channel/core/protected_write_authority.py` | 15 | 1 | 1 |
 | 13 | 80.00 | `src/synapse_channel/core/protected_write_listener.py` | 6 | 7 | 3 |
-| 3 | 94.44 | `src/synapse_channel/cli_rehearsal.py` | 3 | 0 | 0 |
-| 2 | 95.65 | `src/synapse_channel/parent_binding.py` | 1 | 1 | 1 |
+| 2 | 97.97 | `src/synapse_channel/mcp/http_views.py` | 2 | 0 | 0 |
+| 1 | 99.55 | `src/synapse_channel/cli_a2a_serve.py` | 0 | 1 | 1 |
+| 1 | 98.61 | `src/synapse_channel/cli_ledger_note.py` | 0 | 1 | 1 |
+| 1 | 98.64 | `src/synapse_channel/core/private_database.py` | 1 | 0 | 0 |
 
 ## Defensive guards excluded with a reason
 
