@@ -66,6 +66,7 @@ PINS = {
     "brace-expansion": DependencyPin("brace-expansion", "5.1.6", LIMIT),
     "cross-spawn": DependencyPin("cross-spawn", "7.1.2", LIMIT),
     "minimatch": DependencyPin("minimatch", "11.0.27", LIMIT),
+    "semver": DependencyPin("semver", "7.8.6", LIMIT),
     "undici": DependencyPin("undici", "8.14.1", 4 * 1024 * 1024),
     "ws": DependencyPin("ws", "8.23.4", LIMIT),
 }
@@ -235,6 +236,26 @@ def synchronize(
     _replace_directory(target, files)
 
 
+def _versions_beside_the_lock(root: Path) -> list[str]:
+    """Name every installed package whose version differs from its outer lock entry.
+
+    The vendor's shrinkwrap can install another version than the lock names, and
+    npm does not say so. Such a package needs a pin of its own.
+    """
+    directory = root / "integrations/pi"
+    lock = json.loads((directory / "package-lock.json").read_text(encoding="utf-8"))
+    different = []
+    for relative, entry in lock["packages"].items():
+        manifest = directory / relative / "package.json"
+        if not relative or not manifest.is_file():
+            continue
+        installed = json.loads(manifest.read_text(encoding="utf-8")).get("version")
+        if installed != entry.get("version"):
+            name = relative.rpartition("node_modules/")[2]
+            different.append(f"{name} {installed} instead of {entry.get('version')}")
+    return different
+
+
 def main() -> int:
     """Check installed bytes after npm ci, refusing unreviewed archive inputs."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -248,6 +269,8 @@ def main() -> int:
     try:
         for dependency in selected:
             synchronize(args.root, args.archive, dependency=dependency)
+        if args.dependency == "all" and (different := _versions_beside_the_lock(args.root)):
+            raise ValueError(f"installed packages differ from the lock: {', '.join(different)}")
     except (OSError, ValueError, KeyError, tarfile.TarError) as error:
         print(f"Pi dependency pin refused: {error}", file=sys.stderr)
         return 1

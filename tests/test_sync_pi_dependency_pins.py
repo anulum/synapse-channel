@@ -33,6 +33,7 @@ VERSIONS = {
     "brace-expansion": "5.1.6",
     "cross-spawn": "7.1.2",
     "minimatch": "11.0.27",
+    "semver": "7.8.6",
     "undici": "8.14.1",
     "ws": "8.23.4",
 }
@@ -40,6 +41,7 @@ SHRINKWRAPPED = {
     "brace-expansion": "5.0.9",
     "cross-spawn": "7.0.6",
     "minimatch": "10.2.6",
+    "semver": "7.8.5",
     "undici": "8.10.2",
     "ws": "8.21.0",
 }
@@ -169,6 +171,30 @@ def test_cli_installs_the_locked_bytes_of_the_registry_alone(tmp_path: Path) -> 
     assert result.returncode == 0, result.stderr
     assert (target / "index.js").read_bytes() == b"export default 'reviewed';\n"
     assert not list(target.parent.glob(".synapse-pin-*"))
+
+
+def test_a_package_the_shrinkwrap_holds_back_is_refused(tmp_path: Path) -> None:
+    """The whole check names an installed package that the lock has in another version."""
+    lock_file = tmp_path / "integrations/pi/package-lock.json"
+    lock: dict[str, dict[str, dict[str, str]]] = {"packages": {"": {"version": "1.0.0"}}}
+    answers = {}
+    for dependency in VERSIONS:
+        archive, _ = _fixture(tmp_path, dependency=dependency)
+        lock["packages"].update(json.loads(lock_file.read_text())["packages"])
+        answers[lock["packages"][RELATIVE + dependency]["resolved"]] = Answer(archive.read_bytes())
+    lock["packages"][RELATIVE + "absent"] = {"version": "3.0.0"}
+    lock["packages"][RELATIVE + "@scope/held"] = {"version": "2.0.1"}
+    lock_file.write_text(json.dumps(lock))
+    held = tmp_path / "integrations/pi" / RELATIVE / "@scope/held/package.json"
+    held.parent.mkdir(parents=True)
+    with PublicSites(tmp_path / "sites", answers) as sites:
+        for version in ("2.0.0", "2.0.1"):
+            held.write_text(json.dumps({"name": "@scope/held", "version": version}))
+            result = _run(tmp_path, None, dependency="all", environment=sites.environment())
+            assert (result.returncode, "@scope/held 2.0.0 instead of 2.0.1" in result.stderr) == (
+                (1, True) if version == "2.0.0" else (0, False)
+            )
+    assert f"semver {VERSIONS['semver']}" in result.stdout
 
 
 @pytest.mark.parametrize("unsafe", ["parent", "backslash", "drive", "link"])
