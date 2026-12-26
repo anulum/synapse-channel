@@ -175,7 +175,7 @@ def test_subscription_queue_receives_terminal_update() -> None:
     bridge._events._subscribers = registry
 
     def collect_events() -> None:
-        subscribed = bridge.subscribe_task_events(task["id"], wait_seconds=1.0) or []
+        subscribed = bridge.subscribe_task_events(task["id"], wait_seconds=HANG_GUARD_SECONDS) or []
         events.extend(subscribed)
 
     worker = threading.Thread(

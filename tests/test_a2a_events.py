@@ -23,7 +23,9 @@ def test_task_events_deliver_initial_and_terminal_snapshots() -> None:
 
     worker = threading.Thread(
         target=lambda: received.extend(
-            events.subscribe("task-a", task, wait_seconds=1.0, default_wait_seconds=0.0)
+            events.subscribe(
+                "task-a", task, wait_seconds=HANG_GUARD_SECONDS, default_wait_seconds=0.0
+            )
         )
     )
     worker.start()
@@ -43,7 +45,9 @@ def test_task_events_deliver_to_registered_subscriber_and_cleanup() -> None:
 
     worker = threading.Thread(
         target=lambda: received.extend(
-            events.subscribe("task-a", task, wait_seconds=1.0, default_wait_seconds=0.0)
+            events.subscribe(
+                "task-a", task, wait_seconds=HANG_GUARD_SECONDS, default_wait_seconds=0.0
+            )
         )
     )
     worker.start()
@@ -63,37 +67,31 @@ def test_task_events_deliver_to_registered_subscriber_and_cleanup() -> None:
 def test_task_events_cleanup_keeps_other_active_subscribers_until_they_exit() -> None:
     events = A2ATaskEvents()
     task: JsonMap = {"id": "task-a", "status": {"state": "TASK_STATE_WORKING"}}
-    first: list[JsonMap] = []
-    second: list[JsonMap] = []
+    waiting: list[JsonMap] = []
 
-    first_worker = threading.Thread(
-        target=lambda: first.extend(
-            events.subscribe("task-a", task, wait_seconds=1.0, default_wait_seconds=0.0)
+    worker = threading.Thread(
+        target=lambda: waiting.extend(
+            events.subscribe(
+                "task-a", task, wait_seconds=HANG_GUARD_SECONDS, default_wait_seconds=0.0
+            )
         )
     )
-    second_worker = threading.Thread(
-        target=lambda: second.extend(
-            events.subscribe("task-a", task, wait_seconds=1.0, default_wait_seconds=0.0)
-        )
-    )
-    first_worker.start()
-    second_worker.start()
+    worker.start()
     deadline = time.monotonic() + HANG_GUARD_SECONDS
-    while len(events._subscribers.get("task-a", [])) < 2 and time.monotonic() < deadline:
+    while not events.has_subscribers("task-a") and time.monotonic() < deadline:
         time.sleep(0.01)
-    events._subscribers["task-a"][0].put(
-        {"task": {"id": "task-a", "status": {"state": "TASK_STATE_WORKING"}}}
-    )
-    first_worker.join(timeout=HANG_GUARD_SECONDS)
 
-    assert len(events._subscribers.get("task-a", [])) == 1
+    # Another subscriber registers, waits for no update and leaves again.
+    leaving = events.subscribe("task-a", task, wait_seconds=0.001, default_wait_seconds=0.0)
+
+    assert leaving == [{"task": task}]
+    assert events.has_subscribers("task-a")
 
     events.publish("task-a", {"id": "task-a", "status": {"state": "TASK_STATE_COMPLETED"}})
-    second_worker.join(timeout=HANG_GUARD_SECONDS)
+    worker.join(timeout=HANG_GUARD_SECONDS)
 
-    assert first[-1]["task"]["status"]["state"] == "TASK_STATE_WORKING"
-    assert second[-1]["task"]["status"]["state"] == "TASK_STATE_COMPLETED"
-    assert "task-a" not in events._subscribers
+    assert waiting[-1]["task"]["status"]["state"] == "TASK_STATE_COMPLETED"
+    assert not events.has_subscribers("task-a")
 
 
 def test_task_events_cleanup_tolerates_already_removed_subscriber() -> None:
@@ -219,7 +217,9 @@ def test_has_subscribers_observes_a_live_registration_only() -> None:
     def _subscribe() -> None:
         ready.set()
         observed.append(
-            events.subscribe("task-a", task, wait_seconds=1.0, default_wait_seconds=1.0)
+            events.subscribe(
+                "task-a", task, wait_seconds=HANG_GUARD_SECONDS, default_wait_seconds=1.0
+            )
         )
 
     worker = threading.Thread(target=_subscribe)

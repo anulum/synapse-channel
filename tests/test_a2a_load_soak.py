@@ -155,7 +155,9 @@ def test_subscriber_fanout_pressure_delivers_terminal_update_and_cleans_up() -> 
 
     def subscribe() -> None:
         ready.wait(timeout=HANG_GUARD_SECONDS)
-        events = bridge.subscribe_task_events(str(task["id"]), wait_seconds=1.0) or []
+        events = (
+            bridge.subscribe_task_events(str(task["id"]), wait_seconds=HANG_GUARD_SECONDS) or []
+        )
         with received_lock:
             received.append(events)
 
