@@ -43,7 +43,7 @@ remain unchanged.
    4013. Keep one data home for every command that must present that key.
    `synapse doctor` names this holder in the `machine-key-home` check.
 
-3. Install Taplo 0.10.0 and Vale 3.33.1 and put them on `PATH`. The Markdown
+3. Install Taplo 0.10.0 and Vale 3.33.2 and put them on `PATH`. The Markdown
    formatting hook uses Node.js 22 or newer. Then install the git hooks:
 
    ```bash

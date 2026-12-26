@@ -56,12 +56,12 @@ jobs:
           gzip -dc "$archive" > "$RUNNER_TEMP/taplo"
           chmod 0755 "$RUNNER_TEMP/taplo"
           "$RUNNER_TEMP/taplo" --version
-      - name: Install Vale 3.33.1
+      - name: Install Vale 3.33.2
         shell: bash
         env:
-          VALE_ARCHIVE_SHA256: 72ea3b5b3fd73a06c036e30327feba0d0f90b76bb0921164be389f3feeea6bf1
+          VALE_ARCHIVE_SHA256: ef04b950da574cc8eda6bc51293e49efae84026a6a8df7928a7f8ca0333af706
         run: |
-          url="https://github.com/vale-cli/vale/releases/download/v3.33.1/vale_3.33.1_Linux_64-bit.tar.gz"
+          url="https://github.com/vale-cli/vale/releases/download/v3.33.2/vale_3.33.2_Linux_64-bit.tar.gz"
           archive="$RUNNER_TEMP/vale.tar.gz"
           curl --fail --location --proto '=https' --proto-redir '=https' \
             --tlsv1.2 --retry 3 --connect-timeout 15 --max-time 120 --output "$archive" "$url"
