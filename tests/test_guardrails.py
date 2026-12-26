@@ -396,7 +396,7 @@ def test_regex_reports_a_worker_that_exits_without_a_result(
     worker.write_text(worker_output, encoding="utf-8")
     monkeypatch.setattr(bounded_regex, "_WORKER", worker)
     rules = policy({"id": "silent", "kind": "regex", "pattern": "x", "action": "fail"})
-    verdict = evaluate(rules, "x")
+    verdict = decided(rules, "x")
     assert verdict.outcome == "error"
     assert verdict.checks[0].error == "regex worker produced no complete result"
     assert not verdict.checks[0].findings
@@ -603,7 +603,7 @@ def test_policy_rejects_nested_variable_regex_repeats_at_load() -> None:
     with pytest.raises(GuardrailError, match="nested variable regex repeat"):
         policy({"id": "shape", "kind": "regex", "pattern": "(?:x{1,2})+", "action": "flag"})
     rules = policy({"id": "shape", "kind": "regex", "pattern": "(?:xy{2})+", "action": "flag"})
-    assert evaluate(rules, "xyy").checks[0].findings
+    assert decided(rules, "xyy").checks[0].findings
 
 
 @pytest.mark.parametrize("opening", ['{"token": "', '"ENV_API_KEY" = "', "ENV_ACCESS_TOKEN="])
