@@ -1206,6 +1206,11 @@ durable `RELEASE` row of a sidecar release names the owner and sets `via` to
 the sidecar. A release from the seat's own socket writes the previous row,
 `{"task_id": ...}` only, and is not narrowed.
 
+A connection registers once, on every hub. When its name goes to another
+connection, or is reclaimed, the hub drops every later frame of the old
+connection until it has closed it. What the first token, key and quota had
+settled therefore never serves another name.
+
 An older open hub does not advertise `release_sidecar`, so the client does
 not bind the sidecar name. An older secured hub withholds the welcome until
 authentication. A per-agent token is then refused. A shared token can admit

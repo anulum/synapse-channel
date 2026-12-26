@@ -105,6 +105,7 @@ class HubClientRegistry:
         self.socket_agent: dict[Any, str] = {}
         self.socket_quota_principals: dict[Any, str] = {}
         self._socket_identity_proofs: dict[Any, tuple[str, str]] = {}
+        self._spent: set[Any] = set()
 
     @property
     def max_clients(self) -> int:
@@ -188,6 +189,7 @@ class HubClientRegistry:
         self.connected_clients.discard(websocket)
         self.socket_quota_principals.pop(websocket, None)
         self._socket_identity_proofs.pop(websocket, None)
+        self._spent.discard(websocket)
         self._capacity.note_disconnected(websocket)
         name = self.socket_agent.pop(websocket, None)
         if name is not None and self.agent_sockets.get(name) == websocket:
@@ -221,10 +223,25 @@ class HubClientRegistry:
         """
         websocket = self.agent_sockets.pop(name, None)
         if websocket is not None:
-            self.socket_agent.pop(websocket, None)
+            self._take_name_from(websocket)
         self._sessions.clear(name)
         self.ownership.release(name)
         return websocket
+
+    def _take_name_from(self, websocket: Any) -> None:
+        """Detach a live socket from its name and end its right to register."""
+        self.socket_agent.pop(websocket, None)
+        self._spent.add(websocket)
+
+    def is_spent(self, websocket: Any) -> bool:
+        """Return whether the socket lost its name while it was connected.
+
+        A connection registers once. The hub is about to close a spent socket, and
+        what its former token, key and quota had settled must not serve another name
+        in the meantime. The mark is set in the step that takes the name, before any
+        other task can run, and it goes with the socket.
+        """
+        return websocket in self._spent
 
     def add_unauthenticated(self, websocket: Any) -> None:
         """Record a socket in its secured-hub pre-authentication window."""
@@ -421,6 +438,49 @@ class HubClientRegistry:
             ),
         )
 
+    async def _replace_owner(
+        self,
+        sender: str,
+        websocket: Any,
+        former: Any,
+        *,
+        lease_requested: bool,
+        send_json: Callable[[Any, dict[str, Any]], Awaitable[None]],
+        system: Callable[..., dict[str, Any]],
+    ) -> None:
+        """Carry out an accepted takeover and close the connection that lost the name.
+
+        Swap-then-close: both maps point to the new owner before the close handshake
+        awaits. The eviction used to leave ``agent_sockets[sender]`` pointing at the
+        dying socket across that await, so a concurrent directed send resolved a
+        closed socket and a concurrent takeover of the same name read the
+        already-evicted owner and co-bound a second live socket.
+        """
+        self._take_name_from(former)
+        self.socket_agent[websocket] = sender
+        self.agent_sockets[sender] = websocket
+        logger.info(
+            "takeover accepted sender=%s requester_host=%s previous_host=%s reason=superseded",
+            sender,
+            self.remote_host(websocket),
+            self.remote_host(former),
+        )
+        # The lease mint inside _admit_owner shares the swap's atomic prefix: it
+        # runs before this coroutine next suspends, so a concurrent claim already
+        # sees the lease it must match.
+        try:
+            await self._admit_owner(
+                sender,
+                websocket,
+                lease_requested=lease_requested,
+                send_json=send_json,
+                system=system,
+            )
+        finally:
+            # The new owner may be gone before its grant is sent. The former
+            # connection holds no name any more and has to end all the same.
+            await self.close_socket(former, code=4010, reason="superseded")
+
     async def resolve_sender(
         self,
         sender: str,
@@ -545,33 +605,14 @@ class HubClientRegistry:
                         )
                         await self.close_socket(websocket, code=4014, reason="takeover cooldown")
                         return None
-                    # Swap-then-close: rebind BOTH maps to the new owner before the
-                    # close handshake awaits. The eviction used to leave
-                    # ``agent_sockets[sender]`` pointing at the dying socket across
-                    # that await, so a concurrent directed send resolved a closed
-                    # socket and a concurrent takeover of the same name read the
-                    # already-evicted owner and co-bound a second live socket.
-                    self.socket_agent.pop(owner_ws, None)
-                    self.socket_agent[websocket] = sender
-                    self.agent_sockets[sender] = websocket
-                    logger.info(
-                        "takeover accepted sender=%s requester_host=%s previous_host=%s "
-                        "reason=superseded",
-                        sender,
-                        self.remote_host(websocket),
-                        self.remote_host(owner_ws),
-                    )
-                    # The lease mint inside _admit_owner shares the swap's atomic
-                    # prefix: it runs before this coroutine next suspends, so a
-                    # concurrent claim already sees the lease it must match.
-                    await self._admit_owner(
+                    await self._replace_owner(
                         sender,
                         websocket,
+                        owner_ws,
                         lease_requested=lease_requested,
                         send_json=send_json,
                         system=system,
                     )
-                    await self.close_socket(owner_ws, code=4010, reason="superseded")
                     return sender
                 logger.info(
                     "name conflict sender=%s requester_host=%s holder_host=%s reason=name conflict",

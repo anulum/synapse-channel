@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
@@ -18,6 +19,9 @@ from synapse_channel.core.delivery_registration import bind_delivery_registratio
 from synapse_channel.core.hub_clients import DeliverySession, HubClientRegistry
 from synapse_channel.core.identifiers import is_valid_sender
 from synapse_channel.core.protocol import MessageType
+from synapse_channel.core.terminal_text import terminal_text
+
+logger = logging.getLogger("synapse.hub")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -84,7 +88,16 @@ async def register_sender(
         Resolved sender and original bound predicate, or None after refusal.
         Reserved and invalid names are refused before authentication or identity
         pinning. The registration signature is verified before its token is removed.
+        A connection that lost its name registers under no other: its frames are
+        dropped until its close completes.
     """
+    if clients.is_spent(websocket):
+        logger.info(
+            "frame dropped sender=%s requester_host=%s reason=connection lost its name",
+            terminal_text(sender),
+            clients.remote_host(websocket),
+        )
+        return None
     if clients.is_reserved_sender(sender) or not is_valid_sender(sender):
         await ports.resolve_sender(sender, websocket, False, False, "")
         return None
