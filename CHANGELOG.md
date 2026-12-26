@@ -337,6 +337,11 @@ holds a gigabyte or more.
 
 ### Security
 
+- **A connection registers once.** When another connection took over its name, or the name
+  was reclaimed, the hub still accepted a new registration from the old connection until it
+  had closed it, and rights that its first token had proven went on counting. Whoever held
+  two valid tokens of the same hub could release a claim that only its owner may release.
+  The hub now drops every later frame of the old connection.
 - **A new private file is closed to other accounts before anything is written into
   it.** The hub's store, its checkpoints and the replay store of signed messages were
   made by SQLite with the mode that the umask leaves, and closed a moment later. Another
