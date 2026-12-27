@@ -163,7 +163,8 @@ jobs:
       - name: Public API breaks are declared in the changelog
         # griffe compares the package with the push's previous tip, or with HEAD^ (a
         # pull request's base); a break must be named in a changed or removed news
-        # fragment, or under [Unreleased] Changed or Removed.
+        # fragment, or under Changed or Removed of [Unreleased] or of the version in
+        # preparation, the newest one while it has no tag.
         env:
           EVENT_NAME: ${{ github.event_name }}
           PUSH_BEFORE: ${{ github.event.before }}

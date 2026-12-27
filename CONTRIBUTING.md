@@ -672,7 +672,9 @@ installed authority, migration exclusion or recovery custody.
   through griffe. A removed public object, a removed or newly required
   parameter or a changed default passes only when a `changed` or `removed`
   news fragment in `changelog.d/` names the object's exact dotted path, with
-  what a caller must change. Run it locally with
+  what a caller must change. The commit that prepares a release moves the
+  fragments into the section of its version; the same text counts there until
+  the version has its tag. Run it locally with
   `python tools/check_api_breaks.py --base origin/main`.
 - **Semgrep.** `tools/semgrep/synapse.yml` holds invariants the code keeps:
   no shell, no `eval`, no pickle-style loading, no switched-off TLS

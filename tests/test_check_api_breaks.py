@@ -10,8 +10,8 @@
 Each case builds a small Git repository with a package under ``src/``, commits a
 base, changes the package, and runs the gate against the base: an undeclared
 break fails, a break named whole in a changed or removed news fragment, or under
-``[Unreleased]`` Changed or Removed, passes, and a base, package or fragment that
-cannot be read refuses with status 2.
+Changed or Removed of ``[Unreleased]`` or of the version in preparation, passes, and
+a base, package or fragment that cannot be read refuses with status 2.
 """
 
 from __future__ import annotations
@@ -149,6 +149,47 @@ def test_a_break_declared_under_changed_or_removed_passes(
 )
 def test_a_declaration_elsewhere_does_not_count(tmp_path: Path, changelog: str) -> None:
     root, base = _repository(tmp_path, changelog)
+    assert _run(root, base) == gate.EXIT_UNDECLARED
+
+
+def _preparing(section: str = "Changed", former: str = "nothing") -> str:
+    """Return a changelog that prepares 0.2.0 with the break of ``f`` under ``### section``."""
+    return (
+        "# Changelog\n\n## [Unreleased]\n\n"
+        f"## [0.2.0] - 2026-12-27\n\n### {section}\n\n- `pkg.mod.f` defaults b to 2.\n\n"
+        f"## [0.1.0] - 2026-01-01\n\n### Changed\n\n- {former}\n"
+    )
+
+
+@pytest.mark.parametrize("section", ["Changed", "Removed"])
+def test_a_break_declared_in_the_version_in_preparation_passes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], section: str
+) -> None:
+    """The release commit moved the fragment into the section of a version without a tag."""
+    root, base = _repository(tmp_path, _preparing(section))
+    _git(root, "tag", "v0.1.0")
+    assert _run(root, base) == gate.EXIT_DECLARED
+    assert "  declared: pkg.mod.f: " in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("changelog", "tags"),
+    [
+        (_preparing(), ["v0.1.0", "v0.2.0"]),
+        (_preparing(), []),
+        (_preparing("Fixed"), ["v0.1.0"]),
+        (_preparing("Fixed", "`pkg.mod.f` defaults b to 2."), ["v0.1.0"]),
+        ("# Changelog\n\n## [0.2.0]\n\n### Changed\n\n- `pkg.mod.f`\n", []),
+    ],
+    ids=["released", "no-tags-in-the-clone", "fixed", "in-the-version-before", "only-version"],
+)
+def test_a_version_that_may_be_released_declares_nothing(
+    tmp_path: Path, changelog: str, tags: list[str]
+) -> None:
+    """A tag ends the preparation, and a clone without tags proves none."""
+    root, base = _repository(tmp_path, changelog)
+    for tag in tags:
+        _git(root, "tag", tag)
     assert _run(root, base) == gate.EXIT_UNDECLARED
 
 
@@ -299,7 +340,7 @@ def test_the_lint_job_runs_the_gate_against_the_push_base() -> None:
         'python tools/check_api_breaks.py --base "$base" --default-branch origin/main',
     ]
     checkout = next(s for s in workflow["jobs"]["lint"]["steps"] if "checkout" in s.get("uses", ""))
-    assert checkout["with"]["fetch-depth"] == 0
+    assert checkout["with"]["fetch-depth"] == 0  # the whole history, and the tags with it
 
 
 def test_griffe_is_hash_locked_in_the_lint_environment() -> None:

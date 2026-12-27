@@ -12,10 +12,12 @@ the working tree and lists what breaks a caller: a removed object, a removed or
 newly required parameter, a changed default, and so on. Before 1.0 a break may
 land, but only as a declared change (``docs/api-stability.md``): the broken
 object's exact dotted path must appear in an unreleased ``changed`` or ``removed``
-news fragment in ``changelog.d``, or under ``## [Unreleased]`` in ``### Changed``
-or ``### Removed`` of ``CHANGELOG.md``. The path is matched whole, so naming a
-module does not cover its members, and no other fragment type, section or
-released version counts. Nothing is waived by a comment or a configuration list.
+news fragment in ``changelog.d``, or in ``### Changed`` or ``### Removed`` of
+``CHANGELOG.md`` under ``## [Unreleased]`` or under the version in preparation. That
+is the newest version of the file while it has no tag: the commit that prepares a
+release moves the fragments there. The path is matched whole, so naming a module
+does not cover its members, and no other fragment type, section or released version
+counts. Nothing is waived by a comment or a configuration list.
 
 The base is the push's previous tip, or ``HEAD^`` for a pull request's merge
 commit. An all-zero base (a newly created branch) is anchored at the merge base
@@ -44,13 +46,16 @@ EXIT_DECLARED = 0
 EXIT_UNDECLARED = 1
 EXIT_REFUSED = 2
 DECLARING_SECTIONS = frozenset({"Changed", "Removed"})
-"""The ``[Unreleased]`` subsections whose text can declare a break."""
+"""The subsections of an unreleased section whose text can declare a break."""
 FRAGMENTS = "changelog.d"
 """The towncrier news fragment directory."""
 DECLARING_FRAGMENTS = (".changed.md", ".removed.md")
 """The fragment name endings whose text can declare a break."""
 
-_RELEASE_HEADING = re.compile(r"^## \[")
+UNRELEASED = "Unreleased"
+"""The heading of the changes that no version has yet."""
+
+_RELEASE_HEADING = re.compile(r"^## \[(?P<name>[^\]]*)\]?")
 _SECTION_HEADING = re.compile(r"^### (?P<name>.+?)\s*$")
 
 
@@ -80,35 +85,41 @@ class ApiBreak:
     new: str
 
 
-def declaring_text(changelog: str) -> str:
-    """Return the ``[Unreleased]`` Changed and Removed text of a changelog.
+def declaring_text(changelog: str, name: str = UNRELEASED) -> str:
+    """Return the Changed and Removed text of one section of a changelog.
 
     Parameters
     ----------
     changelog : str
         The whole ``CHANGELOG.md``.
+    name : str, default="Unreleased"
+        The section's heading, a version or ``Unreleased``. Only the first section
+        of that name is read.
 
     Returns
     -------
     str
-        The lines under ``### Changed`` and ``### Removed`` of the
-        ``## [Unreleased]`` section, joined; empty when there are none.
+        The lines under ``### Changed`` and ``### Removed`` of the section,
+        joined; empty when there are none.
 
     Examples
     --------
     >>> declaring_text("## [Unreleased]\\n### Added\\n- `a.b`\\n### Removed\\n- `a.c`\\n")
     '- `a.c`'
+    >>> declaring_text("## [Unreleased]\\n## [0.2.0]\\n### Changed\\n- `a.d`\\n", "0.2.0")
+    '- `a.d`'
     """
     kept: list[str] = []
-    in_unreleased = False
+    inside = False
     declaring = False
     for line in changelog.splitlines():
-        if _RELEASE_HEADING.match(line):
-            if in_unreleased:
+        heading = _RELEASE_HEADING.match(line)
+        if heading:
+            if inside:
                 break
-            in_unreleased = line.startswith("## [Unreleased]")
+            inside = heading.group("name") == name
             continue
-        if not in_unreleased:
+        if not inside:
             continue
         section = _SECTION_HEADING.match(line)
         if section:
@@ -117,6 +128,35 @@ def declaring_text(changelog: str) -> str:
         if declaring:
             kept.append(line)
     return "\n".join(kept)
+
+
+def version_in_preparation(root: Path, changelog: str) -> str | None:
+    """Return the newest version of the changelog while it is not released.
+
+    A version is released once the tag ``v<version>`` exists. The tag of the version
+    before it must be in the clone: a clone without tags cannot tell what is released.
+
+    Parameters
+    ----------
+    root : Path
+        Repository root with its tags fetched.
+    changelog : str
+        The whole ``CHANGELOG.md``.
+
+    Returns
+    -------
+    str | None
+        The version, or ``None`` when the newest one is released, or when the clone
+        does not show that the one before it is.
+    """
+    headings = map(_RELEASE_HEADING.match, changelog.splitlines())
+    names = [heading.group("name") for heading in headings if heading]
+    versions = [name for name in names if name != UNRELEASED][:2]
+    tagged = [
+        _git(root, "rev-parse", "--verify", "--quiet", f"refs/tags/v{version}")[0] == 0
+        for version in versions
+    ]
+    return versions[0] if tagged == [False, True] else None
 
 
 def fragment_text(directory: Path) -> str:
@@ -317,7 +357,9 @@ def check(root: Path, base: str, default_branch: str, package: str, search: str)
     except (ApiBreakRefusal, OSError, UnicodeDecodeError) as error:
         print(f"api-breaks: refused: {error}", file=sys.stderr)
         return EXIT_REFUSED
-    text = declaring_text(changelog) + "\n" + fragments
+    preparing = version_in_preparation(root, changelog)
+    prepared = declaring_text(changelog, preparing) if preparing else ""
+    text = "\n".join((declaring_text(changelog), prepared, fragments))
     undeclared = [item for item in breaks if not is_declared(item.path, text)]
     print(f"api-breaks: {package} against {base_commit[:12]}: {len(breaks)} break(s)")
     for item in breaks:
