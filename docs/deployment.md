@@ -1177,9 +1177,11 @@ ask for it and the hub to perform the eviction. The keepalive's bounded
 
 A connection whose end the hub has seen is no conflict at all, with or without a
 takeover. On a busy hub it can keep its name until its last frames are handled; a
-client that is back before that waits for it, for about five seconds at most, and
+client that is back before that waits for it, for about three seconds at most, and
 then takes the free name. An ownership lease protects the name in this time too, and a
-claim does not outlast a revocation of its name or a new key of its seat.
+claim does not outlast a revocation of its name, a new key of its seat or the first key
+that the name is pinned to. A client that gives up while it waits gets neither the name
+nor a lease on it.
 
 The takeover swap is atomic from every other session's point of view: the hub rebinds the name to the new socket *before* the
 eviction close handshake runs, so a directed message racing the takeover is

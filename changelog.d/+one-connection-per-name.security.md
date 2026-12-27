@@ -12,4 +12,6 @@ SYNAPSE CHANNEL — news fragment
 two claims on one free name could both succeed, and both connections could take tasks under
 it. A name revoked in this time went to the claim all the same. The hub now records the
 holder in one step, refuses the second claim at once, and refuses every claim whose name was
-revoked, or whose seat got a new key, before the claim was decided.
+revoked, whose seat got a new key, or whose name got its first key from another connection,
+before the claim was decided. A client that registers and leaves at once no longer locks the
+name with a lease that nobody holds the token of.

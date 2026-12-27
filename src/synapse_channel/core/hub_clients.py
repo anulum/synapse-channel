@@ -27,8 +27,8 @@ from synapse_channel.core.hub_counters import HubCounters
 from synapse_channel.core.identifiers import is_valid_sender
 from synapse_channel.core.name_departure import (
     Departures,
+    ended_holder_left,
     has_ended,
-    holder_left,
     settle_departure,
 )
 from synapse_channel.core.name_ownership import DEFAULT_LEASE_OFFLINE_TTL, NameOwnership
@@ -256,9 +256,18 @@ class HubClientRegistry:
         Its proof is older than the change that ends it: a revocation of the name, or a
         new key of the seat that holds it, whose own connection goes on.
         """
-        self._spent.update(
-            claimant for claimant, claimed in self._claims.items() if claimed == name
-        )
+        self._spent.update(self.undecided_claims(name))
+
+    def revoke_other_claims(self, name: str, websocket: Any) -> None:
+        """Refuse every claim on ``name`` that is not decided yet, except that of ``websocket``.
+
+        Its proof gave the name its first key. The others were admitted without one.
+        """
+        self._spent.update(claim for claim in self.undecided_claims(name) if claim is not websocket)
+
+    def undecided_claims(self, name: str) -> tuple[Any, ...]:
+        """Return the connections whose claim on ``name`` the hub has not decided yet."""
+        return tuple(claimant for claimant, claimed in self._claims.items() if claimed == name)
 
     @contextmanager
     def claiming(self, name: str, websocket: Any) -> Iterator[None]:
@@ -271,7 +280,7 @@ class HubClientRegistry:
         try:
             yield
         finally:
-            del self._claims[websocket]
+            self._claims.pop(websocket, None)
 
     def _take_name_from(self, websocket: Any) -> None:
         """Detach a live socket from its name and end its right to register."""
@@ -456,7 +465,10 @@ class HubClientRegistry:
         fresh bind completes, a concurrently arriving claim on the same name
         already sees the lease and is gated on its token. The grant frame goes
         only to the owning socket, never a broadcast: the token is a bearer
-        credential.
+        credential. A socket that has ended already gets no lease, because nobody
+        would have its token and the name would be locked until the lease lapses.
+
+        The claim is decided here. A revocation that comes later finds the holder.
 
         Parameters
         ----------
@@ -473,8 +485,9 @@ class HubClientRegistry:
         system : Callable[..., dict[str, Any]]
             Factory for the grant frame payload.
         """
+        self._claims.pop(websocket, None)
         self.ownership.mark_online(sender)
-        if not lease_requested or self.ownership.is_leased(sender):
+        if not lease_requested or self.ownership.is_leased(sender) or has_ended(websocket):
             return
         token = self.ownership.grant(sender)
         await send_json(
@@ -535,15 +548,17 @@ class HubClientRegistry:
     async def _until_ended_holder_left(self, sender: str, websocket: Any) -> None:
         """Wait while a connection that has ended still holds ``sender``.
 
-        Each pass waits for one connection. The caller then decides on the holder it
-        finds: none, a live one, or one that did not get to its end in time.
+        The caller then decides on the holder it finds: none, a live one, or one that did
+        not get to its end in time. A claimant that has ended while it waited gave up. It
+        is spent: neither this claim nor a later frame of it takes the name.
         """
-        while True:
+
+        def ended_holder() -> Any | None:
             holder = self.agent_sockets.get(sender)
-            if holder is None or holder == websocket or not has_ended(holder):
-                return
-            if not await holder_left(self._departures, holder):
-                return
+            return holder if holder is not None and has_ended(holder) else None
+
+        if await ended_holder_left(self._departures, ended_holder) and has_ended(websocket):
+            self._spent.add(websocket)
 
     async def _refuse_damped_takeover(self, sender: str, websocket: Any) -> bool:
         """Close a takeover that the cooldown or the quarantine forbids.
@@ -689,10 +704,12 @@ class HubClientRegistry:
         evict each other indefinitely.
 
         A holder whose connection has ended is not a conflict. The claim waits until
-        the hub has handled its last frames and freed the name, for about five
+        the hub has handled its last frames and freed the name, for about three
         seconds at most, and is decided after that by the rules above. This wait
         comes before the ownership gate, so nothing can change between the gate and
-        the binding. A claim whose name was revoked while it was decided is refused.
+        the binding. A claim whose name was revoked, or first pinned to a key, while
+        it was decided is refused, and so is one whose own connection ended while it
+        waited. A connection that has ended never evicts a live holder.
 
         A first claim sets ``agent_sockets`` and ``socket_agent`` in one step, before
         its registration is complete, so a second claim on the name meets a holder.
@@ -730,7 +747,7 @@ class HubClientRegistry:
                 return None
             owner_ws = self.agent_sockets.get(sender)
             if owner_ws is not None and owner_ws != websocket:
-                if takeover:
+                if takeover and not has_ended(websocket):
                     if await self._refuse_damped_takeover(sender, websocket):
                         return None
                     await self._replace_owner(

@@ -23,18 +23,20 @@ reading it and learns of its end later. A claim is refused then, as it was befor
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from typing import Any, TypeAlias
 
 from websockets.protocol import State
 
 DEPARTURE_STEP_SECONDS = 0.1
 """How long one step of the wait lasts at most."""
-DEPARTURE_STEPS = 50
+DEPARTURE_STEPS = 30
 """How many steps a claim waits before it is answered as if the holder were live.
 
-Together about five seconds: less than the ten a client waits for its registration.
-The wait counts steps, not seconds. When the whole hub stands still for half a minute,
-that uses up one step, and the old connection still has the others to leave in.
+Together about three seconds, however many ended connections hold the name in turn: well
+below the five after which a waiter that has heard nothing gives up. The wait counts
+steps, not seconds. When the whole hub stands still for half a minute, that uses up one
+step, and the old connection still has the others to leave in.
 """
 
 
@@ -47,39 +49,43 @@ def has_ended(websocket: Any) -> bool:
     return getattr(websocket, "state", State.OPEN) in {State.CLOSING, State.CLOSED}
 
 
-async def holder_left(
+async def ended_holder_left(
     departures: Departures,
-    holder: Any,
+    ended_holder: Callable[[], Any | None],
     *,
     step: float = DEPARTURE_STEP_SECONDS,
     steps: int = DEPARTURE_STEPS,
 ) -> bool:
-    """Wait until ``holder`` has given up its name.
+    """Wait until no ended connection holds a name any more, or the steps are used up.
 
     Parameters
     ----------
     departures : Departures
         The departures that claims wait for.
-    holder : Any
-        The ended connection that still holds the name.
+    ended_holder : Callable[[], Any | None]
+        Returns the ended connection that holds the name at this moment, or ``None``
+        when a live connection or nobody holds it.
     step : float, default=DEPARTURE_STEP_SECONDS
         Longest duration of one step, in seconds.
     steps : int, default=DEPARTURE_STEPS
-        Number of steps the wait may take.
+        Number of steps the wait may take, for all ended connections together.
 
     Returns
     -------
     bool
-        Whether the holder gave up its name in time.
+        Whether the claim had to wait. The caller reads anew who holds the name.
     """
-    departure = departures.get(holder)
-    if departure is None:
-        departure = departures[holder] = asyncio.get_running_loop().create_future()
+    waited = False
     for _ in range(steps):
-        if departure.done():
+        holder = ended_holder()
+        if holder is None:
             break
+        waited = True
+        departure = departures.get(holder)
+        if departure is None:
+            departure = departures[holder] = asyncio.get_running_loop().create_future()
         await asyncio.wait({departure}, timeout=step)
-    return departure.done()
+    return waited
 
 
 def settle_departure(departures: Departures, holder: Any) -> None:

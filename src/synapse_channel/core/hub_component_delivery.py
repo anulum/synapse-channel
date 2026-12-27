@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -139,7 +140,11 @@ def build_frame_gates(
 
 
 def build_identity_gate(
-    config: HubConfig, security: HubSecurityComponents, callbacks: HubComponentCallbacks
+    config: HubConfig,
+    security: HubSecurityComponents,
+    callbacks: HubComponentCallbacks,
+    *,
+    first_pinned: Callable[[str, Any], None] = lambda name, websocket: None,
 ) -> HubIdentityGate:
     """Build the registration identity gate; the proof requirement is read live."""
     return HubIdentityGate(
@@ -151,6 +156,7 @@ def build_identity_gate(
         require_identity_proof=lambda: bool(
             getattr(callbacks.owner, "require_identity_proof", False)
         ),
+        first_pinned=first_pinned,
     )
 
 
@@ -218,7 +224,9 @@ def build_gates(
         connection.add_close_listener(sessions.closed)
     frame_signing = FrameSigningSessions()
     connection.add_close_listener(frame_signing.forget)
-    identity = build_identity_gate(config, security, callbacks)
+    identity = build_identity_gate(
+        config, security, callbacks, first_pinned=clients.clients.revoke_other_claims
+    )
     counters = clients.counters
 
     def count_refusal() -> None:

@@ -170,6 +170,10 @@ class HubIdentityGate:
     require_identity_proof : Callable[[], bool], default=lambda: False
         Whether the trust-on-first-use posture refuses an unpinned name that
         presents no proof, read at each registration; off by default.
+    first_pinned : Callable[[str, Any], None], default=lambda name, websocket: None
+        Told each name that gets its first pin, with the connection that proved the key,
+        before anything else can run: a claim on the name that was admitted without a
+        proof and still waits must not get it any more.
     """
 
     def __init__(
@@ -182,7 +186,9 @@ class HubIdentityGate:
         pin_store: IdentityPinStore | None = None,
         clock: Callable[[], float] = time.time,
         require_identity_proof: Callable[[], bool] = lambda: False,
+        first_pinned: Callable[[str, Any], None] = lambda name, websocket: None,
     ) -> None:
+        self._first_pinned = first_pinned
         self._require_identity_binding = require_identity_binding
         self._require_identity_proof = require_identity_proof
         self._identity_trust_bundle = identity_trust_bundle
@@ -386,6 +392,7 @@ class HubIdentityGate:
         if is_release_sidecar(sender):
             return True
         pin_store.pin(sender, key_id=key_id, public_key=presented_key, now=now)
+        self._first_pinned(sender, websocket)
         self._record_first_use_in_pinned_replay(subject, sender, key_id, data, now=now)
         return True
 

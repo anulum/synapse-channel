@@ -16,18 +16,30 @@ A connection that begins in this time holds its name before its registration is 
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import json
 import time
+from pathlib import Path
 
 import pytest
 from websockets.asyncio.client import ClientConnection, connect
 
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_until_type, running_hub, send_json, slow_disk, until
+from synapse_channel.cli_messaging_parsers import add_parsers
 from synapse_channel.core.hub import SynapseHub
-from synapse_channel.core.name_departure import Departures, has_ended, holder_left, settle_departure
+from synapse_channel.core.identity_keys import load_signing_key, sign_registration
+from synapse_channel.core.name_departure import (
+    DEPARTURE_STEP_SECONDS,
+    DEPARTURE_STEPS,
+    Departures,
+    ended_holder_left,
+    has_ended,
+    settle_departure,
+)
 from synapse_channel.core.name_ownership import DEFAULT_LEASE_OFFLINE_TTL
+from synapse_channel.machine_identity import ensure_machine_identity
 
 NAME = "PROJ/builder"
 
@@ -43,6 +55,13 @@ async def _register(websocket: ClientConnection, **fields: object) -> None:
     """Send the registration; return once the hub has received it."""
     await send_json(websocket, **{"type": "heartbeat", "sender": NAME, **fields})
     await (await websocket.ping())
+
+
+async def _claim(hub: SynapseHub, websocket: ClientConnection, **fields: object) -> None:
+    """Send the registration; return once the hub weighs this claim and waits with it."""
+    waiting = len(hub.clients.undecided_claims(NAME))
+    await send_json(websocket, **{"type": "heartbeat", "sender": NAME, **fields})
+    await until(lambda: len(hub.clients.undecided_claims(NAME)) > waiting)
 
 
 async def _held(hub: SynapseHub) -> object:
@@ -72,7 +91,7 @@ async def test_a_client_that_comes_back_waits_for_its_own_last_frames() -> None:
                 await send_json(first, type="claim", sender=NAME, task_id=task)
             await first.close()
             await until(lambda: has_ended(former))
-            await _register(back)
+            await _claim(hub, back)
             assert hub.clients.agent_sockets[NAME] is former
             go_on()
             assert await _verdict(back) == "held"
@@ -89,11 +108,122 @@ async def test_a_takeover_of_an_ended_connection_is_no_takeover() -> None:
             await send_json(first, type="claim", sender=NAME, task_id="T1")
             await first.close()
             await until(lambda: has_ended(former))
-            await _register(back, takeover=True)
+            await _claim(hub, back, takeover=True)
             go_on()
             assert await _verdict(back) == "held"
         assert hub.state.claims["T1"].owner == NAME
         assert hub.clients.counters.takeovers == 0
+
+
+@pytest.mark.parametrize("fields", [{}, {"takeover": True, "lease": True}], ids=["claim", "waiter"])
+async def test_an_attempt_that_gave_up_gets_neither_the_name_nor_a_lease(
+    fields: dict[str, bool],
+) -> None:
+    """Its later frames do not claim the name either, and the next attempt finds it free."""
+    async with running_hub(_hub()) as (hub, uri), connect(uri) as next_one:
+        first = await connect(uri)
+        await _register(first)
+        former = await _held(hub)
+        async with slow_disk(hub) as go_on:
+            await send_json(first, type="claim", sender=NAME, task_id="T1")
+            await first.close()
+            await until(lambda: has_ended(former))
+            given_up = await connect(uri)
+            await _claim(hub, given_up, **fields)
+            await send_json(given_up, type="claim", sender=NAME, task_id="T2")
+            await given_up.close()
+            go_on()
+        await until(lambda: len(hub.clients.connected_clients) == 1)
+        assert NAME not in hub.clients.agent_sockets
+        assert not hub.clients.ownership.is_leased(NAME)
+        assert "T2" not in hub.state.claims
+        await _register(next_one, **fields)
+        assert await _verdict(next_one) == "held"
+
+
+async def test_a_registration_that_ends_at_once_locks_its_name_for_nobody() -> None:
+    """The registration and the close arrive together, so nobody receives the token."""
+    async with running_hub(_hub()) as (hub, uri), connect(uri) as next_one:
+        async with connect(uri) as ended:
+            await send_json(ended, type="heartbeat", sender=NAME, takeover=True, lease=True)
+        await until(lambda: len(hub.clients.connected_clients) == 1)
+        assert not hub.clients.ownership.is_leased(NAME)
+        await _register(next_one, lease=True)
+        assert await _verdict(next_one) == "held"
+
+
+async def test_a_connection_that_has_ended_evicts_no_live_holder() -> None:
+    async with running_hub(_hub()) as (hub, uri), connect(uri) as holder:
+        await _register(holder)
+        live = await _held(hub)
+        async with connect(uri) as ended:
+            await send_json(ended, type="heartbeat", sender=NAME, takeover=True)
+        await until(lambda: len(hub.clients.connected_clients) == 1)
+        assert hub.clients.agent_sockets[NAME] is live
+        assert await _verdict(holder) == "held"
+
+
+async def test_a_claim_without_a_proof_ends_when_the_name_gets_its_first_key(
+    tmp_path: Path,
+) -> None:
+    """The unproven claim came first and waits; the owner of the key gets the name."""
+    hub = SynapseHub(
+        hub_id="syn-test", auth_timeout=HANG_GUARD_SECONDS, identity_pin_path=tmp_path / "pins.json"
+    )
+    identity = ensure_machine_identity(base=tmp_path)
+    proven = sign_registration(
+        {
+            "type": "heartbeat",
+            "sender": NAME,
+            "target": "System",
+            "payload": "",
+            "identity_public_key": identity.public_key,
+        },
+        private_key=load_signing_key(identity.key_path),
+        key_id=identity.key_id,
+        nonce="nonce-of-the-owner",
+        sequence=1,
+    )
+    async with running_hub(hub) as (_, uri), connect(uri) as stranger, connect(uri) as owner:
+        first = await connect(uri)
+        await _register(first)
+        former = await _held(hub)
+        async with slow_disk(hub) as go_on:
+            await send_json(first, type="claim", sender=NAME, task_id="T1")
+            await first.close()
+            await until(lambda: has_ended(former))
+            await _claim(hub, stranger, takeover=True)
+            await _claim(hub, owner, **proven)
+            assert hub.identity_pins.pinned(NAME) is not None
+            go_on()
+            await read_until_type(stranger, "name_conflict")
+            assert await _verdict(owner) == "held"
+
+
+async def test_a_claim_that_has_the_name_is_out_of_reach_of_a_later_refusal() -> None:
+    """The former connection does not answer its close, so the takeover is not over yet."""
+    async with (
+        running_hub(_hub()) as (hub, uri),
+        connect(uri) as former,
+        connect(uri) as back,
+    ):
+        await _register(former)
+        held = await _held(hub)
+        former.transport.pause_reading()
+        await _register(back, takeover=True)
+        await until(lambda: hub.clients.agent_sockets[NAME] is not held)
+        hub.clients.revoke_claims(NAME)
+        assert not hub.clients.is_spent(hub.clients.agent_sockets[NAME])
+        former.transport.resume_reading()
+        assert await _verdict(back) == "held"
+
+
+def test_a_claim_waits_less_than_a_waiter_does() -> None:
+    """Else the waiter has given up when its claim is decided, and its seat has none."""
+    parser = argparse.ArgumentParser()
+    add_parsers(parser.add_subparsers())
+    patience = parser.parse_args(["wait", "--name", NAME]).ready_timeout
+    assert DEPARTURE_STEPS * DEPARTURE_STEP_SECONDS <= 0.7 * patience
 
 
 async def test_two_attempts_of_one_client_wait_for_each_other() -> None:
@@ -107,8 +237,8 @@ async def test_two_attempts_of_one_client_wait_for_each_other() -> None:
             await first.close()
             await until(lambda: has_ended(former))
             given_up = await connect(uri)
-            await _register(given_up)
-            await _register(second)
+            await _claim(hub, given_up)
+            await _claim(hub, second)
             await given_up.close()
             go_on()
             assert await _verdict(second) == "held"
@@ -123,7 +253,7 @@ async def test_a_connection_that_does_not_come_to_its_end_is_a_conflict_as_befor
             await send_json(first, type="claim", sender=NAME, task_id="T1")
             await first.close()
             await until(lambda: has_ended(former))
-            await _register(back)
+            await _claim(hub, back)
             refusal = await read_until_type(back, "name_conflict")
             assert refusal["target"] == NAME
 
@@ -142,7 +272,7 @@ async def test_a_name_revoked_during_the_wait_has_to_be_proven_again(
             await send_json(first, type="claim", sender=NAME, task_id="T1")
             await first.close()
             await until(lambda: has_ended(former))
-            await _register(back, takeover=takeover)
+            await _claim(hub, back, takeover=takeover)
             if left_first:
                 hub.clients.drop_client(former)
             assert hub.clients.revoke_name(NAME) is (None if left_first else former)
@@ -162,7 +292,7 @@ async def test_a_name_claimed_anew_after_its_revocation_is_not_taken_by_the_old_
             await send_json(first, type="claim", sender=NAME, task_id="T1")
             await first.close()
             await until(lambda: has_ended(former))
-            await _register(old, takeover=True)
+            await _claim(hub, old, takeover=True)
             hub.clients.revoke_name(NAME)
             await _register(new)
             await read_until_type(old, "name_conflict")
@@ -180,7 +310,7 @@ async def test_a_leased_name_stays_behind_its_token_when_its_holder_has_ended() 
             await send_json(first, type="claim", sender=NAME, task_id="T1")
             await first.close()
             await until(lambda: has_ended(former))
-            await _register(stranger)
+            await _claim(hub, stranger)
             go_on()
             await read_until_type(stranger, "name_conflict")
             await stranger.wait_closed()
@@ -202,7 +332,7 @@ async def test_the_lease_runs_out_after_a_departure_that_was_waited_for() -> Non
             await send_json(first, type="claim", sender=NAME, task_id="T1")
             await first.close()
             await until(lambda: has_ended(former))
-            await _register(other)
+            await _claim(hub, other)
             go_on()
             assert await _verdict(other) == "held"
 
@@ -316,19 +446,51 @@ async def test_a_live_holder_is_refused_at_once() -> None:
 
 async def test_a_hub_that_stood_still_has_used_up_one_step_only() -> None:
     departures: Departures = {}
-    holder = object()
-    waiting = asyncio.create_task(holder_left(departures, holder, step=0.02, steps=3))
+    held_by: list[object] = [object()]
+    asked: list[bool] = []
+
+    def ended_holder() -> object | None:
+        asked.append(bool(held_by))
+        return held_by[0] if held_by else None
+
+    waiting = asyncio.create_task(ended_holder_left(departures, ended_holder, step=0.02, steps=3))
     await asyncio.sleep(0)
     time.sleep(0.2)  # the whole hub stands still for longer than all three steps
     await asyncio.sleep(0)
     await asyncio.sleep(0)
-    settle_departure(departures, holder)
+    settle_departure(departures, held_by.pop())
     assert await waiting is True
+    assert asked[-1] is False  # the wait ended because the holder left, not by its steps
 
 
 async def test_a_wait_ends_after_its_steps_and_settling_nobody_is_harmless() -> None:
     departures: Departures = {}
     holder = object()
-    assert await holder_left(departures, holder, step=0.001, steps=3) is False
+    asked: list[object] = []
+
+    def ended_holder() -> object:
+        asked.append(holder)
+        return holder
+
+    assert await ended_holder_left(departures, ended_holder, step=0.001, steps=3) is True
+    assert len(asked) == 3
     settle_departure(departures, holder)
     settle_departure(departures, holder)
+
+
+async def test_ended_holders_in_turn_share_the_steps_of_one_wait() -> None:
+    departures: Departures = {}
+    holders = [object() for _ in range(5)]
+    waited_for: list[object] = []
+
+    def ended_holder() -> object:
+        waited_for.append(holders[len(waited_for)])
+        asyncio.get_running_loop().call_soon(settle_departure, departures, waited_for[-1])
+        return waited_for[-1]
+
+    await ended_holder_left(departures, ended_holder, step=HANG_GUARD_SECONDS, steps=3)
+    assert waited_for == holders[:3]
+
+
+async def test_a_name_that_nobody_ended_holds_is_not_waited_for() -> None:
+    assert await ended_holder_left({}, lambda: None) is False
