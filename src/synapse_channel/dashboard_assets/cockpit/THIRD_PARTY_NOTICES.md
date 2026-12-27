@@ -11,7 +11,7 @@ Contact: www.anulum.li | protoscience@anulum.li
 
 The cockpit in this directory is built from `clients/cockpit`, licensed AGPL-3.0-or-later. Its bundle includes the npm packages below, each under its own licence, whose text is reproduced as the package ships it.
 
-## @fontsource/jetbrains-mono 6.0.0 — OFL-1.1
+## @fontsource/jetbrains-mono 6.0.1 — OFL-1.1
 
 ```text
 Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
@@ -109,7 +109,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
 
-## @fontsource/space-grotesk 6.0.0 — OFL-1.1
+## @fontsource/space-grotesk 6.0.1 — OFL-1.1
 
 ```text
 Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
