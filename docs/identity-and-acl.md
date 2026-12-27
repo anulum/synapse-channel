@@ -210,9 +210,10 @@ The ACL model and its evaluation are implemented in
     --key-id <id> --reason <text>` revokes an enrolled key without a
     replacement, for example after a lost laptop. It passes the same authority
     gates. The key is kept as revoked history and its live socket is closed
-    (4018). Keys in the startup-loaded trust file require restarting the CLI hub
-    with the updated bundle; editing the file alone is not live revocation or
-    eviction of an already admitted socket.
+    (4018). A registration that the hub has not finished ends too, together with
+    the request that came with it. Keys in the startup-loaded trust file require
+    restarting the CLI hub with the updated bundle; editing the file alone is not
+    live revocation or eviction of an already admitted socket.
   - **Storage:** the enrolled keys live in the hub-owned, owner-only store, in
     the trust-bundle format. A restarted hub loads it on top of the trust file.
   - **Audit:** every change writes an `identity_enrollment` audit trail

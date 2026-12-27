@@ -1202,7 +1202,9 @@ class SynapseHub(HubConfigView):
             self._recipient_liveness.touch(sender, self.clock())
         if is_new_agent:
             await self._broadcast_presence("joined", sender)
-        return sender
+        # The steps above can wait, for a slow client for example. A connection that lost its
+        # name in the meantime must not carry out this frame, whatever it asks for.
+        return sender if self._still_holds(sender, websocket) else None
 
     async def _heartbeat_registered_sender(self, sender: str, websocket: Any) -> bool:
         """Refresh presence under the actor only while this socket still owns the name."""
@@ -1235,14 +1237,18 @@ class SynapseHub(HubConfigView):
         # the first handler resumes here. Never let the stale continuation put
         # itself back into agent_sockets after socket_agent has moved to the real
         # winner; both maps must remain one bijection.
-        if not heartbeat_applied or self.clients.bound_agent(websocket) != sender:
-            logger.info(
-                "superseded sender continuation dropped sender=%s remote_host=%s",
-                sender,
-                self.clients.remote_host(websocket),
-            )
-            return False
-        return True
+        return self._still_holds(sender, websocket) and heartbeat_applied
+
+    def _still_holds(self, sender: str, websocket: Any) -> bool:
+        """Return whether a registration that waited still speaks for its name."""
+        if self.clients.bound_agent(websocket) == sender:
+            return True
+        logger.info(
+            "superseded sender continuation dropped sender=%s remote_host=%s",
+            sender,
+            self.clients.remote_host(websocket),
+        )
+        return False
 
     async def _register_delivery_frame(
         self, sender: str, msg_type: str, data: dict[str, Any], websocket: Any, was_bound: bool

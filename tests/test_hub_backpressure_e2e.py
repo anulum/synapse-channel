@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import logging
 import socket
 from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
@@ -27,6 +28,8 @@ from hub_e2e_helpers import (
     connect_agent,
     read_until_type,
     running_hub,
+    send_json,
+    until,
     watch_stall,
 )
 from synapse_channel.cli import main
@@ -270,6 +273,46 @@ async def test_a_bystander_that_stopped_reading_does_not_make_a_delivery_unknown
     store.close()
     held = written[EventKind.DELIVERY_RECEIPT_IMMEDIATE] - written[EventKind.CHAT]
     assert held < DEFAULT_SEND_TIMEOUT
+
+
+async def _first_claim_ends_with_its_name(
+    hub: SynapseHub, uri: str, observer: AgentHandle, turn: int, caplog: pytest.LogCaptureFixture
+) -> bool:
+    """Revoke a seat while its first frame, a claim, waits; return whether it still waited."""
+    name, task = f"P/seat-{turn}", f"T{turn}"
+    async with connect(uri) as seat:
+        await send_json(seat, type="claim", sender=name, task_id=task)
+        await observer.recorder.wait_for(lambda m: m.get("agent") == name)
+        hub.clients.revoke_name(name)
+        if task in hub.state.claims:
+            return False
+        dropped = f"dropped sender={name} "
+        await until(lambda: task in hub.state.claims or dropped in caplog.text)
+        assert task not in hub.state.claims
+    return True
+
+
+async def test_a_first_frame_ends_with_the_name_it_was_sent_under(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A slow bystander holds up the announcement of a seat; its name is revoked meanwhile."""
+    caplog.set_level(logging.INFO, logger="synapse.hub")
+    hub = SynapseHub(auth_timeout=HANG_GUARD_SECONDS)
+    async with _small_buffer_server(hub.handler) as (uri, server):
+        observer = await connect_agent("P/observer", uri)
+        try:
+            async with _unread_client(uri) as unread:
+                await read_until_type(unread, "welcome")
+                await unread.send(json.dumps({"sender": "P/bystander", "type": "heartbeat"}))
+                await observer.recorder.wait_for(lambda m: m.get("agent") == "P/bystander")
+                async with _blocked_peer(server, unread, "P/bystander"):
+                    for turn in range(20):
+                        if await _first_claim_ends_with_its_name(hub, uri, observer, turn, caplog):
+                            break
+                    else:
+                        pytest.fail("no name was revoked while its first frame waited")
+        finally:
+            await close_agents(observer)
 
 
 @contextlib.asynccontextmanager
