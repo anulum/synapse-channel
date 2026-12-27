@@ -315,6 +315,27 @@ async def test_a_first_frame_ends_with_the_name_it_was_sent_under(
             await close_agents(observer)
 
 
+async def test_a_new_owner_that_leaves_before_its_grant_still_ends_the_old_connection(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The former connection holds no name after the takeover, so the hub closes it all the same."""
+    caplog.set_level(logging.INFO, logger="synapse.hub")
+    hub = SynapseHub(auth_timeout=HANG_GUARD_SECONDS)
+    async with _small_buffer_server(hub.handler) as (uri, server), connect(uri) as former:
+        await send_json(former, sender="P/seat", type="heartbeat")
+        await until(lambda: "P/seat" in hub.clients.agent_sockets)
+        async with _unread_client(uri) as unread:
+            await read_until_type(unread, "welcome")
+            async with _blocked_peer(server, unread, "P/seat"):
+                await send_json(
+                    unread, sender="P/seat", type="heartbeat", takeover=True, lease=True
+                )
+                await until(lambda: "takeover accepted sender=P/seat" in caplog.text)
+                unread.transport.abort()
+                await asyncio.wait_for(former.wait_closed(), HANG_GUARD_SECONDS)
+    assert (former.close_code, former.close_reason) == (4010, "superseded")
+
+
 @contextlib.asynccontextmanager
 async def _slow_client() -> AsyncIterator[tuple[HubBroadcaster, ClientConnection]]:
     """Bind one real client that stopped reading to a broadcaster with long deadlines."""

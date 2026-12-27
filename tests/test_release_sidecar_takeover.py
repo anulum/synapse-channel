@@ -138,12 +138,16 @@ async def test_a_connection_whose_name_was_revoked_registers_under_no_other(
         await _until(lambda: not hub.clients.connected_clients)
 
 
-async def test_a_takeover_whose_owner_left_at_once_still_ends_the_old_connection() -> None:
-    """The lease grant cannot be delivered, and the former connection is closed all the same."""
+async def test_a_takeover_whose_sender_left_at_once_takes_no_name() -> None:
+    """The end comes with the claim, so the live holder keeps its name and its connection."""
     hub = SynapseHub(authenticator=TokenAuthenticator(_TOKENS))
-    async with running_hub(hub) as (_, uri), connect(uri) as former:
-        await _join(former, "P/x0", "own-secret", "T")
+    async with running_hub(hub) as (_, uri), connect(uri) as holder:
+        await _join(holder, "P/x0", "own-secret", "T")
         await _take_over_and_leave(uri, "P/x0")
-        await asyncio.wait_for(former.wait_closed(), HANG_GUARD_SECONDS)
-        assert (former.close_code, former.close_reason) == (4010, "superseded")
-        await _until(lambda: not hub.clients.connected_clients)
+        await _until(lambda: len(hub.clients.connected_clients) == 1)
+
+        seat = {"sender": "P/x0", "token": "own-secret"}
+        await send_json(holder, **seat, type="claim", task_id="T2", paths=["T2"])
+        await read_until_type(holder, "claim_granted")
+        assert not hub.clients.ownership.is_leased("P/x0")
+        assert hub.state.claims["T2"].owner == "P/x0"
