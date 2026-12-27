@@ -115,6 +115,7 @@ class HubClientRegistry:
         self._spent: set[Any] = set()
         self._departures: Departures = {}
         self._claims: dict[Any, str] = {}
+        self._unannounced: set[str] = set()
 
     @property
     def max_clients(self) -> int:
@@ -194,20 +195,26 @@ class HubClientRegistry:
         self._capacity.note_connected(websocket)
 
     def drop_client(self, websocket: Any) -> str | None:
-        """Drop a socket and return the active agent name that disappeared, if any."""
+        """Drop a socket and return the active agent name that disappeared, if any.
+
+        A name whose registration was not complete yet was never announced as online, so
+        it does not count as one that disappeared.
+        """
         self.connected_clients.discard(websocket)
         self.socket_quota_principals.pop(websocket, None)
         self._socket_identity_proofs.pop(websocket, None)
         self._spent.discard(websocket)
         self._capacity.note_disconnected(websocket)
         name = self.socket_agent.pop(websocket, None)
-        owned = name is not None and self.agent_sockets.get(name) == websocket
-        if name is not None and owned:
+        announced = False
+        if name is not None and self.agent_sockets.get(name) == websocket:
+            announced = name not in self._unannounced
+            self._unannounced.discard(name)
             self.agent_sockets.pop(name, None)
             self._sessions.clear(name)
             self.ownership.mark_offline(name)
         settle_departure(self._departures, websocket)
-        return name if owned else None
+        return name if announced else None
 
     def revoke_name(self, name: str) -> Any | None:
         """Detach ``name`` and release its ownership lease for operator recovery.
@@ -238,6 +245,7 @@ class HubClientRegistry:
         if websocket is not None:
             self._take_name_from(websocket)
         self.revoke_claims(name)
+        self._unannounced.discard(name)
         self._sessions.clear(name)
         self.ownership.release(name)
         return websocket
@@ -354,8 +362,13 @@ class HubClientRegistry:
         return self.socket_agent.get(websocket)
 
     def set_agent_socket(self, sender: str, websocket: Any) -> bool:
-        """Bind ``sender`` to ``websocket`` and return whether it was newly online."""
-        is_new_agent = sender not in self.agent_sockets
+        """Complete the registration of ``sender``; return whether it was newly online.
+
+        The name belongs to ``websocket`` since :meth:`resolve_sender` bound it. Only now
+        may it be announced, once, and by the connection that holds it at this moment.
+        """
+        is_new_agent = sender in self._unannounced or sender not in self.agent_sockets
+        self._unannounced.discard(sender)
         self.agent_sockets[sender] = websocket
         return is_new_agent
 
@@ -594,6 +607,34 @@ class HubClientRegistry:
         )
         await self.close_socket(websocket, code=4009, reason="name conflict")
 
+    async def _refuse_owned(
+        self,
+        sender: str,
+        websocket: Any,
+        *,
+        send_json: Callable[[Any, dict[str, Any]], Awaitable[None]],
+        system: Callable[..., dict[str, Any]],
+    ) -> None:
+        """Answer a claim on a leased name without its token, and close its connection."""
+        logger.info(
+            "ownership refused sender=%s requester_host=%s reason=name owned",
+            sender,
+            self.remote_host(websocket),
+        )
+        await send_json(
+            websocket,
+            system(
+                f"Name '{sender}' is protected by an ownership lease. "
+                "Reconnect presenting its owner_lease token, wait "
+                f"{self.ownership.offline_ttl:.0f}s after its holder "
+                "disconnects for the lease to lapse, or choose a "
+                "unique --name.",
+                msg_type=MessageType.NAME_CONFLICT,
+                target=sender,
+            ),
+        )
+        await self.close_socket(websocket, code=4016, reason="name owned")
+
     async def resolve_sender(
         self,
         sender: str,
@@ -653,6 +694,8 @@ class HubClientRegistry:
         comes before the ownership gate, so nothing can change between the gate and
         the binding. A claim whose name was revoked while it was decided is refused.
 
+        A first claim sets ``agent_sockets`` and ``socket_agent`` in one step, before
+        its registration is complete, so a second claim on the name meets a holder.
         An accepted takeover rebinds ``agent_sockets`` and ``socket_agent`` to
         the new owner *synchronously, before* the eviction close handshake
         awaits. From any other task's point of view the name therefore switches
@@ -683,24 +726,7 @@ class HubClientRegistry:
                 await self._refuse_conflict(sender, websocket, send_json=send_json, system=system)
                 return None
             if self.ownership.is_leased(sender) and not self.ownership.matches(sender, owner_lease):
-                logger.info(
-                    "ownership refused sender=%s requester_host=%s reason=name owned",
-                    sender,
-                    self.remote_host(websocket),
-                )
-                await send_json(
-                    websocket,
-                    system(
-                        f"Name '{sender}' is protected by an ownership lease. "
-                        "Reconnect presenting its owner_lease token, wait "
-                        f"{self.ownership.offline_ttl:.0f}s after its holder "
-                        "disconnects for the lease to lapse, or choose a "
-                        "unique --name.",
-                        msg_type=MessageType.NAME_CONFLICT,
-                        target=sender,
-                    ),
-                )
-                await self.close_socket(websocket, code=4016, reason="name owned")
+                await self._refuse_owned(sender, websocket, send_json=send_json, system=system)
                 return None
             owner_ws = self.agent_sockets.get(sender)
             if owner_ws is not None and owner_ws != websocket:
@@ -718,7 +744,11 @@ class HubClientRegistry:
                     return sender
                 await self._refuse_conflict(sender, websocket, send_json=send_json, system=system)
                 return None
+            # Both maps in one step: a claim, a revocation or a departure that comes before
+            # this registration is complete has to find the holder.
             self.socket_agent[websocket] = sender
+            self.agent_sockets[sender] = websocket
+            self._unannounced.add(sender)
             await self._admit_owner(
                 sender,
                 websocket,
