@@ -20,6 +20,7 @@ import logging
 from typing import TYPE_CHECKING, Any, cast
 
 from synapse_channel.core.acl import PIN_RECLAIM, WOULD_ALLOW, Target, evaluate_access
+from synapse_channel.core.handlers.requester_proof import requester_key_id
 from synapse_channel.core.identity_namespace import project_of
 from synapse_channel.core.identity_pin_governance import pin_reclaim_denial
 from synapse_channel.core.journal import EventKind, record_identity_pin_reclaim
@@ -63,8 +64,7 @@ async def handle_identity_pin_reclaim(
         pin_name,
         ttl_seconds=hub.clients.ownership.offline_ttl,
     )
-    requester_pin = hub.identity_pins.pinned(sender)
-    requester_bound = hub.require_identity_binding or requester_pin is not None
+    proven_key_id = requester_key_id(hub, websocket, sender)
     journal = hub.journal
     denial = pin_reclaim_denial(
         requester=sender,
@@ -73,7 +73,7 @@ async def handle_identity_pin_reclaim(
         reason=reason,
         pin=pin,
         acl_allowed=_acl_allows(hub, sender, pin_name),
-        requester_bound=requester_bound,
+        requester_bound=proven_key_id is not None,
         journal_available=journal is not None,
         owner_online=owner_online,
         lease_live=lease_live,
@@ -103,7 +103,7 @@ async def handle_identity_pin_reclaim(
     journal = cast(EventStore, journal)  # availability is enforced by pin_reclaim_denial
     provenance: dict[str, Any] = {
         "operator": sender,
-        "operator_key_id": requester_pin.key_id if requester_pin is not None else "bundle",
+        "operator_key_id": proven_key_id,
         "pin_name": pin_name,
         "expected_key_id": expected_key_id,
         "reason": reason,

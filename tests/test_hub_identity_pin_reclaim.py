@@ -29,6 +29,7 @@ from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.machine_identity import machine_identity_agent_kwargs
+from test_hub_identity_enrollment import _connected, _refused
 
 OPERATOR = "OPS/operator"
 PIN_NAME = "PROJ/wedged"
@@ -633,5 +634,43 @@ async def test_an_unpinned_operator_cannot_reclaim(
         kept = hub.identity_pins.pinned(PIN_NAME)
         assert kept is not None and kept.key_id == key_id
     assert "not cryptographically bound" in capsys.readouterr().out
+    assert not [event for event in store.read_all() if event.kind == EventKind.IDENTITY_PIN_RECLAIM]
+    store.close()
+
+
+async def test_a_name_pinned_by_its_owner_proves_no_other_connection(tmp_path: Path) -> None:
+    """The operator proves its key while a connection without a proof still holds the name."""
+    store = EventStore(tmp_path / "events.db")
+    hub = SynapseHub(
+        hub_id="syn-pin-unproven-holder",
+        identity_pin_path=tmp_path / "pins.json",
+        lease_offline_ttl=0.0,
+        journal=store,
+        acl_policy=_policy(),
+        require_acl=True,
+    )
+    async with running_hub(hub) as (_, uri):
+        async with _connected(PIN_NAME, uri, _machine(tmp_path, "target")):
+            pass
+        await _await_registry(hub, PIN_NAME, online=False)
+        pin = hub.identity_pins.pinned(PIN_NAME)
+        assert pin is not None
+        async with _connected(OPERATOR, uri, {}) as (holder, inbox):
+            assert await _refused(OPERATOR, uri, _machine(tmp_path, "operator")) == "name conflict"
+            assert hub.identity_pins.pinned(OPERATOR) is not None
+            await holder.send_message(
+                MessageType.IDENTITY_PIN_RECLAIM,
+                target="System",
+                pin_name=PIN_NAME,
+                expected_key_id=pin.key_id,
+                reason="recover wedged holder",
+                break_glass=False,
+            )
+            result = await inbox.wait_for(
+                lambda m: m.get("type") == MessageType.IDENTITY_PIN_RECLAIM_RESULT
+            )
+        assert result["applied"] is False
+        assert "not cryptographically bound" in result["payload"]
+        assert hub.identity_pins.pinned(PIN_NAME) == pin
     assert not [event for event in store.read_all() if event.kind == EventKind.IDENTITY_PIN_RECLAIM]
     store.close()

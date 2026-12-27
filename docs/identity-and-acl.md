@@ -163,9 +163,10 @@ The ACL model and its evaluation are implemented in
   --operator <identity> --expected-key-id <key> --reason <text>` asks the live
   hub to remove one exact TOFU pin. The handler always enforces an
   `identity-pin-reclaim` ACL grant on target kind `agent`, even when general
-  `--require-acl` enforcement is off; the requester must itself be pinned or
-  operator-bundle-bound, and a hub without `--db` refuses because it cannot
-  write the mandatory audit event. The safe path accepts an offline name whose
+  `--require-acl` enforcement is off; the requester's own connection must have
+  proven the key pinned to its name or be operator-bundle-bound, and a hub
+  without `--db` refuses because it cannot write the mandatory audit event. A
+  connection that only holds a name whose owner proved a key elsewhere is refused. The safe path accepts an offline name whose
   ownership lease has lapsed under `--lease-offline-ttl`. It also accepts a
   socket-up holder after it has lacked both a recent reaction and a live waiter
   for that TTL *after* the recipient-liveness window elapsed; keepalive

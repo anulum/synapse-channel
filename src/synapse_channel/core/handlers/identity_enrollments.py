@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 from synapse_channel.core.acl import IDENTITY_ENROLL, WOULD_ALLOW, Target, evaluate_access
+from synapse_channel.core.handlers.requester_proof import requester_key_id
 from synapse_channel.core.identity_enrollments import (
     ENROLLER_ROLE,
     EnrollmentRequest,
@@ -89,8 +90,10 @@ class _Authority:
         )
 
 
-def _authority(hub: IdentityEnrollmentsContext, sender: str, name: str) -> _Authority:
-    requester_pin = hub.identity_pins.pinned(sender)
+def _authority(
+    hub: IdentityEnrollmentsContext, websocket: Any, sender: str, name: str
+) -> _Authority:
+    proven_key_id = requester_key_id(hub, websocket, sender)
     moment = hub.clock()
     return _Authority(
         enabled=(
@@ -98,13 +101,13 @@ def _authority(hub: IdentityEnrollmentsContext, sender: str, name: str) -> _Auth
             and hub.journal is not None
             and hub.static_identity_trust is not None
         ),
-        requester_bound=hub.require_identity_binding or requester_pin is not None,
+        requester_bound=proven_key_id is not None,
         acl_allowed=_acl_allows(hub, sender, name),
         role_granted=hub.role_grants is not None
         and hub.role_grants.may_claim(sender, f"{project_of(sender)}/{ENROLLER_ROLE}"),
         namespace_allowed=project_of(name) in hub.identity_enrollment_namespaces,
         rate_allowed=hub.enrollment_rate.allows(sender, now=moment),
-        operator_key_id=requester_pin.key_id if requester_pin is not None else "bundle",
+        operator_key_id=proven_key_id or "",
         moment=moment,
     )
 
@@ -123,7 +126,7 @@ async def handle_identity_enroll(
         expected_key_id=str(data.get("expected_key_id") or "").strip(),
         expires_at=expires_at,
     )
-    authority = _authority(hub, sender, request.name)
+    authority = _authority(hub, websocket, sender, request.name)
     static = hub.static_identity_trust
     denial = enrollment_denial(
         request,
@@ -187,7 +190,7 @@ async def handle_identity_revoke(
     name = str(data.get("name") or "").strip()
     key_id = str(data.get("key_id") or "").strip()
     reason = str(data.get("reason") or "")
-    authority = _authority(hub, sender, name)
+    authority = _authority(hub, websocket, sender, name)
     static = hub.static_identity_trust
     denial = authority.denial() or revocation_denial(
         name=name,

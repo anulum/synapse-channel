@@ -453,6 +453,22 @@ async def test_a_pinned_requester_is_proven_and_its_pin_key_is_audited(tmp_path:
     assert audit[-1]["operator_key_id"] == operator_key_id
 
 
+async def test_a_name_pinned_by_its_owner_proves_no_other_connection(tmp_path: Path) -> None:
+    """The owner proves its key while a connection without a proof still holds the name."""
+    machines = Machines(tmp_path / "machines")
+    hub = _hub(tmp_path, machines, require_binding=False)
+    async with running_hub(hub) as (_hub_ref, uri):
+        async with _connected(OPERATOR, uri, {}) as (holder, inbox):
+            assert await _refused(OPERATOR, uri, machines.kwargs("operator")) == "name conflict"
+            assert hub.identity_pins.pinned(OPERATOR) is not None
+            result = await _enrol(inbox, holder, **_seat_request(machines))
+    assert hub.journal is not None
+    hub.journal.close()
+    assert result["applied"] is False
+    assert "cryptographically proven" in result["payload"]
+    assert _audit(tmp_path) == []
+
+
 def test_replacing_enrolled_keys_needs_a_static_trust_bundle() -> None:
     hub = SynapseHub()
     with pytest.raises(ValueError, match="identity trust bundle"):

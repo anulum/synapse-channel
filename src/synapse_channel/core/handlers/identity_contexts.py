@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 
     from synapse_channel.core.acl import AclPolicy
     from synapse_channel.core.approval_load import ApprovalLoad
+    from synapse_channel.core.frame_signing import FrameSigningSessions
     from synapse_channel.core.hub_liveness import HubLivenessView
     from synapse_channel.core.identity_enrollments import EnrollmentRateLimiter
     from synapse_channel.core.identity_pins import IdentityPinStore
@@ -41,7 +42,26 @@ class ApprovalLoadContext(HandlerContext, Protocol):
         """Return the hub's role grants, which tell which roles an approver holds."""
 
 
-class EntitlementAdvertsContext(HandlerContext, Protocol):
+class ProvenRequesterContext(HandlerContext, Protocol):
+    """What tells whether the connection that asks has proven its name."""
+
+    @property
+    @abstractmethod
+    def frame_signing(self) -> FrameSigningSessions:
+        """Return which key proved each connection."""
+
+    @property
+    @abstractmethod
+    def identity_pins(self) -> IdentityPinStore:
+        """Return the keys pinned to names on first use."""
+
+    @property
+    @abstractmethod
+    def require_identity_binding(self) -> bool:
+        """Return whether every registration is checked against the trust bundle."""
+
+
+class EntitlementAdvertsContext(ProvenRequesterContext, Protocol):
     """Capabilities consumed by entitlement adverts handlers and their callees."""
 
     @property
@@ -49,18 +69,8 @@ class EntitlementAdvertsContext(HandlerContext, Protocol):
     def acl_policy(self) -> AclPolicy | None:
         """Return the acl policy used by this handler family."""
 
-    @property
-    @abstractmethod
-    def identity_pins(self) -> IdentityPinStore:
-        """Return the identity pins used by this handler family."""
 
-    @property
-    @abstractmethod
-    def require_identity_binding(self) -> bool:
-        """Return the require identity binding used by this handler family."""
-
-
-class IdentityEnrollmentsContext(HandlerContext, Protocol):
+class IdentityEnrollmentsContext(ProvenRequesterContext, Protocol):
     """Capabilities consumed by identity enrollments handlers and their callees."""
 
     @property
@@ -92,11 +102,6 @@ class IdentityEnrollmentsContext(HandlerContext, Protocol):
     @abstractmethod
     def identity_enrollment_path(self) -> Path | None:
         """Return the identity enrollment path used by this handler family."""
-
-    @property
-    @abstractmethod
-    def identity_pins(self) -> IdentityPinStore:
-        """Return the identity pins used by this handler family."""
 
     @abstractmethod
     def replace_enrolled_identity_keys(self, enrolled: dict[str, EventSignatureKey]) -> None:
@@ -133,11 +138,6 @@ class IdentityEnrollmentsContext(HandlerContext, Protocol):
 
     @property
     @abstractmethod
-    def require_identity_binding(self) -> bool:
-        """Return the require identity binding used by this handler family."""
-
-    @property
-    @abstractmethod
     def role_grants(self) -> RoleGrants | None:
         """Return the role grants used by this handler family."""
 
@@ -147,7 +147,7 @@ class IdentityEnrollmentsContext(HandlerContext, Protocol):
         """Return the static identity trust used by this handler family."""
 
 
-class IdentityPinsContext(HandlerContext, Protocol):
+class IdentityPinsContext(ProvenRequesterContext, Protocol):
     """Capabilities consumed by identity pins handlers and their callees."""
 
     @property
@@ -157,15 +157,5 @@ class IdentityPinsContext(HandlerContext, Protocol):
 
     @property
     @abstractmethod
-    def identity_pins(self) -> IdentityPinStore:
-        """Return the identity pins used by this handler family."""
-
-    @property
-    @abstractmethod
     def liveness(self) -> HubLivenessView:
         """Return the liveness used by this handler family."""
-
-    @property
-    @abstractmethod
-    def require_identity_binding(self) -> bool:
-        """Return the require identity binding used by this handler family."""

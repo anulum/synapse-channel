@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Any
 
 from synapse_channel.core.acl import ENTITLEMENT_ADVERTISE, WOULD_ALLOW, Target, evaluate_access
 from synapse_channel.core.entitlement_advert import EntitlementAdvertError, validate_advert
+from synapse_channel.core.handlers.requester_proof import requester_key_id
 from synapse_channel.core.identity_namespace import project_of
 from synapse_channel.core.journal import EventKind, record_entitlement_advert
 from synapse_channel.core.protocol import MessageType
@@ -47,11 +48,11 @@ async def handle_entitlement_advert(
     raw = data.get("advert")
     alias = raw.get("pool_alias") if isinstance(raw, dict) else None
     alias_text = alias if isinstance(alias, str) else ""
-    requester_pin = hub.identity_pins.pinned(sender)
+    proven_key_id = requester_key_id(hub, websocket, sender)
     denial = ""
     if hub.journal is None:
         denial = "advertisements need a hub with a durable journal"
-    elif not (hub.require_identity_binding or requester_pin is not None):
+    elif proven_key_id is None:
         denial = "advertisements require a cryptographically proven sender"
     elif not _acl_allows(hub, sender, alias_text):
         denial = "not authorised to advertise this pool alias"
@@ -74,7 +75,7 @@ async def handle_entitlement_advert(
         hub.journal,
         {
             "advertiser": sender,
-            "advertiser_key_id": requester_pin.key_id if requester_pin is not None else "bundle",
+            "advertiser_key_id": proven_key_id,
             "hub_id": hub.hub_id,
             "advert": advert,
         },

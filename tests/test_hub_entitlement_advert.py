@@ -30,7 +30,7 @@ from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
 from test_entitlement_advert import ledger
-from test_hub_identity_enrollment import Machines, _connected, _trust
+from test_hub_identity_enrollment import Machines, _connected, _refused, _trust
 
 OWNER = "OPS/owner"
 WATCHER = "OPS/watcher"
@@ -122,6 +122,21 @@ async def test_a_pinned_owner_is_proven_and_its_pin_key_is_recorded(tmp_path: Pa
     assert result["applied"] is True, result
     [row] = _rows(tmp_path)
     assert row["advertiser_key_id"] == owner_key_id
+
+
+async def test_a_name_pinned_by_its_owner_proves_no_other_connection(tmp_path: Path) -> None:
+    """The owner proves its key while a connection without a proof still holds the name."""
+    machines = Machines(tmp_path / "machines")
+    hub = _hub(tmp_path, machines, bound=False)
+    async with running_hub(hub) as (_hub_ref, uri):
+        async with _connected(OWNER, uri, {}) as (holder, inbox):
+            assert await _refused(OWNER, uri, machines.kwargs("owner")) == "name conflict"
+            assert hub.identity_pins.pinned(OWNER) is not None
+            result = await _send(holder, inbox, _advert())
+    hub.journal.close()
+    assert result["applied"] is False
+    assert "cryptographically proven" in result["payload"]
+    assert _rows(tmp_path) == []
 
 
 def _factory(key: dict[str, Any]) -> Any:
