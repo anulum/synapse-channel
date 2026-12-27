@@ -323,7 +323,10 @@ async def test_stale_handler_cannot_rebind_after_second_takeover(
         await read_json(first)
         await read_json(second)
         await send_json(victim, sender=NAME, type="heartbeat")
-        await _await_bound(hub, NAME)
+        # Bound is not finished: a victim that is still registering would leave the line
+        # that the end of this test waits for. The hub answers one frame after the other.
+        await send_json(victim, sender=NAME, type="who_request")
+        await read_until_type(victim, "who_snapshot")
 
         original_run = hub.state_mutations.run
         first_entered = asyncio.Event()
