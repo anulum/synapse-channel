@@ -40,7 +40,7 @@ step, and the old connection still has the others to leave in.
 """
 
 
-Departures: TypeAlias = dict[Any, "asyncio.Future[None]"]
+Departures: TypeAlias = dict[Any, asyncio.Future[None]]
 """The ended connections that claims wait for."""
 
 
