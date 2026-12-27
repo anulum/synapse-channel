@@ -21,6 +21,8 @@ import contextlib
 import dataclasses
 import importlib
 import io
+import itertools
+import logging
 import os
 import re
 import signal
@@ -35,8 +37,9 @@ from typing import Any
 
 import pytest
 
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, HUB_ANSWER_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
+from slow_link_helpers import SlowLink
 from synapse_channel import cli_seat_hold, seat_fence, seat_hold, seat_waiter, session_ledger
 from synapse_channel.client.agent_dispatch import MessageCallback
 from synapse_channel.core.hub import SynapseHub
@@ -681,6 +684,80 @@ async def test_a_name_still_held_after_the_ghost_window_ends_the_seat(tmp_path: 
             await close_agents(other)
     assert status == SEAT_LIVE_EXIT_CODE
     assert child.returncode is not None
+
+
+async def test_a_silent_hub_and_a_few_refusals_leave_the_agent_running(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Only refusals prove another holder; the time without an answer proves nothing."""
+    caplog.set_level(logging.INFO, logger="synapse.hub")
+    port = free_port()
+    async with _hub_on(port) as uri:
+        holder = SeatHolder("T/seat", uri=uri, token=None, factory=_factory())
+        assert await holder.acquire(timeout=FAST.ready_timeout) == "held"
+    child = await spawn_agent(["sleep", "600"], os.getpid())
+    now, readings = 0.0, 0
+
+    def clock() -> float:
+        nonlocal readings
+        readings += 1
+        return now
+
+    def refusals() -> int:
+        return caplog.text.count("name conflict sender=T/seat-seat ")
+
+    stop = asyncio.Event()
+    # An attempt without an answer lasts this long; one that is cut short only repeats itself.
+    timing = dataclasses.replace(FAST, ready_timeout=HUB_ANSWER_SECONDS / 4)
+    run = asyncio.create_task(supervise(holder, child, stop=stop, timing=timing, clock=clock))
+    try:
+        async with _hub_on(free_port()) as uri:
+            ghost = await connect_agent("T/seat-seat", uri)
+            link = SlowLink(int(uri.rpartition(":")[2]))
+            for _ in range(2):
+                # Nobody answers on the port: the attempts fail while an hour passes.
+                before = readings
+                await _until(lambda seen=before: run.done() or readings >= seen + 2)
+                now += 3600.0
+                refused = refusals()
+                async with await asyncio.start_server(link.handle, "127.0.0.1", port):
+                    await _until(
+                        lambda seen=refused: run.done() or refusals() >= seen + FAST.ghost_refusals
+                    )
+                    link.cut()
+                assert not run.done()
+            await close_agents(ghost)
+            async with await asyncio.start_server(link.handle, "127.0.0.1", port):
+                await _until(lambda: run.done() or not holder.lost)
+                assert not run.done()
+                assert child.returncode is None  # the agent never noticed
+                stop.set()
+                await run
+                await holder.release()
+    finally:
+        stop.set()
+        await asyncio.gather(run, return_exceptions=True)
+
+
+async def test_a_host_that_stood_still_ends_no_seat_on_its_first_refusal(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The window alone is not enough: an hour passes here between any two refusals."""
+    caplog.set_level(logging.INFO, logger="synapse.hub")
+    port = free_port()
+    async with _hub_on(port) as uri:
+        holder = SeatHolder("T/seat", uri=uri, token=None, factory=_factory())
+        assert await holder.acquire(timeout=FAST.ready_timeout) == "held"
+    child = await spawn_agent(["sleep", "600"], os.getpid())
+    async with _hub_on(port) as uri:
+        other = await connect_agent("T/seat-seat", uri)
+        hours = itertools.count(0.0, 3600.0)
+        status = await supervise(
+            holder, child, stop=asyncio.Event(), timing=FAST, clock=lambda: next(hours)
+        )
+        await close_agents(other)
+    assert status == SEAT_LIVE_EXIT_CODE
+    assert caplog.text.count("name conflict sender=T/seat-seat ") == FAST.ghost_refusals
 
 
 def test_a_holder_killed_outright_takes_its_agent_with_it(tmp_path: Path) -> None:

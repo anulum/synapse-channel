@@ -296,7 +296,12 @@ async def _apply(
         return
     hub.replace_enrolled_identity_keys(updated)
     hub.enrollment_rate.record(sender, now=authority.moment)
-    evicted = hub.clients.revoke_name(result.name) if evict and result.name != sender else None
+    evicted = None
+    if evict and result.name == sender:
+        # The seat keeps its own connection; a claim proven with its former key ends.
+        hub.clients.revoke_claims(sender)
+    elif evict:
+        evicted = hub.clients.revoke_name(result.name)
     applied_seq = record_identity_enrollment(
         journal,
         {

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable
+from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Any
 
@@ -102,6 +103,24 @@ async def register_sender(
         await ports.resolve_sender(sender, websocket, False, False, "")
         return None
     was_bound = clients.is_bound(websocket)
+    with nullcontext() if was_bound else clients.claiming(sender, websocket):
+        resolved = await _prove_and_bind(ports, sender, data, websocket, was_bound=was_bound)
+    if resolved is None:
+        return None
+    if secured() and not was_bound:
+        await ports.send_welcome(websocket)
+    return resolved, was_bound
+
+
+async def _prove_and_bind(
+    ports: SenderRegistrationPorts,
+    sender: str,
+    data: dict[str, Any],
+    websocket: Any,
+    *,
+    was_bound: bool,
+) -> str | None:
+    """Check the credentials of one frame, consume its token and resolve its name."""
     if not await ports.authorise(sender, data, websocket):
         return None
     if not was_bound and not ports.peer_proven(sender, websocket):
@@ -111,18 +130,13 @@ async def register_sender(
     if not was_bound and not await ports.require_frame_key(sender, websocket):
         return None
     data.pop("token", None)
-    resolved = await ports.resolve_sender(
+    return await ports.resolve_sender(
         sender,
         websocket,
         bool(data.get("takeover")),
         bool(data.get("lease")),
         str(data.get("owner_lease") or ""),
     )
-    if resolved is None:
-        return None
-    if secured() and not was_bound:
-        await ports.send_welcome(websocket)
-    return resolved, was_bound
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -10,7 +10,8 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from synapse_channel.core.agent_session_attributes import (
@@ -24,6 +25,12 @@ from synapse_channel.core.delivery_modes import DeliveryRefusal
 from synapse_channel.core.hub_address import is_hub_qualified_name
 from synapse_channel.core.hub_counters import HubCounters
 from synapse_channel.core.identifiers import is_valid_sender
+from synapse_channel.core.name_departure import (
+    Departures,
+    has_ended,
+    holder_left,
+    settle_departure,
+)
 from synapse_channel.core.name_ownership import DEFAULT_LEASE_OFFLINE_TTL, NameOwnership
 from synapse_channel.core.protocol import SENDER_HUB, MessageType
 from synapse_channel.core.role_mailbox import is_role_mailbox_key
@@ -106,6 +113,8 @@ class HubClientRegistry:
         self.socket_quota_principals: dict[Any, str] = {}
         self._socket_identity_proofs: dict[Any, tuple[str, str]] = {}
         self._spent: set[Any] = set()
+        self._departures: Departures = {}
+        self._claims: dict[Any, str] = {}
 
     @property
     def max_clients(self) -> int:
@@ -192,12 +201,13 @@ class HubClientRegistry:
         self._spent.discard(websocket)
         self._capacity.note_disconnected(websocket)
         name = self.socket_agent.pop(websocket, None)
-        if name is not None and self.agent_sockets.get(name) == websocket:
+        owned = name is not None and self.agent_sockets.get(name) == websocket
+        if name is not None and owned:
             self.agent_sockets.pop(name, None)
             self._sessions.clear(name)
             self.ownership.mark_offline(name)
-            return name
-        return None
+        settle_departure(self._departures, websocket)
+        return name if owned else None
 
     def revoke_name(self, name: str) -> Any | None:
         """Detach ``name`` and release its ownership lease for operator recovery.
@@ -210,6 +220,9 @@ class HubClientRegistry:
         The returned socket remains in ``connected_clients`` until its normal
         connection teardown runs, so the caller may send a final notice and
         close it without bypassing connection accounting.
+
+        A claim on the name that is still being decided was proven before the
+        revocation. It loses its right to register too and is refused.
 
         Parameters
         ----------
@@ -224,14 +237,39 @@ class HubClientRegistry:
         websocket = self.agent_sockets.pop(name, None)
         if websocket is not None:
             self._take_name_from(websocket)
+        self.revoke_claims(name)
         self._sessions.clear(name)
         self.ownership.release(name)
         return websocket
+
+    def revoke_claims(self, name: str) -> None:
+        """Refuse every claim on ``name`` that is not decided yet.
+
+        Its proof is older than the change that ends it: a revocation of the name, or a
+        new key of the seat that holds it, whose own connection goes on.
+        """
+        self._spent.update(
+            claimant for claimant, claimed in self._claims.items() if claimed == name
+        )
+
+    @contextmanager
+    def claiming(self, name: str, websocket: Any) -> Iterator[None]:
+        """Let a revocation of ``name`` reach a claim that is not decided yet.
+
+        A claim is proven first and bound later, and both can wait. Without this, a name
+        that was revoked in between would go to a claim whose proof no longer counts.
+        """
+        self._claims[websocket] = name
+        try:
+            yield
+        finally:
+            del self._claims[websocket]
 
     def _take_name_from(self, websocket: Any) -> None:
         """Detach a live socket from its name and end its right to register."""
         self.socket_agent.pop(websocket, None)
         self._spent.add(websocket)
+        settle_departure(self._departures, websocket)
 
     def is_spent(self, websocket: Any) -> bool:
         """Return whether the socket lost its name while it was connected.
@@ -481,6 +519,81 @@ class HubClientRegistry:
             # connection holds no name any more and has to end all the same.
             await self.close_socket(former, code=4010, reason="superseded")
 
+    async def _until_ended_holder_left(self, sender: str, websocket: Any) -> None:
+        """Wait while a connection that has ended still holds ``sender``.
+
+        Each pass waits for one connection. The caller then decides on the holder it
+        finds: none, a live one, or one that did not get to its end in time.
+        """
+        while True:
+            holder = self.agent_sockets.get(sender)
+            if holder is None or holder == websocket or not has_ended(holder):
+                return
+            if not await holder_left(self._departures, holder):
+                return
+
+    async def _refuse_damped_takeover(self, sender: str, websocket: Any) -> bool:
+        """Close a takeover that the cooldown or the quarantine forbids.
+
+        Parameters
+        ----------
+        sender : str
+            The name that the takeover claims.
+        websocket : Any
+            The connection that claims it.
+
+        Returns
+        -------
+        bool
+            Whether the takeover was refused and its connection closed.
+        """
+        verdict = self._classify_takeover(sender, self._clock())
+        if verdict == "quarantine_enter":
+            logger.warning(
+                "takeover quarantine sender=%s requester_host=%s "
+                "reason=oscillation; pinning current owner for %.0fs",
+                sender,
+                self.remote_host(websocket),
+                self.takeover_quarantine,
+            )
+        if verdict in ("quarantine_enter", "quarantine_active"):
+            await self.close_socket(websocket, code=4014, reason="takeover quarantine")
+            return True
+        if verdict == "cooldown":
+            logger.info(
+                "takeover refused sender=%s requester_host=%s reason=takeover cooldown",
+                sender,
+                self.remote_host(websocket),
+            )
+            await self.close_socket(websocket, code=4014, reason="takeover cooldown")
+            return True
+        return False
+
+    async def _refuse_conflict(
+        self,
+        sender: str,
+        websocket: Any,
+        *,
+        send_json: Callable[[Any, dict[str, Any]], Awaitable[None]],
+        system: Callable[..., dict[str, Any]],
+    ) -> None:
+        """Answer a claim on a name that is in use, and close its connection."""
+        logger.info(
+            "name conflict sender=%s requester_host=%s holder_host=%s reason=name conflict",
+            sender,
+            self.remote_host(websocket),
+            self.remote_host(self.agent_sockets.get(sender)),
+        )
+        await send_json(
+            websocket,
+            system(
+                f"Name '{sender}' is already online from another session. Use a unique --name.",
+                msg_type="name_conflict",
+                target=sender,
+            ),
+        )
+        await self.close_socket(websocket, code=4009, reason="name conflict")
+
     async def resolve_sender(
         self,
         sender: str,
@@ -534,6 +647,12 @@ class HubClientRegistry:
         oscillation quarantine — so two processes sharing one lease cannot
         evict each other indefinitely.
 
+        A holder whose connection has ended is not a conflict. The claim waits until
+        the hub has handled its last frames and freed the name, for about five
+        seconds at most, and is decided after that by the rules above. This wait
+        comes before the ownership gate, so nothing can change between the gate and
+        the binding. A claim whose name was revoked while it was decided is refused.
+
         An accepted takeover rebinds ``agent_sockets`` and ``socket_agent`` to
         the new owner *synchronously, before* the eviction close handshake
         awaits. From any other task's point of view the name therefore switches
@@ -559,6 +678,10 @@ class HubClientRegistry:
 
         known_sender = self.socket_agent.get(websocket)
         if known_sender is None:
+            await self._until_ended_holder_left(sender, websocket)
+            if self.is_spent(websocket):
+                await self._refuse_conflict(sender, websocket, send_json=send_json, system=system)
+                return None
             if self.ownership.is_leased(sender) and not self.ownership.matches(sender, owner_lease):
                 logger.info(
                     "ownership refused sender=%s requester_host=%s reason=name owned",
@@ -582,28 +705,7 @@ class HubClientRegistry:
             owner_ws = self.agent_sockets.get(sender)
             if owner_ws is not None and owner_ws != websocket:
                 if takeover:
-                    now = self._clock()
-                    verdict = self._classify_takeover(sender, now)
-                    if verdict == "quarantine_enter":
-                        logger.warning(
-                            "takeover quarantine sender=%s requester_host=%s "
-                            "reason=oscillation; pinning current owner for %.0fs",
-                            sender,
-                            self.remote_host(websocket),
-                            self.takeover_quarantine,
-                        )
-                        await self.close_socket(websocket, code=4014, reason="takeover quarantine")
-                        return None
-                    if verdict == "quarantine_active":
-                        await self.close_socket(websocket, code=4014, reason="takeover quarantine")
-                        return None
-                    if verdict == "cooldown":
-                        logger.info(
-                            "takeover refused sender=%s requester_host=%s reason=takeover cooldown",
-                            sender,
-                            self.remote_host(websocket),
-                        )
-                        await self.close_socket(websocket, code=4014, reason="takeover cooldown")
+                    if await self._refuse_damped_takeover(sender, websocket):
                         return None
                     await self._replace_owner(
                         sender,
@@ -614,22 +716,7 @@ class HubClientRegistry:
                         system=system,
                     )
                     return sender
-                logger.info(
-                    "name conflict sender=%s requester_host=%s holder_host=%s reason=name conflict",
-                    sender,
-                    self.remote_host(websocket),
-                    self.remote_host(owner_ws),
-                )
-                await send_json(
-                    websocket,
-                    system(
-                        f"Name '{sender}' is already online from another session. "
-                        "Use a unique --name.",
-                        msg_type="name_conflict",
-                        target=sender,
-                    ),
-                )
-                await self.close_socket(websocket, code=4009, reason="name conflict")
+                await self._refuse_conflict(sender, websocket, send_json=send_json, system=system)
                 return None
             self.socket_agent[websocket] = sender
             await self._admit_owner(

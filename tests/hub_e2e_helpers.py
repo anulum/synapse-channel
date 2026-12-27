@@ -436,3 +436,31 @@ async def until_token_set_checked(
         if loop.time() >= deadline:
             raise TimeoutError(f"the hub did not check {token_set.path} in time")
         await asyncio.sleep(0.02)
+
+
+async def until(holds: Callable[[], bool]) -> None:
+    """Wait until ``holds`` answers ``True``."""
+    async with asyncio.timeout(HANG_GUARD_SECONDS):
+        while not holds():
+            await asyncio.sleep(0.01)
+
+
+@contextlib.asynccontextmanager
+async def slow_disk(hub: SynapseHub) -> AsyncIterator[Callable[[], None]]:
+    """Hold the hub's state changes in one journal write; yield what lets it end."""
+    written = threading.Event()
+    began = threading.Event()
+
+    def write(_result: None) -> None:
+        began.set()
+        written.wait(HANG_GUARD_SECONDS)
+
+    task = asyncio.create_task(
+        hub.state_mutations.run(hub.state, lambda _state: None, persist=write)
+    )
+    try:
+        await until(began.is_set)
+        yield written.set
+    finally:
+        written.set()
+        await task

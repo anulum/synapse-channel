@@ -24,17 +24,20 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from websockets.asyncio.client import connect
 
 from _platform_caps import requires_posix_mode_bits
 from hang_guard import HANG_GUARD_SECONDS
-from hub_e2e_helpers import Recorder, running_hub
+from hub_e2e_helpers import Recorder, running_hub, slow_disk, until
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.acl import IDENTITY_ENROLL, AclPolicy, AclRule
 from synapse_channel.core.handlers.identity_enrollments import KEY_ROTATED_CLOSE_CODE
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.identity_binding import load_identity_trust_bundle
 from synapse_channel.core.identity_enrollments import DEFAULT_ENROLLMENT_WINDOW_SECONDS
+from synapse_channel.core.identity_keys import load_signing_key, sign_registration
 from synapse_channel.core.journal import EventKind
+from synapse_channel.core.name_departure import has_ended
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.role_grants import RoleGrants
@@ -539,6 +542,61 @@ async def test_revoking_one_key_keeps_the_other_enrolled_keys(tmp_path: Path) ->
     assert sorted((entry["key_id"], entry["revoked"]) for entry in stored["keys"]) == sorted(
         [(seat_key_id, True), (other_key_id, False)]
     )
+
+
+def _claim_with(key: dict[str, Any], *, takeover: bool) -> str:
+    """Return the first frame of a connection that claims the seat's name with ``key``."""
+    frame = {"sender": SEAT, "type": "heartbeat", "target": "System", "takeover": takeover}
+    return json.dumps(
+        sign_registration(
+            frame,
+            private_key=load_signing_key(key["identity_key_path"]),
+            key_id=key["identity_key_id"],
+            nonce="late-claim",
+            sequence=1,
+        )
+    )
+
+
+@pytest.mark.parametrize("takeover", [False, True], ids=["claim", "takeover"])
+async def test_a_claim_proven_with_the_former_key_does_not_outlast_the_rotation(
+    tmp_path: Path, takeover: bool
+) -> None:
+    """The claim waits for the last frames of the seat, and one of them changes its key."""
+    machines = Machines(tmp_path / "machines")
+    roles = {
+        "OPS/identity-enroller": frozenset({OPERATOR}),
+        "PROJ/identity-enroller": frozenset({SEAT}),
+    }
+    hub = _hub(tmp_path, machines, roles=roles, acl_pattern="*", acl_namespace="")
+    former_key, _ = machines.public("seat")
+    new_key = {**_seat_request(machines, "seat-2"), "expected_key_id": former_key}
+
+    async with running_hub(hub) as (_hub_ref, uri):
+        async with _connected(OPERATOR, uri, machines.kwargs("operator")) as (operator, inbox):
+            assert (await _enrol(inbox, operator, **_seat_request(machines)))["applied"]
+        async with connect(uri) as late, contextlib.AsyncExitStack() as connection:
+            seat, _ = await connection.enter_async_context(
+                _connected(SEAT, uri, machines.kwargs("seat"))
+            )
+            former = hub.clients.agent_sockets[SEAT]
+            async with slow_disk(hub) as go_on:
+                await seat.send_message(MessageType.IDENTITY_ENROLL, target="System", **new_key)
+                await connection.aclose()
+                await until(lambda: has_ended(former))
+                await late.send(_claim_with(machines.kwargs("seat"), takeover=takeover))
+                await (await late.ping())
+                assert hub.clients.agent_sockets[SEAT] is former
+                go_on()
+                async with asyncio.timeout(HANG_GUARD_SECONDS):
+                    await late.wait_closed()
+            assert late.close_code == 4009
+        assert hub.enrolled_identity_keys[former_key].revoked
+        assert SEAT not in hub.clients.agent_sockets
+        async with _connected(SEAT, uri, machines.kwargs("seat-2")):
+            pass
+    assert hub.journal is not None
+    hub.journal.close()
 
 
 async def test_an_enroller_revoking_its_own_key_stays_connected(tmp_path: Path) -> None:

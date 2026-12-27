@@ -1173,9 +1173,15 @@ re-arms with **takeover**: the hub evicts the stale holder (closing it with code
 `4010` *superseded*) and rebinds the name, so the re-arm succeeds instead of failing
 with a `4009` name conflict. Takeover needs **both ends on 0.29.0+** — the client to
 ask for it and the hub to perform the eviction. The keepalive's bounded
-15-to-30-second detection window is the backstop for a genuine ghost. The swap
-is atomic from every other
-session's point of view: the hub rebinds the name to the new socket *before* the
+15-to-30-second detection window is the backstop for a genuine ghost.
+
+A connection whose end the hub has seen is no conflict at all, with or without a
+takeover. On a busy hub it can keep its name until its last frames are handled; a
+client that is back before that waits for it, for about five seconds at most, and
+then takes the free name. An ownership lease protects the name in this time too, and a
+claim does not outlast a revocation of its name or a new key of its seat.
+
+The takeover swap is atomic from every other session's point of view: the hub rebinds the name to the new socket *before* the
 eviction close handshake runs, so a directed message racing the takeover is
 delivered to the new owner, never to the evicted socket, and two takeovers
 racing each other can never co-bind one name. The hub logs takeover outcomes without

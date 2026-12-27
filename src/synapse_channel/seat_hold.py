@@ -37,8 +37,12 @@ long as its agent runs:
   holder registers again, still without a takeover, backing off up to
   :data:`RECONNECT_MAX_SECONDS`. A refusal right after the drop is usually this
   holder's own old socket, which the hub reaps within :data:`GHOST_WINDOW_SECONDS`.
-  A refusal that persists beyond that window means another live holder: the
-  seat ends, fail-closed.
+  Only refusals that go on for longer than that window, at least
+  :data:`GHOST_REFUSALS` of them and with no failed attempt in between, mean
+  another live holder: the seat ends, fail-closed. The time in which the hub gave
+  no answer says nothing about the name and is never counted. While a hub keeps
+  failing, a second holder is therefore not recognised and both agents run; that
+  is chosen over ending a healthy agent because of its own old connection.
 
 A restore that waits :data:`RESTORE_GRACE_SECONDS` after a hub start gives every
 live holder the time to register again before it tries a name.
@@ -101,6 +105,9 @@ RECONNECT_MAX_SECONDS = 15.0
 
 GHOST_WINDOW_SECONDS = 30.0
 """How long a dropped socket may still hold its name: the hub's ping interval plus pong timeout."""
+
+GHOST_REFUSALS = 4
+"""How many refusals in a row, beside the window, it takes to believe in another live holder."""
 
 RESTORE_GRACE_SECONDS = RECONNECT_MAX_SECONDS + GHOST_WINDOW_SECONDS
 """How long a restore waits after a hub start, so every live holder registers again first."""
@@ -641,6 +648,7 @@ class HoldTiming:
     reconnect_max: float = RECONNECT_MAX_SECONDS
     ghost_window: float = GHOST_WINDOW_SECONDS
     stop_grace: float = STOP_GRACE_SECONDS
+    ghost_refusals: int = GHOST_REFUSALS
 
 
 DEFAULT_TIMING = HoldTiming()
@@ -666,6 +674,34 @@ async def _first_of(*awaitables: Awaitable[object], timeout: float | None = None
         await asyncio.gather(*mine, return_exceptions=True)
 
 
+@dataclass
+class _Refusals:
+    """The unbroken series of refusals since the holder lost its connection."""
+
+    timing: HoldTiming
+    count: int = 0
+    since: float = 0.0
+
+    def prove_another_holder(self, verdict: str, now: float) -> bool:
+        """Count one attempt; return whether the series can only mean another live holder.
+
+        An attempt without an answer starts the series again: such a hub may have
+        registered the attempt after all, and refuses the next one because of it. The
+        number of refusals counts besides the time, because a host that stood still
+        lets time pass between two of them.
+        """
+        if verdict != "live":
+            self.count = 0
+            return False
+        self.count += 1
+        if self.count == 1:
+            self.since = now
+        return (
+            self.count >= self.timing.ghost_refusals
+            and now - self.since >= self.timing.ghost_window
+        )
+
+
 async def supervise(
     holder: SeatHolder,
     child: _Child,
@@ -678,11 +714,11 @@ async def supervise(
 
     The agent's own exit ends the seat with the agent's status. ``stop`` (a
     signal to the holder) ends the agent's process group first. A dropped
-    connection is registered again without a takeover; a refusal that persists
-    beyond the ghost window ends the agent and returns :data:`SEAT_LIVE_EXIT_CODE`.
+    connection is registered again without a takeover; refusals that go on beyond
+    the ghost window end the agent and return :data:`SEAT_LIVE_EXIT_CODE`.
     """
     agent_done = asyncio.ensure_future(child.wait())
-    lost_since: float | None = None
+    refusals = _Refusals(timing)
     delay = timing.reconnect_base
     try:
         while True:
@@ -696,8 +732,6 @@ async def supervise(
             if held is not None and not held.done():
                 await _first_of(agent_done, stop.wait(), held)
                 continue
-            if lost_since is None:
-                lost_since = clock()
             # A stop or the agent's exit must not wait for a registration in flight.
             acquiring = asyncio.ensure_future(holder.acquire(timeout=timing.ready_timeout))
             await _first_of(acquiring, agent_done, stop.wait())
@@ -707,9 +741,9 @@ async def supervise(
                 continue
             verdict = acquiring.result()
             if verdict == "held":
-                lost_since, delay = None, timing.reconnect_base
+                refusals, delay = _Refusals(timing), timing.reconnect_base
                 continue
-            if verdict == "live" and clock() - lost_since >= timing.ghost_window:
+            if refusals.prove_another_holder(verdict, clock()):
                 print(
                     f"synapse seat-hold: {holder.name} is held by another live connection; "
                     "ending this seat so the identity never runs twice"
