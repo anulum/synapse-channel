@@ -573,6 +573,20 @@ def inject_wake(
     return inject_pane_wake(config, ports, runner=runner, sleeper=sleeper)
 
 
+def _start_words(shown: str) -> list[str]:
+    """Return the words of the start command that tmux shows for a pane.
+
+    tmux quotes each word it was given. A command given as one text is one such word, which
+    the shell of the pane splits again. A command that cannot be split into words, such as
+    one with an apostrophe in a comment, gives no words: it names no agent.
+    """
+    try:
+        words = shlex.split(shown)
+        return shlex.split(words[0]) if len(words) == 1 else words
+    except ValueError:
+        return []
+
+
 def _probe_pane_commands(
     config: AgentTmuxConfig, *, runner: CommandRunner
 ) -> tuple[str | None, str | None, list[str]]:
@@ -596,8 +610,7 @@ def _probe_pane_commands(
     if output:
         pane_command, _, pane_start_command = output.partition("\t")
         pane_start_command = pane_start_command or None
-    start_parts = shlex.split(pane_start_command.strip('"')) if pane_start_command else []
-    return pane_command, pane_start_command, start_parts
+    return pane_command, pane_start_command, _start_words(pane_start_command or "")
 
 
 def status(

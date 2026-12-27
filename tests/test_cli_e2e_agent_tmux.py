@@ -274,6 +274,40 @@ def test_agent_tmux_starts_reports_and_injects_the_fixed_prompt(tmp_path: Path) 
         assert "; stop and wait." not in pane
 
 
+@pytest.mark.parametrize("argument", ['a "quoted" end"', "it's", "$HOME 'x'", "plain words"])
+def test_status_reads_an_agent_command_with_any_argument(tmp_path: Path, argument: str) -> None:
+    """The quotes of an argument hide neither the agent nor the state of its pane."""
+    provider = str(_harmless_provider(tmp_path))
+    with _throwaway_session() as session:
+        target = ["--identity", _IDENTITY, "--session", session, "--cwd", str(tmp_path)]
+        command = ["--agent-command", shlex.join([provider, argument])]
+        started = run_cli("agent-tmux", "start", *target, *command)
+        assert started.ok(), started.output
+        health = run_cli("agent-tmux", "status", *target, *command)
+        assert health.ok(), health.output
+        assert "agent pane: active" in health.stdout
+
+
+def test_status_answers_for_a_command_that_only_a_shell_can_read(tmp_path: Path) -> None:
+    """A start command that cannot be split into words shows no agent, and no traceback."""
+    assert _TMUX is not None
+    provider = str(_harmless_provider(tmp_path))
+    with _throwaway_session() as session:
+        subprocess.run(
+            [_TMUX, "new-session", "-d", "-s", session, "-e", "SYN_PROJECT=" + _IDENTITY]
+            + ["-e", "SYN_IDENTITY=" + _IDENTITY, f"sleep 600 # {provider} isn't started"],
+            env={**os.environ, "SHELL": "/bin/sh"},
+            check=True,
+            timeout=HANG_GUARD_SECONDS,
+        )
+        target = ["--identity", _IDENTITY, "--session", session, "--cwd", str(tmp_path)]
+        health = run_cli("agent-tmux", "status", *target, "--agent-command", provider)
+        assert health.returncode == 1, health.output
+        assert "session binding: verified" in health.stdout, health.output
+        assert "agent pane: inactive" in health.stdout
+        assert health.stderr == ""
+
+
 def test_tmux_socket_path_refuses_an_overlong_address(tmp_path: Path) -> None:
     """Fail with an actionable diagnostic before starting a tmux client."""
     with pytest.raises(ValueError, match=r"bytes \(limit 100\).*XDG_RUNTIME_DIR"):
