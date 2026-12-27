@@ -37,12 +37,13 @@ long as its agent runs:
   holder registers again, still without a takeover, backing off up to
   :data:`RECONNECT_MAX_SECONDS`. A refusal right after the drop is usually this
   holder's own old socket, which the hub reaps within :data:`GHOST_WINDOW_SECONDS`.
-  Only refusals that go on for longer than that window, at least
-  :data:`GHOST_REFUSALS` of them and with no failed attempt in between, mean
-  another live holder: the seat ends, fail-closed. The time in which the hub gave
-  no answer says nothing about the name and is never counted. While a hub keeps
-  failing, a second holder is therefore not recognised and both agents run; that
-  is chosen over ending a healthy agent because of its own old connection.
+  A hub on a slow disk can need far longer. Only refusals that go on for
+  :data:`REFUSAL_WINDOW_SECONDS`, at least :data:`REFUSALS_TO_END` of them and with
+  no failed attempt in between, mean another live holder: the seat ends,
+  fail-closed. The time in which the hub gave no answer says nothing about the name
+  and is never counted. Until then, and while a hub keeps failing, a second holder
+  is not recognised and both agents run; that is chosen over ending a healthy agent
+  because of its own old connection. A second holder is refused at its own start.
 
 A restore that waits :data:`RESTORE_GRACE_SECONDS` after a hub start gives every
 live holder the time to register again before it tries a name.
@@ -106,7 +107,14 @@ RECONNECT_MAX_SECONDS = 15.0
 GHOST_WINDOW_SECONDS = 30.0
 """How long a dropped socket may still hold its name: the hub's ping interval plus pong timeout."""
 
-GHOST_REFUSALS = 4
+REFUSAL_WINDOW_SECONDS = 600.0
+"""How long the hub must refuse the name, without a break, before the holder ends its agent.
+
+Far longer than a hub or its disk stands still. A pause of 38 seconds and the minute after
+it once made a hub refuse running holders four times each, because of their own connections.
+"""
+
+REFUSALS_TO_END = 10
 """How many refusals in a row, beside the window, it takes to believe in another live holder."""
 
 RESTORE_GRACE_SECONDS = RECONNECT_MAX_SECONDS + GHOST_WINDOW_SECONDS
@@ -646,9 +654,9 @@ class HoldTiming:
     ready_timeout: float = READY_TIMEOUT_SECONDS
     reconnect_base: float = RECONNECT_BASE_SECONDS
     reconnect_max: float = RECONNECT_MAX_SECONDS
-    ghost_window: float = GHOST_WINDOW_SECONDS
+    ghost_window: float = REFUSAL_WINDOW_SECONDS
     stop_grace: float = STOP_GRACE_SECONDS
-    ghost_refusals: int = GHOST_REFUSALS
+    ghost_refusals: int = REFUSALS_TO_END
 
 
 DEFAULT_TIMING = HoldTiming()
@@ -714,8 +722,9 @@ async def supervise(
 
     The agent's own exit ends the seat with the agent's status. ``stop`` (a
     signal to the holder) ends the agent's process group first. A dropped
-    connection is registered again without a takeover; refusals that go on beyond
-    the ghost window end the agent and return :data:`SEAT_LIVE_EXIT_CODE`.
+    connection is registered again without a takeover; only refusals that
+    go on as long as ``timing`` asks end the agent and return
+    :data:`SEAT_LIVE_EXIT_CODE`.
     """
     agent_done = asyncio.ensure_future(child.wait())
     refusals = _Refusals(timing)
