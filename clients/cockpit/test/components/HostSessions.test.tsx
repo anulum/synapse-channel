@@ -10,7 +10,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync, mkdtempSync, writeFileSync, chmodSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { HostSessions, formatRuntime } from "../../src/components/HostSessions";
@@ -88,29 +88,43 @@ afterAll(async () => {
   }
   rmSync(directory, { recursive: true, force: true });
 });
+/**
+ * Find the first row and use it in the same turn. Each answer replaces every row, and an
+ * observation that has expired takes all of them away until the next answer.
+ */
+function onFirstRow<Read>(use: (control: HTMLElement) => Read): Promise<Read> {
+  return waitFor(() => use(screen.getAllByText(/ · PID \d+/)[0] as HTMLElement),
+    { timeout: OBSERVATION_HANG_GUARD_MS });
+}
+function besideText(label: string): string | null | undefined {
+  return screen.getByText(label).nextElementSibling?.textContent;
+}
 it("renders real metadata, filters it and clears it after live grant revocation", async () => {
   unlockCockpit(token);
   render(<HostSessions revision={1} />);
-  expect(await screen.findByText("Read-only host observation", {}, { timeout: OBSERVATION_HANG_GUARD_MS })).toBeTruthy();
-  expect(screen.getByText(/OS state is not agent activity/)).toBeTruthy();
-  expect(screen.getByText(/^Observation age: \d+ s$/)).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Copy context ID" })).toBeNull();
-  const summary = document.querySelector("summary");
-  expect(summary?.textContent).toContain("PID");
-  expect(summary?.textContent).toMatch(/ · runtime (\d+d )?\d{2}:\d{2}:\d{2} · /);
-  expect(summary?.textContent).not.toContain("runtime unknown");
+  const shown = await onFirstRow((control) => ({
+    status: screen.getByRole("status").textContent,
+    notices: screen.queryAllByText(/OS state is not agent activity/).length,
+    ages: screen.queryAllByText(/^Observation age: \d+ s$/).length,
+    copies: screen.queryAllByRole("button", { name: "Copy context ID" }).length,
+    summary: control.textContent,
+  }));
+  expect(shown).toMatchObject({ status: "Read-only host observation", notices: 1, ages: 1, copies: 0 });
+  expect(shown.summary).toMatch(/ · runtime (\d+d )?\d{2}:\d{2}:\d{2} · /);
+  expect(shown.summary).not.toContain("runtime unknown");
   const user = userEvent.setup();
   await user.type(screen.getByRole("textbox", { name: "Filter processes" }), "no-such-process");
   await screen.findByText("No matching rows.", {}, { timeout: OBSERVATION_HANG_GUARD_MS });
   await user.clear(screen.getByRole("textbox", { name: "Filter processes" }));
   await screen.findByText(/^Observation age: \d+ s$/, {}, { timeout: OBSERVATION_HANG_GUARD_MS });
-  const control = document.querySelector("summary") as HTMLElement;
-  await user.click(control);
-  expect(document.querySelector("details")?.open).toBe(true);
-  control.focus();
-  await user.keyboard("{Escape}");
-  expect(document.querySelector("details")?.open).toBe(false);
-  expect(document.activeElement).toBe(control);
+  const row = await onFirstRow((control) => {
+    const isOpen = (): boolean | undefined => document.querySelector("details")?.open;
+    fireEvent.click(control);
+    const opened = isOpen();
+    fireEvent.keyDown(control, { key: "Escape" });
+    return { opened, afterEscape: isOpen(), focused: document.activeElement === control };
+  });
+  expect(row).toEqual({ opened: true, afterEscape: false, focused: true });
   await user.type(screen.getByRole("textbox", { name: "Filter processes" }), "old-private-filter");
   grant(false);
   await waitFor(() => expect(screen.getByText("Your credential has no host observation grant.")).toBeTruthy(),
@@ -132,8 +146,7 @@ it("asks again after an answer that takes too long, and then shows the observati
   } finally {
     child.kill("SIGCONT");
   }
-  await screen.findByText("Read-only host observation", {}, { timeout: OBSERVATION_HANG_GUARD_MS });
-  expect(document.querySelector("summary")?.textContent).toContain("PID");
+  expect(await onFirstRow(() => screen.getByRole("status").textContent)).toBe("Read-only host observation");
 });
 it("keeps the filter that is being typed when an answer is late", async () => {
   unlockCockpit(token);
@@ -177,20 +190,24 @@ it("renders per-field evidence from real granted metadata", async () => {
   grant(true, true, true);
   unlockCockpit(token);
   render(<HostSessions revision={1} />);
-  await screen.findByText("Read-only host observation", {}, { timeout: OBSERVATION_HANG_GUARD_MS });
-  const user = userEvent.setup();
-  const summary = document.querySelector("summary") as HTMLElement;
-  await user.click(summary);
-  expect(screen.getByText("Working directory").nextElementSibling?.textContent).toMatch(/\(observed\)$/);
-  const started = screen.getByText("Process start (boot time + start ticks, ±1 s)").nextElementSibling?.textContent;
-  expect(started).toMatch(/\(observed\)$/);
-  expect(started).not.toContain("unknown");
-  expect(screen.getByText("Context ID").nextElementSibling?.textContent).toContain("12345678-1234-1234-1234-123456789abc (observed)");
-  expect(screen.getByRole("button", { name: "Copy context ID" })).toBeTruthy();
+  const row = await onFirstRow((control) => {
+    fireEvent.click(control);
+    return {
+      directory: besideText("Working directory"),
+      started: besideText("Process start (boot time + start ticks, ±1 s)"),
+      context: besideText("Context ID"),
+      copies: screen.queryAllByRole("button", { name: "Copy context ID" }).length,
+    };
+  });
+  expect(row.directory).toMatch(/\(observed\)$/);
+  expect(row.started).toMatch(/\(observed\)$/);
+  expect(row.started).not.toContain("unknown");
+  expect(row.context).toContain("12345678-1234-1234-1234-123456789abc (observed)");
+  expect(row.copies).toBe(1);
   grant(true, true, false);
   // The copy button also goes away when an observation expires, so wait for the new grant's own text.
-  await waitFor(() => expect(screen.getByText("Context ID").nextElementSibling?.textContent)
-    .toBe("not granted (not_requested)"), { timeout: OBSERVATION_HANG_GUARD_MS });
+  await waitFor(() => expect(besideText("Context ID")).toBe("not granted (not_requested)"),
+    { timeout: OBSERVATION_HANG_GUARD_MS });
   expect(screen.queryByRole("button", { name: "Copy context ID" })).toBeNull();
 });
 
