@@ -27,10 +27,13 @@ from synapse_channel.codex_mcp_package import CodexPackageError, apply_codex_pac
 from synapse_channel.core import process_launch
 from synapse_channel.core.owner_private_group import write_bits_refusal
 from synapse_channel.core.protocol import loads_document
-from synapse_channel.host_versions import host_admitted
+from synapse_channel.host_versions import HOST_COMMAND_SECONDS, host_admitted
 from synapse_channel.integration_catalog import HOSTS, HostCapability, host_capability
 from synapse_channel.participants.pi_process import PiRpcProcess
 from synapse_channel.participants.pi_rpc import PiRpcError
+
+_ADAPTER_COMMAND_SECONDS = 6 * HOST_COMMAND_SECONDS
+"""An adapter command starts at most five programs, and each has the limit of its own."""
 
 
 def _binary(args: argparse.Namespace, capability: HostCapability) -> Path | None:
@@ -72,7 +75,7 @@ def _host_version(binary: Path | None) -> str | None:
             stdout=process_launch.PIPE,
             stderr=process_launch.PIPE,
             text=True,
-            timeout=10,
+            timeout=HOST_COMMAND_SECONDS,
         )
     except (OSError, process_launch.TimeoutExpired):
         return None
@@ -110,7 +113,7 @@ def _child_adapter(args: argparse.Namespace, capability: HostCapability) -> tupl
             stderr=process_launch.PIPE,
             text=True,
             encoding="utf-8",
-            timeout=45,
+            timeout=_ADAPTER_COMMAND_SECONDS,
         )
     except (OSError, UnicodeDecodeError, process_launch.TimeoutExpired):
         return 2, "native adapter command failed"

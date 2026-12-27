@@ -13,6 +13,13 @@ so a person may name one other exact version for one command. Nothing else is ad
 
 from __future__ import annotations
 
+HOST_COMMAND_SECONDS = 60.0
+"""How long one version, help or validation command of an installed program may take.
+
+A busy machine needs many seconds to start a program. The limit only ends one that hangs,
+so it is the same on every host: it measures nothing, and a sound program never reaches it.
+"""
+
 
 def host_admitted(observed: str | None, tested: str | None, accepted: str | None) -> bool:
     """Return whether the answer of a host names the tested version or the accepted one.

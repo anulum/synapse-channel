@@ -34,7 +34,7 @@ from synapse_channel.claude_plugin_install import (
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.core import process_launch
-from synapse_channel.host_versions import host_admitted
+from synapse_channel.host_versions import HOST_COMMAND_SECONDS, host_admitted
 
 
 def _host_binary(explicit: str | None) -> str:
@@ -53,7 +53,7 @@ def _validate(host: str, path: Path) -> bool:
         stdout=process_launch.PIPE,
         stderr=process_launch.PIPE,
         text=True,
-        timeout=30,
+        timeout=HOST_COMMAND_SECONDS,
     )
     return result.returncode == 0
 
@@ -65,7 +65,7 @@ def _run_probe(argv: list[str], output: BinaryIO) -> int:
         env={**os.environ, "PYTHON_COLORS": "0", "NO_COLOR": "1"},
         stdout=output,
         stderr=process_launch.DEVNULL,
-        timeout=10,
+        timeout=HOST_COMMAND_SECONDS,
     )
     return result.returncode
 

@@ -19,6 +19,7 @@ from zipfile import ZipFile
 
 import pytest
 
+from _platform_caps import requires_script_launch
 from cli_e2e_helpers import git_repo, git_run, isolated_hub, run_cli
 from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli
@@ -85,6 +86,18 @@ def test_diagnose_and_install_fail_cleanly_for_missing_host_or_bad_identity(
     assert _invoke(root, "install", "--claude-bin", str(tmp_path / "missing")) == 2
     assert "unavailable" in capsys.readouterr().err
     assert not root.exists()
+
+
+@requires_script_launch
+def test_a_host_that_starts_slowly_still_names_its_version(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A busy machine needs many seconds to start a program, and the probe waits for it."""
+    host = tmp_path / "slow-host"
+    host.write_text("#!/bin/sh\nsleep 11\necho 9.9.9\n", encoding="utf-8")
+    host.chmod(0o700)
+    assert _invoke(tmp_path / "profile", "diagnose", "--claude-bin", str(host)) == 1
+    assert json.loads(capsys.readouterr().out)["host_version"] == "9.9.9"
 
 
 @pytest.mark.skipif(shutil.which("claude") is None, reason="Claude Code host unavailable")

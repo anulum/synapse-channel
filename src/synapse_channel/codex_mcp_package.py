@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 from synapse_channel.core import process_launch
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.protocol import loads_document
-from synapse_channel.host_versions import host_admitted
+from synapse_channel.host_versions import HOST_COMMAND_SECONDS, host_admitted
 
 TESTED_CODEX_VERSION = "0.156.0"
 MARKER_NAME = ".synapse-codex-mcp.json"
@@ -132,7 +132,7 @@ def _run(host: Path, profile: Path, *args: str) -> process_launch.CompletedProce
             stdout=process_launch.PIPE,
             stderr=process_launch.PIPE,
             text=True,
-            timeout=20,
+            timeout=HOST_COMMAND_SECONDS,
         )
     except (OSError, process_launch.TimeoutExpired) as exc:
         raise CodexPackageError("Codex host command failed") from exc
