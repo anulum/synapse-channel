@@ -24,18 +24,20 @@ writes them here as the new version's section.
 
 <!-- towncrier release notes start -->
 
-## [0.99.82] - 2026-12-26
+## [0.99.82] - 2026-12-27
 
 Synapse Channel 0.99.82 repairs the approval gate and keeps a hub with a long log
 quick and small. The verdict of an author no longer approves the author's own work,
 and `synapse approval decide` says when the hub refuses a decision. A verdict takes
 milliseconds instead of holding the hub while it reads its log, one client that
 stopped reading holds nobody else, and a hub starts with about 60 MB and no longer
-grows by the size of its relay log. Private files are closed to other accounts before
-their first byte, on Windows as well. The owner can make an offline root key and
-certify role keys with it. The container image runs on Python 3.15.3. The first start
-after the update adds an index to the event log: allow it some minutes when the log
-holds a gigabyte or more.
+grows by the size of its relay log. A hub that was slow or away no longer ends the
+healthy agents that run under `synapse seat-hold`, and a name has one connection
+however slow the disk is. Private files are closed to other accounts before their
+first byte, on Windows as well. The owner can make an offline root key and certify
+role keys with it. The container image runs on Python 3.15.3. The first start after
+the update adds an index to the event log: allow it some minutes when the log holds a
+gigabyte or more.
 
 ### Added
 
@@ -78,6 +80,12 @@ holds a gigabyte or more.
 
 ### Changed
 
+- **A class that serves the identity verbs also provides `frame_signing`.** A governed
+  request is judged by the key that its connection proved. For that
+  `synapse_channel.core.handlers.identity_contexts.EntitlementAdvertsContext`,
+  `synapse_channel.core.handlers.identity_contexts.IdentityEnrollmentsContext` and
+  `synapse_channel.core.handlers.identity_contexts.IdentityPinsContext` extend the new
+  `ProvenRequesterContext`. The hub of the package provides it.
 - **A hub reads its log once for the start checkpoint, not twice.** It verified the log
   against the latest checkpoint and then folded the same events again for the new one. It
   now goes on from the verified events. This also closes a gap: a log that was rewritten
@@ -121,10 +129,10 @@ holds a gigabyte or more.
   logged as before.
 - **The locked dependencies moved to their newest compatible releases.** Among them
   are gRPC 1.86.1, wasmtime 51.0.0, OpenTelemetry 1.46.2, boto3 1.45.8, cryptography
-  51.0.1, protobuf 7.37.1, coverage 7.18.0 and MkDocs Material 9.8.3 with PyMdown
+  51.0.1, protobuf 7.37.1, coverage 7.18.1 and MkDocs Material 9.8.3 with PyMdown
   Extensions 14.0.1. The JavaScript client and the editor extension are built with
   TypeScript 7.1.2, and the cockpit in the package with Vite 8.4.6. The cockpit takes its
-  typefaces from Fontsource 6.0.0, which ships WOFF2 files alone. The packaged cockpit has
+  typefaces from Fontsource 6.0.1, which ships WOFF2 files alone. The packaged cockpit has
   54 files instead of 77 and is 18 % smaller. The workflows run Node.js 26.15.1.
   `CONTRIBUTING.md` lists the versions that stay behind, with their reasons.
 - **The types of a hub query are named in one module.** `Matcher` and `Sender` are gone
@@ -161,6 +169,9 @@ holds a gigabyte or more.
   allowances use the same limit. A program that calls
   `synapse_channel.cli_messaging_send._send` without `receipt_timeout` waits ten
   seconds as well.
+- **`synapse_channel.seat_hold.HoldTiming.__init__` waits longer by default.**
+  `ghost_window` is 600 seconds instead of 30, and the new `ghost_refusals` asks for ten
+  refusals in a row. A program that builds this object and wants a shorter wait passes both.
 - **pyright checks the package beside mypy.** CI runs pyright 1.1.414 in standard
   mode over `src/`, installed from the integrity-hashed lock in `.github/pyright/`
   with no install scripts; Dependabot proposes its updates monthly. Its first run
@@ -198,6 +209,12 @@ holds a gigabyte or more.
 
 ### Fixed
 
+- **A client that comes back is not refused because of its own ended connection.** On a busy hub
+  an ended connection kept its name until its last frames were handled, and a client that was
+  back earlier met a name conflict. Its claim now waits for that, for about three seconds at
+  most. A client that closes its connection while it waits gets neither the name nor a lease on
+  it. Frames keep their order, a lease still protects the name, and a live holder is refused to
+  others at once as before.
 - **A command that makes one connection says at once that no hub is there.**
   `synapse who`, `status`, `send`, `health`, `ack`, `release` and the other
   commands that connect once used to sit out the whole ready timeout, five seconds
@@ -212,6 +229,12 @@ holds a gigabyte or more.
 - **A hub no longer grows by the size of its relay log.** Each trim read the whole log into the
   memory of a worker thread, which kept most of it. After two days with a log of 65 MB a hub held
   about 850 MB in this way. A trim now copies the kept lines block by block.
+- **A slow hub no longer ends healthy agents.** `synapse seat-hold` ends its agent when another
+  live connection holds the seat's name. It counted 30 seconds from the loss of its own
+  connection, so after a hub had been slow or away for that long, one refusal was enough,
+  even when the holder's own old connection caused it. Now only refusals count: at least ten in
+  a row, for ten minutes or longer, with no failed attempt in between. A running holder keeps
+  the program it was started with, so start such a session again after the upgrade.
 - **A verdict or an approval no longer stops the hub while it reads its log.** Before it took
   one verdict, correction, approval or operation attempt, the hub read every progress note of
   its log again and served nobody in the meantime. One verdict held a hub with 796,000 events
@@ -239,6 +262,10 @@ holds a gigabyte or more.
   the screen counted as the text of the input row, so Enter could have sent what the owner
   was typing. The input row must now hold exactly the wake text, and a pane with a draft in
   it is not woken.
+- **Installing a host package waits for a busy machine.** The installers of the host packages
+  ask the host and `synapse` for their version and options, and gave up after 10 or 20 seconds.
+  On a loaded machine a program may need longer to start, and the installation was refused
+  although nothing was wrong. Each of these commands may now take one minute.
 - **Installing the user services again no longer loses your own options.**
   `synapse init --install-user-services` and the other installers replaced a
   changed unit without a word, for example a hub unit with
@@ -277,6 +304,10 @@ holds a gigabyte or more.
   message, receipt and stored answer of the log at once and then kept only the newest of them. A
   hub with a log of 1.4 GB needed 2.2 GB for that. It now holds what it keeps, about 60 MB. An answer that is older
   than the kept ones is read from the log when a repeated request asks for it, as before.
+- **`synapse agent-tmux status` reads a start command with any quotes.** An agent
+  started with an apostrophe in one of its arguments ended the command, and the
+  waiter that asks the same question, with a Python traceback. A start command that
+  only a shell can read now shows the pane as inactive instead.
 - **`synapse approval decide` says when the hub refuses the decision.** `approval decide`,
   `approval request` and `accounting record` sent their note and returned 0 without a word, also
   when the hub refused it, so an approval that the verdict gate had stopped looked granted. They
@@ -342,6 +373,19 @@ holds a gigabyte or more.
   had closed it, and rights that its first token had proven went on counting. Whoever held
   two valid tokens of the same hub could release a claim that only its owner may release.
   The hub now drops every later frame of the old connection.
+- **A governed request is judged by the connection that sends it.** On a hub that trusts a key
+  on first use, a connection could hold a name without a proof while the owner of the name
+  proved its key elsewhere. It then counted as proven and could reclaim a pin, enrol or revoke
+  a key and advertise a pool with the owner's rights. These requests now need a connection that
+  proved the key itself. Hubs with `--require-identity-proof` or `--require-identity-binding`
+  were not affected.
+- **A name has one connection from its first claim on.** While the hub waited for a slow disk,
+  two claims on one free name could both succeed, and both connections could take tasks under
+  it. A name revoked in this time went to the claim all the same. The hub now records the
+  holder in one step, refuses the second claim at once, and refuses every claim whose name was
+  revoked, whose seat got a new key, or whose name got its first key from another connection,
+  before the claim was decided. A client that registers and closes its connection at once no
+  longer locks the name with a lease that nobody holds the token of.
 - **A new private file is closed to other accounts before anything is written into
   it.** The hub's store, its checkpoints and the replay store of signed messages were
   made by SQLite with the mode that the umask leaves, and closed a moment later. Another
@@ -406,6 +450,11 @@ holds a gigabyte or more.
   releases on its own; `pip install --upgrade starlette python-multipart` renews an older
   one. The MCP server over HTTPS reads no forms, has no compound routes and lets no path
   with a line break past the bearer check, which a test now covers.
+- **The first request of a connection ends with its name.** A registration can carry a request,
+  such as the claim of a task or the enrolment of a key. While the hub announced the new seat
+  and waited for a slow client, the name could be revoked or go to another connection, and the
+  hub carried out the request all the same. It now checks again before it hands the request on,
+  and drops it when the connection no longer has its name.
 - **The lock of the TypeScript interop client carries hono 4.13.28 and
   `@hono/node-server` 2.2.0.** An advisory of 2026-12-22 (GHSA-fchq-xxfc-3c5m) covers
   every 4.x version of hono before 4.13.26: its AWS Lambda adapter took the `Host`
@@ -416,14 +465,14 @@ holds a gigabyte or more.
   SDK brings these packages into this client, which only the interop checks in CI run.
   The package itself never contained them.
 - **The locks of three development tools leave releases with published advisories.**
-  The reviewed pins of the Pi host move to Undici 8.14.1, minimatch 11.0.27 and
+  The reviewed pins of the Pi host move to Undici 8.14.1, minimatch 11.0.28 and
   brace-expansion 5.1.6; the older Undici checked some certificates wrongly
   (GHSA-fgj4-8x8v-fqhm, GHSA-5p8q-mfqp-v63m). semver 7.8.6 (GHSA-rfgr-cjwv-66j6) is
   now really installed there: 0.99.79 named it in the lock, but Pi's own shrinkwrap
-  kept 7.8.5. The check of the pins now refuses every package that differs from the lock. The Markdown linter takes markdown-it
-  15.2.1 (GHSA-fr4w-pm8g-6jv6) and the packager of the editor extension minimatch
-  11.0.23 (GHSA-69rp-mmxg-f33g). None of these packages is part of the Python package
-  or of the extension.
+  kept 7.8.5. The check of the pins now refuses every package that differs from the
+  lock. The Markdown linter takes markdown-it 15.2.2 (GHSA-fr4w-pm8g-6jv6) and the
+  packager of the editor extension minimatch 11.0.28 (GHSA-69rp-mmxg-f33g). None of
+  these packages is part of the Python package or of the extension.
 - **The six dependency-advisory exceptions for the CI Semgrep lock are gone.** Semgrep
   still asks for versions of mcp and wcmatch with published advisories. Its lock now
   carries the repaired versions, and OSV-Scanner reads that lock like every other. The
