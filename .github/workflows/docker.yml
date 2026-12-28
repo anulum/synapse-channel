@@ -21,6 +21,8 @@ on:
       - .github/requirements/requirements-container.txt
       - tools/container_release_manifest.py
       - tools/check_image_referrers.py
+      - tools/check_image_findings.py
+      - tools/image_contents.py
       - .github/container-vex.openvex.json
       - .github/workflows/docker.yml
   pull_request:
@@ -35,6 +37,8 @@ on:
       - .github/requirements/requirements-container.txt
       - tools/container_release_manifest.py
       - tools/check_image_referrers.py
+      - tools/check_image_findings.py
+      - tools/image_contents.py
       - .github/container-vex.openvex.json
       - .github/workflows/docker.yml
   release:
@@ -102,6 +106,37 @@ jobs:
         with:
           sarif_file: ${{ steps.scan.outputs.sarif }}
           category: container-image
+      # The scan above leaves out what has no repair yet. The steps below report every
+      # serious finding that the OpenVEX document does not assess.
+      - name: Compare the image with its assessments and name the libraries in its wheels
+        run: |
+          contents=(docker run --rm --network none --user 0
+            --volume "$PWD/tools/image_contents.py:/image_contents.py:ro"
+            --entrypoint python synapse-channel:scan -I /image_contents.py)
+          "${contents[@]}" claims
+          "${contents[@]}" libraries > image-libraries.cdx.json
+      - name: Scan the image for all vulnerabilities (grype)
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: synapse-channel:scan
+          grype-version: v0.124.0
+          vex: .github/container-vex.openvex.json
+          fail-build: false
+          output-format: json
+          output-file: image-findings.json
+      - name: Scan the libraries inside the image's wheels (grype)
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          sbom: image-libraries.cdx.json
+          grype-version: v0.124.0
+          vex: .github/container-vex.openvex.json
+          fail-build: false
+          output-format: json
+          output-file: library-findings.json
+      - name: List the serious findings that nobody has assessed
+        run: |
+          python3 tools/check_image_findings.py --vex .github/container-vex.openvex.json \
+            --summary "$GITHUB_STEP_SUMMARY" image-findings.json library-findings.json
 
   release-image:
     if: >-

@@ -197,6 +197,35 @@ def test_docker_workflow_scans_every_built_image_for_fixable_vulnerabilities() -
     assert image["permissions"] == {"contents": "read", "security-events": "write"}
 
 
+def test_docker_workflow_reports_what_has_no_repair_yet() -> None:
+    """Two complete scans, of the image and of the libraries in its wheels, reach the check."""
+    steps = _load(DOCKER_WORKFLOW)["jobs"]["image"]["steps"]
+    _fixable, everything, libraries = (
+        step for step in steps if str(step.get("uses", "")).startswith("anchore/scan-action@")
+    )
+    contents = next(step for step in steps if "image_contents.py" in step.get("run", ""))
+    check = next(step for step in steps if "check_image_findings.py" in step.get("run", ""))
+
+    assert everything["with"]["image"] == "synapse-channel:scan"
+    assert "image-libraries.cdx.json" in contents["run"]
+    assert libraries["with"]["sbom"] == "image-libraries.cdx.json"
+    for scan in (everything, libraries):
+        assert "only-fixed" not in scan["with"]
+        assert scan["with"]["fail-build"] is False
+        assert scan["with"]["output-format"] == "json"
+        assert scan["with"]["vex"] == ".github/container-vex.openvex.json"
+        assert scan["with"]["output-file"] in check["run"]
+    assert "--user 0" in contents["run"], "an ordinary user cannot read every folder"
+    assert steps.index(contents) < steps.index(libraries) < steps.index(check)
+    for command in ("claims", "libraries > image-libraries.cdx.json"):
+        assert f'"${{contents[@]}}" {command}\n' in contents["run"]
+    triggers = cast("dict[object, Any]", _load(DOCKER_WORKFLOW))[True]
+    for trigger in ("push", "pull_request"):
+        assert {"tools/check_image_findings.py", "tools/image_contents.py"} <= set(
+            triggers[trigger]["paths"]
+        )
+
+
 @requires_linux
 def test_the_image_build_takes_the_raised_rights_from_every_program(tmp_path: Path) -> None:
     """The Dockerfile's own command, run over a small tree, leaves no set-ID bit on a file."""

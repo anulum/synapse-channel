@@ -584,11 +584,22 @@ or compose file runs a compose smoke that waits for the container to report heal
 and a grype scan of the built image: every vulnerability that has a fix is reported
 to code scanning, and a critical one fails the build, so a stale base image or
 package is replaced before it is published. The scan reads the image's OpenVEX
-document, `.github/container-vex.openvex.json`: a CPython finding assessed as
-`not_affected` (the vulnerable module is imported neither by `synapse_channel` nor by
-its runtime dependencies, which `tests/test_container_vex.py` keeps true) is set aside
-with its justification, and a finding assessed as `affected` stays reported until the
-base image takes the CPython release that fixes it.
+document, `.github/container-vex.openvex.json`: a finding assessed as `not_affected`
+is set aside with its justification, and one assessed as `affected` stays reported
+until the image takes the release that fixes it.
+
+A vulnerability without a repair would stay silent in that scan. A second one therefore
+reads everything, and a third the SQLite and OpenSSL that are compiled into the wheels
+`sqlcipher3` and `cryptography`, which no scan of the packages sees.
+`tools/check_image_findings.py` lists, in the summary of the run, each high or critical
+finding that the document does not assess for that very package; a critical one fails
+the job. The document's statements are kept true in two places:
+`tests/test_container_vex.py` fails when `synapse_channel` or a runtime dependency
+starts to use what a statement calls unused, and `tools/image_contents.py` looks into
+every built image for a file, a mount or a locale that a statement calls absent, and for
+a compiled library, other than those of `apt`, that needs one the statements call
+unused. The versions inside the wheels are judged by their name alone, so a fault that
+the vulnerability data list only for a Debian package is not found there.
 
 The image build uses the same hash-locked build frontend/backend inputs as the
 distribution workflow, disables isolated backend resolution, installs an exact

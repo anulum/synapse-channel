@@ -1133,7 +1133,10 @@ Cutting a release is owner-gated and runs the mandatory release gate:
    `0/0/0`, metadata and version-consistency, git hygiene, build plus clean-env
    install smoke, release mechanics, post-tag plan). For this public repository
    the heavy phases are the push-then-CI matrix at the exact head SHA, and the GO
-   report cites CI-green there. Any blocker is a NO-GO.
+   report cites CI-green there. The report also names the newest `docker` run: its
+   summary must list no serious finding of the image that nobody has assessed. Add
+   the missing statements to `.github/container-vex.openvex.json` first, each with
+   what keeps it true. Any blocker is a NO-GO.
 3. **Tag.** Only after the GO report, a distinct-terminal second eye, and the
    owner's explicit publish-go, cut a **signed** tag at the exact release
    commit: `git tag -s vX.Y.Z <commit>` (see [Signed tags](#signed-tags)). Pushing

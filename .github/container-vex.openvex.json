@@ -3,9 +3,9 @@
   "@id": "https://github.com/anulum/synapse-channel/blob/main/.github/container-vex.openvex.json",
   "author": "ANULUM, maintainers of SYNAPSE CHANNEL",
   "role": "Document Creator",
-  "timestamp": "2026-12-24T01:50:00Z",
-  "version": 3,
-  "tooling": "Assessed by hand; tests/test_container_vex.py keeps the not_affected statements true.",
+  "timestamp": "2026-12-28T00:30:00Z",
+  "version": 4,
+  "tooling": "Assessed by hand; tests/test_container_vex.py and tools/image_contents.py keep the not_affected statements true.",
   "statements": [
     {
       "vulnerability": {"name": "CVE-2026-107784"},
@@ -60,6 +60,232 @@
       "status": "affected",
       "action_statement": "http.client chooses one of several Content-Length headers in a response. It parses the responses of the HTTP participant clients (model and tool endpoints the operator configures), so a hostile endpoint or a proxy in front of it could split a response. Take the CPython release that fixes it at the next base image refresh.",
       "action_statement_timestamp": "2026-12-20T11:30:00Z"
+    },
+    {
+      "vulnerability": {"name": "CVE-2025-69720"},
+      "products": [
+        {"@id": "pkg:deb/debian/libncursesw6"},
+        {"@id": "pkg:deb/debian/libtinfo6"},
+        {"@id": "pkg:deb/debian/ncurses-base"},
+        {"@id": "pkg:deb/debian/ncurses-bin"}
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The flaw is in the command infocmp. synapse_channel never starts it."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-9538"},
+      "products": [{"@id": "pkg:deb/debian/perl-base"}],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The flaw is in Archive::Tar. Debian's perl-base does not hold that module, and no other Perl package is in the image."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-54369"},
+      "products": [{"@id": "pkg:deb/debian/libacl1"}],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The flaw is in the functions of libacl that take a path name. Neither synapse_channel, the Python of the image nor a compiled dependency loads that library. Of the commands that do, synapse_channel names two, and starts neither itself: mv in a hook for tmux, which is not in the image, and sed in the lines that a person adds to a shell of their own, where it changes no file. The commands setfacl, getfacl and chacl are not in the image."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-54370"},
+      "products": [{"@id": "pkg:deb/debian/libacl1"}],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The flaw is in the functions of libacl that take a path name. Neither synapse_channel, the Python of the image nor a compiled dependency loads that library. Of the commands that do, synapse_channel names two, and starts neither itself: mv in a hook for tmux, which is not in the image, and sed in the lines that a person adds to a shell of their own, where it changes no file. The commands setfacl, getfacl and chacl are not in the image."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-76642"},
+      "products": [
+        {"@id": "pkg:deb/debian/bsdutils"},
+        {"@id": "pkg:deb/debian/libblkid1"},
+        {"@id": "pkg:deb/debian/liblastlog2-2"},
+        {"@id": "pkg:deb/debian/libmount1"},
+        {"@id": "pkg:deb/debian/libsmartcols1"},
+        {"@id": "pkg:deb/debian/libuuid1"},
+        {"@id": "pkg:deb/debian/login"},
+        {"@id": "pkg:deb/debian/mount"},
+        {"@id": "pkg:deb/debian/util-linux"}
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The flaw is in what mount does after a failed helper. synapse_channel never starts mount, no file of the image raises the rights of its caller, and /etc/fstab names no mount."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-78408"},
+      "products": [
+        {"@id": "pkg:deb/debian/bsdutils"},
+        {"@id": "pkg:deb/debian/libblkid1"},
+        {"@id": "pkg:deb/debian/liblastlog2-2"},
+        {"@id": "pkg:deb/debian/libmount1"},
+        {"@id": "pkg:deb/debian/libsmartcols1"},
+        {"@id": "pkg:deb/debian/libuuid1"},
+        {"@id": "pkg:deb/debian/login"},
+        {"@id": "pkg:deb/debian/mount"},
+        {"@id": "pkg:deb/debian/util-linux"}
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The flaw is in nsenter --join-cgroup and needs a privileged operator who enters a hostile target. synapse_channel never starts nsenter."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-78409"},
+      "products": [
+        {"@id": "pkg:deb/debian/bsdutils"},
+        {"@id": "pkg:deb/debian/libblkid1"},
+        {"@id": "pkg:deb/debian/liblastlog2-2"},
+        {"@id": "pkg:deb/debian/libmount1"},
+        {"@id": "pkg:deb/debian/libsmartcols1"},
+        {"@id": "pkg:deb/debian/libuuid1"},
+        {"@id": "pkg:deb/debian/login"},
+        {"@id": "pkg:deb/debian/mount"},
+        {"@id": "pkg:deb/debian/util-linux"}
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The flaw is in the option X-mount.subdir of an fstab entry for users. synapse_channel never starts mount, no file of the image raises the rights of its caller, and /etc/fstab names no mount."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-78410"},
+      "products": [
+        {"@id": "pkg:deb/debian/bsdutils"},
+        {"@id": "pkg:deb/debian/libblkid1"},
+        {"@id": "pkg:deb/debian/liblastlog2-2"},
+        {"@id": "pkg:deb/debian/libmount1"},
+        {"@id": "pkg:deb/debian/libsmartcols1"},
+        {"@id": "pkg:deb/debian/libuuid1"},
+        {"@id": "pkg:deb/debian/login"},
+        {"@id": "pkg:deb/debian/mount"},
+        {"@id": "pkg:deb/debian/util-linux"}
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The flaw is in bind mounts that an fstab entry allows to users. synapse_channel never starts mount, no file of the image raises the rights of its caller, and /etc/fstab names no mount."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-82560"},
+      "products": [{"@id": "pkg:deb/debian/perl-base"}],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The flaw is in Pod::Text. Debian's perl-base does not hold that module, and no other Perl package is in the image."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-95619"},
+      "products": [
+        {"@id": "pkg:deb/debian/gcc-14-base"},
+        {"@id": "pkg:deb/debian/libgcc-s1"},
+        {"@id": "pkg:deb/debian/libstdc%2B%2B6"}
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The flaw is in the aligned operator new of libstdc++. Neither synapse_channel, the Python of the image nor a compiled dependency loads that library. In the image only apt uses it, while the image is built."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-102010"},
+      "products": [
+        {"@id": "pkg:deb/debian/gcc-14-base"},
+        {"@id": "pkg:deb/debian/libgcc-s1"},
+        {"@id": "pkg:deb/debian/libstdc%2B%2B6"}
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The flaw is in erase_if for the priority queue of libstdc++. Neither synapse_channel, the Python of the image nor a compiled dependency loads that library. In the image only apt uses it, while the image is built."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-119373"},
+      "products": [{"@id": "pkg:deb/debian/libsqlite3-0"}],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "The flaw is in the full-text index FTS5. synapse_channel creates and queries no such index and takes no database file over the network. A crafted index could come only in a database file that somebody with the rights of the hub or its operator puts in place."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-119374"},
+      "products": [{"@id": "pkg:deb/debian/libsqlite3-0"}],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "The flaw is in the full-text index FTS5. synapse_channel creates and queries no such index and takes no database file over the network. A crafted index could come only in a database file that somebody with the rights of the hub or its operator puts in place."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-119379"},
+      "products": [{"@id": "pkg:deb/debian/libsqlite3-0"}],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The flaw is in the session extension, which applies changesets. Python's sqlite3 offers no call for it, and synapse_channel loads no SQLite extension."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-119586"},
+      "products": [{"@id": "pkg:deb/debian/libsqlite3-0"}],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The flaw is in the command-line shell sqlite3. That command is not in the image."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-120664"},
+      "products": [
+        {"@id": "pkg:deb/debian/libssl3t64"},
+        {"@id": "pkg:deb/debian/openssl"},
+        {"@id": "pkg:deb/debian/openssl-provider-legacy"},
+        {"@id": "pkg:generic/openssl"}
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The flaw needs an application whose verify callback accepts every error of a certificate. synapse_channel sets no verify callback, and that of CPython accepts none. The OpenSSL compiled into the wheels cryptography and sqlcipher3 verifies no certificate chain for synapse_channel, which never starts the command openssl either."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-146837"},
+      "products": [{"@id": "pkg:deb/debian/libc-bin"}, {"@id": "pkg:deb/debian/libc6"}],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The flaw is in catopen. Neither synapse_channel, the Python of the image nor any other program in it calls that function."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-146838"},
+      "products": [{"@id": "pkg:deb/debian/libc-bin"}, {"@id": "pkg:deb/debian/libc6"}],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The flaw is in the character sets CP1255 and CP1258, of which a locale can select only the first. The image has no locale but C.utf8."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-148636"},
+      "products": [{"@id": "pkg:deb/debian/perl-base"}],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The flaw is in CPAN::Meta::YAML. Debian's perl-base does not hold that module, and no other Perl package is in the image."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-151128"},
+      "products": [{"@id": "pkg:deb/debian/perl-base"}],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The flaw is in Module::Load. Debian's perl-base does not hold that module, and no other Perl package is in the image."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-151129"},
+      "products": [{"@id": "pkg:deb/debian/perl-base"}],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The flaw is in Module::Load. Debian's perl-base does not hold that module, and no other Perl package is in the image."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-154739"},
+      "products": [{"@id": "pkg:deb/debian/libsqlite3-0"}, {"@id": "pkg:generic/sqlite"}],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "The flaw is in the full-text index FTS5. synapse_channel creates and queries no such index and takes no database file over the network. A crafted index could come only in a database file that somebody with the rights of the hub or its operator puts in place. The same holds for the SQLite compiled into the wheel sqlcipher3, which opens only the hub's own encrypted store."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-154740"},
+      "products": [{"@id": "pkg:deb/debian/libsqlite3-0"}, {"@id": "pkg:generic/sqlite"}],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "The flaw is in the full-text index FTS5. synapse_channel creates and queries no such index and takes no database file over the network. A crafted index could come only in a database file that somebody with the rights of the hub or its operator puts in place. The same holds for the SQLite compiled into the wheel sqlcipher3, which opens only the hub's own encrypted store."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-159452"},
+      "products": [{"@id": "pkg:deb/debian/libsqlite3-0"}],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "The flaw is in the full-text index FTS5. synapse_channel creates and queries no such index and takes no database file over the network. A crafted index could come only in a database file that somebody with the rights of the hub or its operator puts in place."
     }
   ]
 }
