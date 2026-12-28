@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import os
 import platform
+import shutil
 import sys
 from pathlib import Path
 
@@ -82,6 +83,12 @@ requires_linux = pytest.mark.skipif(
     reason="exercises a Linux-only platform feature (systemd user services)",
 )
 """Skip marker for tests of Linux-only platform features such as systemd units."""
+
+requires_linux_tmux = pytest.mark.skipif(
+    not sys.platform.startswith("linux") or shutil.which("tmux") is None,
+    reason="runs programs in a real tmux and finds what is left of them through Linux procfs",
+)
+"""Skip marker for tests that start programs in panes of a private tmux server."""
 
 OWNER_ONLY_SECRETS_AVAILABLE = (
     os.name == "posix" and hasattr(os, "O_NOFOLLOW") and hasattr(os, "geteuid")

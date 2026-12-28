@@ -13,12 +13,9 @@ import functools
 import importlib.util
 import logging
 import os
-import shutil
 import socket
 import sqlite3
-import subprocess
 import sys
-import tempfile
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import ModuleType
@@ -27,7 +24,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from garbage_collector_guard import garbage_collector_unchanged
-from hang_guard import HANG_GUARD_SECONDS
+from private_tmux import end_servers_of_dead_runs, private_tmux_directory
 
 if TYPE_CHECKING:
     from synapse_channel.core.hub import SynapseHub
@@ -203,29 +200,21 @@ def _isolated_tmux_server() -> Iterator[None]:
     The session drops ``TMUX`` and ``TMUX_PANE`` and points ``TMUX_TMPDIR`` at
     a fresh owner-only directory under ``/tmp``, short enough for a socket
     path. Every test and every subprocess then reaches a private server, which
-    is stopped at the end. Tests that need their own ``TMUX_TMPDIR`` still set
-    it per test. Windows has no tmux, so nothing changes there.
+    is stopped at the end. The server of a run that was killed is ended by the
+    next run. Tests that need their own ``TMUX_TMPDIR`` still set it per test.
+    Windows has no tmux, so nothing changes there.
     """
     if os.name != "posix":
         yield
         return
     names = ("TMUX", "TMUX_PANE", "TMUX_TMPDIR")
     previous = {name: os.environ.pop(name, None) for name in names}
-    private = Path(tempfile.mkdtemp(prefix="syn-tmux-", dir="/tmp"))
-    os.environ["TMUX_TMPDIR"] = str(private)
+    end_servers_of_dead_runs(Path("/tmp"))
     try:
-        yield
+        with private_tmux_directory(Path("/tmp")) as private:
+            os.environ["TMUX_TMPDIR"] = str(private)
+            yield
     finally:
-        tmux = shutil.which("tmux")
-        server = private / f"tmux-{os.getuid()}" / "default"
-        if tmux is not None and server.exists():
-            subprocess.run(
-                [tmux, "-S", str(server), "kill-server"],
-                capture_output=True,
-                check=False,
-                timeout=HANG_GUARD_SECONDS,
-            )
-        shutil.rmtree(private, ignore_errors=True)
         for name, value in previous.items():
             if value is None:
                 os.environ.pop(name, None)
