@@ -449,7 +449,9 @@ async def test_the_forward_backlog_is_visible_in_metrics_and_health() -> None:
     backlog = health_snapshot(hub)["message_forward"]
     assert list(backlog) == ["laptop"]
     assert backlog["laptop"]["pending"] == 1
-    assert waited <= backlog["laptop"]["oldest_pending_seconds"] <= time.time() - before
+    # The health view shows milliseconds, so both bounds are rounded as it is.
+    shown = backlog["laptop"]["oldest_pending_seconds"]
+    assert round(waited, 3) <= shown <= round(time.time() - before, 3)
 
 
 @pytest.mark.parametrize("kind", ["chat", "who", "delivery"])
