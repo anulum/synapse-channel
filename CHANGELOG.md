@@ -540,6 +540,9 @@ gigabyte or more.
   log once, hashes each event one time and keeps the text of disclosed events
   alone. The bundle is the same as before. `synapse merkle prove` and the receipt
   of a release share the new tree and keep no event texts either.
+- **`synapse git-claim`, `synapse release` and `synapse native-record` show the hub's reason for a refusal as text.**
+  Control characters in it are written out, such as `\x1b`, and no longer reach the
+  terminal, where they could change its title or hide a part of the line.
 - **`synapse git-release` names each claim whose release the hub refused, with the hub's reason, and exits 1.** Until now it printed `release requested` and exited 0, and the claim stayed held. A claim that somebody else has released or taken in the meantime is not reported. The installed hook still does not fail the commit.
 - **`synapse git-release` prints `release requested` only when the hub has read the releases.** When the hub ended the connection just before or after they were sent, the command printed the line and exited 0 although the claims stayed held. It now asks the hub one more question behind the releases. Without an answer it says that the claims may stay held and exits 69.
 - **`synapse git-release` says when the hub did not list the claims.** When the hub ended the connection after the sign-in, or did not answer within two seconds, the command took the missing list for one without claims: it printed nothing and exited 0, and the claims stayed held. It now prints `The hub at … did not say which claims are held.` with the `synapse release` command, and exits 69 as for a hub that it cannot reach. The installed hook still does not fail the commit.
@@ -702,13 +705,13 @@ gigabyte or more.
   SDK brings these packages into this client, which only the interop checks in CI run.
   The package itself never contained them.
 - **The locks of three development tools leave releases with published advisories.**
-  The reviewed pins of the Pi host move to Undici 8.14.1, minimatch 11.0.29 and
+  The reviewed pins of the Pi host move to Undici 8.14.1, minimatch 11.0.30 and
   brace-expansion 5.1.6; the older Undici checked some certificates wrongly
   (GHSA-fgj4-8x8v-fqhm, GHSA-5p8q-mfqp-v63m). semver 7.8.6 (GHSA-rfgr-cjwv-66j6) is
   now really installed there: 0.99.79 named it in the lock, but Pi's own shrinkwrap
   kept 7.8.5. The check of the pins now refuses every package that differs from the
   lock. The Markdown linter takes markdown-it 15.2.2 (GHSA-fr4w-pm8g-6jv6) and the
-  packager of the editor extension minimatch 11.0.29 (GHSA-69rp-mmxg-f33g). None of
+  packager of the editor extension minimatch 11.0.30 (GHSA-69rp-mmxg-f33g). None of
   these packages is part of the Python package or of the extension.
 - **The six dependency-advisory exceptions for the CI Semgrep lock are gone.** Semgrep
   still asks for versions of mcp and wcmatch with published advisories. Its lock now
