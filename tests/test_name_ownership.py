@@ -145,3 +145,35 @@ def test_marks_on_an_unleased_name_are_no_ops() -> None:
     table.grant(NAME)
     clock.advance(1_000.0)
     assert table.is_leased(NAME)
+
+
+def test_an_unconfirmed_lease_can_be_released_and_a_confirmed_one_cannot() -> None:
+    table = NameOwnership(clock=SteppingClock())
+    table.grant(NAME)
+    table.release_unconfirmed(NAME)
+    assert not table.is_leased(NAME)
+
+    token = table.grant(NAME)
+    table.confirm(NAME, token)
+    table.release_unconfirmed(NAME)
+    assert table.matches(NAME, token)
+
+    # A holder that comes back has shown the token, and a new grant starts over.
+    table.grant(NAME)
+    table.mark_online(NAME)
+    table.release_unconfirmed(NAME)
+    assert table.is_leased(NAME)
+    table.grant(NAME)
+    table.release_unconfirmed(NAME)
+    assert not table.is_leased(NAME)
+
+
+def test_only_the_token_of_the_present_lease_confirms_it() -> None:
+    table = NameOwnership(clock=SteppingClock())
+    former = table.grant(NAME)
+    table.grant(NAME)
+    table.confirm(NAME, former)
+    table.confirm("PROJ/agent-2", former)
+    table.release_unconfirmed(NAME)
+    assert not table.is_leased(NAME)
+    assert not table.is_leased("PROJ/agent-2")

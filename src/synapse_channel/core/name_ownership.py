@@ -24,6 +24,10 @@ its own name and a stranger cannot squat it in the gap; a name whose owner
 stays away past the window lapses back to first-come-first-owned, so a lost
 token file degrades to today's behaviour instead of bricking the name.
 
+A fresh lease is unconfirmed until the hub knows that its client has the token
+(:mod:`~synapse_channel.core.lease_receipt`). When the client dies before that,
+the lease is released at once: nobody could present it.
+
 The table is in-memory by design: it protects names across *reconnects*, the
 window the P0 exploited. Durability across hub restarts is the trust-on-first-
 use key pinning layer (`identity_binding`), which binds a name to a machine
@@ -100,13 +104,16 @@ class NameOwnership:
         self._clock = clock
         self._token_digests: dict[str, str] = {}
         self._offline_since: dict[str, float] = {}
+        self._unconfirmed: set[str] = set()
 
     def grant(self, name: str) -> str:
         """Mint a fresh lease for ``name`` and return its token — the only time.
 
         Any previous lease on the name is replaced, so a post-lapse re-grant
         invalidates a stale token a former owner might still hold. The new
-        owner counts as online until :meth:`mark_offline` says otherwise.
+        owner counts as online until :meth:`mark_offline` says otherwise. The
+        lease is unconfirmed until :meth:`confirm` or a later
+        :meth:`mark_online`.
 
         Parameters
         ----------
@@ -123,7 +130,34 @@ class NameOwnership:
         token = secrets.token_urlsafe(32)
         self._token_digests[name] = _digest(token)
         self._offline_since.pop(name, None)
+        self._unconfirmed.add(name)
         return token
+
+    def confirm(self, name: str, token: str) -> None:
+        """Record that the client of a fresh lease has its token.
+
+        Parameters
+        ----------
+        name : str
+            The agent name the lease binds.
+        token : str
+            The token that was sent. When the name was revoked and granted
+            anew in the meantime, the later lease is not touched.
+        """
+        if self.matches(name, token):
+            self._unconfirmed.discard(name)
+
+    def release_unconfirmed(self, name: str) -> None:
+        """Release ``name``'s lease if its client may never have had the token.
+
+        Parameters
+        ----------
+        name : str
+            The agent name whose connection broke off. A confirmed lease and
+            a name with no lease are left as they are.
+        """
+        if name in self._unconfirmed:
+            self.release(name)
 
     def matches(self, name: str, token: str) -> bool:
         """Return whether ``token`` is the live lease for ``name``.
@@ -177,6 +211,9 @@ class NameOwnership:
     def mark_online(self, name: str) -> None:
         """Record that ``name``'s holder is connected, freezing lease expiry.
 
+        A holder of a leased name got here by presenting the token, so the
+        lease is confirmed.
+
         Parameters
         ----------
         name : str
@@ -184,6 +221,7 @@ class NameOwnership:
             a no-op, so the call is safe on every successful bind.
         """
         self._offline_since.pop(name, None)
+        self._unconfirmed.discard(name)
 
     def mark_offline(self, name: str) -> None:
         """Start ``name``'s offline-expiry window at the current clock.
@@ -209,3 +247,4 @@ class NameOwnership:
         """
         self._token_digests.pop(name, None)
         self._offline_since.pop(name, None)
+        self._unconfirmed.discard(name)

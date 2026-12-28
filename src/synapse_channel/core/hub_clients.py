@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
+from functools import partial
 from typing import Any
 
 from synapse_channel.core.agent_session_attributes import (
@@ -25,6 +26,7 @@ from synapse_channel.core.delivery_modes import DeliveryRefusal
 from synapse_channel.core.hub_address import is_hub_qualified_name
 from synapse_channel.core.hub_counters import HubCounters
 from synapse_channel.core.identifiers import is_valid_sender
+from synapse_channel.core.lease_receipt import Receipts, ask_for_receipt, broke_off
 from synapse_channel.core.name_departure import (
     Departures,
     ended_holder_left,
@@ -116,6 +118,7 @@ class HubClientRegistry:
         self._departures: Departures = {}
         self._claims: dict[Any, str] = {}
         self._unannounced: set[str] = set()
+        self._receipts: Receipts = set()
 
     @property
     def max_clients(self) -> int:
@@ -198,7 +201,8 @@ class HubClientRegistry:
         """Drop a socket and return the active agent name that disappeared, if any.
 
         A name whose registration was not complete yet was never announced as online, so
-        it does not count as one that disappeared.
+        it does not count as one that disappeared. A fresh lease goes with a connection
+        that broke off before its client had the token.
         """
         self.connected_clients.discard(websocket)
         self.socket_quota_principals.pop(websocket, None)
@@ -212,6 +216,8 @@ class HubClientRegistry:
             self._unannounced.discard(name)
             self.agent_sockets.pop(name, None)
             self._sessions.clear(name)
+            if broke_off(websocket):
+                self.ownership.release_unconfirmed(name)
             self.ownership.mark_offline(name)
         settle_departure(self._departures, websocket)
         return name if announced else None
@@ -485,7 +491,8 @@ class HubClientRegistry:
         already sees the lease and is gated on its token. The grant frame goes
         only to the owning socket, never a broadcast: the token is a bearer
         credential. A socket that has ended already gets no lease, because nobody
-        would have its token and the name would be locked until the lease lapses.
+        would have its token and the name would be locked until the lease lapses. Whether
+        the token arrived is asked afterwards (:mod:`~synapse_channel.core.lease_receipt`).
 
         The claim is decided here. A revocation that comes later finds the holder.
 
@@ -520,6 +527,7 @@ class HubClientRegistry:
                 lease_name=sender,
             ),
         )
+        ask_for_receipt(self._receipts, websocket, partial(self.ownership.confirm, sender, token))
 
     async def _replace_owner(
         self,

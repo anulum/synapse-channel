@@ -77,6 +77,11 @@ The ACL model and its evaluation are implemented in
   first-come semantics, and a pre-lease hub ignores the fields — a mixed fleet
   keeps working. A lapsed or lost token self-heals: past the offline window the
   name returns to first-come-first-owned.
+  A new lease counts only once its client has the token (`core/lease_receipt.py`):
+  the hub pings the client twice after the token, and a connection that breaks off
+  before both answers takes the lease with it. A process that is killed while it
+  registers therefore leaves its name free for its next start. A client that shows
+  the token, or closes its connection itself, keeps the lease.
 - **A state change needs the name until it is made** (`core/request_standing.py`):
   state changes run one after the other, and each waits for its journal write. A
   request that waits for its turn is checked again when the turn comes. If another
