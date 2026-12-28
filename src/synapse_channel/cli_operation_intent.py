@@ -13,6 +13,10 @@ the text to a new file only when the two agree. The file holds those bytes and
 nothing else, so ``sha256sum`` prints the digest that ``synapse approval decide
 --subject sha256:<digest>`` takes. An existing file is never replaced.
 
+A hub refuses an intent with characters that a terminal acts on or does not show. An
+older hub kept them, so the command names each one it finds: on a screen such a file
+can read as another text than the one the digest covers.
+
 The hub answers a holder of ``operation-read``, ``operation-evidence`` or
 ``operation-seal`` on the task.
 
@@ -36,7 +40,7 @@ from synapse_channel.cli_hub_request import UNSUPPORTED_BY_HUB, answer_word, ask
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.owner_only_output import write_new_owner_only_text
 from synapse_channel.core.protocol import MessageType
-from synapse_channel.terminal_text import terminal_text
+from synapse_channel.terminal_text import terminal_text, unshown_characters
 
 EXIT_WRITTEN = 0
 EXIT_REFUSED = 1
@@ -61,7 +65,8 @@ def report_intent(answer: dict[str, Any], out: Path, *, json_output: bool = Fals
     out : Path
         New file for the canonical text.
     json_output : bool, default=False
-        Print the digest, the file and the latest approval as JSON.
+        Print the digest, the file, the characters that a terminal does not show and
+        the latest approval as JSON.
 
     Returns
     -------
@@ -83,11 +88,19 @@ def report_intent(answer: dict[str, Any], out: Path, *, json_output: bool = Fals
         write_new_owner_only_text(out, text)
     except OSError as failed:
         return _refused(f"{failed.filename or out}: {failed.strerror}", EXIT_UNWRITABLE)
+    unshown = unshown_characters(text)
     if json_output:
-        document = {"intent_sha256": digest, "file": str(out), "approval": answer.get("approval")}
+        document = {
+            "intent_sha256": digest,
+            "file": str(out),
+            "unshown_characters": list(unshown),
+            "approval": answer.get("approval"),
+        }
         print(json.dumps(document, indent=2, sort_keys=True))
-    else:
-        print(f"intent sha256:{digest} written to {terminal_text(str(out))}")
+        return EXIT_WRITTEN
+    print(f"intent sha256:{digest} written to {terminal_text(str(out))}")
+    if unshown:
+        print(f"it holds characters a terminal does not show: {', '.join(unshown)}")
     return EXIT_WRITTEN
 
 

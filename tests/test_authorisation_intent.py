@@ -334,11 +334,42 @@ def test_the_byte_bound_wins_over_the_entry_count() -> None:
     assert str(refused.value) == "authorisation intent: the canonical intent exceeds 65536 bytes"
 
 
-def test_text_that_has_no_canonical_form_is_refused_when_composed() -> None:
-    """A lone surrogate passes the character check but has no RFC 8785 form."""
-    lone = _statement(tool={"name": "writer\ud800", "version": "1"})
+HIDDEN = ["\u202e", "\x9b", "\u200b", "\ud800", "\x7f", "\n", "\u2028", "\u3164", "\ufe0f"]
+"""Characters that a terminal acts on or does not show."""
+
+
+@pytest.mark.parametrize("hidden", HIDDEN, ids=ascii)
+def test_a_statement_with_a_character_that_no_approver_sees_is_refused(hidden: str) -> None:
+    """The refusal names the character and never repeats the text around it."""
+    named = _statement(tool={"name": f"writer{hidden}", "version": "1"})
+    changed = [{"path": f"docs/{hidden}a", "mode": "100644"}]
+    for statement, effect in (
+        (named, "file"),
+        (_git_statement(changed_files=changed), "git_publication"),
+        (_statement(pre_state=f"build{hidden}"), "deployment"),
+    ):
+        with pytest.raises(AuthorisationIntentError) as refused:
+            parse_intent_statement(statement, effect)
+        assert str(refused.value).endswith(f"does not show: U+{ord(hidden):04X}")
+        assert hidden not in str(refused.value)
+
+
+def test_the_fields_that_the_hub_adds_hold_no_hidden_character_either() -> None:
+    """The target comes from the declaration, not from the statement."""
+    statement = parse_intent_statement(_statement(), "file")
+    named = {"task_id": "T1", "operation_id": "op-1", "effect": "file", "actor": "P/worker"}
+    with pytest.raises(AuthorisationIntentError, match="show: U\\+200B, U\\+202E$"):
+        target = {"path": "out/\u202etxt.\u200bexe", "sha256": HEX64}
+        compose_intent(statement, target=target, **named)
     with pytest.raises(AuthorisationIntentError, match="canonically"):
-        _compose(lone)
+        compose_intent(statement, target={"path": "out/\ud800", "sha256": HEX64}, **named)
+
+
+def test_visible_text_outside_ascii_is_kept() -> None:
+    """A path in another script is a path."""
+    changed = [{"path": "docs/návod-漢字-✓.md", "mode": "100644"}]
+    intent = _compose(_git_statement(changed_files=changed), "git_publication")
+    assert "návod-漢字-✓.md" in intent.canonical.decode("utf-8")
 
 
 def test_the_deadline_must_lie_ahead_and_not_too_far() -> None:

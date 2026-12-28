@@ -14,6 +14,7 @@ from synapse_channel.core.terminal_text import (
     shell_long_option,
     terminal_chat_line,
     terminal_text,
+    unshown_characters,
 )
 
 __all__ = [
@@ -21,4 +22,5 @@ __all__ = [
     "shell_long_option",
     "terminal_chat_line",
     "terminal_text",
+    "unshown_characters",
 ]

@@ -16,6 +16,38 @@ from pathlib import Path
 
 from synapse_channel.core.identifiers import MAX_SENDER_LENGTH
 
+_UNSHOWN = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
+"""Unicode categories a terminal acts on or does not show.
+
+They are control, format, surrogate, line separator and paragraph separator.
+"""
+
+_IGNORABLE = frozenset(
+    {0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x2065, 0x3164, 0xFFA0}
+    | {*range(0x180B, 0x1810), *range(0xFE00, 0xFE10), *range(0xFFF0, 0xFFF9)}
+    | {*range(0xE0000, 0xE1000)}
+)
+"""What Unicode calls ignorable by default outside those categories.
+
+A screen shows nothing for them: fillers, joiners and variation selectors. They are
+listed by number, so the answer is the same with every version of the Unicode tables.
+"""
+
+
+def unshown_characters(value: object) -> tuple[str, ...]:
+    """Name the characters of ``value`` that a terminal acts on or does not show.
+
+    A reader who judges a text on a screen sees another text than its bytes say when it
+    holds one of them. The names have the form ``U+202E``, each once and in order.
+    Letters that merely look alike are not found.
+    """
+    found = {
+        ord(each)
+        for each in str(value)
+        if unicodedata.category(each) in _UNSHOWN or ord(each) in _IGNORABLE
+    }
+    return tuple(f"U+{codepoint:04X}" for codepoint in sorted(found))
+
 
 def terminal_text(value: object) -> str:
     """Return ``value`` as one line with every control made visible.
@@ -23,8 +55,9 @@ def terminal_text(value: object) -> str:
     Chat payloads, identities, and hub result details cross an untrusted wire
     boundary. Printing them verbatim would let ANSI, OSC, carriage-return, bidi,
     or newline controls alter terminal state or impersonate adjacent output.
-    Normal text remains unchanged; controls and Unicode format/surrogate code
-    points render as explicit escape notation.
+    Normal text remains unchanged; controls, line and paragraph separators and
+    Unicode format/surrogate code points render as explicit escape notation. A
+    variation selector stays, because it belongs to many emoji.
     """
     rendered: list[str] = []
     for character in str(value):
@@ -36,7 +69,7 @@ def terminal_text(value: object) -> str:
             rendered.append(r"\r")
         elif character == "\t":
             rendered.append(r"\t")
-        elif category in {"Cc", "Cf", "Cs"}:
+        elif category in _UNSHOWN:
             width = 2 if codepoint <= 0xFF else (4 if codepoint <= 0xFFFF else 8)
             prefix = "x" if width == 2 else ("u" if width == 4 else "U")
             rendered.append(f"\\{prefix}{codepoint:0{width}x}")

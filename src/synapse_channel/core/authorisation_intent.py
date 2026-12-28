@@ -18,6 +18,9 @@ JSON under the integer-only profile of :mod:`synapse_channel.core.aef_canonical`
 and its digest is their SHA-256. Nothing time-dependent is added, so a reviewer
 who holds the statement and the declaration recomputes the digest offline.
 
+An approver reads those bytes before deciding, so no text of an intent, the hub's
+own fields included, may hold a character that a terminal acts on or does not show.
+
 An intent grants nothing. It is data the hub validates and keeps beside the
 declaration; whether an approval of its digest admits an effect is decided
 elsewhere.
@@ -40,6 +43,7 @@ from synapse_channel.core.aef_canonical import (
 from synapse_channel.core.attempt_markers import commit_id_length
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.http_authority import normalise_url_origin
+from synapse_channel.core.terminal_text import unshown_characters
 
 INTENT_SCHEMA = "synapse.authorisation-intent.v0"
 """The one schema name this version accepts."""
@@ -138,9 +142,15 @@ def _refuse(message: str) -> AuthorisationIntentError:
 def _text(value: object, label: str, limit: int = _MAX_TEXT) -> str:
     if not isinstance(value, str) or not value or len(value) > limit:
         raise _refuse(f"{label} must be text of 1 to {limit} characters")
-    if any(ord(char) < 32 or ord(char) == 127 for char in value):
-        raise _refuse(f"{label} cannot contain control characters")
+    _shown(value, label)
     return value
+
+
+def _shown(text: str, label: str) -> None:
+    """Refuse ``text`` when an approver could not see all of it."""
+    unshown = unshown_characters(text)
+    if unshown:
+        raise _refuse(f"{label} holds characters a terminal does not show: {', '.join(unshown)}")
 
 
 def _match(value: object, label: str, pattern: re.Pattern[str]) -> str:
@@ -389,8 +399,8 @@ def compose_intent(
     Raises
     ------
     AuthorisationIntentError
-        If the canonical intent is larger than :data:`MAX_INTENT_BYTES` or cannot
-        be represented canonically.
+        If the canonical intent is larger than :data:`MAX_INTENT_BYTES`, cannot be
+        represented canonically, or holds a character that a terminal does not show.
     """
     if effect == "git_publication":
         try:
@@ -411,4 +421,5 @@ def compose_intent(
         raise _refuse("the intent cannot be written canonically") from None
     if len(canonical) > MAX_INTENT_BYTES:
         raise _refuse(f"the canonical intent exceeds {MAX_INTENT_BYTES} bytes")
+    _shown(canonical.decode("utf-8"), "the intent")
     return AuthorisationIntent(document, canonical, hashlib.sha256(canonical).hexdigest())

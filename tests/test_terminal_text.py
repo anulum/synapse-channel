@@ -15,6 +15,7 @@ from synapse_channel.terminal_text import (
     shell_long_option,
     terminal_chat_line,
     terminal_text,
+    unshown_characters,
 )
 
 
@@ -31,6 +32,38 @@ def test_terminal_text_exposes_terminal_and_format_controls() -> None:
     assert not any(
         character in rendered for character in ("\n", "\r", "\t", "\x1b", "\x07", "\u202e")
     )
+
+
+def test_the_characters_that_a_terminal_does_not_show_are_named_once_and_in_order() -> None:
+    """The names cover what ``terminal_text`` escapes, and no letter that a reader can see."""
+    assert unshown_characters("Arcane: bezpečné ✓ 漢字") == ()
+    hidden = "a\u202eb\u200bc\x9bd\u202ee\n\ud800\U000e0041"
+    names = ("U+000A", "U+009B", "U+200B", "U+202E", "U+D800", "U+E0041")
+    assert unshown_characters(hidden) == names
+    assert unshown_characters(terminal_text(hidden)) == ()
+
+
+def test_a_line_or_paragraph_separator_starts_no_new_line() -> None:
+    """``str.splitlines`` and some viewers break a line at both of them."""
+    rendered = terminal_text("one\u2028two\u2029three")
+    assert rendered == r"one\u2028two\u2029three"
+    assert rendered.splitlines() == [rendered]
+
+
+@pytest.mark.parametrize(
+    "hidden",
+    ["\u034f", "\u115f", "\u17b4", "\u180b", "\u2065", "\u2028", "\u2029", "\u3164"]
+    + ["\ufe0f", "\uffa0", "\ufff0", "\U000e0000", "\U000e0100", "\U000e0fff"],
+    ids=ascii,
+)
+def test_a_character_that_leaves_no_trace_on_a_screen_is_named(hidden: str) -> None:
+    """Fillers and selectors are letters or marks to Unicode, and nobody sees them."""
+    assert unshown_characters(f"a{hidden}b") == (f"U+{ord(hidden):04X}",)
+
+
+def test_an_emoji_keeps_its_variation_selector() -> None:
+    """A message is a text for people; only a text that is approved has to be exact."""
+    assert terminal_text("done \u2714\ufe0f") == "done \u2714\ufe0f"
 
 
 def test_terminal_chat_line_neutralises_sender_and_payload() -> None:

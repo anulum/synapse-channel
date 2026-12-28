@@ -24,6 +24,7 @@ from hang_guard import HANG_GUARD_SECONDS, HUB_ANSWER_SECONDS
 from slow_link_helpers import slow_link
 from synapse_channel import cli_operation_intent as command
 from synapse_channel.cli import build_parser
+from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import EventStore
 
 READER = "Q/desk"
@@ -66,6 +67,7 @@ async def test_the_file_holds_the_bytes_that_the_approval_names(
         assert await fetch(run.uri, second, "--json") == command.EXIT_WRITTEN
         printed = json.loads(capsys.readouterr().out)
         assert (printed["intent_sha256"], printed["file"]) == (run.digest, str(second))
+        assert printed["unshown_characters"] == []
         assert printed["approval"]["state"] == "approved"
 
 
@@ -144,3 +146,53 @@ def test_an_answer_that_gives_no_intent_leaves_no_file(
     assert not out.exists()
     assert command.report_intent(ANSWER, out) == command.EXIT_WRITTEN
     assert out.read_text(encoding="utf-8") == TEXT
+
+
+@pytest.mark.parametrize("json_output", [False, True])
+def test_characters_that_a_terminal_does_not_show_are_named_beside_the_file(
+    json_output: bool, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A hub of an earlier release kept such an intent, so its approver has to be told.
+
+    No hub of this release keeps one, so the test hands the command the answer that an
+    earlier hub gives; the hub's own refusal is tested over the wire below.
+    """
+    text = '{"path":"out/\u202etxt.\u200bexe"}'
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    out = tmp_path / "intent.json"
+    answer = {**ANSWER, "intent_json": text, "intent_sha256": digest}
+    assert command.report_intent(answer, out, json_output=json_output) == command.EXIT_WRITTEN
+    assert out.read_bytes() == text.encode("utf-8")
+    printed = capsys.readouterr().out
+    if json_output:
+        assert json.loads(printed)["unshown_characters"] == ["U+200B", "U+202E"]
+        return
+    assert printed.splitlines() == [
+        f"intent sha256:{digest} written to {out}",
+        "it holds characters a terminal does not show: U+200B, U+202E",
+    ]
+
+
+@pytest.mark.parametrize("place", ["statement", "target"])
+async def test_the_hub_declares_no_intent_that_an_approver_could_misread(
+    place: str, store: EventStore
+) -> None:
+    """The character may stand in the statement or in the target; no row is written."""
+    async with settle.bench(store) as run:
+        worker = run.seats[scene.WORKER]
+        epoch = await scene.claim(worker)
+        path = "out/report\u202etxt.exe" if place == "target" else "out/report.txt"
+        tool = {"name": "render\u202e" if place == "statement" else "render", "version": "1"}
+        answer = await scene.record(
+            worker,
+            record="declare",
+            task_id=scene.TASK,
+            operation_id=scene.OPERATION,
+            epoch=epoch,
+            effect="file",
+            effect_target={"path": path, "sha256": scene.TARGET_SHA},
+            intent=scene.statement(tool=tool),
+        )
+    assert (answer["status"], answer["reason"]) == ("refused", "intent_invalid")
+    assert answer["payload"].endswith("U+202E")
+    assert not store.read_since(0, kinds=(EventKind.OPERATION_DECLARED,))

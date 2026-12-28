@@ -230,8 +230,12 @@ does not add agent grades to protocol envelopes.
   composed intent with the declaration and names the SHA-256 of its RFC 8785
   bytes as `intent_sha256` in the result. A malformed intent is refused
   `intent_invalid`, a deadline not after the hub's clock `intent_expired`; a
-  deadline more than 366 days ahead is invalid. An intent grants nothing; an
-  approval may name its digest.
+  deadline more than 366 days ahead is invalid. No text of an intent, its target
+  included, may hold a Unicode control, format or surrogate character, a line or
+  paragraph separator or a character that Unicode calls ignorable by default: an
+  approver reads the intent on a screen, which acts on such a character or does
+  not show it. The refusal names each one, as `U+202E`. Letters that merely look
+  alike are accepted. An intent grants nothing; an approval may name its digest.
   The hub never sees the tool an intent names: `tool_descriptor_sha256` is the
   executing client's own attestation, bound into the digest an approval names.
   A client that executes under an approved intent therefore MUST recompose the
