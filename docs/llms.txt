@@ -24,7 +24,9 @@
 - [Quick start](https://anulum.github.io/synapse-channel/quickstart/): This page takes you from a fresh install to two agents coordinating through one hub.
 - [Tutorial](https://anulum.github.io/synapse-channel/tutorial/): The fastest way to understand SYNAPSE CHANNEL is to watch it stop a collision and hand work over cleanly — then read what each step taught you.
 - [Use cases](https://anulum.github.io/synapse-channel/use-cases/): SYNAPSE earns its place the moment more than one agent acts at the same time and their work can overlap.
+- [Human app tasks](https://anulum.github.io/synapse-channel/app-tasks/): synapse app-task records a task that a person completes in an app.
 - [How it compares](https://anulum.github.io/synapse-channel/comparison/): The most common question is "how is this different from CrewAI / LangGraph / AutoGen?".
+- [Host integration catalog](https://anulum.github.io/synapse-channel/integration-catalog/): synapse integrations list reports reviewed host versions and the operations Synapse can perform.
 - [Integration demos](https://anulum.github.io/synapse-channel/integration-demos/): This page gives narrow, repeatable demos for common ways to place SYNAPSE under existing agent tools.
 - [Official-client interop lane](https://anulum.github.io/synapse-channel/interop/): The interop workflow runs the official MCP and A2A client libraries against real Synapse processes.
 - [Go client](https://anulum.github.io/synapse-channel/go-client/): The official Go client lives in clients/go/synapse.
@@ -35,9 +37,11 @@
 - [Vendor compatibility watch](https://anulum.github.io/synapse-channel/vendor-watch/): The read-only vendor watch compares official release evidence with the exact versions accepted by Synapse integrations.
 - [Vendor and provider discovery](https://anulum.github.io/synapse-channel/vendor-discovery/): Discovery is a read-only candidate intake.
 - [Model provider matrix](https://anulum.github.io/synapse-channel/provider_matrix/): The historical local Ollama probe reported on 2026-09-19 UTC listed eight models and returned OK.
+- [Participant provider routing](https://anulum.github.io/synapse-channel/participant-routing/): route_candidates(task, candidates) evaluates every ModelCandidate and returns a RoutingDecision with a choice and a rejection code for each excluded candidate.
 - [Provider pricing and budgets](https://anulum.github.io/synapse-channel/provider_pricing/): Quote validity is limited to seven days from observation.
 - [Provider file-edit claim hooks](https://anulum.github.io/synapse-channel/claim-guard-hooks/): Synapse can stop a supported native mutation call before it runs unless the configured identity owns the required live claim.
 - [Claude Code continuity hooks](https://anulum.github.io/synapse-channel/continuity-hooks/): synapse adapters claude-continuity-hook runs an external continuity checker from Claude Code's lifecycle hooks and turns its verdict into hook replies.
+- [Claude Code plugin](https://anulum.github.io/synapse-channel/claude-plugin/): The optional synapse-channel Claude Code plugin packages the existing Synapse MCP bridge and the PreToolUse claim guard.
 - [Coordination model](https://anulum.github.io/synapse-channel/coordination-model/): The hub composes a handful of independent mechanisms into one coordination plane.
 - [Coordination specification](https://anulum.github.io/synapse-channel/coordination-spec/): This document is the normative specification of the SYNAPSE CHANNEL coordination core.
 - [Formal verification](https://anulum.github.io/synapse-channel/formal-verification/): Some of Core's coordination invariants are proved in Lean 4.
@@ -45,6 +49,7 @@
 - [Guarantee register](https://anulum.github.io/synapse-channel/guarantee-register/): This page shows, for each listed capability, the last stage it has reached.
 - [Agent Air Traffic Control](https://anulum.github.io/synapse-channel/agent-air-traffic-control/): Agent Air Traffic Control (ATC) is the umbrella that names what Synapse's shipped parts already do together: give autonomous agents in one repository or a whole ecosystem shared declared-work state…
 - [Wire protocol](https://anulum.github.io/synapse-channel/protocol/): Every message is a JSON envelope with a small, fixed shape: sender, target, type, payload, and a timestamp; hub-originated messages also carry a hub_id.
+- [Wire and delivery compatibility](https://anulum.github.io/synapse-channel/protocol-compatibility-plan/): SYNAPSE CHANNEL uses JSON over WebSocket.
 - [Delivery journal recovery](https://anulum.github.io/synapse-channel/delivery-journal-recovery/): A forwarded delivery has two hub identities.
 - [Delivery matrix](https://anulum.github.io/synapse-channel/delivery-matrix/): This page answers, for every request type a client can send to a hub, five questions: how often it takes effect, what makes a retry safe, which clock it depends on, where the rule is enforced, and…
 - [Checking the coverage figure](https://anulum.github.io/synapse-channel/coverage/): The coverage gate requires 99.90 % line and branch coverage of src/synapse_channel ([tool.coverage.report] in pyproject.toml).

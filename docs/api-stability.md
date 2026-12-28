@@ -276,8 +276,11 @@ identity. Both import paths resolve to the original Core objects on first access
 | `security` | Owner-only input validation |
 | `spend` | Spend requests, grants and revocation |
 
-The [capability manifest](_generated/capability_manifest.json) lists the exact
-names for each module. Importing the shared models module leaves the owning
+The [current capability manifest](https://github.com/anulum/synapse-channel/blob/main/docs/_generated/capability_manifest.json)
+lists the names for each module on `main`. For a specific release, read
+`docs/_generated/capability_manifest.json` at its Git tag.
+
+Importing the shared models module leaves the owning
 modules unloaded until a model is requested. Existing Fleet pins continue to
 resolve the facade. A Fleet consumer can migrate after it admits a Core release
 that exposes the new capability modules.
