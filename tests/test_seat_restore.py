@@ -32,6 +32,7 @@ import pytest
 import synapse_channel
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
+from stepping_clock import SteppingClock
 from synapse_channel import cli_services, seat_restore, worker_session
 from synapse_channel.agent_tmux_provider import (
     CODEX_MANAGED_UPDATE_CONFIG,
@@ -242,8 +243,22 @@ def test_an_owner_override_and_a_non_codex_agent_are_left_as_they_are(tmp_path: 
 
 def test_the_marker_wait_covers_the_holders_worst_case() -> None:
     """Start, welcome and the hub keeping the name: twice the registration timeout and more."""
-    assert HOLDER_START_ALLOWANCE_SECONDS == 15.0
-    assert MARKER_WAIT_SECONDS == 2 * READY_TIMEOUT_SECONDS + HOLDER_START_ALLOWANCE_SECONDS == 35.0
+    assert HOLDER_START_ALLOWANCE_SECONDS == 60.0
+    assert MARKER_WAIT_SECONDS == 2 * READY_TIMEOUT_SECONDS + HOLDER_START_ALLOWANCE_SECONDS == 80.0
+
+
+def test_a_holder_that_needs_a_minute_to_start_is_waited_for(tmp_path: Path) -> None:
+    """On a busy host the first word comes late; the seat is healthy all the same."""
+    path = tmp_path / "marker"
+    clock = SteppingClock()
+    began = clock()
+
+    def pause(seconds: float) -> None:
+        clock.advance(seconds)
+        if clock() - began >= 60.0:
+            write_marker(path, "ready X-seat n")
+
+    assert wait_for_marker(path, clock=clock, sleep=pause) == "ready"
 
 
 def test_the_wait_gives_up_on_no_marker_and_on_held_alone(tmp_path: Path) -> None:

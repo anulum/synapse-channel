@@ -107,8 +107,12 @@ ENV_DROPPED = ("SYN_HOME",)
 PANE_SETTINGS = ("SYN_TMUX_PROVIDER=1", "SYNAPSE_AUTO_CONNECT=0")
 """Fixed settings of every Synapse tmux seat, as :func:`start_session` gives them."""
 
-HOLDER_START_ALLOWANCE_SECONDS = 15.0
-"""Time allowed for the holder's own process to start, on a host that may be loaded."""
+HOLDER_START_ALLOWANCE_SECONDS = 60.0
+"""Time allowed for the holder's own process to start, as for every other host program.
+
+The start costs about half a second of processor time. On a host with many waiting
+programs that took longer than 15 seconds, and a healthy seat was given up.
+"""
 
 MARKER_WAIT_SECONDS = 2 * READY_TIMEOUT_SECONDS + HOLDER_START_ALLOWANCE_SECONDS
 """How long the restore waits for the holder's final word.
