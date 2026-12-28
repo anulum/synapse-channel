@@ -30,6 +30,15 @@ connection for example when the seat proves its first key at the same moment; th
 next commit then works again. When it happens at every commit, look at the load of the hub's machine and at
 the hub's log.
 
+## `[NAME] The hub refused to release 'TASK': …`
+
+`synapse git-release` asked for the release, and the hub kept the claim. The line ends with
+the hub's reason, and the command exits 1; the installed git hook does not fail the commit.
+`epoch is stale` means that the task was claimed anew under your name since this machine
+claimed it, for example by a second session. Look at the claim with `synapse state` and
+release it from the machine that holds it now. A claim that somebody else has released or
+taken in the meantime is not reported: nothing of yours stays held.
+
 ## `[NAME] The hub at … did not answer the opening of the connection within …`
 
 Nothing refused the connection, and nothing answered it. A machine accepts connections

@@ -15,6 +15,7 @@ import json
 import sys
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -28,11 +29,13 @@ from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
 from synapse_channel import cli_git
 from synapse_channel.cli_locking import _lock
+from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.path_identity import CanonicalPathIdentity, ClaimScopeIdentity
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.git import githook
 from synapse_channel.git.gitclaim import GitError, _default_git_runner, run_git_claim
 from synapse_channel.git.githook import (
+    RELEASE_REFUSED_EXIT_CODE,
     RELEASE_UNREACHABLE_EXIT_CODE,
     _paths_overlap,
     run_git_release,
@@ -579,6 +582,57 @@ async def test_run_git_release_retains_claim_when_snapshot_cannot_authorize_it(
             assert proxy.requests.count("release") == (fault == "release")
             assert await run_git_release(uri=upstream, name="me", trigger="commit") == 0
             await _wait_until(lambda: "T" not in hub.state.claims)
+
+
+@pytest.mark.parametrize("sidecar", [True, False], ids=["release connection", "seat's own name"])
+async def test_run_git_release_names_the_claim_that_the_hub_kept(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], sidecar: bool
+) -> None:
+    """A refused release is reported with the hub's reason; the other claim is released.
+
+    Another machine of the same seat has taken KEPT anew, so this machine knows a
+    former epoch. Between the list and this release GONE was released by somebody and
+    TAKEN went to another seat. Only the seat's own name is shown the claims of others.
+    """
+    repo = git_repo(tmp_path / "repo")
+    for name in ("kept.md", "done.md"):
+        (repo / name).write_text("changed\n", encoding="utf-8")
+        git_run(repo, "add", name)
+    git_run(repo, "commit", "-q", "-m", "changed")
+    other_machine = partial(SynapseAgent, lease_epoch_root=tmp_path / "other")
+    lists = 0
+
+    async def advertised(_uri: str) -> bool:
+        return sidecar
+
+    def list_a_claim_that_is_gone(data: dict[str, Any]) -> None:
+        nonlocal lists
+        if data.get("type") == "state_snapshot" and data["snapshot"].get("active_claims"):
+            lists += 1
+            if lists == 1:
+                claims = data["snapshot"]["active_claims"]
+                claims.extend({**claims[0], "task_id": task} for task in ("GONE", "TAKEN"))
+
+    with contextlib.chdir(repo):
+        async with running_hub() as (hub, upstream):
+            claim = partial(run_git_claim, uri=upstream, name="me", auto_release_on="commit")
+            assert await claim(task_id="KEPT", paths=["kept.md"]) == 0
+            release = partial(run_git_release, name="me", trigger="commit")
+            assert await release(uri=upstream, agent_factory=other_machine) == 0
+            assert await claim(task_id="KEPT", paths=["kept.md"], agent_factory=other_machine) == 0
+            assert await claim(task_id="DONE", paths=["done.md"]) == 0
+            assert await claim(name="you", task_id="TAKEN", paths=["taken.md"]) == 0
+            proxy = ClaimProxy(upstream, transform=list_a_claim_that_is_gone)
+            async with claim_proxy(proxy) as uri:
+                capsys.readouterr()
+                code = await release(uri=uri, welcome_probe=advertised)
+            out, told = capsys.readouterr()
+            assert code == RELEASE_REFUSED_EXIT_CODE
+            assert set(hub.state.claims) == {"KEPT", "TAKEN"}
+    assert "release requested on commit: DONE, GONE, TAKEN" in out
+    assert "[me] The hub refused to release 'KEPT': " in told
+    assert "epoch is stale" in told
+    assert told.count("refused to release") == 1
 
 
 async def test_run_git_release_local_identity_failure_is_noop() -> None:

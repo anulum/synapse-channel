@@ -406,7 +406,9 @@ names the paths this commit changed, and prints
 `synapse release --name=<you> --uri=<hub> -- <task>`. The installed hook ends
 with `|| true`, and a comment in the hook says why that result must not fail
 the commit. A release that found no matching claim still exits 0. A git failure
-before the hub is contacted exits 1.
+before the hub is contacted exits 1. A release that the hub refused exits 1 too when the
+claim is still yours, and the hub's reason goes to standard error. It refuses for example
+a release under a former epoch, after another machine of the seat has claimed the task anew.
 
 When wrapping a commit with `synapse lock`, use the same owner identity as the
 installed hooks. The lock disconnects after acquiring its durable task claim so
@@ -481,8 +483,8 @@ identity, the hook skips the release, prints
 the hub. The name baked when the hook was installed is not used, and
 `--auto-release-on manual` remains available whenever explicit release is preferred.
 The non-blocking `git-release` hook prints `release requested on ...` when the hub has
-read the releases: it answered a question that was sent after them. Exit `0` does not say
-that the hub granted each one. For an operator-confirmed closeout, use the [manual release and exact read-only recovery](cli.md) workflow.
+read the releases: it answered a question that was sent after them. A claim whose release
+it refused is named on standard error instead. For an operator-confirmed closeout, use the [manual release and exact read-only recovery](cli.md) workflow.
 
 This repository dogfoods the gate through the pre-commit framework:
 

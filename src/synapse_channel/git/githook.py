@@ -27,6 +27,7 @@ import stat
 import sys
 from collections.abc import Awaitable, Callable, Mapping
 from contextlib import suppress
+from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -73,6 +74,9 @@ RELEASE_UNREACHABLE_EXIT_CODE = 69
 reload, so this result uses a different code. The installed hook keeps
 ``|| true`` and does not fail the commit.
 """
+
+RELEASE_REFUSED_EXIT_CODE = 1
+"""Exit when the hub refused a release and the claim is still held, as ``synapse release`` does."""
 
 
 def hooks_directory(*, runner: GitRunner = _default_git_runner) -> Path:
@@ -455,6 +459,23 @@ async def _open_release_connection(
     return agent, conn_task
 
 
+@dataclass
+class _HubAnswers:
+    """What the hub has answered on one release connection."""
+
+    snapshots: list[dict[str, Any]] = field(default_factory=list)
+    refusals: dict[str, str] = field(default_factory=dict)
+
+    async def collect(self, data: dict[str, Any]) -> None:
+        """Keep the lists of the claims and the hub's reason for each refused release."""
+        if data.get("type") == MessageType.STATE_SNAPSHOT:
+            snapshot = data.get("snapshot", {})
+            if isinstance(snapshot, dict):
+                self.snapshots.append(snapshot)
+        elif data.get("type") == MessageType.RELEASE_DENIED:
+            self.refusals[str(data.get("task_id"))] = str(data.get("payload"))
+
+
 async def _bind_release_agent(
     owner: str,
     *,
@@ -464,19 +485,12 @@ async def _bind_release_agent(
     agent_factory: AgentFactory,
     registrar: Callable[..., Awaitable[asyncio.Task[None] | None]],
     ready_timeout: float,
-) -> tuple[Any, asyncio.Task[None] | None, list[dict[str, Any]]]:
-    """Open the release connection and collect state snapshots."""
-    snapshots: list[dict[str, Any]] = []
-
-    async def collect(data: dict[str, Any]) -> None:
-        if data.get("type") == MessageType.STATE_SNAPSHOT:
-            snapshot = data.get("snapshot", {})
-            if isinstance(snapshot, dict):
-                snapshots.append(snapshot)
-
+) -> tuple[Any, asyncio.Task[None] | None, _HubAnswers]:
+    """Open the release connection and collect what the hub answers on it."""
+    answers = _HubAnswers()
     agent, conn_task = await _open_release_connection(
         owner,
-        collect,
+        answers.collect,
         uri=uri,
         token=token,
         advertised=await welcome_probe(uri),
@@ -484,7 +498,7 @@ async def _bind_release_agent(
         registrar=registrar,
         ready_timeout=ready_timeout,
     )
-    return agent, conn_task, snapshots
+    return agent, conn_task, answers
 
 
 def _commit_touches_claim(
@@ -517,7 +531,7 @@ def _commit_touches_claim(
     )
 
 
-async def _listed_claims(agent: Any, snapshots: list[dict[str, Any]]) -> list[Any] | None:
+async def _listed_claims(agent: Any, answers: _HubAnswers) -> list[Any] | None:
     """Ask the hub which claims are held; ``None`` when it did not say it.
 
     No answer is not the answer that nothing is held. The hub works through the frames of
@@ -525,14 +539,43 @@ async def _listed_claims(agent: Any, snapshots: list[dict[str, Any]]) -> list[An
     """
     if agent is None:
         return None
-    known = len(snapshots)
+    known = len(answers.snapshots)
     with suppress(ConnectionClosed):
         await agent.request_state()
     for _ in range(40):
-        if len(snapshots) > known:
-            return snapshots[-1].get("active_claims") or []
+        if len(answers.snapshots) > known:
+            return answers.snapshots[-1].get("active_claims") or []
         await asyncio.sleep(0.05)
     return None
+
+
+async def _release_claims(
+    agent: Any, answers: _HubAnswers, *, name: str, trigger: str, released: list[str]
+) -> int | None:
+    """Release the claims and say what became of them; ``None`` when the hub read nothing.
+
+    A refused release leaves its claim held only when ``name`` still has it. A claim that
+    somebody else has released or taken in the meantime needs nothing from this name.
+    """
+    if not released:
+        return 0
+    for task_id in released:
+        with suppress(ConnectionClosed):
+            await agent.release(task_id, trigger=trigger)
+    held = await _listed_claims(agent, answers)
+    if held is None:
+        return None
+    mine = {str(claim.get("task_id")) for claim in held if claim.get("owner") == name}
+    kept = [task_id for task_id in released if task_id in answers.refusals and task_id in mine]
+    requested = [task_id for task_id in released if task_id not in kept]
+    if requested:
+        print(f"release requested on {trigger}: {', '.join(requested)}")
+    for task_id in kept:
+        print(
+            f"[{name}] The hub refused to release '{task_id}': {answers.refusals[task_id]}",
+            file=sys.stderr,
+        )
+    return RELEASE_REFUSED_EXIT_CODE if kept else 0
 
 
 async def _close_release_connection(agent: Any, conn_task: asyncio.Task[None] | None) -> None:
@@ -561,7 +604,8 @@ async def run_git_release(
     budget, is still not a successful release, and neither is a hub that ends the
     connection or does not answer before it has listed the claims or read the releases:
     this function warns on stderr and returns :data:`RELEASE_UNREACHABLE_EXIT_CODE`.
-    Only a git failure before the hub is contacted returns ``1``.
+    A git failure before the hub is contacted returns ``1``, and so does a release that the
+    hub refused while the claim is still held; its reason goes to stderr.
 
     Parameters
     ----------
@@ -593,7 +637,8 @@ async def run_git_release(
         ``0`` when the hub has read the release, including when no claim matched;
         :data:`RELEASE_UNREACHABLE_EXIT_CODE` when the hub could not be reached or
         did not answer;
-        ``1`` when git fails before the hub is contacted.
+        ``1`` when git fails before the hub is contacted, or when the hub refused a
+        release of a claim that is still held.
     """
     try:
         changed = changed_files(trigger, runner=runner)
@@ -615,7 +660,7 @@ async def run_git_release(
         # Returning zero preserves the post-hook contract without a fail-open
         # literal-path downgrade that could free another worktree's claim.
         return 0
-    agent, conn_task, snapshots = await _bind_release_agent(
+    agent, conn_task, answers = await _bind_release_agent(
         name,
         uri=uri,
         token=token,
@@ -626,7 +671,7 @@ async def run_git_release(
     )
     try:
         unreached = partial(_report_unreached_release, name=name, uri=uri, changed=changed)
-        claims = await _listed_claims(agent, snapshots)
+        claims = await _listed_claims(agent, answers)
         if claims is None:
             return unreached(reached=agent is not None)
         candidates = release_candidates(
@@ -659,13 +704,7 @@ async def run_git_release(
                 claim, list(paths), root.as_posix(), changed, changed_identity, semantic_changed
             )
         ]
-        for task_id in released:
-            with suppress(ConnectionClosed):
-                await agent.release(task_id, trigger=trigger)
-        if released and await _listed_claims(agent, snapshots) is None:
-            return unreached(reached=True)
-        if released:
-            print(f"release requested on {trigger}: {', '.join(released)}")
-        return 0
+        code = await _release_claims(agent, answers, name=name, trigger=trigger, released=released)
+        return unreached(reached=True) if code is None else code
     finally:
         await _close_release_connection(agent, conn_task)
