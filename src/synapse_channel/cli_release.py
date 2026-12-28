@@ -29,6 +29,7 @@ from synapse_channel.connect_failures import (
 )
 from synapse_channel.core.protocol import SENDER_HUB, MessageType, loads_document
 from synapse_channel.core.release_confirmation import ReleaseIntent
+from synapse_channel.terminal_text import terminal_text
 
 AgentFactory = Callable[..., SynapseAgent]
 
@@ -373,9 +374,8 @@ async def _release(
                         else f"released '{task_id}'"
                     )
                     return 0
-                print(
-                    f"release refused for '{task_id}': {reply.get('payload') or 'release denied'}"
-                )
+                reason = terminal_text(reply.get("payload") or "release denied")
+                print(f"release refused for '{task_id}': {reason}")
                 return 1
         projection = await confirmation(intent)
         receipt_output = (

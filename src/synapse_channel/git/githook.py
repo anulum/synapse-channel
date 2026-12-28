@@ -57,7 +57,7 @@ from synapse_channel.git.semantic_release import (
     release_context,
     resolve_release_semantics,
 )
-from synapse_channel.terminal_text import shell_command_arg, shell_long_option
+from synapse_channel.terminal_text import shell_command_arg, shell_long_option, terminal_text
 
 WelcomeProbe = Callable[[str], Awaitable[bool | None]]
 
@@ -595,7 +595,8 @@ async def _release_claims(
         print(f"release requested on {trigger}: {', '.join(requested)}")
     for task_id in kept:
         print(
-            f"[{name}] The hub refused to release '{task_id}': {answers.reason(task_id)}",
+            f"[{name}] The hub refused to release '{task_id}': "
+            f"{terminal_text(answers.reason(task_id))}",
             file=sys.stderr,
         )
     return RELEASE_REFUSED_EXIT_CODE if kept else 0

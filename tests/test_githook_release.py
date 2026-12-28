@@ -652,7 +652,7 @@ async def test_run_git_release_names_the_claim_that_the_hub_kept(
     ("answer", "reason"),
     [
         (None, "access denied: release on claim:T; access denied: release on claim:U"),
-        ("access denied", "access denied"),
+        ("access \x1b[8mdenied", r"access \x1b[8mdenied"),
         ("", "it gave no reason"),
     ],
     ids=["as the hub says it", "the same words twice", "answers lost"],
@@ -663,7 +663,8 @@ async def test_run_git_release_names_a_claim_that_the_access_rules_keep(
     """The gate in front of a release answers with an error that names no task.
 
     The claims that are still held show the refusal, also when no answer arrived. An
-    error from before the releases is no reason, and the same words are told once.
+    error from before the releases is no reason, and the same words are told once, as
+    text that no terminal takes for a command.
     """
     repo = git_repo(tmp_path / "repo")
     files = {"T": "README.md", "U": "more.md"}

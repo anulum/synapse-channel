@@ -23,6 +23,7 @@ from synapse_channel.connect_failures import (
     explain_silent_outcome,
 )
 from synapse_channel.core.protocol import MessageType
+from synapse_channel.terminal_text import terminal_text
 
 
 async def claim_outcome(
@@ -117,9 +118,8 @@ async def claim_outcome(
             if reply is not None:
                 if reply.get("type") == MessageType.CLAIM_GRANTED:
                     return 0, False
-                print(
-                    f"claim denied for '{intent.task_id}': {reply.get('payload') or 'claim denied'}"
-                )
+                reason = terminal_text(reply.get("payload") or "claim denied")
+                print(f"claim denied for '{intent.task_id}': {reason}")
                 return 1, False
         if await confirm_claim(agent, await_reply, intent):
             return 0, True

@@ -45,6 +45,7 @@ from synapse_channel.core.native_message import (
     NativeMessageError,
 )
 from synapse_channel.core.protocol import MessageType, loads_document
+from synapse_channel.terminal_text import terminal_text
 
 __all__ = ["add_parsers", "build_record", "exchange_record"]
 
@@ -276,7 +277,8 @@ def _cmd_native_record(
     if verdict.get("type") != MessageType.NATIVE_MESSAGE_RECORDED:
         if not args.json:
             code = verdict.get("error_code") or "refused"
-            print(f"record refused by the hub ({code}): {verdict.get('payload')}")
+            reason = terminal_text(verdict.get("payload"))
+            print(f"record refused by the hub ({terminal_text(code)}): {reason}")
         return 1
     if not args.json:
         print(
