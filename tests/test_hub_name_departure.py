@@ -406,13 +406,15 @@ async def test_a_hub_that_is_stopped_twice_leaves_no_closing_behind(tmp_path: Pa
         try:
             await _register(owner, **_proof(tmp_path))
             assert await _verdict(owner) == "held"
-            assert _closings()
+            (closing,) = _closings()
             serving.cancel()
             await owner.wait_closed()
             assert not serving.done() and _closings()
             serving.cancel()
             await asyncio.wait({serving}, timeout=HANG_GUARD_SECONDS)
             assert serving.cancelled() and not _closings()
+            # Ended by the second stop, not by a client that came to an end after all.
+            assert closing.cancelled()
         finally:
             early.transport.resume_reading()
 
