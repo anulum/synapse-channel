@@ -702,13 +702,13 @@ gigabyte or more.
   SDK brings these packages into this client, which only the interop checks in CI run.
   The package itself never contained them.
 - **The locks of three development tools leave releases with published advisories.**
-  The reviewed pins of the Pi host move to Undici 8.14.1, minimatch 11.0.28 and
+  The reviewed pins of the Pi host move to Undici 8.14.1, minimatch 11.0.29 and
   brace-expansion 5.1.6; the older Undici checked some certificates wrongly
   (GHSA-fgj4-8x8v-fqhm, GHSA-5p8q-mfqp-v63m). semver 7.8.6 (GHSA-rfgr-cjwv-66j6) is
   now really installed there: 0.99.79 named it in the lock, but Pi's own shrinkwrap
   kept 7.8.5. The check of the pins now refuses every package that differs from the
   lock. The Markdown linter takes markdown-it 15.2.2 (GHSA-fr4w-pm8g-6jv6) and the
-  packager of the editor extension minimatch 11.0.28 (GHSA-69rp-mmxg-f33g). None of
+  packager of the editor extension minimatch 11.0.29 (GHSA-69rp-mmxg-f33g). None of
   these packages is part of the Python package or of the extension.
 - **The six dependency-advisory exceptions for the CI Semgrep lock are gone.** Semgrep
   still asks for versions of mcp and wcmatch with published advisories. Its lock now
