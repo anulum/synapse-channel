@@ -14,3 +14,4 @@ first. The new grant `operation-read` lets an approver, a judge or a custodian r
 operation, its intent and its settlement without the right to write anything. The
 answer to `operation_state` now also names the latest approval note about the intent,
 its author and reason, and the approval that each attempt consumed.
+`synapse operation state --json` prints them together with the digest of the intent.

@@ -272,8 +272,12 @@ async def _show_state(link: _HubLink, args: argparse.Namespace) -> int:
         [item for item in listed if isinstance(item, dict)] if isinstance(listed, list) else []
     )
     if args.json:
-        closed, approval = answer.get("closed") is True, answer.get("approval")
-        rendered = {"closed": closed, "attempts": attempts, "approval": approval}
+        rendered = {
+            "closed": answer.get("closed") is True,
+            "attempts": attempts,
+            "approval": answer.get("approval"),
+            "intent_sha256": str(answer.get("intent_sha256") or ""),
+        }
         print(json.dumps(rendered, indent=2, sort_keys=True))
         return EXIT_DONE
     ending = " (closed)" if answer.get("closed") is True else ""

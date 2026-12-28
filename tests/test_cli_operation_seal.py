@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import shutil
 from collections.abc import Mapping
 from pathlib import Path
@@ -160,7 +161,12 @@ async def test_state_then_seal_then_a_second_seal_refused_on_a_live_hub(
         [f"attempt {attempt} is sealed; nothing sealed"],
     )
     assert as_json == command.EXIT_DONE
-    assert '"state": "sealed"' in json_out and '"closed": false' in json_out
+    printed = json.loads(json_out)
+    assert (printed["closed"], printed["intent_sha256"]) == (False, digest)
+    assert [(item["attempt_id"], item["state"]) for item in printed["attempts"]] == [
+        (attempt, "sealed")
+    ]
+    assert [item["approval_seq"] for item in printed["attempts"]] == [printed["approval"]["seq"]]
     assert (early, early_out) == (
         command.EXIT_REFUSED,
         [f"operation {scene.OPERATION} is not closed; the marker stays"],
