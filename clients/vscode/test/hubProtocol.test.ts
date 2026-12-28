@@ -137,7 +137,7 @@ describe("decodeHubFrame fail-closed boundaries", () => {
   });
 
   it("maps an absent or malformed advertised version to the compatibility path", () => {
-    for (const protocolVersion of [undefined, true, "2", 1.5, 0, -1]) {
+    for (const protocolVersion of [undefined, true, "2", 1.5]) {
       const frame = { type: "welcome", online_agents: [] } as Record<string, unknown>;
       if (protocolVersion !== undefined) {
         frame["protocol_version"] = protocolVersion;

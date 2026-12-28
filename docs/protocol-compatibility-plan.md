@@ -42,7 +42,9 @@ a number below one return `None`. `negotiate_protocol_version` chooses the lower
 advertised/local version, or compatibility version one when the peer has no such
 version, and returns an operator warning for skew or a missing version.
 
-Do not assume every client applies that helper identically. The Python agent
+Do not assume every client applies that helper identically. The VS Code
+extension refuses a hub that names a number below one; for an absent or
+malformed version it works with compatibility version one too. The Python agent
 records the advertised hub version and gates each optional outbound API by its
 feature floor. Its delivery API refuses an absent version or detached socket
 as `unavailable_hub`, a version below three as `unsupported_protocol`, and an

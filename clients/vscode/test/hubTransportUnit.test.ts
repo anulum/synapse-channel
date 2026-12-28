@@ -158,12 +158,14 @@ describe("HubTransport deterministic boundaries", () => {
     expect(malformed.transport.state().phase).toBe("incompatible");
     expect(malformedSocket.closes).toContainEqual({ code: 4002, reason: "wire contract violation" });
 
-    const oldProtocol = transportFixture();
-    oldProtocol.transport.connect("ws://old", "editor/seat");
-    const oldSocket = currentSocket();
-    welcome(oldSocket, 0);
-    expect(oldProtocol.transport.state().phase).toBe("incompatible");
-    expect(oldSocket.closes).toContainEqual({ code: 4002, reason: "unsupported wire protocol" });
+    for (const version of [0, -1]) {
+      const oldProtocol = transportFixture();
+      oldProtocol.transport.connect("ws://old", "editor/seat");
+      const oldSocket = currentSocket();
+      welcome(oldSocket, version);
+      expect(oldProtocol.transport.state().phase).toBe("incompatible");
+      expect(oldSocket.closes).toContainEqual({ code: 4002, reason: "unsupported wire protocol" });
+    }
   });
 
   it("stops retries on identity and authentication refusal until reconfigured", () => {

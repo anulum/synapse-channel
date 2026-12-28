@@ -36,8 +36,6 @@ remain separate from the historical version entries below.
 - Extend real token-gated Extension Host acceptance through ledger-claim,
   retained-delivery, authentication-failure, reconnect, command, and rendered
   tree-item paths.
-- Take a hub's wire version below one for a missing one, as the hub and the Python
-  client do. The editor refuses such a hub as too old, as before.
 
 ## 0.3.0
 
