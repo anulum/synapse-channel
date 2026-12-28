@@ -30,6 +30,8 @@ from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
 from synapse_channel import cli_git
 from synapse_channel.cli_locking import _lock
 from synapse_channel.client.agent import SynapseAgent
+from synapse_channel.core.acl import CLAIM, AclPolicy, AclRule
+from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.path_identity import CanonicalPathIdentity, ClaimScopeIdentity
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.git import githook
@@ -633,6 +635,41 @@ async def test_run_git_release_names_the_claim_that_the_hub_kept(
     assert "[me] The hub refused to release 'KEPT': " in told
     assert "epoch is stale" in told
     assert told.count("refused to release") == 1
+
+
+@pytest.mark.parametrize(
+    ("answered", "reason"),
+    [(True, "access denied: release on claim:T"), (False, "it gave no reason")],
+)
+async def test_run_git_release_names_a_claim_that_the_access_rules_keep(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], answered: bool, reason: str
+) -> None:
+    """The gate in front of a release answers with an error that names no task.
+
+    The claim that is still held shows the refusal, also when the answer did not arrive.
+    """
+    repo = git_repo(tmp_path / "repo")
+    (repo / "README.md").write_text("changed\n", encoding="utf-8")
+    git_run(repo, "add", "README.md")
+    git_run(repo, "commit", "-q", "-m", "changed")
+    may_claim = AclPolicy([AclRule(CLAIM, "claim", "*"), AclRule(CLAIM, "path", "*")])
+
+    def lose_the_answer(data: dict[str, Any]) -> None:
+        if data.get("type") == MessageType.ERROR and not answered:
+            data["type"] = MessageType.CHAT
+
+    with contextlib.chdir(repo):
+        async with running_hub(SynapseHub(acl_policy=may_claim, require_acl=True)) as (hub, uri):
+            claim = partial(run_git_claim, uri=uri, name="me", auto_release_on="commit")
+            assert await claim(task_id="T", paths=["README.md"]) == 0
+            async with claim_proxy(ClaimProxy(uri, transform=lose_the_answer)) as proxied:
+                capsys.readouterr()
+                code = await run_git_release(uri=proxied, name="me", trigger="commit")
+            out, told = capsys.readouterr()
+            assert set(hub.state.claims) == {"T"}
+    assert code == RELEASE_REFUSED_EXIT_CODE
+    assert "release requested" not in out
+    assert f"[me] The hub refused to release 'T': {reason}\n" in told
 
 
 async def test_run_git_release_local_identity_failure_is_noop() -> None:

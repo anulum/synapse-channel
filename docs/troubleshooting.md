@@ -36,7 +36,9 @@ the hub's log.
 the hub's reason, and the command exits 1; the installed git hook does not fail the commit.
 `epoch is stale` means that the task was claimed anew under your name since this machine
 claimed it, for example by a second session. Look at the claim with `synapse state` and
-release it from the machine that holds it now. A claim that somebody else has released or
+release it from the machine that holds it now. `access denied: release on claim:TASK` means
+that the hub's access rules let your name claim, but not release; its operator adds a rule
+with the permission `release`. A claim that somebody else has released or
 taken in the meantime is not reported: nothing of yours stays held.
 
 ## `[NAME] The hub at … did not answer the opening of the connection within …`

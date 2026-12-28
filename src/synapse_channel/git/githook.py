@@ -465,15 +465,36 @@ class _HubAnswers:
 
     snapshots: list[dict[str, Any]] = field(default_factory=list)
     refusals: dict[str, str] = field(default_factory=dict)
+    errors: list[str] = field(default_factory=list)
 
     async def collect(self, data: dict[str, Any]) -> None:
-        """Keep the lists of the claims and the hub's reason for each refused release."""
+        """Keep the lists of the claims and the hub's reasons.
+
+        A refused release has its own frame. A gate in front of it, such as the access
+        rules, answers with an error that names no task.
+        """
         if data.get("type") == MessageType.STATE_SNAPSHOT:
             snapshot = data.get("snapshot", {})
             if isinstance(snapshot, dict):
                 self.snapshots.append(snapshot)
         elif data.get("type") == MessageType.RELEASE_DENIED:
             self.refusals[str(data.get("task_id"))] = str(data.get("payload"))
+        elif data.get("type") == MessageType.ERROR:
+            self.errors.append(str(data.get("payload")))
+
+    def leases(self, name: str) -> dict[str, object]:
+        """Return the epoch of each claim that ``name`` holds in the latest list."""
+        claims = self.snapshots[-1].get("active_claims") or []
+        return {
+            str(claim.get("task_id")): claim.get("epoch")
+            for claim in claims
+            if claim.get("owner") == name
+        }
+
+    def reason(self, task_id: str) -> str:
+        """Return why the hub kept the claim, as far as it said so."""
+        said = self.refusals.get(task_id) or "; ".join(dict.fromkeys(self.errors))
+        return said or "it gave no reason"
 
 
 async def _bind_release_agent(
@@ -554,25 +575,27 @@ async def _release_claims(
 ) -> int | None:
     """Release the claims and say what became of them; ``None`` when the hub read nothing.
 
-    A refused release leaves its claim held only when ``name`` still has it. A claim that
-    somebody else has released or taken in the meantime needs nothing from this name.
+    The hub refused a release when ``name`` still holds the same lease behind it, whatever
+    frame it answered with. A claim that somebody else has released or taken in the
+    meantime, or that this name has claimed anew, needs nothing here.
     """
     if not released:
         return 0
+    before = answers.leases(name)
+    answers.errors.clear()
     for task_id in released:
         with suppress(ConnectionClosed):
             await agent.release(task_id, trigger=trigger)
-    held = await _listed_claims(agent, answers)
-    if held is None:
+    if await _listed_claims(agent, answers) is None:
         return None
-    mine = {str(claim.get("task_id")) for claim in held if claim.get("owner") == name}
-    kept = [task_id for task_id in released if task_id in answers.refusals and task_id in mine]
+    same = before.items() & answers.leases(name).items()
+    kept = [task_id for task_id in released if (task_id, before.get(task_id)) in same]
     requested = [task_id for task_id in released if task_id not in kept]
     if requested:
         print(f"release requested on {trigger}: {', '.join(requested)}")
     for task_id in kept:
         print(
-            f"[{name}] The hub refused to release '{task_id}': {answers.refusals[task_id]}",
+            f"[{name}] The hub refused to release '{task_id}': {answers.reason(task_id)}",
             file=sys.stderr,
         )
     return RELEASE_REFUSED_EXIT_CODE if kept else 0
