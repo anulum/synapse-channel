@@ -237,8 +237,8 @@ def test_publish_and_release_reuse_one_digest_verified_artifact() -> None:
     assert "--phase package" in mcp_registry
     assert "--phase registry" in mcp_registry
     assert "PYTHONPATH=. python tools/verify_mcp_registry_release.py" in mcp_registry
-    assert "releases/download/v1.8.45/mcp-publisher_linux_amd64.tar.gz" in mcp_registry
-    assert "bc5788bfe84a5766eaed844a17116c12dc4ea1e90d840fa2fa723f7561d05a83" in mcp_registry
+    assert "releases/download/v1.8.46/mcp-publisher_linux_amd64.tar.gz" in mcp_registry
+    assert "545bee2f878d50c13eab426768d32d19c758e16be71a66a16ff26f5cc04c7508" in mcp_registry
     assert "sha256sum --check --strict" in mcp_registry
     assert "./mcp-publisher validate server.json" in mcp_registry
     assert "./mcp-publisher login github-oidc" in mcp_registry
