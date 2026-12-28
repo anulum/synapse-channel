@@ -20,7 +20,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from synapse_channel.core import process_launch
 from synapse_channel.core.private_dir import ensure_private_dir
+from synapse_channel.host_versions import HOST_COMMAND_SECONDS
 from synapse_channel.opencode_composer import (
     LAUNCH_ENV,
     PROBE_SECONDS,
@@ -100,13 +102,17 @@ class ComposerSnapshot:
         )
 
 
-def editor_environment(config: AgentTmuxConfig) -> tuple[str, ...]:
+def editor_environment(
+    config: AgentTmuxConfig, *, timeout: float = HOST_COMMAND_SECONDS
+) -> tuple[str, ...]:
     """Prepare a pinned native callback only for an explicitly opted-in new client.
 
     Parameters
     ----------
     config : AgentTmuxConfig
         New POSIX OpenCode mini client with the supported executable version.
+    timeout : float, default=HOST_COMMAND_SECONDS
+        Positive finite wait for the version of the client, in seconds.
 
     Returns
     -------
@@ -131,12 +137,15 @@ def editor_environment(config: AgentTmuxConfig) -> tuple[str, ...]:
     binary = shutil.which(config.agent_command[0])
     if binary is None or Path(binary).name != "opencode" or "--mini" not in config.agent_command:
         raise ComposerError("native editor readback requires an explicit opencode --mini command")
-    version = run_waker_command(
-        [binary, "--version"],
-        capture_output=True,
-        text=True,
-        timeout=10.0,
-    )
+    try:
+        version = run_waker_command(
+            [binary, "--version"],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+    except process_launch.TimeoutExpired as exc:
+        raise ComposerError("native editor version is unavailable") from exc
     if version.returncode or version.stdout.strip() != SUPPORTED_VERSION:
         raise ComposerError(f"native editor readback requires OpenCode {SUPPORTED_VERSION}")
     root = profile_directory(config)

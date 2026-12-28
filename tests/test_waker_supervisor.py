@@ -8,7 +8,11 @@
 
 from __future__ import annotations
 
+import contextlib
+import os
 import socket
+import subprocess
+import sys
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -16,7 +20,8 @@ from typing import Any
 
 import pytest
 
-from _platform_caps import requires_proc
+from _platform_caps import requires_linux, requires_proc
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.agent_tmux_types import AgentTmuxConfig
 from synapse_channel.waker_config import DESIRED_INHIBITED, WakerConfig, save_waker_config
 from synapse_channel.waker_supervisor import (
@@ -260,3 +265,35 @@ def test_live_pending_controller_allows_startup_before_success_receipt(tmp_path:
         )
         assert code == 7
         transition.complete()
+
+
+@requires_linux
+@pytest.mark.parametrize(("watched", "asks"), [("90000000", True), (None, False)])
+def test_a_unit_with_a_shorter_watchdog_gets_the_time_of_a_slow_wake(
+    tmp_path: Path, watched: str | None, asks: bool
+) -> None:
+    """The real command reports to a socket, as below systemd; no watchdog, no request."""
+    save_waker_config(_config(tmp_path, session="no-such-session"), home=tmp_path)
+    environment = {
+        name: value for name, value in os.environ.items() if not name.startswith(("XDG_", "WATCH"))
+    }
+    environment |= {"HOME": str(tmp_path), "NOTIFY_SOCKET": "notify.sock"}
+    if watched is not None:
+        environment["WATCHDOG_USEC"] = watched
+    with (
+        contextlib.chdir(tmp_path),
+        socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as receiver,
+    ):
+        receiver.bind("notify.sock")
+        receiver.settimeout(HANG_GUARD_SECONDS)
+        waker = subprocess.Popen(
+            [sys.executable, "-m", "synapse_channel.cli", "waker", "run", "--identity", IDENTITY],
+            env=environment,
+        )
+        try:
+            fields = receiver.recv(256).decode().splitlines()
+        finally:
+            waker.kill()
+            waker.wait(HANG_GUARD_SECONDS)
+    assert fields[0] == "READY=1"
+    assert ("WATCHDOG_USEC=600000000" in fields) is asks

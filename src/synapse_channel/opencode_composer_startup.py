@@ -68,7 +68,12 @@ class _Refusal:
 
 
 Launch = Callable[[str, Sequence[str]], _CommandResult]
-_STARTUP_SECONDS = 15.0
+_STARTUP_SECONDS = 60.0
+"""How long a new client may take to show its first composer.
+
+On a machine with a busy disk the start alone took 17.7 seconds. The limit only ends a
+client that hangs.
+"""
 _RETIRE_GRACE_SECONDS = 2.0
 
 

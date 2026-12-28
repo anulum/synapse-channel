@@ -220,7 +220,7 @@ def test_checked_in_waker_template_matches_active_runtime_contract() -> None:
     for contract in (
         "ExecStart=synapse waker run --identity=%I",
         "Type=notify",
-        "WatchdogSec=90",
+        "WatchdogSec=600",
         "Restart=always",
         "RestartPreventExitStatus=78",
         "PrivateTmp=no",

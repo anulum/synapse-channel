@@ -24,6 +24,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TypeGuard
 
+from synapse_channel.core import process_launch
 from synapse_channel.core.secure_path import assert_owner_only_dir_path
 from synapse_channel.core.terminal_text import terminal_text
 from synapse_channel.opencode_composer_files import (
@@ -37,7 +38,14 @@ from synapse_channel.waker_commands import run_waker_command
 PROTOCOL = "synapse-opencode-composer.v1"
 SUPPORTED_VERSION = "1.18.32"
 EDITOR_ABORT = 7
-PROBE_SECONDS = 5.0
+PROBE_SECONDS = 30.0
+"""How long the editor of the client may take to answer one readback.
+
+The editor is a fresh Python process, which starts slowly on a busy machine. The limit only
+ends a readback that hangs, and no request is answered after it.
+"""
+PROCESS_QUERY_SECONDS = 30.0
+"""How long the process table may take to answer for one process; it only ends a hang."""
 PROFILE_ENV = "SYN_OPENCODE_EDITOR_PROFILE"
 LAUNCH_ENV = "SYN_OPENCODE_STARTUP_ID"
 
@@ -58,7 +66,7 @@ def is_native_pid(value: object) -> TypeGuard[int]:
     return type(value) is int and 1 < value < 2**31
 
 
-def process_stamp(pid: int) -> tuple[int, str, str]:
+def process_stamp(pid: int, *, timeout: float = PROCESS_QUERY_SECONDS) -> tuple[int, str, str]:
     """Read a bounded POSIX parent/start/name tuple without process arguments.
 
     Decode the selected row with parse_process_stamp after a successful query.
@@ -67,6 +75,8 @@ def process_stamp(pid: int) -> tuple[int, str, str]:
     ----------
     pid : int
         Signed 32-bit process identifier greater than one.
+    timeout : float, default=PROCESS_QUERY_SECONDS
+        Positive finite wait for the process table, in seconds.
 
     Returns
     -------
@@ -81,21 +91,16 @@ def process_stamp(pid: int) -> tuple[int, str, str]:
     """
     if not is_native_pid(pid):
         raise ComposerError("native process id is invalid")
-    result = run_waker_command(
-        [
-            "/usr/bin/env",
-            "LC_ALL=C",
-            "TZ=UTC0",
-            "/bin/ps",
-            "-p",
-            str(pid),
-            "-o",
-            "pid=,ppid=,lstart=,comm=",
-        ],
-        capture_output=True,
-        text=True,
-        timeout=1.0,
-    )
+    query = ["/usr/bin/env", "LC_ALL=C", "TZ=UTC0", "/bin/ps", "-p", str(pid)]
+    try:
+        result = run_waker_command(
+            [*query, "-o", "pid=,ppid=,lstart=,comm="],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+    except process_launch.TimeoutExpired as exc:
+        raise ComposerError("native process identity is unavailable") from exc
     if result.returncode:
         raise ComposerError("native process identity is unavailable")
     return parse_process_stamp(pid, result.stdout)

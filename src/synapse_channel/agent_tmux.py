@@ -57,6 +57,7 @@ from synapse_channel.agent_tmux_registry import (
     passing_fault,
 )
 from synapse_channel.agent_tmux_types import (
+    TMUX_COMMAND_TIMEOUT,
     AgentTmuxConfig,
     AgentTmuxStatus,
     AgentTmuxWakeResult,
@@ -383,7 +384,11 @@ def _bounded_native_command(
         raise ComposerError("native startup controls do not replace the environment")
     try:
         return run_waker_command(
-            list(args), capture_output=capture_output, text=text, check=check, timeout=2.0
+            list(args),
+            capture_output=capture_output,
+            text=text,
+            check=check,
+            timeout=TMUX_COMMAND_TIMEOUT,
         )
     except process_launch.SubprocessError as exc:
         raise ComposerError("native startup control command did not complete") from exc

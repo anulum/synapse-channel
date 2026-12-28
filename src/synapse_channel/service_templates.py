@@ -359,6 +359,15 @@ def render_arm_unit(
     )
 
 
+WAKER_WATCHDOG_SECONDS = 600
+"""How long one cycle of the waker may take before systemd restarts it.
+
+The waker reports once at the start of a cycle. On a busy machine one wake may wait for
+some twenty tmux commands, the process table and three readbacks of an editor, each with a
+limit of its own. The watchdog ends only a cycle that hangs beyond all of them.
+"""
+
+
 def render_waker_unit(*, synapse_bin: str) -> str:
     """Render the active terminal-agent waker template unit.
 
@@ -383,7 +392,7 @@ def render_waker_unit(*, synapse_bin: str) -> str:
         f"ExecStart={executable} waker run --identity=%I\n"
         + LISTENER_START_BUDGET.service_directives()
         + "RestartPreventExitStatus=78\n"
-        "WatchdogSec=90\n"
+        f"WatchdogSec={WAKER_WATCHDOG_SECONDS}\n"
         "TimeoutStopSec=15\n"
         "KillMode=control-group\n"
         + hardening_directives(

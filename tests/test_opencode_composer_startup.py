@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shlex
 import signal
 import subprocess
 import sys
@@ -23,7 +24,7 @@ from pathlib import Path
 import pytest
 
 from fixtures.opencode.composer import native_composer
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, OUTLASTS_THE_GUARD_SECONDS
 from synapse_channel.agent_tmux import start_session
 from synapse_channel.opencode_composer import LAUNCH_ENV
 from synapse_channel.opencode_composer_files import write_document
@@ -66,10 +67,10 @@ def test_startup_control_races_preserve_other_sessions(tmp_path: Path, race: str
             assert text
             if race == "create-conflict" and args[1] == "new-session":
                 target = args[args.index("-s") + 1]
-                native.tmux("new-session", "-d", "-s", target, "sleep 60")
+                native.tmux("new-session", "-d", "-s", target, "sleep 3600")
                 retained.append(target)
             elif race == "publish-conflict" and args[1] == "rename-session":
-                native.tmux("new-session", "-d", "-s", native.config.session, "sleep 60")
+                native.tmux("new-session", "-d", "-s", native.config.session, "sleep 3600")
                 retained.append(native.config.session)
             result = subprocess.run(
                 args,
@@ -160,7 +161,7 @@ def test_invalid_native_configuration_reaches_a_finite_startup_refusal(tmp_path:
         started_at = time.monotonic()
         refused = start_session(native.config)
         assert refused.returncode == 4 and not refused.started
-        assert time.monotonic() - started_at < 40
+        assert time.monotonic() - started_at < OUTLASTS_THE_GUARD_SECONDS
         assert native.tmux("list-sessions", "-F", "#{session_name}").splitlines() == ["anchor"]
         assert not native.provider.prompt_requests
 
@@ -178,7 +179,7 @@ def test_native_control_timeout_reaps_the_command_and_allows_a_fresh_start(
             f"#!{sys.executable}\nimport os,sys,time\nfrom pathlib import Path\n"
             "if sys.argv[1] == 'capture-pane':\n"
             f" Path({str(marker)!r}).write_text(str(os.getpid()))\n"
-            " time.sleep(30)\n"
+            f" time.sleep({OUTLASTS_THE_GUARD_SECONDS})\n"
             f"os.execv({native.base[0]!r}, [*{native.base!r}, *sys.argv[1:]])\n",
             encoding="utf-8",
         )
@@ -187,7 +188,7 @@ def test_native_control_timeout_reaps_the_command_and_allows_a_fresh_start(
             refused = start_session(native.config)
 
             assert refused.returncode == 4 and not refused.started
-            assert time.monotonic() - started_at < 20
+            assert time.monotonic() - started_at < OUTLASTS_THE_GUARD_SECONDS
             stalled_pid = int(marker.read_text())
             with pytest.raises(ProcessLookupError):
                 os.kill(stalled_pid, 0)
@@ -257,6 +258,31 @@ def test_new_client_accepts_an_inline_model_option(tmp_path: Path) -> None:
         assert started.started and started.returncode == 0, started.detail
         assert native.readback().matches(None)
         assert not native.provider.prompt_requests
+
+
+def test_a_client_that_starts_late_is_still_qualified(tmp_path: Path) -> None:
+    """A busy disk held a client for 17.7 seconds before its first screen; it is not refused."""
+    with native_composer(tmp_path) as native:
+        native.tmux("kill-session", "-t", native.config.session)
+        binary, *options = native.config.agent_command
+        late = tmp_path / "late" / "opencode"
+        late.parent.mkdir()
+        late.write_text(f'#!/bin/sh\nsleep 16\nexec {shlex.quote(binary)} "$@"\n')
+        late.chmod(0o700)
+        started = start_session(replace(native.config, agent_command=(str(late), *options)))
+        assert started.started, started.detail
+        assert "Ask anything..." in native.screen()
+
+
+def test_a_control_command_that_answers_late_does_not_refuse_the_client(tmp_path: Path) -> None:
+    """A start asks tmux many times; one slow answer on a busy host is no refusal."""
+    with native_composer(tmp_path) as native:
+        native.tmux("kill-session", "-t", native.config.session)
+        controls = Path(native.config.tmux_bin)
+        slow = '[ "$1" = rename-session ] && sleep 3\nexec '
+        controls.write_text(controls.read_text().replace("exec ", slow, 1))
+        started = start_session(native.config)
+        assert started.started, started.detail
 
 
 def test_new_native_shortcut_is_qualified_before_target_publication(tmp_path: Path) -> None:

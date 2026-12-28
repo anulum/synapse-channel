@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import os
 from abc import abstractmethod
 from collections.abc import Callable
 from pathlib import Path
@@ -17,6 +18,7 @@ from typing import Protocol
 from synapse_channel.agent_tmux_types import AgentTmuxConfig
 from synapse_channel.agent_tmux_wait import wait_and_wake
 from synapse_channel.core.systemd_notify import systemd_notify as systemd_notify
+from synapse_channel.service_templates import WAKER_WATCHDOG_SECONDS
 from synapse_channel.waker_config import DESIRED_INHIBITED, load_waker_config
 from synapse_channel.waker_transition import transition_state
 
@@ -49,6 +51,18 @@ class WakeRunner(Protocol):
         """Run the active wake loop for ``config``."""
 
 
+def _ready(generation: int) -> str:
+    """Return the message that the waker is armed, with the watchdog that a cycle needs.
+
+    A unit of an earlier version still names a shorter one. systemd takes the longer one
+    from this message. Without a watchdog in the unit nothing asks for one.
+    """
+    message = f"READY=1\nSTATUS=armed generation {generation}"
+    if "WATCHDOG_USEC" in os.environ:
+        message += f"\nWATCHDOG_USEC={WAKER_WATCHDOG_SECONDS * 1_000_000}"
+    return message
+
+
 def run_waker(
     identity: str,
     *,
@@ -67,7 +81,7 @@ def run_waker(
             f"{config.inhibit_reason or 'no reason recorded'}"
         )
         return INHIBITED_EXIT_CODE
-    notifier(f"READY=1\nSTATUS=armed generation {config.generation}")
+    notifier(_ready(config.generation))
 
     def heartbeat() -> None:
         current = load_waker_config(identity, home=home)

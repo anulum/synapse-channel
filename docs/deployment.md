@@ -198,8 +198,11 @@ blocked provider rather than approved by the waker.
 
 `synapse-waker@.service` uses `Restart=always` within a
 [start budget](#start-budgets-when-a-unit-stops-trying), `Type=notify`, and
-`WatchdogSec=90`. Heartbeats come from the advancing delivery loop, so a stuck
-loop is restarted rather than merely masked by a detached heartbeat thread.
+`WatchdogSec=600`. Heartbeats come from the advancing delivery loop, so a stuck
+loop is restarted rather than merely masked by a detached heartbeat thread. One
+wake on a busy machine can take several minutes, and the waker reports once per
+wake. It asks systemd for the ten minutes when it starts, so a unit installed by
+an earlier version with `WatchdogSec=90` gets them as well.
 The bridge retries temporary hub failure with bounded jitter and retains a
 pending wake while the provider is busy or modal. It uses the existing
 `<identity>-pane-rx` receiver and exact tmux binding checks.

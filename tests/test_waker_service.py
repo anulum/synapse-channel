@@ -122,7 +122,7 @@ def test_install_writes_exact_unit_and_owner_configuration(tmp_path: Path) -> No
     assert "Restart=always" in unit
     assert "RestartPreventExitStatus=78" in unit
     assert "Type=notify" in unit
-    assert "WatchdogSec=90" in unit
+    assert "WatchdogSec=600" in unit
     assert "PrivateTmp=no" in unit
     assert load_waker_config(IDENTITY, home=tmp_path).desired_state == DESIRED_ARMED
     assert load_waker_config(IDENTITY, home=tmp_path).registry_dir == str(

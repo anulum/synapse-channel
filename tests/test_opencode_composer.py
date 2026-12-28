@@ -341,7 +341,7 @@ def test_verified_wake_does_not_acknowledge_a_replaced_native_pane(tmp_path: Pat
         root = profile_directory(config)
         proof = (root / "stage.json").read_bytes()
         assert json.loads(proof)["verified"] is True
-        native.tmux("respawn-pane", "-k", "-t", config.session, "sleep 180")
+        native.tmux("respawn-pane", "-k", "-t", config.session, "sleep 3600")
         native.wait(lambda: not native.screen().strip())
         commands: list[tuple[str, ...]] = []
 

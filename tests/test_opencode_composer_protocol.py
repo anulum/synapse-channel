@@ -315,6 +315,12 @@ def test_process_stamp_rejects_a_reaped_process(tmp_path: Path) -> None:
         process_stamp(completed.pid)
 
 
+def test_a_process_table_that_does_not_answer_in_time_is_a_refusal() -> None:
+    """The caller gets the reason that it already handles, not an error of the query."""
+    with pytest.raises(ComposerError, match="identity is unavailable"):
+        process_stamp(os.getpid(), timeout=1e-6)
+
+
 @pytest.mark.parametrize("pid", [True, 0, 1, -1, 2**31])
 def test_process_stamp_refuses_non_process_identifiers(pid: int) -> None:
     """Reject sentinels, boolean metadata and values that overflow a signed PID."""

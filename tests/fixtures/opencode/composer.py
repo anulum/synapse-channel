@@ -252,7 +252,7 @@ def native_composer(
         with ScriptedLlmServer() as provider:
             environment = _native_environment(home, root, provider, keybinds)
             subprocess.run(
-                [*base, "new-session", "-d", "-s", "anchor", "sleep 180"],
+                [*base, "new-session", "-d", "-s", "anchor", "sleep 3600"],
                 env=environment,
                 capture_output=True,
                 text=True,

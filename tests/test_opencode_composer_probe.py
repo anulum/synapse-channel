@@ -92,6 +92,24 @@ def test_retargeted_executable_cannot_replace_the_qualified_profile(tmp_path: Pa
     assert profile.read_bytes() == original
 
 
+def test_a_client_that_does_not_tell_its_version_is_refused(tmp_path: Path) -> None:
+    """The limit ends the client, and no profile is prepared for it."""
+    command = tmp_path / "opencode"
+    command.write_text("#!/bin/sh\nexec sleep 600\n", encoding="utf-8")
+    command.chmod(0o700)
+    config = AgentTmuxConfig(
+        "E2E/native-composer",
+        "agent",
+        tmp_path,
+        agent_command=(str(command), "--mini"),
+        registry_dir=tmp_path / "registry",
+        opencode_editor_readback=True,
+    )
+    with pytest.raises(ComposerError, match="version is unavailable"):
+        editor_environment(config, timeout=0.2)
+    assert not (profile_directory(config) / "profile.json").exists()
+
+
 def test_admission_metadata_refuses_before_editor_and_preserves_input(tmp_path: Path) -> None:
     """Unbound identities, shortcuts and nonempty startup receipts authorize no keys."""
     with native_composer(tmp_path) as native:
