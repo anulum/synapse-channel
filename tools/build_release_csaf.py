@@ -35,6 +35,7 @@ import re
 import sys
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, TypedDict, cast
 
@@ -182,8 +183,11 @@ REGISTER_SCHEMA = _record(
 
 
 def _resource(path: Path) -> Resource[Any]:
-    """Return a published schema with the draft of JSON Schema that it follows."""
-    contents = json.loads(path.read_text(encoding="utf-8"))
+    """Return a published schema with the draft of JSON Schema that it follows.
+
+    Its limits stay decimal numbers: as a binary fraction, 2.3 is no multiple of 0.1.
+    """
+    contents = json.loads(path.read_text(encoding="utf-8"), parse_float=Decimal)
     if contents["$schema"] == CVSS_DIALECT:
         return DRAFT202012.create_resource(contents)
     return Resource.from_contents(contents)
@@ -537,7 +541,7 @@ def _require_consistent(advisory: Advisory, schemas: Schemas) -> None:
             stated = {
                 "version": "4.0",
                 "vectorString": entry["vector"],
-                "baseScore": entry["score"],
+                "baseScore": Decimal(str(entry["score"])),
                 "baseSeverity": severity(entry["score"]),
             }
             schemas.require(

@@ -203,6 +203,16 @@ def test_a_wrong_entry_is_refused(tmp_path: Path, entry: dict[str, object], mess
         read_register(register, Schemas(SCHEMAS))
 
 
+def test_every_score_with_one_decimal_place_is_accepted(tmp_path: Path) -> None:
+    """The step of 0.1 in the published schema refuses no score that the calculator gives."""
+    register = tmp_path / "register.json"
+    schemas = Schemas(SCHEMAS)
+    for tenths in range(101):
+        entry = _advisory(cvss_v4={"vector": V4, "score": tenths / 10})
+        register.write_text(json.dumps({"advisories": [entry]}), encoding="utf-8")
+        assert read_register(register, schemas) == [entry]
+
+
 @pytest.mark.parametrize(
     ("advisories", "options", "message"),
     [
