@@ -26,6 +26,9 @@ with their own exit codes). ``stop`` and ``resume`` stop and resume a scope of
 operations (:mod:`synapse_channel.cli_operation_stop`, with its own exit codes).
 ``level`` sets a scope's autonomy level by hand
 (:mod:`synapse_channel.cli_operation_level`, with its own exit codes).
+``admit``, ``retain``, ``withdraw`` and ``settlement`` settle an attempt after its
+effect was observed (:mod:`synapse_channel.cli_operation_settlement`, with their
+own exit codes).
 
 The command never changes the local file; publishing is separate from
 producing the record. Exit codes: 0 accepted, 1 refused, 2 no verdict
@@ -50,6 +53,7 @@ from synapse_channel.cli_operation_attempt import add_attempt_parser
 from synapse_channel.cli_operation_level import add_level_parser
 from synapse_channel.cli_operation_report import add_report_parser
 from synapse_channel.cli_operation_seal import add_seal_parsers
+from synapse_channel.cli_operation_settlement import add_settlement_parsers
 from synapse_channel.cli_operation_stop import add_stop_parsers
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
@@ -387,7 +391,8 @@ def add_parsers(subparsers: _SubParsers) -> None:
     """Register every ``synapse operation`` subcommand.
 
     The subcommands are ``declare``, ``outcome``, ``verification``, ``attempt``, ``state``,
-    ``seal``, ``unmark``, ``report``, ``stop``, ``resume`` and ``level``.
+    ``seal``, ``unmark``, ``report``, ``stop``, ``resume``, ``level``, ``admit``,
+    ``retain``, ``withdraw`` and ``settlement``.
 
     Parameters
     ----------
@@ -407,6 +412,7 @@ def add_parsers(subparsers: _SubParsers) -> None:
     add_report_parser(actions)
     add_stop_parsers(actions, _add_connection)
     add_level_parser(actions, _add_connection)
+    add_settlement_parsers(actions, _add_common, _add_connection)
 
 
 def _add_declare_parser(actions: _SubParsers) -> None:

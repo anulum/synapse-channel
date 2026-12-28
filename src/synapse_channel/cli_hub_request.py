@@ -30,6 +30,11 @@ from synapse_channel.connect_failures import (
 )
 from synapse_channel.core.protocol import MessageType
 
+UNSUPPORTED_BY_HUB = "unsupported_by_hub"
+"""The answer of a request whose type the hub does not know."""
+
+_UNKNOWN_TYPE_MARKERS = ("unknown message type", "unsupported message type")
+
 
 @dataclass(frozen=True, slots=True)
 class HubReply:
@@ -46,6 +51,35 @@ class HubReply:
 
     reply: dict[str, Any] | None
     failure: str = ""
+
+
+def answer_word(frame: dict[str, Any]) -> str:
+    """Return the answer that a reply gives, in one word.
+
+    Parameters
+    ----------
+    frame : dict[str, Any]
+        An answer frame or an error frame of the hub.
+
+    Returns
+    -------
+    str
+        The ``answer`` of an answer frame. For an error frame
+        :data:`UNSUPPORTED_BY_HUB` when the hub does not know the request, else the
+        code of the error, or ``hub_error`` without one.
+    """
+    if frame.get("type") != MessageType.ERROR:
+        return str(frame.get("answer") or "")
+    detail = str(frame.get("payload") or "").lower()
+    if any(marker in detail for marker in _UNKNOWN_TYPE_MARKERS):
+        return UNSUPPORTED_BY_HUB
+    return str(frame.get("error_code") or "hub_error")
+
+
+def live_part(frame: dict[str, Any]) -> dict[str, Any]:
+    """Return what an answer says about this delivery alone; a stored answer lacks it."""
+    live = frame.get("live")
+    return live if isinstance(live, dict) else {}
 
 
 async def _first(replies: list[dict[str, Any]], *, timeout: float) -> dict[str, Any] | None:

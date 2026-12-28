@@ -195,3 +195,27 @@ The hub reads a settlement row by the rules by which it writes one. It makes the
 again from the values that the row names and from the state before it, and counts the
 row only when both are the same. An admission of an actor, on an old observation or
 with a digest that does not recompute counts for nothing.
+
+## From the end of an attempt to its settlement
+
+```console
+$ synapse operation settlement --name C/checker \
+    --operation-id op-1 --attempt-id "$ATTEMPT"
+operation settlement status for attempt 0f3c… of op-1: the attempt is not eligible for settlement: not_admitted
+attempt state: closed
+latest observation: positive at journal seq 412
+admission rows: 0, latest none
+custody: none
+
+$ synapse operation admit --task T --name ADM/reviewer --token "$TOKEN" \
+    --operation-id op-1 --attempt-id "$ATTEMPT" --observation-seq 412 \
+    --verdict admitted --evidence-bundle-sha256 "$BUNDLE" --statement-sha256 "$STATEMENT"
+
+$ synapse operation retain --task T --name CUST/keeper --token "$TOKEN" \
+    --operation-id op-1 --attempt-id "$ATTEMPT" --admission-sha256 "$ADMISSION" \
+    --candidate-id "commit:$COMMIT" --custody-id "$CUSTODY" \
+    --manifest-sha256 "$MANIFEST" --request-sha256 "$REQUEST"
+```
+
+`synapse operation settlement` exits 0 only when the attempt is eligible, so a script
+can go on from it and stops otherwise.

@@ -33,7 +33,7 @@ import uuid
 from collections.abc import Callable
 from typing import Any
 
-from synapse_channel.cli_hub_request import ask_hub
+from synapse_channel.cli_hub_request import UNSUPPORTED_BY_HUB, answer_word, ask_hub
 from synapse_channel.cli_messaging_types import AgentFactory
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent
@@ -45,8 +45,6 @@ EXIT_RECORDED = 0
 EXIT_REFUSED = 1
 EXIT_NO_VERDICT = 2
 EXIT_UNSUPPORTED = 4
-
-_UNKNOWN_TYPE_MARKERS = ("unknown message type", "unsupported message type")
 
 
 async def request_level(
@@ -85,13 +83,7 @@ async def request_level(
         return EXIT_NO_VERDICT
     result = outcome.reply
     detail = str(result.get("payload") or "")
-    if result.get("type") == MessageType.ERROR:
-        unsupported = any(marker in detail.lower() for marker in _UNKNOWN_TYPE_MARKERS)
-        answer = (
-            "unsupported_by_hub" if unsupported else str(result.get("error_code") or "hub_error")
-        )
-    else:
-        answer = str(result.get("answer") or "")
+    answer = answer_word(result)
     rendered = {
         "answer": answer,
         "detail": detail,
@@ -108,7 +100,7 @@ async def request_level(
             f"{terminal_text(detail)}"
         )
         print(f"request key: {fields['idem_key']}")
-    if answer == "unsupported_by_hub":
+    if answer == UNSUPPORTED_BY_HUB:
         return EXIT_UNSUPPORTED
     return EXIT_RECORDED if answer in (LEVEL_RECORDED, ALREADY_AT_LEVEL) else EXIT_REFUSED
 

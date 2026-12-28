@@ -2044,7 +2044,8 @@ without a second row.
 
 **Implementation.** `core/handlers/operation_settlement.py`.
 
-**Pinned by.** `tests/test_hub_operation_settlement.py`.
+**Pinned by.** `tests/test_hub_operation_settlement.py`,
+`tests/test_cli_operation_settlement.py`.
 
 ### INV-ST-4 — an attempt is eligible only while every row says so
 

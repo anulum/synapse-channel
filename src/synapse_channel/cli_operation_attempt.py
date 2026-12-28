@@ -31,7 +31,12 @@ import uuid
 from collections.abc import Callable
 from typing import Any
 
-from synapse_channel.cli_hub_request import ask_hub
+from synapse_channel.cli_hub_request import (
+    UNSUPPORTED_BY_HUB,
+    answer_word,
+    ask_hub,
+    live_part,
+)
 from synapse_channel.cli_messaging_types import AgentFactory
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent
@@ -42,8 +47,6 @@ EXIT_OPEN = 0
 EXIT_REFUSED = 1
 EXIT_NO_VERDICT = 2
 EXIT_UNSUPPORTED = 4
-
-_UNKNOWN_TYPE_MARKERS = ("unknown message type", "unsupported message type")
 
 
 async def request_attempt(
@@ -116,18 +119,9 @@ def _no_answer(failure: str, fields: dict[str, Any]) -> int:
 def _rendered(result: dict[str, Any], fields: dict[str, Any]) -> dict[str, Any]:
     """Return the answer as the command prints it."""
     detail = str(result.get("payload") or "")
-    if result.get("type") == MessageType.ERROR:
-        unsupported = any(marker in detail.lower() for marker in _UNKNOWN_TYPE_MARKERS)
-        answer = (
-            "unsupported_by_hub" if unsupported else str(result.get("error_code") or "hub_error")
-        )
-        live: dict[str, Any] = {}
-    else:
-        answer = str(result.get("answer") or "")
-        raw = result.get("live")
-        live = raw if isinstance(raw, dict) else {}
+    live = live_part(result)
     return {
-        "answer": answer,
+        "answer": answer_word(result),
         "detail": detail,
         "seq": result.get("seq"),
         "attempt_id": str(result.get("attempt_id") or ""),
@@ -154,7 +148,7 @@ def _report(result: dict[str, Any], fields: dict[str, Any], *, json_output: bool
         if rendered["attempt_id"]:
             print(f"attempt {rendered['attempt_id']} is {rendered['attempt_state']}")
         print(f"request key: {rendered['request_key']}")
-    if rendered["answer"] == "unsupported_by_hub":
+    if rendered["answer"] == UNSUPPORTED_BY_HUB:
         return EXIT_UNSUPPORTED
     opened = rendered["answer"] == "approved_fresh" and rendered["attempt_state"] == "open"
     return EXIT_OPEN if opened else EXIT_REFUSED
