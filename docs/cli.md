@@ -3978,6 +3978,8 @@ Operational boundaries:
   receive deterministic `408 Request Timeout` with reason `A2A_HTTP_READ_TIMEOUT`
   before JSON-RPC or message dispatch. The existing `1 MiB` body cap still
   applies first.
+- A request target whose host or port cannot be read, such as `http://[x/`,
+  receives `400 Bad Request` with reason `A2A_HTTP_INVALID_TARGET`.
 - A connection answered before its request was read to the end, such as a
   capacity or `Host` refusal, ends in order: the bridge discards the remaining
   request bytes for at most two seconds and two mebibytes, for at most 64

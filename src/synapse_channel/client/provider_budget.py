@@ -20,9 +20,9 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from threading import Lock
 from typing import Any
-from urllib.parse import urlsplit
 
 from synapse_channel.core.protocol import loads_document
+from synapse_channel.core.url_parts import names_a_host
 
 
 @dataclass(frozen=True)
@@ -67,8 +67,7 @@ class ProviderQuote:
             raise ValueError("provider quote requires identity, currency and source")
         if quote.currency != "USD":
             raise ValueError("only USD quotes are currently comparable")
-        source = urlsplit(quote.source_url)
-        if source.scheme != "https" or not source.netloc:
+        if not names_a_host(quote.source_url, {"https"}):
             raise ValueError("provider quote requires an HTTPS source URL")
         try:
             source_day = date.fromisoformat(quote.source_date)

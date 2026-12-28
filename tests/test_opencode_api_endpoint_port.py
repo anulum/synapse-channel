@@ -16,15 +16,20 @@ import pytest
 from synapse_channel.participants.opencode_api import OpenCodeApiParticipant
 from synapse_channel.participants.opencode_auth import OpenCodeAuthError, validate_endpoint
 
-_REASON = "^OpenCode endpoint port must be an integer from 0 to 65535\\.$"
+_REASON = "^OpenCode endpoint must have a valid host and a port from 0 to 65535\\.$"
 
 
 @pytest.mark.parametrize(
     "endpoint",
-    ["http://127.0.0.1:65536", "http://127.0.0.1:99999", "https://example.test:http"],
+    [
+        "http://127.0.0.1:65536",
+        "http://127.0.0.1:99999",
+        "https://example.test:http",
+        "http://[x/",
+    ],
 )
-def test_an_invalid_port_is_refused_by_the_endpoint_policy(endpoint: str) -> None:
-    """The policy names the port before any participant or request exists."""
+def test_an_invalid_host_or_port_is_refused_by_the_endpoint_policy(endpoint: str) -> None:
+    """The policy names the host and port before any participant or request exists."""
     with pytest.raises(OpenCodeAuthError, match=_REASON):
         validate_endpoint(endpoint, allow_insecure_http=True)
 

@@ -19,7 +19,6 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from synapse_channel.benchmark.trend import load_history
 from synapse_channel.cli_accounting import _load_budgets, load_pricing_table
@@ -32,6 +31,7 @@ from synapse_channel.core.fleet_scorecard import (
     run_fleet_scorecard,
 )
 from synapse_channel.core.owner_only_output import replace_owner_only_text
+from synapse_channel.core.url_parts import split_url
 from synapse_channel.otel_export import DEFAULT_EXPORT_TIMEOUT, push_projection
 from synapse_channel.otel_metrics_export import push_metric_points
 
@@ -120,8 +120,8 @@ def _collector_endpoints(base: str) -> tuple[str, str]:
     ValueError
         If the base URL is malformed or already names one signal endpoint.
     """
-    parsed = urlsplit(base)
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+    parsed = split_url(base)
+    if parsed is None or parsed.scheme not in {"http", "https"} or not parsed.netloc:
         msg = "--endpoint must be an http(s) OTLP collector base URL"
         raise ValueError(msg)
     if parsed.username is not None or parsed.password is not None:

@@ -24,7 +24,6 @@ import uuid
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
 from synapse_channel.a2a_credentials import guard_a2a_bearer_transport
 from synapse_channel.a2a_outbound_response import (
@@ -34,6 +33,7 @@ from synapse_channel.a2a_outbound_response import (
 )
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.http_response import BoundedReadError
+from synapse_channel.core.url_parts import split_url
 
 CLIENT_NAME = "synapse-stdlib-http-client"
 """Identity of this independent client for receipts."""
@@ -115,9 +115,11 @@ def parse_endpoint(url: str) -> tuple[str, str, int, str]:
     Raises
     ------
     ValueError
-        When the URL scheme is not HTTP or HTTPS.
+        When the host or port is invalid or the scheme is not HTTP or HTTPS.
     """
-    parsed = urlparse(url)
+    parsed = split_url(url)
+    if parsed is None:
+        raise ValueError("a2a interop trace endpoint has an invalid host or port")
     scheme = (parsed.scheme or "http").lower()
     if scheme not in {"http", "https"}:
         raise ValueError(

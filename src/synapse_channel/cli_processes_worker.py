@@ -14,7 +14,6 @@ import sys
 from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
 from synapse_channel.cli_processes_runtime import _run
 from synapse_channel.client.llm_worker import DEFAULT_OLLAMA_BASE_URL, SynapseLLMWorker
@@ -22,6 +21,7 @@ from synapse_channel.client.local_endpoints import load_local_endpoints
 from synapse_channel.client.provider_profiles import PROFILES, provider_profile
 from synapse_channel.core.identity_keys import IdentityKeyError
 from synapse_channel.core.logging_setup import configure_logging
+from synapse_channel.core.url_parts import split_url
 
 _LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", ""})
 
@@ -48,7 +48,8 @@ def _egress_warning(provider: str, base_url: str) -> str | None:
     """
     if provider == "rule":
         return None
-    host = (urlparse(base_url).hostname or "").lower()
+    parts = split_url(base_url)
+    host = "" if parts is None else (parts.hostname or "").lower()
     if host and host in _LOCAL_HOSTS:
         return None
     what = "recent channel context" + (

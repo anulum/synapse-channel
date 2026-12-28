@@ -22,6 +22,7 @@ from synapse_channel import a2a_http_protocol as _protocol
 from synapse_channel.a2a import JsonMap
 from synapse_channel.a2a_validation import SSE_MEDIA_TYPE, is_supported_json_media_type
 from synapse_channel.core.protocol import loads_bounded
+from synapse_channel.core.url_parts import split_url
 
 if TYPE_CHECKING:
     from synapse_channel.a2a_server import A2ABridge
@@ -92,6 +93,21 @@ class A2AHTTPHandler(BaseHTTPRequestHandler):
         except (TypeError, ValueError):
             return DEFAULT_A2A_REQUEST_READ_TIMEOUT_SECONDS
         return value if value > 0.0 else DEFAULT_A2A_REQUEST_READ_TIMEOUT_SECONDS
+
+    def _require_readable_target(self) -> bool:
+        """Return whether the request target is an address; answer 400 when it is not."""
+        if split_url(self.path) is not None:
+            return True
+        self._send_json(
+            HTTPStatus.BAD_REQUEST,
+            problem_response(
+                HTTPStatus.BAD_REQUEST,
+                "Bad Request",
+                "The request target has an invalid host or port",
+                reason="A2A_HTTP_INVALID_TARGET",
+            ),
+        )
+        return False
 
     def _send_read_timeout(self, detail: str = "Request body read timed out") -> None:
         """Refuse a request whose body could not be fully read in time."""

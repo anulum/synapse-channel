@@ -23,7 +23,6 @@ from collections.abc import Callable, Sequence
 from typing import cast
 from urllib import request
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlparse
 
 from synapse_channel import a2a_http_protocol, safe_webhook_transport
 from synapse_channel.a2a import JsonMap
@@ -37,6 +36,7 @@ from synapse_channel.a2a_push_delivery import (
     deliver_with_retries,
 )
 from synapse_channel.a2a_store import A2ATaskStore
+from synapse_channel.core.url_parts import split_url
 
 PushConfigCreator = Callable[[str, JsonMap], JsonMap | None]
 """Bridge callback that stores one push-notification config."""
@@ -181,7 +181,9 @@ def _validate_webhook_target(url: str, *, allow_local_targets: bool = False) -> 
     the safe transport resolves and pins the connection, so validation and connect
     observe the same DNS answer.
     """
-    parsed = urlparse(url)
+    parsed = split_url(url)
+    if parsed is None:
+        raise URLError("pushNotificationConfig.webhookUrl has an invalid host or port")
     if parsed.scheme not in {"http", "https"}:
         raise URLError("pushNotificationConfig.webhookUrl must use http or https")
     hostname = parsed.hostname
@@ -191,12 +193,6 @@ def _validate_webhook_target(url: str, *, allow_local_targets: bool = False) -> 
         raise URLError("pushNotificationConfig.webhookUrl must not include credentials")
     if not allow_local_targets and hostname.lower() == "localhost":
         raise URLError(LOCAL_TARGET_ERROR)
-    try:
-        port = parsed.port
-    except ValueError as exc:
-        raise URLError("pushNotificationConfig.webhookUrl has an invalid port") from exc
-    # Reading ``.port`` validates the range; the value itself is not needed here.
-    del port
 
 
 def deliver_push_notification(

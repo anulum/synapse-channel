@@ -28,7 +28,7 @@ class A2ARouteHandler(A2AHTTPHandler):
 
     def do_GET(self) -> None:
         """Serve discovery before auth, then negotiated task-read routes."""
-        if not self._require_browser_boundary():
+        if not self._require_browser_boundary() or not self._require_readable_target():
             return
         parsed = urlparse(self.path)
         if parsed.path == "/.well-known/agent-card.json":
@@ -60,7 +60,7 @@ class A2ARouteHandler(A2AHTTPHandler):
 
     def do_POST(self) -> None:
         """Admit writes before dispatching their existing task/message stages."""
-        if not self._require_browser_boundary():
+        if not self._require_browser_boundary() or not self._require_readable_target():
             return
         parsed = urlparse(self.path)
         if not self._require_authorized():
@@ -295,7 +295,7 @@ class A2ARouteHandler(A2AHTTPHandler):
 
     def do_DELETE(self) -> None:
         """Serve A2A push-notification config deletion."""
-        if not self._require_browser_boundary():
+        if not self._require_browser_boundary() or not self._require_readable_target():
             return
         parsed = urlparse(self.path)
         if not self._require_authorized():

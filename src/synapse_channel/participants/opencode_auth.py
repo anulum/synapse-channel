@@ -13,9 +13,10 @@ import base64
 import os
 import stat
 from pathlib import Path
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urlunsplit
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.url_parts import split_url
 
 MAX_PASSWORD_BYTES = 8_192
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
@@ -29,19 +30,17 @@ class OpenCodeAuthError(SynapseError, ValueError):
 
 def validate_endpoint(endpoint: str, *, allow_insecure_http: bool = False) -> str:
     """Return a normalized HTTP(S) endpoint, refusing remote cleartext by default."""
-    parsed = urlsplit(endpoint)
+    parsed = split_url(endpoint)
+    if parsed is None:
+        raise OpenCodeAuthError(
+            "OpenCode endpoint must have a valid host and a port from 0 to 65535."
+        )
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
         raise OpenCodeAuthError("OpenCode endpoint must be an absolute HTTP(S) URL.")
     if parsed.username is not None or parsed.password is not None:
         raise OpenCodeAuthError("OpenCode endpoint must not embed credentials.")
     if parsed.query or parsed.fragment:
         raise OpenCodeAuthError("OpenCode endpoint must not contain a query or fragment.")
-    try:
-        _ = parsed.port  # urlsplit validates the range only when asked
-    except ValueError as exc:
-        raise OpenCodeAuthError(
-            "OpenCode endpoint port must be an integer from 0 to 65535."
-        ) from exc
     if (
         parsed.scheme == "http"
         and parsed.hostname.lower() not in LOOPBACK_HOSTS

@@ -28,6 +28,7 @@ from synapse_channel.client.provider_profiles import ProviderProfile
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.http_response import BoundedReadError, read_framed
 from synapse_channel.core.protocol import loads_document
+from synapse_channel.core.url_parts import split_url
 
 
 class ProviderHTTPError(SynapseError, RuntimeError):
@@ -340,9 +341,10 @@ class ProviderHTTPClient:
         self.profile = profile
         self.api_key = api_key
         self.base_url = (base_url or profile.base_url).rstrip("/")
-        split = urllib.parse.urlsplit(self.base_url)
+        split = split_url(self.base_url)
         if (
-            split.scheme not in {"http", "https"}
+            split is None
+            or split.scheme not in {"http", "https"}
             or not split.netloc
             or split.username
             or split.password

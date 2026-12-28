@@ -295,7 +295,7 @@ def test_validate_webhook_target_rejects_each_unsafe_shape() -> None:
         a2a_push._validate_webhook_target("http://user:secret@example.org/hook")
     with pytest.raises(URLError, match="local network"):
         a2a_push._validate_webhook_target("http://LOCALHOST/hook")
-    with pytest.raises(URLError, match="invalid port"):
+    with pytest.raises(URLError, match="invalid host or port"):
         a2a_push._validate_webhook_target("http://example.org:99999/hook")
 
 

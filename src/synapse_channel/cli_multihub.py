@@ -41,7 +41,6 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
 
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.multihub_equivocation import MultiHubIntegrityError
@@ -55,6 +54,7 @@ from synapse_channel.core.multihub_transport import (
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.persistence_reader import EventLogReader
 from synapse_channel.core.persistence_sqlcipher import SqlCipherKeyError
+from synapse_channel.core.url_parts import split_url
 from synapse_channel.terminal_text import terminal_text
 
 # Observe reads only; an injected factory may still build the writer.
@@ -145,7 +145,11 @@ def _cmd_follow(
     args: argparse.Namespace, *, fetcher_factory: FetcherFactory = network_fetcher
 ) -> int:
     """Pull a peer hub's log over a connection, fold it, and print the observed state."""
-    peer_id = args.peer_id or urlsplit(args.peer_uri).netloc or args.peer_uri
+    parts = split_url(args.peer_uri)
+    if parts is None:
+        print("could not follow peer hub: invalid host or port in its address", file=sys.stderr)
+        return 2
+    peer_id = args.peer_id or parts.netloc or args.peer_uri
     fetch_kwargs: dict[str, Any] = {
         "local_id": args.local_id,
         "token": args.token,

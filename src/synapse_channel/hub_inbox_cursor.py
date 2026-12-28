@@ -15,9 +15,9 @@ import os
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from synapse_channel.core.protocol import loads_document
+from synapse_channel.core.url_parts import names_only_an_endpoint
 
 
 @dataclass(frozen=True)
@@ -50,16 +50,7 @@ def hub_inbox_cursor_path(home: Path, uri: str, identity: str) -> Path:
     ValueError
         When the source endpoint or identity is invalid.
     """
-    parsed = urlsplit(uri)
-    if (
-        parsed.scheme not in {"ws", "wss"}
-        or not parsed.hostname
-        or parsed.username is not None
-        or parsed.password is not None
-        or parsed.query
-        or parsed.fragment
-        or not identity.strip()
-    ):
+    if not names_only_an_endpoint(uri, {"ws", "wss"}) or not identity.strip():
         raise ValueError("inbox requires a WebSocket endpoint without inline credentials")
     digest = hashlib.sha256((uri + "\0" + identity).encode()).hexdigest()
     return home / "hub-inbox-cursor" / (digest + ".json")

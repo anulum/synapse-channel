@@ -32,6 +32,7 @@ from typing import Protocol
 from synapse_channel.client.provider_http import open_provider_request
 from synapse_channel.core.http_response import read_bounded
 from synapse_channel.core.protocol import loads_document
+from synapse_channel.core.url_parts import split_url
 
 
 def sanitize_text(text: object, max_len: int = 400) -> str:
@@ -107,11 +108,15 @@ class OpenAIChatClient:
     Raises
     ------
     ValueError
-        If ``base_url`` carries a scheme other than ``http`` or ``https``.
+        If ``base_url`` has an invalid host or port, or a scheme other than
+        ``http`` or ``https``.
     """
 
     def __init__(self, *, api_key: str, model: str, base_url: str, timeout_seconds: float) -> None:
-        scheme = urllib.parse.urlsplit(base_url).scheme.lower()
+        parts = split_url(base_url)
+        if parts is None:
+            raise ValueError("chat backend URL has an invalid host or port")
+        scheme = parts.scheme.lower()
         if scheme not in {"http", "https"}:
             msg = f"chat backend URL must be http(s), got scheme '{scheme or '(none)'}'"
             raise ValueError(msg)

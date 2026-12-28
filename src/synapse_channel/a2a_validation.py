@@ -11,9 +11,9 @@ from __future__ import annotations
 
 import ipaddress
 import re
-from urllib.parse import urlparse
 
 from synapse_channel.a2a_errors import A2AValidationError
+from synapse_channel.core.url_parts import split_url
 
 A2A_MEDIA_TYPE = "application/a2a+json"
 PROBLEM_MEDIA_TYPE = "application/problem+json"
@@ -49,7 +49,9 @@ def validate_message_parts(parts: object) -> list[object]:
 def validate_webhook_url(value: object) -> str:
     """Return a validated HTTP(S) webhook URL string."""
     webhook = str(value)
-    parsed_webhook = urlparse(webhook)
+    parsed_webhook = split_url(webhook)
+    if parsed_webhook is None:
+        raise A2AValidationError("pushNotificationConfig.webhookUrl has an invalid host or port")
     if parsed_webhook.scheme not in {"http", "https"}:
         raise A2AValidationError("pushNotificationConfig.webhookUrl must use http or https")
     if not parsed_webhook.netloc:

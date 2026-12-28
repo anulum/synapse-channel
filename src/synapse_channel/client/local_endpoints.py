@@ -34,11 +34,11 @@ import json
 import os
 from collections.abc import Iterable, Mapping
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secure_path import SecurePathError, read_owner_only_file_bytes
+from synapse_channel.core.url_parts import split_url
 
 LOCAL_ENDPOINTS_SCHEMA = "synapse-local-endpoints.v1"
 """The schema name every local endpoint list carries."""
@@ -104,10 +104,12 @@ def normalise_endpoint(url: str) -> tuple[str, str, int, str]:
     ------
     LocalEndpointError
         For a URL that is not plain HTTP or HTTPS with a host, that carries
-        credentials, a query or a fragment, or that has an invalid port. The
+        credentials, a query or a fragment, or that has an invalid host or port. The
         message never repeats the URL, which could hold a credential.
     """
-    parts = urlsplit(url.strip())
+    parts = split_url(url.strip())
+    if parts is None:
+        raise LocalEndpointError("a model endpoint has an invalid host or port")
     scheme = parts.scheme.lower()
     if scheme not in _DEFAULT_PORTS or not parts.hostname:
         raise LocalEndpointError("a model endpoint must be an http or https URL with a host")
@@ -115,11 +117,8 @@ def normalise_endpoint(url: str) -> tuple[str, str, int, str]:
         raise LocalEndpointError("a model endpoint must not carry credentials")
     if parts.query or parts.fragment:
         raise LocalEndpointError("a model endpoint must not carry a query or a fragment")
-    try:
-        port = parts.port
-    except ValueError as exc:
-        raise LocalEndpointError("a model endpoint has an invalid port") from exc
-    return scheme, parts.hostname.lower(), port or _DEFAULT_PORTS[scheme], parts.path.rstrip("/")
+    port = parts.port or _DEFAULT_PORTS[scheme]
+    return scheme, parts.hostname.lower(), port, parts.path.rstrip("/")
 
 
 def endpoint_is_listed(url: str, listed: Iterable[str]) -> bool:

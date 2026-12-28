@@ -21,7 +21,7 @@ import uuid
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin, urlsplit
 
 from synapse_channel.a2a import JsonMap
 from synapse_channel.a2a_credentials import guard_a2a_bearer_transport
@@ -31,6 +31,7 @@ from synapse_channel.a2a_outbound_response import (
 )
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.http_response import BoundedReadError
+from synapse_channel.core.url_parts import split_url
 
 
 class A2AClientError(SynapseError, RuntimeError):
@@ -86,7 +87,9 @@ def _request(
 
 def parse_a2a_endpoint(url: str) -> tuple[str, str, int, str]:
     """Return ``(scheme, host, port, path_prefix)`` from an absolute endpoint URL."""
-    parsed = urlparse(url)
+    parsed = split_url(url)
+    if parsed is None:
+        raise ValueError("a2a client endpoint has an invalid host or port")
     scheme = (parsed.scheme or "http").lower()
     if scheme not in {"http", "https"}:
         raise ValueError(f"a2a client supports http:// and https:// only, got {url!r}")
@@ -134,7 +137,7 @@ class A2AOutboundClient:
         self.token = token
         self.timeout = timeout
         self.scheme, self.host, self.port, self.path_prefix = parse_a2a_endpoint(self.endpoint_url)
-        parsed_host = urlparse(self.endpoint_url).hostname or ""
+        parsed_host = urlsplit(self.endpoint_url).hostname or ""
         guard_a2a_bearer_transport(
             scheme=self.scheme,
             host=parsed_host,

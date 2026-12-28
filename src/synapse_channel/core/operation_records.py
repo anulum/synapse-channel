@@ -66,7 +66,6 @@ import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
-from urllib.parse import urlsplit
 
 from synapse_channel.core.attempt_markers import commit_id_length, commit_object_format
 from synapse_channel.core.authorisation_intent import (
@@ -278,15 +277,20 @@ def _commit_name(value: object) -> str:
 
 
 def _repository(value: object) -> str:
-    """Return a repository name or URL that carries no credential."""
+    """Return a repository name or URL that carries no credential.
+
+    The name is journalled and never opened. Its parts are read here and not by the URL
+    library, which refuses some names that Git accepts, such as
+    ``ssh://git@host:group/name``, and not the same ones on every CPython.
+    """
     text = _bounded_text(value, "repository", _MAX_PATH)
-    if "://" in text:
-        parts = urlsplit(text)
-        if parts.query or parts.fragment:
+    scheme, is_url, rest = text.partition("://")
+    if is_url:
+        if "?" in rest or "#" in rest:
             raise OperationRecordError("a repository URL cannot carry a query or fragment")
-        if parts.username is not None or parts.password is not None:
-            if parts.password is not None or parts.scheme in {"http", "https"}:
-                raise OperationRecordError("a repository URL cannot carry a credential")
+        user, has_user, _host = rest.partition("/")[0].rpartition("@")
+        if has_user and (":" in user or scheme.strip().lower() in {"http", "https"}):
+            raise OperationRecordError("a repository URL cannot carry a credential")
     return text
 
 

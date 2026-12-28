@@ -17,11 +17,11 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
 
 from synapse_channel.core import process_launch
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.protocol import loads_document
+from synapse_channel.core.url_parts import names_only_an_endpoint
 from synapse_channel.host_versions import HOST_COMMAND_SECONDS, host_admitted
 
 TESTED_CODEX_VERSION = "0.156.0"
@@ -235,15 +235,7 @@ def apply_codex_package(
         raise CodexPackageError("Codex Synapse entry already exists")
     if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", identity) is None:
         raise CodexPackageError("identity must be an exact project/seat name")
-    parsed_uri = urlsplit(uri)
-    if (
-        parsed_uri.scheme not in {"ws", "wss"}
-        or not parsed_uri.hostname
-        or parsed_uri.username is not None
-        or parsed_uri.password is not None
-        or parsed_uri.query
-        or parsed_uri.fragment
-    ):
+    if not names_only_an_endpoint(uri, {"ws", "wss"}):
         raise CodexPackageError("hub URI is invalid")
     if synapse_bin is None or not _is_executable(synapse_bin):
         raise CodexPackageError("Synapse executable is unavailable")

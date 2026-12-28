@@ -16,9 +16,8 @@ accept either risk pass ``--insecure-off-loopback`` (the same flag as the hub).
 
 from __future__ import annotations
 
-from urllib.parse import urlparse
-
 from synapse_channel.core.hub_exposure import is_loopback_host
+from synapse_channel.core.url_parts import split_url
 
 __all__ = (
     "a2a_bind_problems",
@@ -85,7 +84,13 @@ def a2a_endpoint_scheme_warnings(
     host as its scheme, so any scheme other than ``http`` or ``https`` is
     reported too.
     """
-    scheme = (urlparse(endpoint_url).scheme or "").lower()
+    parts = split_url(endpoint_url)
+    if parts is None:
+        return [
+            f"--endpoint-url {endpoint_url!r} has an invalid host or port; clients "
+            "cannot reach the bridge through the Agent Card"
+        ]
+    scheme = parts.scheme.lower()
     if not scheme:
         return [
             f"--endpoint-url {endpoint_url!r} has no scheme; use absolute "

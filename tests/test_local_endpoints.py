@@ -153,7 +153,7 @@ def test_matching_normalises_case_ports_and_the_trailing_slash() -> None:
         ("http://user:secret@gpu/v1", "must not carry credentials"),
         ("http://gpu/v1?key=1", "query or a fragment"),
         ("http://gpu/v1#part", "query or a fragment"),
-        ("http://gpu:99999/v1", "invalid port"),
+        ("http://gpu:99999/v1", "invalid host or port"),
     ],
 )
 def test_an_endpoint_that_is_not_a_plain_http_base_is_refused(url: str, reason: str) -> None:

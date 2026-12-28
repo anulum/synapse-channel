@@ -44,6 +44,7 @@ from synapse_channel.connect_failures import closed_after_ready, is_name_conflic
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.http_response import fetch_http_bounded
 from synapse_channel.core.protocol import loads_document
+from synapse_channel.core.url_parts import split_url
 from synapse_channel.core.wake_capability import WAKE_PASSIVE
 from synapse_channel.seat_hold import HUB_UNAVAILABLE_EXIT_CODE, SEAT_LIVE_EXIT_CODE
 
@@ -113,9 +114,9 @@ def health_reading(uri: str, timeout: float = HEALTH_TIMEOUT_SECONDS) -> tuple[s
     host and port in the initial request. Responses above 64 KiB, unreadable
     JSON and failed requests return ``None``, as does a missing endpoint.
     """
-    parts = urllib.parse.urlsplit(uri)
-    scheme = {"ws": "http", "wss": "https"}.get(parts.scheme)
-    if scheme is None or not parts.netloc:
+    parts = split_url(uri)
+    scheme = None if parts is None else {"ws": "http", "wss": "https"}.get(parts.scheme)
+    if parts is None or scheme is None or not parts.netloc:
         return None
     url = urllib.parse.urlunsplit((scheme, parts.netloc, "/health", "", ""))
     try:

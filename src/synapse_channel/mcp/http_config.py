@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import ClassVar
-from urllib.parse import urlsplit
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
@@ -20,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
+from synapse_channel.core.url_parts import names_only_an_endpoint
 from synapse_channel.mcp.wake_http import STRICT_FROZEN_MODEL, WakeEndpoint
 
 READ_TOOLS = frozenset(
@@ -159,17 +159,8 @@ class HttpAuthConfig(BaseModel):
     def validate_trust(self) -> HttpAuthConfig:
         """Validate HTTPS audiences, asymmetric keys and exclusive seat ownership."""
         for value in (self.issuer, self.resource):
-            url = urlsplit(value)
-            if (
-                url.scheme != "https"
-                or not url.hostname
-                or url.username is not None
-                or url.password is not None
-                or url.query
-                or url.fragment
-            ):
+            if not names_only_an_endpoint(value, {"https"}):
                 raise ValueError("issuer and resource must be uncredentialed HTTPS URLs")
-            _ = url.port
         for key_id, pem in self.public_keys.items():
             if not key_id or len(key_id) > 256 or len(pem) > 4096:
                 raise ValueError("invalid issuer key")

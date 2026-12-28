@@ -21,7 +21,6 @@ from dataclasses import dataclass
 from importlib import resources
 from itertools import takewhile
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from synapse_channel.claude_plugin_recipe import mcp_arguments, owned_native_mode
 from synapse_channel.cli_claim_hook_common import resolve_synapse_binary
@@ -30,6 +29,7 @@ from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import read_secret_file
 from synapse_channel.core.secure_path import apply_owner_only_dir, create_owner_only_file
+from synapse_channel.core.url_parts import split_url
 
 PLUGIN_NAME = "synapse-channel"
 PLUGIN_VERSION = "0.1.0"
@@ -131,9 +131,10 @@ def render_plugin(
     """
     if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*", identity) is None:
         raise ClaudePluginInstallError("identity must be an exact project/seat name")
-    parsed_uri = urlsplit(uri)
+    parsed_uri = split_url(uri)
     if (
-        parsed_uri.scheme not in {"ws", "wss"}
+        parsed_uri is None
+        or parsed_uri.scheme not in {"ws", "wss"}
         or not parsed_uri.hostname
         or parsed_uri.username is not None
         or parsed_uri.password is not None

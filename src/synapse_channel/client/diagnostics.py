@@ -22,10 +22,10 @@ from dataclasses import dataclass
 from os import PathLike
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
-from urllib.parse import urlparse
 
 from synapse_channel.core.hub import is_loopback_host
 from synapse_channel.core.protocol import loads_document
+from synapse_channel.core.url_parts import split_url
 from synapse_channel.machine_identity import MACHINE_KEY_FILENAME, identity_dir
 from synapse_channel.terminal_text import shell_long_option, terminal_text
 from synapse_channel.waiter_identity import (
@@ -194,7 +194,15 @@ def check_exposure(uri: str, token: str | None) -> Diagnosis:
     bind such an address unauthenticated, so a client pointed there without a
     token would also fail to connect.
     """
-    host = urlparse(uri).hostname or ""
+    parts = split_url(uri)
+    if parts is None:
+        return Diagnosis(
+            check="exposure",
+            status="fail",
+            detail=f"hub URI {uri!r} has an invalid host or port",
+            remedy="give the hub's address as ws://HOST:PORT or wss://HOST:PORT",
+        )
+    host = parts.hostname or ""
     if is_loopback_host(host):
         return Diagnosis(
             check="exposure",

@@ -32,6 +32,7 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.url_parts import names_a_host
 
 DEFAULT_RESPONSE_LIMIT = 8 * 1_048_576
 """Default ceiling (8 MiB) for one buffered outbound HTTP response body."""
@@ -172,8 +173,7 @@ def read_bounded(
 
 def _check_url(url: str, schemes: tuple[str, ...]) -> None:
     """Require an allowed HTTP scheme and a network host."""
-    parts = urlsplit(url)
-    if parts.scheme not in schemes or parts.hostname is None:
+    if not names_a_host(url, schemes):
         raise ValueError(f"expected a URL with a host and one of: {', '.join(schemes)}")
 
 

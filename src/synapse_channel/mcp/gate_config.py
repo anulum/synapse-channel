@@ -28,11 +28,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.protocol import JSONDepthError, loads_document
 from synapse_channel.core.secure_path import SecurePathError, read_owner_only_file_bytes
+from synapse_channel.core.url_parts import split_url
 
 GATE_CONFIG_SCHEMA = "synapse-mcp-gate.v1"
 """The schema name every gate configuration carries."""
@@ -184,7 +184,7 @@ def _listen(value: object) -> tuple[str, int]:
 
 
 def _upstream(value: object) -> tuple[str, int]:
-    parts = urlsplit(value) if isinstance(value, str) else None
+    parts = split_url(value) if isinstance(value, str) else None
     if (
         parts is None
         or parts.scheme != "https"
@@ -195,11 +195,7 @@ def _upstream(value: object) -> tuple[str, int]:
         or parts.path not in {"", "/"}
     ):
         raise GateConfigError("upstream must be https://<loopback>:<port> without a path")
-    try:
-        port = parts.port
-    except ValueError:
-        port = None
-    return _loopback(parts.hostname, "upstream host"), _port(port, "upstream port")
+    return _loopback(parts.hostname, "upstream host"), _port(parts.port, "upstream port")
 
 
 def _tools(value: object, field: str) -> frozenset[str]:
