@@ -34,6 +34,10 @@ repos:
         stages: [pre-commit]
       - id: check-merge-conflict
         stages: [pre-commit]
+      # Only a file with an interpreter line is a program. The licence texts were
+      # marked executable too, and the wheel carried them that way.
+      - id: check-executables-have-shebangs
+        stages: [pre-commit]
       - id: check-added-large-files
         args: [--maxkb=500]
         stages: [pre-commit]
