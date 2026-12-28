@@ -29,11 +29,11 @@ from websockets.asyncio.client import connect
 
 from _platform_caps import requires_posix_mode_bits
 from hang_guard import HANG_GUARD_SECONDS
-from hub_e2e_helpers import Recorder, running_hub, slow_disk, until
+from hub_e2e_helpers import Recorder, running_hub, send_json, slow_disk, until
 from stepping_clock import SteppingClock
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.acl import IDENTITY_ENROLL, AclPolicy, AclRule
-from synapse_channel.core.handlers.identity_enrollments import KEY_ROTATED_CLOSE_CODE
+from synapse_channel.core.handlers.identity_enrollments import KEY_ENDED, KEY_ROTATED_CLOSE_CODE
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.identity_binding import load_identity_trust_bundle
 from synapse_channel.core.identity_enrollments import DEFAULT_ENROLLMENT_WINDOW_SECONDS
@@ -711,6 +711,45 @@ async def test_a_revoked_key_is_refused_and_its_socket_closed(tmp_path: Path) ->
     applied = [entry for entry in _audit(tmp_path) if entry["status"] == "applied"]
     assert [entry["action"] for entry in applied] == ["enroll", "revoke"]
     assert applied[-1]["evicted_live_socket"] is True
+
+
+async def test_a_revocation_leaves_its_reason_with_the_seat_that_answers_no_close(
+    tmp_path: Path,
+) -> None:
+    """The end of the seat's first frame gives the same reason as the close by the revocation."""
+    machines = Machines(tmp_path / "machines")
+    hub = _hub(tmp_path, machines)
+    identity = ensure_machine_identity(base=machines.root / "seat")
+    registration = sign_registration(
+        {"type": "heartbeat", "sender": SEAT, "target": "System", "payload": ""},
+        private_key=load_signing_key(identity.key_path),
+        key_id=identity.key_id,
+        nonce="nonce-of-the-seat",
+        sequence=1,
+    )
+    async with running_hub(hub) as (_hub_ref, uri), connect(uri) as seat:
+        async with _connected(OPERATOR, uri, machines.kwargs("operator")) as (operator, inbox):
+            assert (await _enrol(inbox, operator, **_seat_request(machines)))["applied"]
+            await send_json(seat, **registration)
+            await until(lambda: SEAT in hub.clients.agent_sockets)
+            held = hub.clients.agent_sockets[SEAT]
+            seat.transport.pause_reading()
+            try:
+                await operator.send_message(
+                    MessageType.IDENTITY_REVOKE,
+                    target="System",
+                    name=SEAT,
+                    key_id=identity.key_id,
+                    reason="laptop stolen",
+                )
+                await until(lambda: SEAT not in hub.clients.agent_sockets)
+                assert hub.clients.ending_of(held) == KEY_ENDED
+            finally:
+                seat.transport.resume_reading()
+            await seat.wait_closed()
+            assert (seat.close_code, seat.close_reason) == KEY_ENDED
+    assert hub.journal is not None
+    hub.journal.close()
 
 
 async def test_revoking_one_key_keeps_the_other_enrolled_keys(tmp_path: Path) -> None:

@@ -19,7 +19,9 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import logging
 import time
+import weakref
 from pathlib import Path
 
 import pytest
@@ -35,6 +37,7 @@ from synapse_channel.core.identity_keys import load_signing_key, sign_registrati
 from synapse_channel.core.name_departure import (
     DEPARTURE_STEP_SECONDS,
     DEPARTURE_STEPS,
+    SUPERSEDED,
     Departures,
     ended_holder_left,
     has_ended,
@@ -330,7 +333,10 @@ async def test_the_first_key_ends_an_open_release_connection_that_nobody_could_j
 async def test_a_release_connection_that_answers_no_close_holds_up_no_first_key(
     tmp_path: Path,
 ) -> None:
-    """The hub would wait for its answer longer than this test may last."""
+    """The hub would wait for its answer longer than this test may last.
+
+    The closing leaves nothing behind when it ends, in a hub that runs for months.
+    """
     hub, side = _pinning_hub(tmp_path), release_connection_name(NAME)
     hub.shutdown_close_timeout = 4 * HANG_GUARD_SECONDS
     async with running_hub(hub) as (_, uri), connect(uri) as early, connect(uri) as owner:
@@ -341,11 +347,59 @@ async def test_a_release_connection_that_answers_no_close_holds_up_no_first_key(
             await _register(owner, **_proof(tmp_path))
             assert await _verdict(owner) == "held"
             assert side not in hub.clients.agent_sockets
+            (closing,) = map(weakref.ref, _closings())
         finally:
             early.transport.resume_reading()
         async with asyncio.timeout(HANG_GUARD_SECONDS):
             await early.wait_closed()
         assert early.close_code == 4013
+        await until(lambda: closing() is None)
+
+
+async def test_the_end_of_the_open_closings_is_waited_for(tmp_path: Path) -> None:
+    """A caller that goes on at once would leave a closing to a loop that is going away."""
+    hub, side = _pinning_hub(tmp_path), release_connection_name(NAME)
+    hub.shutdown_close_timeout = 4 * HANG_GUARD_SECONDS
+    async with running_hub(hub) as (_, uri), connect(uri) as early, connect(uri) as owner:
+        await _register(early, sender=side)
+        await _held(hub, side)
+        early.transport.pause_reading()
+        try:
+            await _register(owner, **_proof(tmp_path))
+            assert await _verdict(owner) == "held"
+            (closing,) = _closings()
+            await hub.clients.end_detached()
+            assert closing.cancelled()
+        finally:
+            early.transport.resume_reading()
+
+
+async def test_a_first_key_without_a_release_connection_closes_nothing(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Most seats get their first key while nobody holds the name of their release connection."""
+    caplog.set_level(logging.DEBUG, logger="synapse.hub")
+    async with running_hub(_pinning_hub(tmp_path)) as (_, uri), connect(uri) as owner:
+        await _register(owner, **_proof(tmp_path))
+        assert await _verdict(owner) == "held"
+        assert not _closings()
+    assert "WebSocket close failed" not in caplog.text
+
+
+async def test_a_takeover_leaves_its_reason_with_the_connection_that_lost_the_name() -> None:
+    """Whoever closes that connection first, the client learns that it was superseded."""
+    async with running_hub(_hub()) as (hub, uri), connect(uri) as former, connect(uri) as taker:
+        await _register(former)
+        held = await _held(hub)
+        former.transport.pause_reading()
+        try:
+            await send_json(taker, type="heartbeat", sender=NAME, takeover=True)
+            await until(lambda: hub.clients.agent_sockets[NAME] is not held)
+            assert hub.clients.ending_of(held) == SUPERSEDED
+        finally:
+            former.transport.resume_reading()
+        await former.wait_closed()
+        assert (former.close_code, former.close_reason) == SUPERSEDED
 
 
 async def test_a_release_connection_that_is_being_closed_ends_no_claim(tmp_path: Path) -> None:

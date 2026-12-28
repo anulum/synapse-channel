@@ -118,17 +118,27 @@ _LOSSES: dict[str, tuple[Callable[[HubClientRegistry], object], int, str]] = {
 }
 
 
-@pytest.mark.parametrize("loss", _LOSSES)
-async def test_a_name_lost_in_the_first_frame_ends_with_the_reason_of_the_loss(loss: str) -> None:
+@pytest.mark.parametrize(
+    ("loss", "held"),
+    [
+        (loss, held)
+        for loss in _LOSSES
+        for held in ("worker", release_connection_name("worker"))
+        # The first key of a seat takes nothing from the seat's own connection.
+        if (loss, held) != ("first key", "worker")
+    ],
+)
+async def test_a_name_lost_in_the_first_frame_ends_with_the_reason_of_the_loss(
+    loss: str, held: str
+) -> None:
     """The name goes in the step in which the frame ends, before anybody has closed."""
     take_the_name, code, reason = _LOSSES[loss]
-    side = release_connection_name("worker")
     with closing(SynapseHub()) as hub:
         callbacks = hub.component_callbacks()
 
         async def lose_the_name(raw: str | bytes, websocket: Any) -> None:
             await hub.handle_message(raw, websocket)
-            assert hub.clients.bound_agent(websocket) == side
+            assert hub.clients.bound_agent(websocket) == held
             take_the_name(hub.clients)
 
         connection = HubConnection(
@@ -149,7 +159,7 @@ async def test_a_name_lost_in_the_first_frame_ends_with_the_reason_of_the_loss(l
             serve(connection.handler, "127.0.0.1", 0) as server,
             connect(f"ws://127.0.0.1:{next(iter(server.sockets)).getsockname()[1]}") as client,
         ):
-            await send_json(client, sender=side, type="heartbeat")
+            await send_json(client, sender=held, type="heartbeat")
             async with asyncio.timeout(HANG_GUARD_SECONDS):
                 await client.wait_closed()
             assert (client.close_code, client.close_reason) == (code, reason)

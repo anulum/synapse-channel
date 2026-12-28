@@ -15,15 +15,17 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from websockets.asyncio.client import connect
 
 from hang_guard import HANG_GUARD_SECONDS
-from hub_e2e_helpers import running_hub
+from hub_e2e_helpers import running_hub, send_json, until
 from stepping_clock import SteppingClock
 from synapse_channel.cli_identity import _identity_reclaim
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.acl import PIN_RECLAIM, AclPolicy, AclRule
-from synapse_channel.core.handlers.identity_pins import PIN_RECLAIM_CLOSE_CODE
+from synapse_channel.core.handlers.identity_pins import PIN_RECLAIM_CLOSE_CODE, RECLAIMED
 from synapse_channel.core.hub import SynapseHub
+from synapse_channel.core.identity_keys import load_signing_key, sign_registration
 from synapse_channel.core.identity_pin_governance import MAX_PIN_RECLAIM_REASON_LENGTH
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import EventStore
@@ -291,6 +293,59 @@ async def test_break_glass_is_required_to_evict_a_live_exact_pin(tmp_path: Path)
     store.close()
     assert [event.payload["status"] for event in audits] == ["approved", "applied"]
     assert audits[-1].payload["evicted_live_socket"] is True
+
+
+async def test_a_reclaim_leaves_its_reason_with_the_holder_that_answers_no_close(
+    tmp_path: Path,
+) -> None:
+    """The end of the holder's first frame gives the same reason as the close by the reclaim."""
+    store = EventStore(tmp_path / "events.db")
+    hub = SynapseHub(
+        hub_id="syn-pin-unread",
+        identity_pin_path=tmp_path / "pins.json",
+        journal=store,
+        acl_policy=_policy(),
+        require_acl=True,
+    )
+    identity = ensure_machine_identity(base=tmp_path / "target")
+    registration = sign_registration(
+        {
+            "type": "heartbeat",
+            "sender": PIN_NAME,
+            "target": "System",
+            "payload": "",
+            "identity_public_key": identity.public_key,
+        },
+        private_key=load_signing_key(identity.key_path),
+        key_id=identity.key_id,
+        nonce="nonce-of-the-holder",
+        sequence=1,
+    )
+    async with running_hub(hub) as (_, uri), connect(uri) as holder:
+        operator = SynapseAgent(
+            OPERATOR, None, uri=uri, verbose=False, **_machine(tmp_path, "operator")
+        )
+        operator_task = await _start(operator)
+        await send_json(holder, **registration)
+        await _await_registry(hub, PIN_NAME, online=True)
+        held = hub.clients.agent_sockets[PIN_NAME]
+        holder.transport.pause_reading()
+        try:
+            await operator.send_message(
+                MessageType.IDENTITY_PIN_RECLAIM,
+                pin_name=PIN_NAME,
+                expected_key_id=identity.key_id,
+                reason="holder does not consume mail",
+                break_glass=True,
+            )
+            await until(lambda: PIN_NAME not in hub.clients.agent_sockets)
+            assert hub.clients.ending_of(held) == RECLAIMED
+        finally:
+            holder.transport.resume_reading()
+        await holder.wait_closed()
+        assert (holder.close_code, holder.close_reason) == RECLAIMED
+        await _stop(operator, operator_task)
+    store.close()
 
 
 async def test_reclaim_acl_is_enforced_even_when_general_acl_enforcement_is_off(

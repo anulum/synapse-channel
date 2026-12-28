@@ -33,6 +33,7 @@ class ClaimProxy:
     requests: list[str] = field(default_factory=list)
     preserve_registration: bool = True
     ends_at: str = ""
+    ends_behind: str = ""
 
     async def handle(self, downstream: ServerConnection) -> None:
         """Forward both directions and join all connection tasks on exit."""
@@ -40,11 +41,27 @@ class ClaimProxy:
             supports_registration = False
             registration_id: object = None
             mutated = False
+            ended = False
+
+            async def ended_behind(reply: object) -> bool:
+                """Close behind the configured reply and relay nothing more.
+
+                The client's answer to the close is left unread, so that the client still
+                has its connection when it sends the next request.
+                """
+                nonlocal ended
+                ended = reply == self.ends_behind
+                if ended:
+                    downstream.transport.pause_reading()
+                    await downstream.close(4013, "identity proof required")
+                return ended
 
             async def requests() -> None:
                 """Relay real client requests and count lease mutations."""
                 nonlocal registration_id, mutated
                 async for raw in downstream:
+                    if ended:
+                        return
                     data = json.loads(raw)
                     self.requests.append(str(data.get("type")))
                     mutated |= data.get("type") in {"claim", "release"}
@@ -74,6 +91,8 @@ class ClaimProxy:
                         and data.get("request_id") == registration_id
                     ):
                         await downstream.send(raw)
+                        if await ended_behind("registration"):
+                            return
                         continue
                     if self.drop_grants and data.get("type") == "claim_granted":
                         continue
@@ -84,6 +103,8 @@ class ClaimProxy:
                     if self.transform is not None:
                         self.transform(data)
                     await downstream.send(json.dumps(data))
+                    if await ended_behind(data.get("type")):
+                        return
 
             tasks = [asyncio.create_task(requests()), asyncio.create_task(replies())]
             try:
@@ -102,6 +123,6 @@ class ClaimProxy:
 @contextlib.asynccontextmanager
 async def claim_proxy(proxy: ClaimProxy) -> AsyncIterator[str]:
     """Expose one real TCP proxy bound to an OS-selected local port."""
-    async with serve(proxy.handle, "127.0.0.1", 0) as server:
+    async with serve(proxy.handle, "127.0.0.1", 0, close_timeout=1) as server:
         port = server.sockets[0].getsockname()[1]
         yield f"ws://127.0.0.1:{port}"

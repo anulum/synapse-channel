@@ -391,7 +391,7 @@ async def test_real_repository_names_a_hub_that_closes_after_welcome(
             ],
             paths=[],
             wait_timeout=0,
-            ready_timeout=1.0,
+            ready_timeout=HANG_GUARD_SECONDS,
             release_timeout=HANG_GUARD_SECONDS,
         )
         locked = capsys.readouterr()
@@ -513,7 +513,16 @@ async def test_run_git_release_keeps_same_owner_claim_in_other_worktree(tmp_path
 
 
 @pytest.mark.parametrize(
-    "fault", ["state_request", "release", "lost", "invalid-identity", "non-mapping-snapshot"]
+    "fault",
+    [
+        "registration",
+        "state_request",
+        "state_snapshot",
+        "release",
+        "lost",
+        "invalid-identity",
+        "non-mapping-snapshot",
+    ],
 )
 async def test_run_git_release_retains_claim_when_snapshot_cannot_authorize_it(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], fault: str
@@ -521,7 +530,8 @@ async def test_run_git_release_retains_claim_when_snapshot_cannot_authorize_it(
     """Actual hook reads never release on missing or malformed scope evidence.
 
     A hub that gave no list of the claims is reported like one that was not reached, and
-    so is one that ended the connection at the question or at the release.
+    so is one that ended the connection before the question, at it, behind its answer or
+    at the release.
     """
     repo = git_repo(tmp_path / "repo")
     (repo / "README.md").write_text("changed\n", encoding="utf-8")
@@ -554,6 +564,7 @@ async def test_run_git_release_retains_claim_when_snapshot_cannot_authorize_it(
                 drop_snapshots=fault == "lost",
                 transform=damage if fault in {"invalid-identity", "non-mapping-snapshot"} else None,
                 ends_at=fault,
+                ends_behind=fault,
             )
             async with claim_proxy(proxy) as uri:
                 capsys.readouterr()
