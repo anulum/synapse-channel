@@ -8,7 +8,7 @@
 # Regenerate with:
 #   printf 'yamllint==1.38.0\n' | uv pip compile - \
 #     -c .github/requirements/requirements-dev.txt --universal --generate-hashes \
-#     --python-version 3.12 --no-header
+#     --python-version 3.15 --no-header
 pathspec==1.1.1 \
     --hash=sha256:17db5ecd524104a120e173814c90367a96a98d07c45b2e10c2f3919fff91bf5a \
     --hash=sha256:a00ce642f577bf7f473932318056212bc4f8bfdf53128c78bbd5af0b9b20b189

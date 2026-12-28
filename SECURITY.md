@@ -947,8 +947,9 @@ worth stating plainly:
   What was measured: the wheel and the source archive of 0.99.51, rebuilt from
   the tag on an independent Linux host, equal the published files byte for
   byte; the host's path, time zone and locale and Python 3.12 or 3.13 did not
-  change them, while another build-backend version or another umask did. Not
-  claimed: the container image byte for byte, the SBOM's bytes, the editor
+  change them, while another build-backend version or another umask did. A
+  later build of version 0.99.82 gave the same bytes on Python 3.12, 3.13 and
+  3.15. Not claimed: the container image byte for byte, the SBOM's bytes, the editor
   extension (its own check packages it twice on one runner), the cockpit bundle,
   and builds on other operating systems.
 - **Published container provenance.** Release-image construction uses the

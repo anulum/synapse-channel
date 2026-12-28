@@ -148,8 +148,9 @@ locks, Actions, hooks, container images, interpreters and the tools the workflow
 download. Every version moves to the newest compatible release, in every place that
 names it. A version may stay behind only with a reason in this list:
 
-- **Python 3.12** in the jobs without a version matrix and in the development
-  container. The matrix covers 3.11 to 3.15. These jobs change together.
+- **Python 3.12** in the lane that measures coverage, on Linux, Windows and macOS, and
+  in the jobs that plan and complete it. The other jobs with one version run on 3.15.
+  This lane moves once its coverage has been measured on both versions.
 - **`mcp` 1.30.0 and the pins that follow from Semgrep** in
   `requirements-semgrep.txt`. Semgrep asks for these versions; two of them are replaced
   by repaired ones in `semgrep-overrides.in`. The lock serves Semgrep alone.

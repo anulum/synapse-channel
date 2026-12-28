@@ -4,9 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SYNAPSE CHANNEL — hash-locked standalone Python 3.12 workflow tools
+# SYNAPSE CHANNEL — hash-locked standalone Python 3.15 workflow tools
 # Regenerate with the following input through uv pip compile - --universal \
-#   --generate-hashes --python-version 3.12 --upgrade --no-header \
+#   --generate-hashes --python-version 3.15 --upgrade --no-header \
 #   -o .github/requirements/requirements-tools.txt:
 #   pre-commit
 #   build

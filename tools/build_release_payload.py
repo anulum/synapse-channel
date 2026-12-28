@@ -24,7 +24,7 @@ recipe::
 5. ``DIR`` receives exactly one wheel, one source archive and ``SHA256SUMS`` for the
    two, in the format of ``sha256sum``.
 
-The path, time zone and locale of the host and Python 3.12 or 3.13 do not change
+The path, time zone and locale of the host and Python 3.12, 3.13 or 3.15 do not change
 the bytes; the backend version and the umask do. Uncommitted changes are never
 built: the export reads the commit, not the working tree.
 """

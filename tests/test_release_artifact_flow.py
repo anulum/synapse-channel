@@ -37,7 +37,7 @@ def test_publish_and_release_reuse_one_digest_verified_artifact() -> None:
     publish = PUBLISH_WORKFLOW.read_text(encoding="utf-8")
     build_release = BUILD_RELEASE_WORKFLOW.read_text(encoding="utf-8")
     mcp_registry = MCP_REGISTRY_WORKFLOW.read_text(encoding="utf-8")
-    security = SECURITY_POLICY.read_text(encoding="utf-8")
+    security = " ".join(SECURITY_POLICY.read_text(encoding="utf-8").split())
     caller, after_caller = publish.split("\n  integrity:", maxsplit=1)
     integrity, publish_job = after_caller.split("\n  publish:", maxsplit=1)
     build, after_build = build_release.split("\n  reproduce:", maxsplit=1)
@@ -264,12 +264,12 @@ def test_publish_and_release_reuse_one_digest_verified_artifact() -> None:
         "--signer-workflow anulum/synapse-channel/.github/workflows/build-release.yml" in security
     )
     assert "--signer-workflow anulum/synapse-channel/.github/workflows/publish.yml" in security
-    assert "From the first release after\n  0.99.74" in security
+    assert "From the first release after 0.99.74" in security
     assert "--source-ref refs/tags/vX.Y.Z" in security
     assert "--deny-self-hosted-runners" in security
     assert "tools/build_release_payload.py --ref vX.Y.Z --out rebuilt" in security
     assert "--require-hashes -r release-tools.txt" in security
-    assert "Not\n  claimed: the container image byte for byte" in security
+    assert "Not claimed: the container image byte for byte" in security
 
 
 def _jobs(path: Path) -> dict[str, dict[str, object]]:

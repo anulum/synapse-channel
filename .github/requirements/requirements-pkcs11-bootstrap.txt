@@ -4,9 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SYNAPSE CHANNEL — deterministic Linux CPython 3.12 PKCS#11 CI bootstrap
+# SYNAPSE CHANNEL — deterministic Linux CPython 3.15 PKCS#11 CI bootstrap
 # Keep the version and SHA-256 aligned with requirements-dev.txt. The direct
 # artifact avoids a transient empty PyPI Simple-index response while retaining
 # hash verification; the complete universal lock remains authoritative.
-python-pkcs11 @ https://files.pythonhosted.org/packages/d7/40/2c558bf2e67af8d2d9e6cb89ea149e249ca9aae22228c72e0bf13a69ccad/python_pkcs11-0.10.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl \
-    --hash=sha256:431ab2da60074f08e0a96b6cb4aa61816feebf620a93625f7a0f6579dfc7ef5a
+python-pkcs11 @ https://files.pythonhosted.org/packages/11/63/519dc244c6485104df26ab37075f51254c8dc8027369de74b2cba4dfd2b7/python_pkcs11-0.10.1-cp315-cp315-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl \
+    --hash=sha256:969acd3553d6f8777c3aa003395b24e7d03bcd58fc7d84e5840bc1cc669ce8cb

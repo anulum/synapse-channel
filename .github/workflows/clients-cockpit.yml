@@ -81,7 +81,7 @@ jobs:
           cache-dependency-path: clients/cockpit/package-lock.json
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: "3.15"
       # The browser harness serves an observed peer hub with a test certificate, as the Python suite does,
       # so it installs the same hash-locked development set (a superset of the runtime lock).
       - run: python -m pip install --require-hashes -r .github/requirements/requirements-dev.txt

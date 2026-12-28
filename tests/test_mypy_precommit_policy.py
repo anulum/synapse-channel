@@ -48,8 +48,11 @@ def test_precommit_pkcs11_bootstrap_matches_the_universal_lock() -> None:
     dev_lock = DEV_LOCK.read_text(encoding="utf-8")
     bootstrap = PKCS11_BOOTSTRAP.read_text(encoding="utf-8")
     dev_pin = re.search(r"(?m)^python-pkcs11==(?P<version>[^ ]+) \\$", dev_lock)
+    interpreter = re.search(r'python-version: "3\.(?P<minor>\d+)"', workflow)
+    assert interpreter is not None
+    tag = f"cp3{interpreter['minor']}"
     wheel_pin = re.search(
-        r"python_pkcs11-(?P<version>[0-9.]+)-cp312-cp312-manylinux[^ ]+\.whl",
+        rf"python_pkcs11-(?P<version>[0-9.]+)-{tag}-{tag}-manylinux[^ ]+\.whl",
         bootstrap,
     )
     wheel_hash = re.search(r"--hash=sha256:(?P<digest>[0-9a-f]{64})", bootstrap)
