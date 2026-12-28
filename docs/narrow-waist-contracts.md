@@ -80,6 +80,15 @@ rejections). Verify them with:
 PYTHONPATH=src python tools/waist_signature_suite_vectors.py --check
 ```
 
+## Evidence bundles (`synapse.evidence-bundle.v1`)
+
+The [evidence bundle page](evidence-bundle.md) describes the profile `forensic` member
+by member. Check its vectors with:
+
+```bash
+PYTHONPATH=src python tools/forensic_bundle_vectors.py --check
+```
+
 ## Planning events (`synapse.planning-event.v1`)
 
 One append-only change of a planning item. `created` has `prev` null. Every

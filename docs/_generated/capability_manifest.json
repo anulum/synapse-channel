@@ -149,11 +149,11 @@
     "benchmark_harnesses": 18,
     "classes": 1901,
     "cli_subcommands": 394,
-    "documentation_pages": 110,
+    "documentation_pages": 111,
     "optional_dependency_groups": 14,
     "package_modules": 1302,
     "public_api_exports": 70,
-    "tests": 18690,
+    "tests": 18699,
     "version": "0.99.82",
     "wire_message_types": 154,
     "workflows": 36

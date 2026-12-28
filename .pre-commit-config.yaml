@@ -52,7 +52,7 @@ repos:
         # bypasses the _typos.toml files.extend-exclude walker rule; the
         # translated READMEs, cockpit catalogues, opaque AEF and waist-vector signatures, and
         # externally supplied vendor identifiers must be excluded here too.
-        exclude: ^(docs/readme/|src/synapse_channel/dashboard_assets/cockpit/|tests/fixtures/aef_receipt_v0_1\.json$|tests/fixtures/aef_sth_v0_1\.json$|tests/fixtures/signature_suite_v0_1\.json$|tests/fixtures/waist/(?:approval|forensic_bundle)_v1_vectors\.json$|integrations/vendor-discovery/catalog\.json$|clients/cockpit/src/lib/i18n/catalogues/(?:french|german|slovak|spanish)\.ts$)
+        exclude: ^(docs/readme/|src/synapse_channel/dashboard_assets/cockpit/|tests/fixtures/aef_receipt_v0_1\.json$|tests/fixtures/aef_sth_v0_1\.json$|tests/fixtures/signature_suite_v0_1\.json$|tests/fixtures/waist/(?:approval_v1|forensic_bundle_v1|settlement_v2)_vectors\.json$|integrations/vendor-discovery/catalog\.json$|clients/cockpit/src/lib/i18n/catalogues/(?:french|german|slovak|spanish)\.ts$)
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.1
     hooks:

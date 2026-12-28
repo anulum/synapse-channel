@@ -2060,7 +2060,8 @@ MUST count only when the hub would write exactly this row from the state before 
 
 **Pinned by.** `tests/test_coordination_settlement.py`,
 `tests/test_settlement_reads_the_hub_journal.py`,
-`tests/test_hub_settlement_expected_answers.py`.
+`tests/test_hub_settlement_expected_answers.py`,
+`tests/test_settlement_vectors.py`.
 
 ### INV-ST-5 — a contradiction that finds no place still ends the eligibility
 

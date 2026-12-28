@@ -14,4 +14,5 @@ kept, `withdraw` that it is kept no longer, and `synapse operation settlement` s
 whether the attempt is eligible and what is missing. Two grants govern this,
 `operation-admit` and `operation-custody`. The hub settles only for a caller whose
 credential proves its name, a token that names the seat or an enrolled key, and never
-for the declarer or an executor of the operation. A shared token is not enough.
+for the declarer or an executor of the operation. A shared token is not enough. The
+evidence bundle now has a page of its own that describes it member by member.

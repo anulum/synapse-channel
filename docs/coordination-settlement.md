@@ -58,7 +58,8 @@ sound. It says who gave the two digests, when, and about which state of the atte
 Whoever relies on an admission gets both documents and checks them, for the bundle
 with `synapse bundle verify`.
 
-`evidence_bundle_sha256` is the `bundle_digest` of the evidence bundle: SHA-256 of the RFC 8785 bytes of the document
+`evidence_bundle_sha256` is the `bundle_digest` of the
+[evidence bundle](evidence-bundle.md#the-digest-of-a-bundle): SHA-256 of the RFC 8785 bytes of the document
 without its members `signature` and `anchor_refs`. It is not the digest of the file.
 `statement_sha256` is the SHA-256 of the RFC 8785 bytes of the whole signed envelope.
 

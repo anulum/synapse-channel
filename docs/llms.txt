@@ -16,6 +16,7 @@
 - [Operations catalogue](https://anulum.github.io/synapse-channel/operations/): An agent client can be asked to do things beyond exchanging messages: list sessions, read a setting, queue a message into a session.
 - [Contract conflicts](https://anulum.github.io/synapse-channel/contract-conflicts/): Path and symbol claims find a conflict only when two tasks touch the same file.
 - [Coordination settlement](https://anulum.github.io/synapse-channel/coordination-settlement/): An attempt that ran and was observed is not yet settled.
+- [Evidence bundle](https://anulum.github.io/synapse-channel/evidence-bundle/): An evidence bundle carries one unbroken range of the hub's journal to somebody who has no access to the hub.
 - [Narrow-waist contracts](https://anulum.github.io/synapse-channel/narrow-waist-contracts/): Synapse Channel defines six narrow-waist contract families plus one shared signature-suite annex so Core, Fleet, policy planes, custody services, and polyglot verifiers evolve independently without…
 - [Installation](https://anulum.github.io/synapse-channel/installation/): SYNAPSE CHANNEL requires Python 3.11 or newer.
 - [Build identity](https://anulum.github.io/synapse-channel/build-identity/): This page describes the build identity that SYNAPSE CHANNEL reports: the package version, the source commit, the wheel digest and the declared profile.
