@@ -9,11 +9,16 @@
 from __future__ import annotations
 
 import re
+import stat
+import subprocess
 from pathlib import Path
 from typing import Any, cast
 
 import yaml
 from packaging.requirements import Requirement
+
+from _platform_caps import requires_linux
+from hang_guard import HANG_GUARD_SECONDS
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPOSE = ROOT / "docker-compose.yml"
@@ -190,6 +195,33 @@ def test_docker_workflow_scans_every_built_image_for_fixable_vulnerabilities() -
     assert report["with"]["sarif_file"] == "${{ steps.scan.outputs.sarif }}"
     assert "github.event_name == 'push'" in report["if"]
     assert image["permissions"] == {"contents": "read", "security-events": "write"}
+
+
+@requires_linux
+def test_the_image_build_takes_the_raised_rights_from_every_program(tmp_path: Path) -> None:
+    """The Dockerfile's own command, run over a small tree, leaves no set-ID bit on a file."""
+    runtime_stage = DOCKERFILE.read_text(encoding="utf-8").split("FROM python:3.15-slim@")[2]
+    commands = [
+        line.strip().removeprefix("&& ").removesuffix(" \\")
+        for line in runtime_stage.splitlines()
+        if "-perm /6000" in line
+    ]
+    assert commands == ["find / -xdev -type f -perm /6000 -exec chmod a-s {} +"]
+    assert runtime_stage.index("apt-get upgrade") < runtime_stage.index(commands[0])
+    assert runtime_stage.index(commands[0]) < runtime_stage.index("USER 10001")
+
+    modes = {"mount": 0o4755, "expiry": 0o2755, "both of them": 0o6755, "ls": 0o755}
+    (tmp_path / "bin").mkdir()
+    for name, mode in modes.items():
+        (tmp_path / "bin" / name).touch()
+        (tmp_path / "bin" / name).chmod(mode)
+    command = commands[0].replace("find / ", 'find "$1" ')
+    subprocess.run(
+        ["sh", "-c", command, "sh", str(tmp_path)], check=True, timeout=HANG_GUARD_SECONDS
+    )
+
+    left = {name: stat.S_IMODE((tmp_path / "bin" / name).stat().st_mode) for name in modes}
+    assert left == dict.fromkeys(modes, 0o755)
 
 
 def test_dockerfile_installs_only_hash_locked_build_and_runtime_inputs() -> None:

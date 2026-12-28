@@ -30,6 +30,8 @@ LABEL org.opencontainers.image.title="synapse-channel" \
 # Debian's fixes published after the base image was built come from pinned
 # snapshots of its archive and security feed, so every build of one commit
 # installs the same package versions; the upgrade's logs and caches leave.
+# The hub starts no program that raises its rights, so none in the image can:
+# mount, su, passwd and the like lose their set-user-ID and set-group-ID bits.
 RUN sed -i \
         -e 's|URIs: http://deb.debian.org/debian$|URIs: https://snapshot.debian.org/archive/debian/20261223T000000Z|g' \
         -e 's|URIs: http://deb.debian.org/debian-security$|URIs: https://snapshot.debian.org/archive/debian-security/20261223T000000Z|g' \
@@ -37,6 +39,7 @@ RUN sed -i \
     && printf 'Acquire::Check-Valid-Until "false";\n' > /etc/apt/apt.conf.d/99snapshot \
     && apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
+    && find / -xdev -type f -perm /6000 -exec chmod a-s {} + \
     && rm -rf /var/lib/apt/lists/* \
     && rm -f /var/cache/ldconfig/aux-cache /var/log/apt/history.log \
         /var/log/apt/term.log /var/log/dpkg.log

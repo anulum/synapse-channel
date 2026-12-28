@@ -596,7 +596,11 @@ hashed base-runtime closure, and installs the locally built wheel with `--no-dep
 and `--no-index`. Debian fixes published after the base image was built are
 installed from dated snapshots of Debian's archive and security feed on
 `snapshot.debian.org`, so every build of one commit gets the same package
-versions; moving the snapshot dates is how the image takes newer fixes. The release job then generates an SPDX 2.3 SBOM from the published
+versions; moving the snapshot dates is how the image takes newer fixes. No program in
+the image can raise its rights: the build takes the set-user-ID and set-group-ID bits
+from every file that Debian ships with them, `mount`, `su` and `passwd` among them.
+
+The release job then generates an SPDX 2.3 SBOM from the published
 digest and records two GitHub attestations against that digest: build provenance and
 the SBOM binding. It then signs the digest with cosign (keyless, so the certificate
 names this workflow and the ref it ran on), verifies that signature against the same
