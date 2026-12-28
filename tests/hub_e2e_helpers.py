@@ -328,7 +328,9 @@ def _report_stall(label: str, loop_thread: int, loop: asyncio.AbstractEventLoop)
     The hub and the client share the test's event loop. A frame that does not
     arrive in time means either that loop is blocked, which the thread stacks
     printed here show while it is still happening, or that the hub is waiting
-    on something, which the task stacks show once the loop gets to them.
+    on something, which the task stacks show once the loop gets to them. Tasks
+    that wait at the same place are printed once with their number: a hundred
+    clients would otherwise hold the loop for seconds just to be printed.
     """
     frames = sys._current_frames()
     lines = [
@@ -342,11 +344,17 @@ def _report_stall(label: str, loop_thread: int, loop: asyncio.AbstractEventLoop)
     print("\n".join(lines), file=sys.stderr, flush=True)
 
     def tasks() -> None:
-        report = [f"[{label}] asyncio tasks when the loop ran again"]
+        alike: dict[object, list[asyncio.Task[Any]]] = {}
         for task in asyncio.all_tasks(loop):
+            place = [(frame.f_code, frame.f_lineno) for frame in task.get_stack(limit=1)]
+            alike.setdefault(tuple(place), []).append(task)
+        report = [f"[{label}] asyncio tasks when the loop ran again"]
+        for same in alike.values():
             stack = io.StringIO()
-            task.print_stack(file=stack)
-            report.append(f"--- {task.get_name()}\n{stack.getvalue()}")
+            same[0].print_stack(file=stack)
+            report.append(
+                f"--- {len(same)} at this place, {same[0].get_name()}\n{stack.getvalue()}"
+            )
         print("\n".join(report), file=sys.stderr, flush=True)
 
     loop.call_soon_threadsafe(tasks)
