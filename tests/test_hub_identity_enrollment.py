@@ -643,6 +643,25 @@ async def test_a_new_key_ends_the_connection_of_the_expired_one(tmp_path: Path) 
     assert _audit(tmp_path)[-1]["evicted_live_socket"] is True
 
 
+async def test_the_first_key_of_a_seat_ends_no_connection(tmp_path: Path) -> None:
+    """A seat that is connected without a key goes on when its first key is enrolled."""
+    machines = Machines(tmp_path / "machines")
+    hub = _hub(tmp_path, machines, require_binding=False)
+    async with (
+        running_hub(hub) as (_hub_ref, uri),
+        _connected(OPERATOR, uri, machines.kwargs("operator")) as (operator, inbox),
+        _connected(SEAT, uri, {}) as (seat, seat_inbox),
+    ):
+        assert (await _enrol(inbox, operator, **_seat_request(machines)))["applied"]
+        await seat.send_message(MessageType.WHO_REQUEST, target="System")
+        answer = await seat_inbox.wait_for(lambda m: m.get("type") == MessageType.WHO_SNAPSHOT)
+        assert SEAT in answer["online_agents"]
+        assert seat.last_close_code is None
+    assert hub.journal is not None
+    hub.journal.close()
+    assert _audit(tmp_path)[-1]["evicted_live_socket"] is False
+
+
 async def test_a_revoked_key_is_refused_and_its_socket_closed(tmp_path: Path) -> None:
     machines = Machines(tmp_path / "machines")
     hub = _hub(tmp_path, machines, static=(("operator", OPERATOR), ("fixed", "PROJ/fixed")))

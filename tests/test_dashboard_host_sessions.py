@@ -25,7 +25,7 @@ from urllib.request import Request, urlopen
 import pytest
 
 from _platform_caps import PROC_AVAILABLE, requires_posix_mode_bits, requires_proc
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, read_until
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel import cli
 from synapse_channel.dashboard import DashboardServer, start_dashboard_server
@@ -46,6 +46,12 @@ def request(
         response = error
     with response:
         return int(response.status), dict(response.headers), bytes(response.read())
+
+
+def knows_the_hub(answer: tuple[int, dict[str, str], bytes]) -> bool:
+    """Return whether the page had the hub's answer, or refused for a reason of its own."""
+    status, _, body = answer
+    return status != 200 or json.loads(body)["coordination_status"] != "unavailable"
 
 
 def serve(path: Path | None) -> DashboardServer:
@@ -387,7 +393,12 @@ async def test_real_hub_claim_observations(tmp_path: Path, large: bool) -> None:
                             )
 
                         await agent.recorder.wait_for(claimed)
-                status, _, body = await asyncio.to_thread(request, server, "/host-sessions.json")
+                # The page gives the hub half a second and says "unavailable" when it needs more.
+                status, _, body = await asyncio.to_thread(
+                    read_until,
+                    lambda: request(server, "/host-sessions.json"),
+                    knows_the_hub,
+                )
                 if large:
                     assert status == 503, body[:200]
                     assert body == b"host observation exceeds limit"
