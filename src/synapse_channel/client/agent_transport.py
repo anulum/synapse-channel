@@ -45,6 +45,7 @@ class AgentTransport:
         self.last_close_code: int | None = None
         self.last_close_reason = ""
         self._closed_before_welcome = False
+        self._unanswered = False
         self._connect_active = False
         self._heartbeat_task: asyncio.Task[None] | None = None
 
@@ -65,6 +66,16 @@ class AgentTransport:
         self.last_close_code = None
         self.last_close_reason = ""
         self._closed_before_welcome = False
+        self._unanswered = True
+
+    @property
+    def opening_unanswered(self) -> bool:
+        """Return whether nothing has answered the last attempt to open a connection.
+
+        It is true while the attempt waits for the answer, and it stays true when the attempt
+        gives up or is cancelled. A refusal is an answer.
+        """
+        return self._unanswered
 
     @property
     def welcome_pending(self) -> bool:
@@ -76,6 +87,7 @@ class AgentTransport:
     def attach(self, connection: ClientConnection) -> None:
         """Remember the socket this attempt is reading."""
         self.connection = connection
+        self.record_answer()
 
     def bind_heartbeat(self, task: asyncio.Task[None]) -> None:
         """Remember the keepalive task so a later attempt can tell it apart."""
@@ -85,6 +97,10 @@ class AgentTransport:
         """Store the close code and reason from the socket that just ended."""
         self.last_close_code = code
         self.last_close_reason = reason
+
+    def record_answer(self) -> None:
+        """Remember that something answered this attempt: a hub, or a refusal."""
+        self._unanswered = False
 
     def close_listener(self) -> None:
         """Stop the listener, clear readiness and detach the socket.

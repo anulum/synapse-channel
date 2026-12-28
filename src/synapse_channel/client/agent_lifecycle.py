@@ -80,6 +80,22 @@ def _received_close(exc: ConnectionClosedError) -> tuple[int | None, str]:
     return code, reason
 
 
+def _end_of_attempt(
+    transport: AgentTransport, exc: InvalidHandshake | OSError | ConnectionClosedError
+) -> str:
+    """Record how a connection attempt ended and return the line that says so."""
+    if isinstance(exc, TimeoutError) and transport.opening_unanswered:
+        return "Error: the hub did not answer the opening of the connection in time."
+    transport.record_answer()
+    if isinstance(exc, InvalidHandshake):
+        return "Error: WebSocket handshake failed. Check the hub URI and tunnel destination."
+    if isinstance(exc, ConnectionClosedError):
+        transport.record_close(*_received_close(exc))
+    elif _is_connection_refused(exc):
+        return "Error: could not connect. Is the hub running?"
+    return f"Connection lost: {exc}"
+
+
 async def _consume_frames(
     transport: AgentTransport,
     websocket: ClientConnection,
@@ -174,7 +190,7 @@ class _LifecycleAgent(Protocol):
     def _reset_attempt(self) -> None:
         """Clear the state a previous connection attempt left behind."""
 
-    async def connect(self) -> None:
+    async def connect(self, *, open_timeout: float = 60.0) -> None:
         """Connect to the hub and process frames until disconnected."""
 
     async def send_message(
@@ -202,7 +218,7 @@ class AgentLifecycleMixin:
         self.transport.reset_attempt()
         self.session.reset_attempt()
 
-    async def connect(self: _LifecycleAgent) -> None:
+    async def connect(self: _LifecycleAgent, *, open_timeout: float = 60.0) -> None:
         """Open the connection and run the inbound listener until it closes.
 
         Sends the registration heartbeat, starts the keepalive loop, then
@@ -220,6 +236,13 @@ class AgentLifecycleMixin:
         owner lease survive across attempts. A second call while an attempt
         is still active is refused instead of racing the live listener.
 
+        Parameters
+        ----------
+        open_timeout : float, default=60.0
+            Seconds to wait for the hub to answer the opening of the connection, floored at
+            ``0.1``. A machine accepts connections for a hub that stands still, and the hub
+            answers them when it goes on. A refusal ends the attempt at once.
+
         Raises
         ------
         RuntimeError
@@ -233,6 +256,7 @@ class AgentLifecycleMixin:
                 self.uri,
                 ping_interval=self.ping_interval,
                 ping_timeout=self.ping_timeout,
+                open_timeout=max(open_timeout, 0.1),
                 max_size=MAX_HUB_MESSAGE_BYTES,
             ) as websocket:
                 self.transport.attach(websocket)
@@ -281,25 +305,10 @@ class AgentLifecycleMixin:
                 self.transport.bind_heartbeat(heartbeat)
 
                 await _consume_frames(self.transport, websocket, self._dispatch)
-        except InvalidHandshake:
+        except (InvalidHandshake, OSError, ConnectionClosedError) as exc:
+            line = _end_of_attempt(self.transport, exc)
             if self.verbose:
-                print(
-                    f"[{self.name}] Error: WebSocket handshake failed. "
-                    "Check the hub URI and tunnel destination."
-                )
-        except ConnectionRefusedError:
-            if self.verbose:
-                print(f"[{self.name}] Error: could not connect. Is the hub running?")
-        except OSError as exc:
-            if _is_connection_refused(exc):
-                if self.verbose:
-                    print(f"[{self.name}] Error: could not connect. Is the hub running?")
-            elif self.verbose:
-                print(f"[{self.name}] Connection lost: {exc}")
-        except ConnectionClosedError as exc:
-            self.transport.record_close(*_received_close(exc))
-            if self.verbose:
-                print(f"[{self.name}] Connection lost: {exc}")
+                print(f"[{self.name}] {line}")
         finally:
             self.transport.close_listener()
             self.session.end_attempt()

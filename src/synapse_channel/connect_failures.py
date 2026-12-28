@@ -29,6 +29,7 @@ from typing import Any, Protocol
 from websockets.exceptions import ConnectionClosed
 
 from synapse_channel.client.agent_dispatch import MessageCallback, invoke_message_callback
+from synapse_channel.client.agent_transport import AgentTransport
 from synapse_channel.client.connection_protocols import ObservableConnection
 from synapse_channel.core.protocol import MessageType
 
@@ -77,6 +78,14 @@ class _WelcomedConnection(Protocol):
     @abstractmethod
     async def wait_until_ready(self, timeout: float = 5.0) -> bool:
         """Return whether the hub's welcome arrived within ``timeout`` seconds."""
+
+
+WAITER_WELCOME_SECONDS = 60.0
+"""How long a command that waits for messages waits for the welcome of its hub.
+
+It has nothing else to do, and a hub that stands still because its disk does not answer
+goes on afterwards. An absent hub is reported at once and does not use up this time.
+"""
 
 
 async def welcomed(
@@ -421,6 +430,7 @@ def describe_connect_failure(
     close_code: int | None = None,
     close_reason: str = "",
     welcome_timeout: float | None = None,
+    opening_timeout: float | None = None,
 ) -> str:
     """Return a command-line message explaining why a hub connection failed.
 
@@ -441,13 +451,16 @@ def describe_connect_failure(
     welcome_timeout : float | None, default=None
         Seconds allowed for the welcome, when this attempt opened a socket and
         the welcome did not arrive. A recorded close or refusal takes precedence.
+    opening_timeout : float | None, default=None
+        Seconds allowed for the opening of the connection, when nothing answered it.
 
     Returns
     -------
     str
         A specific, actionable line for a recognised deliberate close, the
         recorded refusal for an open socket, a missing-welcome diagnostic,
-        or the generic ``Could not reach hub`` line when the socket did not open.
+        a line for an opening that nothing answered, or the generic
+        ``Could not reach hub`` line when the socket did not open.
     """
     if close_code is None:
         if close_reason:
@@ -456,6 +469,11 @@ def describe_connect_failure(
             return (
                 f"[{name}] Connected to hub at {uri}. "
                 f"No welcome arrived within {welcome_timeout:g}s."
+            )
+        if opening_timeout is not None:
+            return (
+                f"[{name}] The hub at {uri} did not answer the opening of the connection "
+                f"within {opening_timeout:g}s."
             )
         return f"[{name}] Could not reach hub at {uri}."
     guidance = _guidance_for(close_code, close_reason)
@@ -484,6 +502,11 @@ class ConnectionAttempt(Protocol):
     def welcome_pending(self) -> bool:
         """Whether the latest attempt opened a socket without receiving a welcome."""
 
+    @property
+    @abstractmethod
+    def transport(self) -> AgentTransport:
+        """The part of the client that owns its connection attempts."""
+
 
 def describe_attempt_failure(
     name: str, uri: str, attempt: ConnectionAttempt, *, ready_timeout: float
@@ -500,19 +523,21 @@ def describe_attempt_failure(
         The client whose latest attempt failed.
     ready_timeout : float
         Seconds the client allowed for the welcome; reported, at least 0.1, when a
-        socket opened and no welcome arrived.
+        socket opened and no welcome arrived, or when nothing answered the opening.
 
     Returns
     -------
     str
         The same line :func:`describe_connect_failure` gives for those fields.
     """
+    allowed = max(ready_timeout, 0.1)
     return describe_connect_failure(
         name,
         uri,
         close_code=attempt.last_close_code,
         close_reason=attempt.last_close_reason,
-        welcome_timeout=max(ready_timeout, 0.1) if attempt.welcome_pending else None,
+        welcome_timeout=allowed if attempt.welcome_pending else None,
+        opening_timeout=allowed if attempt.transport.opening_unanswered else None,
     )
 
 

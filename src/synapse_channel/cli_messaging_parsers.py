@@ -16,6 +16,7 @@ from synapse_channel.cli_messaging_send import _cmd_send
 from synapse_channel.cli_messaging_wait import _cmd_wait
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import default_hub_uri
+from synapse_channel.connect_failures import WAITER_WELCOME_SECONDS
 from synapse_channel.core.outbound_send import DEFAULT_RECEIPT_TIMEOUT
 from synapse_channel.core.wake_capability import WAKE_PASSIVE
 
@@ -159,6 +160,16 @@ def _add_send_parser(subparsers: _SubParsers) -> None:
     send.set_defaults(func=_cmd_send)
 
 
+def _add_welcome_argument(waiter: argparse.ArgumentParser) -> None:
+    """Add how long a command that waits for messages waits for the welcome of its hub."""
+    waiter.add_argument(
+        "--ready-timeout",
+        type=float,
+        default=WAITER_WELCOME_SECONDS,
+        help="Seconds to await the hub's welcome (default 60); an absent hub ends it at once.",
+    )
+
+
 def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``send``, ``wait``, and ``listen`` subparsers."""
     _add_send_parser(subparsers)
@@ -199,9 +210,7 @@ def add_parsers(subparsers: _SubParsers) -> None:
     )
     _add_wait_registration_arguments(wait)
     _add_bridge_wait_arguments(wait)
-    wait.add_argument(
-        "--ready-timeout", type=float, default=5.0, help="Seconds to await hub readiness."
-    )
+    _add_welcome_argument(wait)
     wait.add_argument(
         "--capability-card",
         default=None,
@@ -230,9 +239,7 @@ def _add_listen_parser(subparsers: _SubParsers) -> None:
     listen.add_argument("--uri", default=default_hub_uri())
     listen.add_argument("--name", default="USER")
     listen.add_argument("--token", default=None, help="Shared-secret token for a secured hub.")
-    listen.add_argument(
-        "--ready-timeout", type=float, default=5.0, help="Seconds to await hub readiness."
-    )
+    _add_welcome_argument(listen)
     listen.add_argument(
         "--max-messages",
         type=_message_limit,

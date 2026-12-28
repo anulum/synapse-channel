@@ -18,10 +18,13 @@ from typing import Any, Final
 
 from synapse_channel.cli_messaging_types import AgentFactory, AsyncRunner, ListenRunner
 from synapse_channel.client.agent import SynapseAgent
+from synapse_channel.client.connection_protocols import ObservableConnection
 from synapse_channel.connect_failures import (
+    WAITER_WELCOME_SECONDS,
     describe_attempt_failure,
     describe_connect_failure,
     registration_failure_exit_code,
+    welcomed,
 )
 from synapse_channel.core.payload_crypto import (
     PayloadContext,
@@ -45,6 +48,13 @@ so it declares itself ``passive``: the hub, ``synapse who`` and the dashboard re
 as presence, not as an agent to wake."""
 
 
+def _closed_by_the_hub(agent: ObservableConnection, name: str, uri: str) -> int:
+    """Print why the hub closed the connection and return the exit code for it."""
+    code, reason = agent.last_close_code, agent.last_close_reason
+    print(describe_connect_failure(name, uri, close_code=code, close_reason=reason))
+    return registration_failure_exit_code(code, reason)
+
+
 async def _listen(
     *,
     uri: str,
@@ -52,7 +62,7 @@ async def _listen(
     agent_factory: AgentFactory = SynapseAgent,
     token: str | None = None,
     for_name: str | None = None,
-    ready_timeout: float = 5.0,
+    ready_timeout: float = WAITER_WELCOME_SECONDS,
     max_messages: int | None = None,
     decrypt_key_file: str | None = None,
     replay_ledger: str | None = None,
@@ -73,8 +83,8 @@ async def _listen(
     for_name : str | None, default=None
         When set, show only chats addressed to that name (or broadcast) and
         suppress presence updates — a focused per-agent inbox view.
-    ready_timeout : float, default=5.0
-        Seconds to wait for the hub connection readiness event.
+    ready_timeout : float, default=WAITER_WELCOME_SECONDS
+        Seconds to wait for the hub's welcome while the connection attempt goes on.
     max_messages : int | None, default=None
         Stop after printing this many messages; ``None`` listens until the
         connection ends. Zero checks readiness through the post-welcome
@@ -147,23 +157,15 @@ async def _listen(
                     await agent.connection.close()
 
     agent = agent_factory(name, show, uri=uri, **LISTENER_OPTIONS, token=token)
-    conn_task = asyncio.create_task(agent.connect())
+    conn_task = asyncio.create_task(agent.connect(open_timeout=ready_timeout))
     try:
-        if not await agent.wait_until_ready(timeout=ready_timeout):
+        if not await welcomed(agent, conn_task, timeout=ready_timeout):
             print(describe_attempt_failure(name, uri, agent, ready_timeout=ready_timeout))
             return registration_failure_exit_code(agent.last_close_code, agent.last_close_reason)
         # Name conflicts (4009) often land after welcome. Wait only for a hub
         # close *code* so an intentional client stop cannot look like a refusal.
         if await _hub_close_code_after_ready(agent):
-            print(
-                describe_connect_failure(
-                    name,
-                    uri,
-                    close_code=agent.last_close_code,
-                    close_reason=agent.last_close_reason,
-                )
-            )
-            return registration_failure_exit_code(agent.last_close_code, agent.last_close_reason)
+            return _closed_by_the_hub(agent, name, uri)
         # A clean remote close may finish the task without recording a code.
         # A live probe uses the same task cleanup as every early return.
         if max_messages == 0 and not conn_task.done():
@@ -172,15 +174,7 @@ async def _listen(
         if intentional_stop:
             return 0
         # Hub-initiated death while listening: never exit 0 without a reason.
-        print(
-            describe_connect_failure(
-                name,
-                uri,
-                close_code=agent.last_close_code,
-                close_reason=agent.last_close_reason,
-            )
-        )
-        return registration_failure_exit_code(agent.last_close_code, agent.last_close_reason)
+        return _closed_by_the_hub(agent, name, uri)
     finally:
         if replay_guard is not None:
             replay_guard.close()

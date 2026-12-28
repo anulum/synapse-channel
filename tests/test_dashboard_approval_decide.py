@@ -384,7 +384,7 @@ class _Agent(SynapseAgent):
         self.posted: list[tuple[str, str, str]] = []
         self.answer: Callable[[_Agent, str, str, str], list[dict[str, Any]]]
 
-    async def connect(self) -> None:
+    async def connect(self, *, open_timeout: float = 60.0) -> None:
         """Keep the client ready until the relay closes its listener."""
         self.ready_event.set()
         await asyncio.Event().wait()

@@ -167,7 +167,7 @@ class _ScriptedOwner(SynapseAgent):
         self._probe_refused = asyncio.Event()
         self.listener_finished = False
 
-    async def connect(self) -> None:
+    async def connect(self, *, open_timeout: float = 60.0) -> None:
         if self._listener_steps is None:
             while self.running:
                 await asyncio.sleep(0.01)

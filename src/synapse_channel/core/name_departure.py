@@ -33,10 +33,11 @@ DEPARTURE_STEP_SECONDS = 0.1
 DEPARTURE_STEPS = 30
 """How many steps a claim waits before it is answered as if the holder were live.
 
-Together about three seconds, however many ended connections hold the name in turn: well
-below the five after which a waiter that has heard nothing gives up. The wait counts
-steps, not seconds. When the whole hub stands still for half a minute, that uses up one
-step, and the old connection still has the others to leave in.
+Together about three seconds, however many ended connections hold the name in turn. The
+wait counts steps, not seconds. When the whole hub stands still for half a minute, that
+uses up one step, and the old connection still has the others to leave in. The time of
+the standstill comes on top for the client, whose welcome waits behind its claim; a
+waiter gives its hub a minute for that.
 """
 
 

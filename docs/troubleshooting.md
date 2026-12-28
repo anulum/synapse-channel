@@ -20,10 +20,22 @@ In order of likelihood:
   (`synapse hub --port 8899`) and point clients at it.
 - **It is a secured hub and you sent no token** — see [authentication](#a-secured-hub-refuses-me) below.
 
+## `[NAME] The hub at … did not answer the opening of the connection within …`
+
+Nothing refused the connection, and nothing answered it. A machine accepts connections
+for a hub that stands still, for example because its disk does not answer. A firewall that
+drops the packets looks the same. A port without a hub refuses instead, and the command
+says `Could not reach hub`. `synapse wait`, `synapse arm` and `synapse listen` wait for the
+answer as long as for the welcome below, other commands until their `--ready-timeout` ends.
+Look at the load of the hub's machine and at the hub's log, then try again.
+
 ## `[NAME] Connected to hub at … No welcome arrived within …`
 
 The WebSocket opened, and the hub did not send its welcome before the client's
-readiness deadline. Inspect the hub's health, load and logs before retrying.
+readiness deadline. `synapse wait`, `synapse arm` and `synapse listen` wait 60 seconds
+for it, most other commands five; `--ready-timeout` sets another limit, except for
+`synapse arm`, which has no such option. Inspect the hub's health, load and logs before
+retrying.
 A close or registration refusal has its own diagnostic.
 
 ## `[NAME] hub at capacity: too many connections … (code 4013)`

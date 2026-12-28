@@ -217,7 +217,7 @@ async def test_listen_max_reached_with_no_open_connection(
             self.last_close_code: int | None = None
             self.last_close_reason = ""
 
-        async def connect(self) -> None:
+        async def connect(self, *, open_timeout: float) -> None:
             await self.callback({"type": "chat", "sender": "A", "payload": "hi", "target": "all"})
 
         async def wait_until_ready(self, timeout: float) -> bool:
@@ -279,7 +279,7 @@ async def test_listen_exits_nonzero_when_hub_closes_mid_stream(
             self.last_close_reason = ""
             self._ready = asyncio.Event()
 
-        async def connect(self) -> None:
+        async def connect(self, *, open_timeout: float) -> None:
             self._ready.set()
             # Die after the post-welcome grace so the mid-stream path is exercised
             # (not only closed_after_ready).

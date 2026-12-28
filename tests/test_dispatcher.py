@@ -110,7 +110,7 @@ class _FakeAgent(SynapseAgent):
         self.ready = True
         self.cas_response = "ok"
 
-    async def connect(self) -> None:
+    async def connect(self, *, open_timeout: float = 60.0) -> None:
         return None
 
     async def wait_until_ready(self, timeout: float = 5.0) -> bool:

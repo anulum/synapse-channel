@@ -256,7 +256,7 @@ async def test_channel_cli_reports_no_reply_from_silent_hub(
     class _SilentAgent(SynapseAgent):
         """Stay connected without delivering a reply to the channel query."""
 
-        async def connect(self) -> None:
+        async def connect(self, *, open_timeout: float = 60.0) -> None:
             while self.running:
                 import asyncio
 

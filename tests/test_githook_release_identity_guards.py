@@ -53,7 +53,7 @@ class _NameConflictAgent(SynapseAgent):
 
     connects = 0
 
-    async def connect(self) -> None:
+    async def connect(self, *, open_timeout: float = 60.0) -> None:
         """Close at once with the name-conflict code the registration retries."""
         self.connects += 1
         self.last_close_code = 4009

@@ -114,10 +114,10 @@ class _ObservedClient(SynapseAgent):
         super().__init__(name, callback, uri=uri, verbose=False)
         self.disconnected = threading.Event()
 
-    async def connect(self) -> None:
+    async def connect(self, *, open_timeout: float = 60.0) -> None:
         """Use the real connection and signal completion even when it is cancelled."""
         try:
-            await super().connect()
+            await super().connect(open_timeout=open_timeout)
         finally:
             self.disconnected.set()
 

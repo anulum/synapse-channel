@@ -103,7 +103,7 @@ class _FakeAgent(SynapseAgent):
         self.progress: list[dict[str, str]] = []
         self.connect_cancelled = False
 
-    async def connect(self) -> None:
+    async def connect(self, *, open_timeout: float = 60.0) -> None:
         try:
             await asyncio.Event().wait()
         except asyncio.CancelledError:

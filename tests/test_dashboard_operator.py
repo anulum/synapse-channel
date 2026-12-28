@@ -67,7 +67,7 @@ class _FakeAgent(SynapseAgent):
         self._on_task = on_task
         self.sent: list[tuple[str, str, str, dict[str, Any]]] = []
 
-    async def connect(self) -> None:
+    async def connect(self, *, open_timeout: float = 60.0) -> None:
         while True:
             await asyncio.sleep(0.02)
 
@@ -455,7 +455,7 @@ class _RetiringAgent(_FakeAgent):
         super().__init__(*args, **kwargs)
         self.connects = 0
 
-    async def connect(self) -> None:
+    async def connect(self, *, open_timeout: float = 60.0) -> None:
         # Like the real transport, every attempt re-arms the client and clears
         # the previous close; the first one is then refused by name.
         self.connects += 1

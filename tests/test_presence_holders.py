@@ -23,6 +23,7 @@ from synapse_channel.cli_doctor_mailbox import DoctorRoster, doctor_roster_from_
 from synapse_channel.cli_messaging_listen import _listen
 from synapse_channel.cli_query_rendering import _render_who
 from synapse_channel.cli_query_who import _who
+from synapse_channel.client.agent_transport import AgentTransport
 from synapse_channel.client.diagnostics import check_deaf_agents
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.waiter_identity import presence_holders
@@ -65,8 +66,15 @@ async def test_listen_declares_that_it_never_acts() -> None:
             self.last_close_code = None
             self.last_close_reason = ""
             self.welcome_pending = False
+            self.transport = AgentTransport(
+                uri=kwargs["uri"],
+                token=None,
+                heartbeat_interval=20.0,
+                ping_interval=20.0,
+                ping_timeout=60.0,
+            )
 
-        async def connect(self) -> None:
+        async def connect(self, *, open_timeout: float) -> None:
             return None
 
         async def wait_until_ready(self, timeout: float) -> bool:

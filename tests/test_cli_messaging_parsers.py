@@ -165,7 +165,7 @@ class TestWaitParser:
         assert args.wake_jitter == pytest.approx(8.0)
         assert args.token is None
         assert args.wake_capability == WAKE_PASSIVE
-        assert args.ready_timeout == pytest.approx(5.0)
+        assert args.ready_timeout == pytest.approx(60.0)
 
     def test_for_dest_directed_flag_and_role_append(self) -> None:
         args = _parser().parse_args(
@@ -209,7 +209,7 @@ class TestListenParser:
         assert args.uri == default_hub_uri()
         assert args.name == "USER"
         assert args.token is None
-        assert args.ready_timeout == pytest.approx(5.0)
+        assert args.ready_timeout == pytest.approx(60.0)
         assert args.for_name is None
         assert args.decrypt_key_file is None
 

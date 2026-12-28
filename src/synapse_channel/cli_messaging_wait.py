@@ -20,6 +20,7 @@ from typing import Any
 from synapse_channel.cli_messaging_types import AgentFactory, JitterFunction
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.connect_failures import (
+    WAITER_WELCOME_SECONDS,
     closed_after_ready,
     describe_attempt_failure,
     describe_connect_failure,
@@ -28,6 +29,7 @@ from synapse_channel.connect_failures import (
     is_superseded_close,
     is_takeover_refused_close,
     registration_requires_change,
+    welcomed,
 )
 from synapse_channel.core.protocol import MessageType, is_directed, loads_document, wakes
 from synapse_channel.core.wake_capability import WAKE_PANE_BRIDGE, WAKE_PASSIVE
@@ -229,7 +231,12 @@ def registered_line(name: str) -> str:
 
 
 async def _ready_and_held(
-    agent: SynapseAgent, *, name: str, takeover: bool, timeout: float
+    agent: SynapseAgent,
+    connection: asyncio.Task[None],
+    name: str,
+    timeout: float,
+    *,
+    takeover: bool,
 ) -> bool:
     """Return whether the connection is ready and, without takeover, its name is held.
 
@@ -238,7 +245,7 @@ async def _ready_and_held(
     (:func:`~synapse_channel.connect_failures.closed_after_ready`). Then the
     wait writes :func:`registered_line` to standard error, flushed, once.
     """
-    if not await agent.wait_until_ready(timeout=timeout):
+    if not await welcomed(agent, connection, timeout=timeout):
         return False
     if takeover:
         return True
@@ -483,7 +490,7 @@ async def _wait(
     agent_factory: AgentFactory = SynapseAgent,
     jitter_func: JitterFunction = random.uniform,
     token: str | None = None,
-    ready_timeout: float = 5.0,
+    ready_timeout: float = WAITER_WELCOME_SECONDS,
     poll_interval: float = 0.1,
     mailbox: bool = False,
     mailbox_cursor_path: Path | None = None,
@@ -535,8 +542,8 @@ async def _wait(
         Function used to compute broadcast wake jitter.
     token : str | None, default=None
         Shared-secret token for a secured hub.
-    ready_timeout : float, default=5.0
-        Seconds to wait for the hub connection readiness event.
+    ready_timeout : float, default=WAITER_WELCOME_SECONDS
+        Seconds to wait for the hub's welcome while the connection attempt goes on.
     poll_interval : float, default=0.1
         Seconds to wait between wake checks.
     mailbox : bool, default=False
@@ -665,9 +672,9 @@ async def _wait(
         identity_key_id=identity_key_id,
         **lease_agent_kwargs(owner_lease_path),
     )
-    conn_task = asyncio.create_task(agent.connect())
+    conn_task = asyncio.create_task(agent.connect(open_timeout=ready_timeout))
     try:
-        if not await _ready_and_held(agent, name=name, takeover=takeover, timeout=ready_timeout):
+        if not await _ready_and_held(agent, conn_task, name, ready_timeout, takeover=takeover):
             print(describe_attempt_failure(name, uri, agent, ready_timeout=ready_timeout))
             return _handshake_refusal_code(agent, takeover=takeover)
         card_kwargs = (
@@ -690,10 +697,8 @@ async def _wait(
         loop = asyncio.get_event_loop()
         deadline = loop.time() + timeout
         while not received and (timeout <= 0 or loop.time() < deadline):
-            if conn_task.done():
-                break  # the socket closed (hub restart, superseded, network)
-            if not parent_alive(parent_pid):
-                break  # the bridge that started this wait is gone; stop receiving
+            if conn_task.done() or not parent_alive(parent_pid):
+                break  # the socket closed, or the bridge that started this wait is gone
             if (
                 capability_card_path is not None
                 and capability_refresh_seconds > 0
