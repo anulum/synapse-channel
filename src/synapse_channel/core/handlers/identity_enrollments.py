@@ -305,16 +305,23 @@ async def _apply(
         hub.clients.revoke_claims(sender)
     elif evict:
         evicted = hub.clients.revoke_name(result.name)
-    applied_seq = record_identity_enrollment(
-        journal,
-        {
-            **provenance,
-            "status": "applied",
-            "applied": True,
-            "approved_seq": approved_seq,
-            "evicted_live_socket": evicted is not None,
-        },
-    )
+    try:
+        applied_seq = record_identity_enrollment(
+            journal,
+            {
+                **provenance,
+                "status": "applied",
+                "applied": True,
+                "approved_seq": approved_seq,
+                "evicted_live_socket": evicted is not None,
+            },
+        )
+    finally:
+        # The hub drops its frames from now on, so it ends even when the row was refused.
+        if evicted is not None:
+            await hub.clients.close_socket(
+                evicted, code=KEY_ROTATED_CLOSE_CODE, reason="identity key rotated or revoked"
+            )
     logger.warning(
         "identity %s applied operator=%s name=%s key_id=%s audit_seq=%d",
         provenance["action"],
@@ -323,10 +330,6 @@ async def _apply(
         result.key_id,
         applied_seq,
     )
-    if evicted is not None:
-        await hub.clients.close_socket(
-            evicted, code=KEY_ROTATED_CLOSE_CODE, reason="identity key rotated or revoked"
-        )
     await _send_result(hub, websocket, sender, result, True, detail, applied_seq)
     await _settle_applied(hub, sender, provenance, result, applied_seq)
 

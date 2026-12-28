@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -325,3 +327,65 @@ async def test_identity_storage_refusal_preserves_authority_and_recovers(
     finally:
         await close_agents(*handles)
         store.close()
+
+
+@pytest.mark.parametrize("operation", ["break_glass", "rotate"])
+async def test_the_evicted_connection_ends_when_the_journal_refuses_the_last_row(
+    tmp_path: Path, operation: str
+) -> None:
+    """A connection whose name is taken is closed, even if the audit row fails.
+
+    The hub drops every frame of a connection that lost its name. One that stayed
+    open after the failed row would look connected and never act again.
+    """
+    reclaim = operation == "break_glass"
+    root = tmp_path / "machines"
+    (tmp_path / _CANARY).mkdir()
+    if not reclaim:
+        write_enrolled_keys(tmp_path / _CANARY / "enrolled.json", {})
+    identity = ensure_machine_identity(base=root / "seat")
+    replacement = ensure_machine_identity(base=root / "replacement")
+    handles: list[AgentHandle] = []
+    with closing(EventStore(tmp_path / "events.db")) as store:
+        async with running_hub(_hub(tmp_path, store, reclaim=reclaim)) as (hub, uri):
+            handles.append(await _connect(root, "operator", _OPERATOR, uri))
+            operator = handles[0].agent
+            if not reclaim:
+                first = {
+                    "name": _SEAT,
+                    "key_id": identity.key_id,
+                    "public_key": identity.public_key,
+                    "reason": "initial key",
+                }
+                enrolled = await _request(handles[0], "identity_enroll", first)
+                assert enrolled["applied"] is True
+            target = await _connect(root, "seat", _SEAT, uri)
+            handles.append(target)
+            evicted = hub.agent_sockets[_SEAT]
+            with closing(sqlite3.connect(tmp_path / "events.db")) as conn, conn:
+                conn.execute(
+                    "CREATE TRIGGER refuse_applied BEFORE INSERT ON events "
+                    "WHEN json_extract(NEW.payload, '$.status') = 'applied' "
+                    "BEGIN SELECT RAISE(ABORT, 'test disk write refusal'); END"
+                )
+            if reclaim:
+                await operator.send_message(
+                    "identity_pin_reclaim",
+                    pin_name=_SEAT,
+                    expected_key_id=identity.key_id,
+                    reason="journal refusal",
+                    break_glass=True,
+                )
+            else:
+                await operator.send_message(
+                    "identity_enroll",
+                    name=_SEAT,
+                    key_id=replacement.key_id,
+                    public_key=replacement.public_key,
+                    expected_key_id=identity.key_id,
+                    reason="journal refusal",
+                )
+            # The error of the journal ends the connection of the operator, as its last act.
+            await asyncio.wait_for(_wait_close(operator), timeout=HANG_GUARD_SECONDS)
+            assert evicted.close_code == (4017 if reclaim else 4018)
+            await close_agents(*handles)

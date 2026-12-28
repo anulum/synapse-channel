@@ -41,6 +41,37 @@ PIN_RECLAIM_CLOSE_CODE = 4017
 """Close code sent to a live holder evicted by an audited governed reclaim."""
 
 
+async def _evict_and_record(
+    hub: IdentityPinsContext,
+    journal: EventStore,
+    pin_name: str,
+    provenance: dict[str, Any],
+    approved_seq: int,
+) -> int:
+    """Take the name from its live connection, record that, and end the connection.
+
+    The hub drops every frame of a connection that lost its name, so the connection
+    ends even when the journal refuses the row.
+    """
+    evicted = hub.clients.revoke_name(pin_name)
+    try:
+        return record_identity_pin_reclaim(
+            journal,
+            {
+                **provenance,
+                "status": "applied",
+                "applied": True,
+                "approved_seq": approved_seq,
+                "evicted_live_socket": evicted is not None,
+            },
+        )
+    finally:
+        if evicted is not None:
+            await hub.clients.close_socket(
+                evicted, code=PIN_RECLAIM_CLOSE_CODE, reason="identity pin reclaimed"
+            )
+
+
 async def handle_identity_pin_reclaim(
     hub: IdentityPinsContext, sender: str, data: dict[str, Any], websocket: Any
 ) -> None:
@@ -167,17 +198,7 @@ async def handle_identity_pin_reclaim(
         )
         return
 
-    revoked_socket = hub.clients.revoke_name(pin_name)
-    applied_seq = record_identity_pin_reclaim(
-        journal,
-        {
-            **provenance,
-            "status": "applied",
-            "applied": True,
-            "approved_seq": approved_seq,
-            "evicted_live_socket": revoked_socket is not None,
-        },
-    )
+    applied_seq = await _evict_and_record(hub, journal, pin_name, provenance, approved_seq)
     logger.warning(
         "identity pin reclaim applied operator=%s pin_name=%s key_id=%s "
         "break_glass=%s audit_seq=%d reason=%r",
@@ -188,12 +209,6 @@ async def handle_identity_pin_reclaim(
         applied_seq,
         reason,
     )
-    if revoked_socket is not None:
-        await hub.clients.close_socket(
-            revoked_socket,
-            code=PIN_RECLAIM_CLOSE_CODE,
-            reason="identity pin reclaimed",
-        )
     await hub.broadcast(
         hub.system(
             f"Identity pin for {pin_name!r} was reclaimed by operator {sender!r}.",
