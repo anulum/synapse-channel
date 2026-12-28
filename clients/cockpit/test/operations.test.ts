@@ -203,8 +203,8 @@ describe("decideCommands", () => {
   it("names the digest and a placeholder approver, and never a token", () => {
     const commands = decideCommands(DIGEST);
     expect(commands).toEqual([
-      `synapse approvals decide --name "<approver>" --subject sha256:${DIGEST} --approve`,
-      `synapse approvals decide --name "<approver>" --subject sha256:${DIGEST} --reject --reason "<why>"`,
+      `synapse approval decide --name "<approver>" --subject sha256:${DIGEST} --approve`,
+      `synapse approval decide --name "<approver>" --subject sha256:${DIGEST} --reject --reason "<why>"`,
     ]);
     for (const command of commands) expect(command).not.toMatch(/token/iu);
   });

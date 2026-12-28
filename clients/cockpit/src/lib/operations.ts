@@ -311,7 +311,7 @@ const DIGEST = /^[0-9a-f]{64}$/u;
  */
 export function decideCommands(digest: string): readonly string[] {
   if (!DIGEST.test(digest)) return [];
-  const base = `synapse approvals decide --name "<approver>" --subject sha256:${digest}`;
+  const base = `synapse approval decide --name "<approver>" --subject sha256:${digest}`;
   return [`${base} --approve`, `${base} --reject --reason "<why>"`];
 }
 

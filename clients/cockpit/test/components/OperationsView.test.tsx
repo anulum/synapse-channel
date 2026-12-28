@@ -338,7 +338,7 @@ describe("the approval view", () => {
     const region = await openAwaiting(awaiting());
     const buttons = within(region).getAllByRole("button", { name: /^Copy the command/u });
     await userEvent.click(buttons[0] as HTMLElement);
-    expect(writeText).toHaveBeenCalledWith(`synapse approvals decide --name "<approver>" --subject sha256:${recorded} --approve`);
+    expect(writeText).toHaveBeenCalledWith(`synapse approval decide --name "<approver>" --subject sha256:${recorded} --approve`);
     expect(await within(region).findByText("Command copied")).toBeTruthy();
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
     await userEvent.click(buttons[1] as HTMLElement);
@@ -351,7 +351,7 @@ describe("the approval view", () => {
     expect(within(region).getByRole("alert").textContent).toContain("must not be approved");
     expect(region.textContent).toContain(`recomputed digest ${"d".repeat(64)}`);
     expect(region.querySelector(".op-command")).toBeNull();
-    expect(region.textContent).not.toContain("synapse approvals decide");
+    expect(region.textContent).not.toContain("synapse approval decide");
   });
 
   it("says there is nothing to approve without a kept intent, and has no view outside awaiting approval", async () => {
@@ -431,7 +431,7 @@ describe("deciding here", () => {
       body: { action: "approval_decide", status: "recorded", detail, ok: true },
     });
     expect(screen.queryByText("This cockpit does not approve.")).toBeNull();
-    expect(screen.getAllByText(/synapse approvals decide/u)).toHaveLength(2);
+    expect(screen.getAllByText(/synapse approval decide/u)).toHaveLength(2);
     await userEvent.type(within(region).getByLabelText("Reason, in your own words"), "looked");
     await userEvent.click(within(region).getByRole("button", { name: "Approve…" }));
     expect(region.textContent).toContain(`Record “approved” for sha256:${recorded}?`);
