@@ -14,6 +14,10 @@ prepares the prompt and input bundle, tracks the handoff, and checks the
 returned result. It does not sign in to an app, drive its GUI, or consume an
 app subscription automatically.
 
+For a plan with dependencies and acceptance criteria, see the
+[offline planning guide](cli.md#offline-work-graph-review-optional).
+Saving a plan creates no entry in the app queue.
+
 An offer needs a current window in the private [entitlement ledger](entitlements.md).
 The queue snapshots that window's source, age, unit and balance evidence when
 the task is offered. This is advisory evidence; a task does not reserve or

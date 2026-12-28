@@ -4084,35 +4084,98 @@ liveness probe. Doctor's roster query also treats a missing reply as unavailable
 
 ## Offline work-graph review (optional)
 
-`synapse work` exists only when the `ordinantia` package is installed. Synapse
-loads it through an explicit allowlist that names both the command and the
-distribution, checks the distribution before importing anything, and never lets
-it replace a built-in command. Without the package, `synapse work` is an unknown
-command and every other command works as before. Its subcommands are offline:
-they read local files and write a report to standard output.
+Use `synapse work` to prepare and revise a private plan. The separate
+`ordinantia` distribution supplies this command. Synapse checks the
+command and distribution against its allowlist before import. An extension
+cannot replace a built-in command. Without this package, `synapse work`
+is an unknown command. Other commands remain available.
 
-`review-drafts` checks a JSON array of up to 1000 draft work definitions for
-gaps without admitting any of them. Pin the exact draft bytes, and for a closed
-migration also the registry snapshot the drafts are checked against:
+| Need | Command | Result |
+| --- | --- | --- |
+| Define work, dependencies and acceptance criteria | `synapse work` | Private files and offline reports |
+| Track a handoff to a person using an app | [`synapse app-task`](app-tasks.md) | A local queue entry |
+| Manage a shared plan on the hub | [`synapse task`](#managing-the-task-plan) | A blackboard operation |
+
+### Save and read a private draft
+
+Write a JSON array of 1 to 1,000 `work_item.v1` definitions. Set
+`claimable` to false. For each item, record its owner, estimate,
+prerequisites and the evidence that will show the task is complete.
+Preserve the intake source when rewriting a note. Write new work
+directly in the schema. See the
+[planner guide](https://github.com/anulum/ordinantia#check-a-complete-private-plan).
+
+Use a private working directory. Set `draft_sha256` to the reviewed
+digest of `draft.json`. Choose a fresh output path. The following
+shell examples use `jq` to read the receipts.
 
 ```bash
-source_sha256=$(sha256sum drafts.json | cut -d ' ' -f 1)
-registry_sha256=...  # registry_sha256 of a reviewed earlier report
-synapse work review-drafts --file drafts.json \
-  --expect-source-sha256 "$source_sha256" \
-  --closed-migration registries/ \
-  --expect-registry-sha256 "$registry_sha256"
+set -euC
+umask 077
+synapse work plan-write --file draft.json --expect-sha256 "$draft_sha256" \
+  --output plan.json > write.json
+plan_sha256=$(jq -er '.sha256' write.json)
+synapse work plan-read --file plan.json --expect-sha256 "$plan_sha256" > read.json
 ```
 
-The report is canonical JSON with `mode: offline`, `draft_only: true`, an empty
-`permitted_effects` list, the source and registry digests and the findings by
-one-based position, without the drafts' values. `--closed-migration` checks the
-drafts against the registries and requires a closed dependency graph. The
-command exits `0` for a clean report and `2` when any finding remains. A changed
-draft file or registry snapshot, or `--expect-registry-sha256` without
-`--closed-migration`, refuses the run with exit `4` and a value-free
-`status: invalid_input` report. A clean report is still only a draft review:
-nothing is admitted, claimed or written to the hub.
+Inspect the `plan` array in `read.json` privately. It contains the full
+definitions. For a new plan with local references such as `@build`,
+add `--compose` to the first write. Keep the generated IDs when editing
+the saved plan. Repeating the original composition creates new IDs.
+
+### Check the complete graph
+
+Set `registry` to the registry directory. Obtain `registry_sha256` and
+`schema_sha256` independently from the reviewed registry and work schema.
+Use the digest of the saved plan you inspected.
+
+```bash
+synapse work review-drafts --file plan.json \
+  --expect-source-sha256 "$plan_sha256" \
+  --closed-plan "$registry" --expect-registry-sha256 "$registry_sha256" \
+  --expect-work-schema-sha256 "$schema_sha256" --check-assignments
+```
+
+Use `--closed-plan` for new work or a mixture of new and rewritten items.
+Use `--closed-migration` instead when every item must carry migration
+intake. Keep dependencies intact. Resolve unknown targets and assignment
+holds with the responsible project, then review the entire graph again.
+
+Require exit zero, `assignments_checked: true`, an empty `findings`
+array and no `closure_skipped`. Check `closed_plan: true` for plan
+review or `closed_migration: true` for migration review. The report
+identifies drafts by one-based position and includes the digests, `mode: offline`,
+`draft_only: true` and an empty `permitted_effects` list. Findings
+return exit 2. A digest mismatch returns exit 4 with
+`status: invalid_input`. When checking a first draft without a
+registry, omit the closure option, `--expect-registry-sha256` and
+`--check-assignments`.
+
+### Append a reviewed revision
+
+Keep the input files outside a private history directory dedicated
+to this plan. Set `history_dir` to that directory. Read its head before
+editing and inspect the current revision if one exists.
+
+```bash
+synapse work plan-head --directory "$history_dir" > head.json
+base=$(jq -er '.base' head.json)
+```
+
+For the first revision the base is `empty`. For later revisions,
+retain the base you reviewed. After the checks above pass, append
+the exact saved bytes using the same closure mode and digests.
+
+```bash
+synapse work plan-advance --directory "$history_dir" --base "$base" \
+  --file plan.json --expect-sha256 "$plan_sha256" \
+  --closed-plan "$registry" --expect-registry-sha256 "$registry_sha256" \
+  --expect-work-schema-sha256 "$schema_sha256"
+```
+
+If the base changed, read the new revision and reconcile the edits
+before trying again. These commands never admit a task, assign a
+worker, contact the hub or retire the source queue.
 
 ## Managing the task plan
 
