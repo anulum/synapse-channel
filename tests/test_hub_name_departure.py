@@ -24,6 +24,7 @@ from pathlib import Path
 
 import pytest
 from websockets.asyncio.client import ClientConnection, connect
+from websockets.protocol import State
 
 from _platform_caps import requires_unread_reset
 from hang_guard import HANG_GUARD_SECONDS
@@ -41,10 +42,12 @@ from synapse_channel.core.name_departure import (
 )
 from synapse_channel.core.name_ownership import DEFAULT_LEASE_OFFLINE_TTL
 from synapse_channel.core.release_sidecar import release_connection_name
+from synapse_channel.core.state_models import GitContext
 from synapse_channel.machine_identity import ensure_machine_identity
 
 NAME = "PROJ/builder"
 OTHER = "PROJ/tester"
+ON_COMMIT = GitContext(branch="b", auto_release_on="commit")
 
 
 def _hub(lease_offline_ttl: float = DEFAULT_LEASE_OFFLINE_TTL) -> SynapseHub:
@@ -343,6 +346,50 @@ async def test_a_release_connection_that_answers_no_close_holds_up_no_first_key(
         async with asyncio.timeout(HANG_GUARD_SECONDS):
             await early.wait_closed()
         assert early.close_code == 4013
+
+
+async def test_a_release_connection_that_is_being_closed_ends_no_claim(tmp_path: Path) -> None:
+    """Its release reaches the hub after the first key and before the close is over."""
+    hub, side = _pinning_hub(tmp_path), release_connection_name(NAME)
+    hub.shutdown_close_timeout = 4 * HANG_GUARD_SECONDS
+    async with running_hub(hub) as (_, uri), connect(uri) as early, connect(uri) as owner:
+        await _register(early, sender=side)
+        await _held(hub, side)
+        assert hub.state.claim(NAME, "WAITS", git=ON_COMMIT)[0]
+        early.transport.pause_reading()
+        try:
+            await _register(owner, **_proof(tmp_path))
+            assert await _verdict(owner) == "held"
+            pending = len(_closings())
+            await send_json(early, type="release", sender=side, task_id="WAITS", trigger="commit")
+        finally:
+            early.transport.resume_reading()
+        await until(lambda: early.state is State.CLOSED or "WAITS" not in hub.state.claims)
+        assert "WAITS" in hub.state.claims
+        assert pending == 1
+        await until(lambda: not _closings())
+        assert await _verdict(owner) == "held"
+        assert "WAITS" in hub.state.claims
+
+
+async def test_a_proven_release_connection_outlasts_a_later_sign_in(tmp_path: Path) -> None:
+    """Only the first key ends what was open before it; the seat comes back with the same one."""
+    hub, side = _pinning_hub(tmp_path), release_connection_name(NAME)
+    async with running_hub(hub) as (_, uri), connect(uri) as releasing:
+        async with connect(uri) as owner:
+            await _register(owner, **_proof(tmp_path))
+            assert await _verdict(owner) == "held"
+        await _register(releasing, **_proof(tmp_path, sender=side, nonce="nonce-of-the-side"))
+        proven = await _held(hub, side)
+        async with connect(uri) as again:
+            await _register(again, **_proof(tmp_path, nonce="nonce-of-the-return"))
+            assert await _verdict(again) == "held"
+            assert hub.clients.agent_sockets[side] is proven
+            assert hub.state.claim(NAME, "ENDS", git=ON_COMMIT)[0]
+            await send_json(
+                releasing, type="release", sender=side, task_id="ENDS", trigger="commit"
+            )
+            await until(lambda: "ENDS" not in hub.state.claims)
 
 
 async def test_a_hub_that_is_stopped_twice_leaves_no_closing_behind(tmp_path: Path) -> None:
