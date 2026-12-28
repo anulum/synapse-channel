@@ -286,7 +286,7 @@ def test_the_pane_fixture_unlinks_the_socket_it_created(tmp_path: Path) -> None:
     """The fixture stop removes the real socket ``kill-server`` leaves behind."""
     pane = Pane(tmp_path, "#!/bin/sh\nsleep 60\n")
     started = subprocess.run(
-        [str(pane.tmux), "new-session", "-d", "-s", pane.config.session, "sleep", "60"],
+        [str(pane.tmux), "new-session", "-d", "-s", pane.config.session, "sleep", "600"],
         capture_output=True,
         text=True,
         check=False,
@@ -319,7 +319,7 @@ def test_only_an_unanswered_test_socket_is_removed() -> None:
         with netsock.socket(netsock.AF_UNIX) as held:
             held.bind(str(dead))
         started = subprocess.run(
-            ["tmux", "-S", str(live), "new-session", "-d", "-s", "keep", "sleep", "60"],
+            ["tmux", "-S", str(live), "new-session", "-d", "-s", "keep", "sleep", "600"],
             capture_output=True,
             text=True,
             check=False,

@@ -317,7 +317,7 @@ async def test_a_real_agent_that_cannot_be_executed_is_a_failed_start(tmp_path: 
 
 
 async def test_a_started_agent_leads_its_own_process_group() -> None:
-    child = await spawn_agent(["sleep", "30"], os.getpid())
+    child = await spawn_agent(["sleep", "600"], os.getpid())
     try:
         assert os.getpgid(child.pid) == child.pid
         # The start read while the fence ran is the agent's own start: exec keeps it.
@@ -419,7 +419,7 @@ async def test_a_report_pipe_the_loop_refuses_is_closed_and_the_fence_killed(
     before = sorted(os.listdir("/proc/self/fd"))
     monkeypatch.setattr(loop, "connect_read_pipe", refuse)
     with pytest.raises(OSError, match="pipe refused"):
-        await spawn_agent(["sleep", "30"], os.getpid())
+        await spawn_agent(["sleep", "600"], os.getpid())
     monkeypatch.undo()
     assert sorted(os.listdir("/proc/self/fd")) == before
 
@@ -650,7 +650,7 @@ async def test_a_hub_restart_keeps_the_seat_and_registers_again_without_takeover
     async with _hub_on(port) as uri:
         holder = SeatHolder("T/seat", uri=uri, token=None, factory=_factory())
         assert await holder.acquire(timeout=FAST.ready_timeout) == "held"
-    child = await spawn_agent(["sleep", "30"], os.getpid())
+    child = await spawn_agent(["sleep", "600"], os.getpid())
     stop = asyncio.Event()
     async with _hub_on(port) as uri:
         run = asyncio.create_task(supervise(holder, child, stop=stop, timing=FAST))
@@ -670,7 +670,7 @@ async def test_a_name_still_held_after_the_ghost_window_ends_the_seat(tmp_path: 
     async with _hub_on(port) as uri:
         holder = SeatHolder("T/seat", uri=uri, token=None, factory=_factory())
         assert await holder.acquire(timeout=FAST.ready_timeout) == "held"
-    child = await spawn_agent(["sleep", "30"], os.getpid())
+    child = await spawn_agent(["sleep", "600"], os.getpid())
     async with _hub_on(port) as uri:
         # Another live holder took the name while this one was away.
         other = await connect_agent("T/seat-seat", uri)

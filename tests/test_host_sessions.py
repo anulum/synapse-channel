@@ -420,7 +420,7 @@ def test_process_change_during_tmux_query_withholds_discovered_process(
 ) -> None:
     argv = ["tmux", "-S", str(tmp_path / "tmux.sock")]
     subprocess.run(
-        argv + ["new-session", "-d", "-s", "fixture", "sleep 60"],
+        argv + ["new-session", "-d", "-s", "fixture", "sleep 600"],
         check=True,
         timeout=HANG_GUARD_SECONDS,
     )
@@ -519,7 +519,7 @@ def test_exact_tmux_join_and_conflicting_assertion(tmp_path: Path) -> None:
             "SYN_PROJECT=MONITOR-TEST",
             "-e",
             "SYN_IDENTITY=MONITOR-TEST/fixture",
-            "sleep 120",
+            "sleep 600",
         ],
         check=True,
         timeout=HANG_GUARD_SECONDS,

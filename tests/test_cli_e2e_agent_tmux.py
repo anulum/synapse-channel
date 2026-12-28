@@ -416,7 +416,7 @@ def test_pending_wake_preserves_a_bound_pane_without_the_expected_agent(tmp_path
             "--cwd",
             str(tmp_path),
             "--agent-command",
-            "sleep 60",
+            "sleep 600",
         )
         assert started.ok(), started.output
         config = AgentTmuxConfig(

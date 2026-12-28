@@ -109,7 +109,7 @@ def test_real_detached_pane_and_identity(tmp_path: Path, socket_name: str) -> No
             "SYN_PROJECT=MONITOR-TEST",
             "-e",
             "SYN_IDENTITY=MONITOR-TEST/fixture",
-            "sleep 120",
+            "sleep 600",
         ],
         check=True,
         timeout=HANG_GUARD_SECONDS,

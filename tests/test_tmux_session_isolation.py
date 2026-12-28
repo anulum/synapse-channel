@@ -38,7 +38,7 @@ def test_the_session_reaches_only_a_private_tmux_server() -> None:
         return
     name = f"isolation-{uuid.uuid4().hex[:12]}"
     subprocess.run(
-        [tmux, "new-session", "-d", "-s", name, "sleep 60"],
+        [tmux, "new-session", "-d", "-s", name, "sleep 600"],
         capture_output=True,
         check=True,
         timeout=HANG_GUARD_SECONDS,

@@ -303,7 +303,7 @@ def test_kill_session_reports_whether_tmux_answered(
     monkeypatch.setattr(seat_restore, "TMUX_KILL_TIMEOUT_SECONDS", 0.2)
     hung = tmp_path / "hung"
     hung.mkdir()
-    assert kill_session(_tmux_script(hung, "exec sleep 30"), "s") is False
+    assert kill_session(_tmux_script(hung, "exec sleep 600"), "s") is False
 
 
 class _UnansweredKill(_Run):
@@ -510,7 +510,7 @@ async def _restore(tmp_path: Path, tmux_bin: str, uri: str, ready: list[Sequence
     return await asyncio.to_thread(
         start_restored_seat,
         identity="T/seat",
-        command=["sleep", "60"],
+        command=["sleep", "600"],
         session="synapse-T_seat",
         cwd=tmp_path,
         uri=uri,
@@ -730,7 +730,7 @@ async def test_a_pane_restored_into_a_server_with_redirects_gets_none_of_them(
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     repo = _repository(tmp_path)
     # A server that already runs, whose global environment redirects Synapse state.
-    subprocess.run([private_tmux, "new-session", "-d", "-s", "keep", "sleep", "120"], check=True)
+    subprocess.run([private_tmux, "new-session", "-d", "-s", "keep", "sleep", "600"], check=True)
     for name, value in (
         ("SYN_HOME", str(tmp_path / "elsewhere")),
         ("XDG_STATE_HOME", str(repo / "x")),

@@ -125,7 +125,7 @@ def test_bash_auto_arm_coexists_with_a_live_provider_tmux_waker(tmp_path: Path) 
         f"export XDG_RUNTIME_DIR={shlex.quote(str(run_dir))}\n"
         f"export SYNAPSE_RECORD={shlex.quote(str(record))}\n"
         f"export SYN_PROJECT=user SYN_IDENTITY={identity}\n"
-        "sleep 30 &\n"
+        "sleep 600 &\n"
         "provider=$!\n"
         f"printf '%s' \"$provider\" > {shlex.quote(str(provider_dir / (key + '.pid')))}\n"
         f"source {shlex.quote(str(hook_path))}\n"

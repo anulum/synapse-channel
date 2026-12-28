@@ -47,7 +47,8 @@ async def _forward_hub(uri: str) -> AsyncIterator[str]:
         while block := await reader.read(65536):
             writer.write(block)
             await writer.drain()
-        writer.write_eof()
+        with contextlib.suppress(OSError):  # The other side may have gone first.
+            writer.write_eof()
 
     async def relay(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         upstream_reader, upstream_writer = await asyncio.open_connection("localhost", port)
