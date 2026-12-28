@@ -21,6 +21,8 @@ from pathlib import Path
 
 import pytest
 
+from synapse_channel.mcp.http_application import SERVED_PROTOCOL_VERSIONS
+
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "docs" / "protocol-conformance-tests.md"
 REFERENCE = re.compile(r"`(tests/[A-Za-z0-9_/]+\.py)::([A-Za-z_][A-Za-z0-9_]*)`")
@@ -63,6 +65,15 @@ def test_every_named_test_exists() -> None:
     assert any(path.startswith("tests/test_a2a") for path, _name in references)
     assert any(path.startswith("tests/test_mcp") for path, _name in references)
     assert missing_references(ROOT, text) == []
+
+
+def test_the_page_names_the_mcp_revisions_that_the_http_server_answers() -> None:
+    """The first MCP row names every served revision, and calls none of them refused."""
+    rows = PAGE.read_text(encoding="utf-8").splitlines()
+    over_https = next(row for row in rows if row.startswith("| MCP |"))
+
+    assert set(re.findall(r"`(\d{4}-\d{2}-\d{2})`", over_https)) == set(SERVED_PROTOCOL_VERSIONS)
+    assert "refused" not in over_https
 
 
 @pytest.mark.parametrize(
