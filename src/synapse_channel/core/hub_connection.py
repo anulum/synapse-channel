@@ -46,6 +46,7 @@ from synapse_channel.core.capability import CapabilityRegistry
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.hub_clients import HubClientRegistry
 from synapse_channel.core.multihub_serving import capture_peer_certificate
+from synapse_channel.core.name_departure import Ending
 from synapse_channel.core.protocol import WIRE_PROTOCOL_VERSION, MessageType
 from synapse_channel.core.ratelimit import RateLimiter
 
@@ -244,7 +245,8 @@ class HubConnection:
         the withheld welcome is sent only after bind). On an open hub only a
         name-binding registration is required. A socket that sends nothing in
         time is closed (``4012``) so an idle connection cannot hold a slot; a
-        first frame that fails to bind is closed (``4010``).
+        first frame that fails to bind is closed (``4010``). A name that is taken
+        away before the frame is finished ends the socket with the reason for that.
 
         Parameters
         ----------
@@ -272,9 +274,12 @@ class HubConnection:
             # The first frame did not authenticate and/or bind a name; the token
             # gate may already have closed the socket, so closing again is
             # suppressed.
+            # It may also have bound a name and lost it before the frame was finished:
+            # then it ends the way that whoever took the name closes it.
             reason = "auth required" if secured else "registration required"
+            ending = self._clients.ending_of(websocket) or Ending(4010, reason)
             with contextlib.suppress(Exception):
-                await websocket.close(code=4010, reason=reason)
+                await websocket.close(code=ending.code, reason=ending.reason)
             return False
         return True
 

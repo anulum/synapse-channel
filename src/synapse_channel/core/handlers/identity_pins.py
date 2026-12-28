@@ -24,6 +24,7 @@ from synapse_channel.core.handlers.requester_proof import requester_key_id
 from synapse_channel.core.identity_namespace import project_of
 from synapse_channel.core.identity_pin_governance import pin_reclaim_denial
 from synapse_channel.core.journal import EventKind, record_identity_pin_reclaim
+from synapse_channel.core.name_departure import Ending
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.verb_access import field_access
@@ -40,6 +41,9 @@ logger = logging.getLogger("synapse.hub")
 PIN_RECLAIM_CLOSE_CODE = 4017
 """Close code sent to a live holder evicted by an audited governed reclaim."""
 
+RECLAIMED = Ending(PIN_RECLAIM_CLOSE_CODE, "identity pin reclaimed")
+"""How the connections of a seat end whose pin was reclaimed."""
+
 
 async def _evict_and_record(
     hub: IdentityPinsContext,
@@ -53,7 +57,7 @@ async def _evict_and_record(
     The hub drops every frame of a connection that lost its name, so the connection
     ends even when the journal refuses the row.
     """
-    evicted = hub.clients.revoke_seat(pin_name)
+    evicted = hub.clients.revoke_seat(pin_name, ending=RECLAIMED)
     try:
         return record_identity_pin_reclaim(
             journal,
@@ -67,9 +71,7 @@ async def _evict_and_record(
         )
     finally:
         for connection in evicted:
-            await hub.clients.close_socket(
-                connection, code=PIN_RECLAIM_CLOSE_CODE, reason="identity pin reclaimed"
-            )
+            await hub.clients.close_socket(connection, code=RECLAIMED.code, reason=RECLAIMED.reason)
 
 
 async def handle_identity_pin_reclaim(

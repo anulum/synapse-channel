@@ -45,6 +45,7 @@ from synapse_channel.core.identity_enrollments import (
 from synapse_channel.core.identity_namespace import project_of
 from synapse_channel.core.journal import EventKind, record_identity_enrollment
 from synapse_channel.core.message_auth import EventSignatureKey
+from synapse_channel.core.name_departure import Ending
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.verb_access import field_access
@@ -60,6 +61,9 @@ logger = logging.getLogger("synapse.hub")
 
 KEY_ROTATED_CLOSE_CODE = 4018
 """Close code sent to a live socket whose identity key an operator rotated or revoked."""
+
+KEY_ENDED = Ending(KEY_ROTATED_CLOSE_CODE, "identity key rotated or revoked")
+"""How the connections end that had proved a key which was rotated or revoked."""
 
 
 @dataclass(frozen=True)
@@ -309,7 +313,11 @@ async def _apply(
     hub.replace_enrolled_identity_keys(updated)
     hub.enrollment_rate.record(sender, now=authority.moment)
     # An operator acting on its own key keeps its own connection.
-    evicted = hub.clients.revoke_seat(result.name, keep=result.name == sender) if evict else ()
+    evicted = (
+        hub.clients.revoke_seat(result.name, keep=result.name == sender, ending=KEY_ENDED)
+        if evict
+        else ()
+    )
     try:
         applied_seq = record_identity_enrollment(
             journal,
@@ -324,9 +332,7 @@ async def _apply(
     finally:
         # The hub drops its frames from now on, so it ends even when the row was refused.
         for connection in evicted:
-            await hub.clients.close_socket(
-                connection, code=KEY_ROTATED_CLOSE_CODE, reason="identity key rotated or revoked"
-            )
+            await hub.clients.close_socket(connection, code=KEY_ENDED.code, reason=KEY_ENDED.reason)
     logger.warning(
         "identity %s applied operator=%s name=%s key_id=%s audit_seq=%d",
         provenance["action"],

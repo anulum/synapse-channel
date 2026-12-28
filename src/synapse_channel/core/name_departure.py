@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from typing import Any, TypeAlias
+from typing import Any, NamedTuple, TypeAlias
 
 from websockets.protocol import State
 
@@ -43,6 +43,20 @@ waiter gives its hub a minute for that.
 
 Departures: TypeAlias = dict[Any, asyncio.Future[None]]
 """The ended connections that claims wait for."""
+
+
+class Ending(NamedTuple):
+    """The close code and reason of a connection that lost its name."""
+
+    code: int
+    reason: str
+
+
+SUPERSEDED = Ending(4010, "superseded")
+"""A takeover gave the name to another connection."""
+
+UNJUDGED = Ending(4013, "identity proof required")
+"""The seat proved its first key, and its release connection had proved none that counts."""
 
 
 def has_ended(websocket: Any) -> bool:

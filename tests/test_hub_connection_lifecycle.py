@@ -14,8 +14,10 @@ import hashlib
 import secrets
 import sqlite3
 import time
+from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
+from typing import Any
 
 import pytest
 from websockets.asyncio.client import connect
@@ -28,11 +30,15 @@ from hub_e2e_helpers import read_json, read_until_type, running_hub, send_json
 from synapse_channel.core.agent_liveness import RecipientLiveness
 from synapse_channel.core.attachment_store import AttachmentStore
 from synapse_channel.core.auth import TokenAuthenticator
+from synapse_channel.core.handlers.identity_enrollments import KEY_ENDED
+from synapse_channel.core.handlers.identity_pins import RECLAIMED
 from synapse_channel.core.hub import SynapseHub
+from synapse_channel.core.hub_clients import HubClientRegistry
 from synapse_channel.core.hub_connection import HubConnection
 from synapse_channel.core.hub_options_limits import HubLimitsOptions
 from synapse_channel.core.protocol import WIRE_PROTOCOL_VERSION
 from synapse_channel.core.ratelimit import RateLimiter
+from synapse_channel.core.release_sidecar import release_connection_name
 
 
 @pytest.mark.parametrize(
@@ -86,6 +92,69 @@ async def test_first_frame_must_bind_before_deadline(secured: bool, idle: bool) 
         assert frame.code == (4012 if idle else 4010)
         assert frame.reason == (f"{phase} timeout" if idle else f"{phase} required")
     assert not hub.unauth_clients and not hub.connected_clients and not hub.online_agents()
+
+
+_LOSSES: dict[str, tuple[Callable[[HubClientRegistry], object], int, str]] = {
+    "first key": (
+        lambda clients: clients.settle_first_key("worker", None),
+        4013,
+        "identity proof required",
+    ),
+    "new key": (
+        lambda clients: clients.revoke_seat("worker", ending=KEY_ENDED),
+        4018,
+        "identity key rotated or revoked",
+    ),
+    "reclaim": (
+        lambda clients: clients.revoke_seat("worker", ending=RECLAIMED),
+        4017,
+        "identity pin reclaimed",
+    ),
+    "no reason given": (
+        lambda clients: clients.revoke_seat("worker"),
+        4010,
+        "registration required",
+    ),
+}
+
+
+@pytest.mark.parametrize("loss", _LOSSES)
+async def test_a_name_lost_in_the_first_frame_ends_with_the_reason_of_the_loss(loss: str) -> None:
+    """The name goes in the step in which the frame ends, before anybody has closed."""
+    take_the_name, code, reason = _LOSSES[loss]
+    side = release_connection_name("worker")
+    with closing(SynapseHub()) as hub:
+        callbacks = hub.component_callbacks()
+
+        async def lose_the_name(raw: str | bytes, websocket: Any) -> None:
+            await hub.handle_message(raw, websocket)
+            assert hub.clients.bound_agent(websocket) == side
+            take_the_name(hub.clients)
+
+        connection = HubConnection(
+            hub.clients,
+            hub.capabilities,
+            authenticator=None,
+            auth_timeout=HANG_GUARD_SECONDS,
+            rate_limiter=None,
+            handle_message=lose_the_name,
+            send_json=callbacks.send_json,
+            system=callbacks.system,
+            online_agents=callbacks.online_agents,
+            broadcast_presence=callbacks.broadcast_presence,
+            drop_waits=callbacks.drop_waits,
+            forget_liveness=RecipientLiveness().forget,
+        )
+        async with (
+            serve(connection.handler, "127.0.0.1", 0) as server,
+            connect(f"ws://127.0.0.1:{next(iter(server.sockets)).getsockname()[1]}") as client,
+        ):
+            await send_json(client, sender=side, type="heartbeat")
+            async with asyncio.timeout(HANG_GUARD_SECONDS):
+                await client.wait_closed()
+            assert (client.close_code, client.close_reason) == (code, reason)
+        await hub.clients.end_detached()
+        assert not hub.connected_clients and not hub.online_agents()
 
 
 @requires_attachment_store

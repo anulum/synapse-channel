@@ -29,7 +29,10 @@ from synapse_channel.core.hub_counters import HubCounters
 from synapse_channel.core.identifiers import is_valid_sender
 from synapse_channel.core.lease_receipt import ask_for_receipt, broke_off
 from synapse_channel.core.name_departure import (
+    SUPERSEDED,
+    UNJUDGED,
     Departures,
+    Ending,
     ended_holder_left,
     has_ended,
     settle_departure,
@@ -118,7 +121,7 @@ class HubClientRegistry:
         self.socket_agent: dict[Any, str] = {}
         self.socket_quota_principals: dict[Any, str] = {}
         self._socket_identity_proofs: dict[Any, tuple[str, str]] = {}
-        self._spent: dict[Any, str] = {}
+        self._spent: dict[Any, tuple[str, Ending | None]] = {}
         self._departures: Departures = {}
         self._claims: dict[Any, str] = {}
         self._unannounced: set[str] = set()
@@ -213,7 +216,7 @@ class HubClientRegistry:
         self.connected_clients.discard(websocket)
         self.socket_quota_principals.pop(websocket, None)
         self._socket_identity_proofs.pop(websocket, None)
-        lost = self._spent.pop(websocket, None)
+        lost, _ending = self._spent.pop(websocket, (None, None))
         self._capacity.note_disconnected(websocket)
         name = self.socket_agent.pop(websocket, None)
         announced = False
@@ -231,7 +234,7 @@ class HubClientRegistry:
             return lost
         return name if announced else None
 
-    def revoke_name(self, name: str) -> Any | None:
+    def revoke_name(self, name: str, *, ending: Ending | None = None) -> Any | None:
         """Detach ``name`` and release its ownership lease for operator recovery.
 
         This is the synchronous half of a governed reclaim, whether explicit
@@ -250,6 +253,8 @@ class HubClientRegistry:
         ----------
         name : str
             Agent identity whose live binding and lease are revoked.
+        ending : Ending | None, default=None
+            How the caller closes the connection (see :meth:`ending_of`).
 
         Returns
         -------
@@ -258,7 +263,7 @@ class HubClientRegistry:
         """
         websocket = self.agent_sockets.pop(name, None)
         if websocket is not None:
-            self._take_name_from(websocket, name)
+            self._take_name_from(websocket, name, ending)
             if name not in self._unannounced:
                 self._revoked[name] = websocket
                 self._name_revoked(name)
@@ -268,7 +273,9 @@ class HubClientRegistry:
         self.ownership.release(name)
         return websocket
 
-    def revoke_seat(self, name: str, *, keep: bool = False) -> tuple[Any, ...]:
+    def revoke_seat(
+        self, name: str, *, keep: bool = False, ending: Ending | None = None
+    ) -> tuple[Any, ...]:
         """Detach ``name`` and its release connection after their key was revoked.
 
         The release connection of a seat proves itself with the seat's key, so what ends
@@ -280,6 +287,8 @@ class HubClientRegistry:
             Agent identity whose key was revoked.
         keep : bool, default=False
             Leave the seat's own connection and refuse only the undecided claims on it.
+        ending : Ending | None, default=None
+            How the caller closes the connections (see :meth:`ending_of`).
 
         Returns
         -------
@@ -289,8 +298,8 @@ class HubClientRegistry:
         if keep:
             self.revoke_claims(name)
         held = (
-            None if keep else self.revoke_name(name),
-            self.revoke_name(release_connection_name(name)),
+            None if keep else self.revoke_name(name, ending=ending),
+            self.revoke_name(release_connection_name(name), ending=ending),
         )
         return tuple(websocket for websocket in held if websocket is not None)
 
@@ -300,7 +309,7 @@ class HubClientRegistry:
         Its proof is older than the change that ends it: a revocation of the name, or a
         new key of the seat that holds it, whose own connection goes on.
         """
-        self._spent.update(dict.fromkeys(self.undecided_claims(name), name))
+        self._spent.update(dict.fromkeys(self.undecided_claims(name), (name, None)))
 
     def revoke_other_claims(self, name: str, websocket: Any) -> None:
         """Refuse every claim on ``name`` that is not decided yet, except that of ``websocket``.
@@ -309,7 +318,7 @@ class HubClientRegistry:
         had one, whatever they brought with them.
         """
         others = (claim for claim in self.undecided_claims(name) if claim is not websocket)
-        self._spent.update(dict.fromkeys(others, name))
+        self._spent.update(dict.fromkeys(others, (name, None)))
 
     def settle_first_key(self, name: str, websocket: Any) -> None:
         """End what was admitted before ``name`` got its first key, except ``websocket``.
@@ -327,10 +336,10 @@ class HubClientRegistry:
             The connection that proved the key and goes on.
         """
         self.revoke_other_claims(name, websocket)
-        unjudged = self.revoke_name(release_connection_name(name))
+        unjudged = self.revoke_name(release_connection_name(name), ending=UNJUDGED)
         if unjudged is not None:
             closing = asyncio.get_running_loop().create_task(
-                self.close_socket(unjudged, code=4013, reason="identity proof required"),
+                self.close_socket(unjudged, code=UNJUDGED.code, reason=UNJUDGED.reason),
                 name="synapse-close-unjudged",
             )
             self._detached.add(closing)
@@ -380,10 +389,10 @@ class HubClientRegistry:
         finally:
             self._claims.pop(websocket, None)
 
-    def _take_name_from(self, websocket: Any, name: str) -> None:
+    def _take_name_from(self, websocket: Any, name: str, ending: Ending | None) -> None:
         """Detach a live socket from ``name`` and end its right to register."""
         self.socket_agent.pop(websocket, None)
-        self._spent[websocket] = name
+        self._spent[websocket] = (name, ending)
         settle_departure(self._departures, websocket)
 
     def is_spent(self, websocket: Any) -> bool:
@@ -412,7 +421,28 @@ class HubClientRegistry:
         str | None
             The lost name, or ``None`` when the connection lost none.
         """
-        return self._spent.get(websocket)
+        lost, _ending = self._spent.get(websocket, (None, None))
+        return lost
+
+    def ending_of(self, websocket: Any) -> Ending | None:
+        """Return how a connection that lost its name ends, or ``None`` when nobody said.
+
+        A connection holds its name before its first frame is finished. When the name is
+        taken in that time, the end of the frame and the close by whoever took the name
+        come in any order. Both use this, so the client always learns the real reason.
+
+        Parameters
+        ----------
+        websocket : Any
+            The connection.
+
+        Returns
+        -------
+        Ending | None
+            The code and reason that whoever took the name gave with it.
+        """
+        _lost, ending = self._spent.get(websocket, (None, None))
+        return ending
 
     def add_unauthenticated(self, websocket: Any) -> None:
         """Record a socket in its secured-hub pre-authentication window."""
@@ -639,7 +669,7 @@ class HubClientRegistry:
         closed socket and a concurrent takeover of the same name read the
         already-evicted owner and co-bound a second live socket.
         """
-        self._take_name_from(former, sender)
+        self._take_name_from(former, sender, SUPERSEDED)
         self.socket_agent[websocket] = sender
         self.agent_sockets[sender] = websocket
         logger.info(
@@ -662,7 +692,7 @@ class HubClientRegistry:
         finally:
             # The new owner may be gone before its grant is sent. The former
             # connection holds no name any more and has to end all the same.
-            await self.close_socket(former, code=4010, reason="superseded")
+            await self.close_socket(former, code=SUPERSEDED.code, reason=SUPERSEDED.reason)
 
     async def _until_ended_holder_left(self, sender: str, websocket: Any) -> None:
         """Wait while a connection that has ended still holds ``sender``.
@@ -677,7 +707,7 @@ class HubClientRegistry:
             return holder if holder is not None and has_ended(holder) else None
 
         if await ended_holder_left(self._departures, ended_holder) and has_ended(websocket):
-            self._spent[websocket] = sender
+            self._spent[websocket] = (sender, None)
 
     async def _refuse_damped_takeover(self, sender: str, websocket: Any) -> bool:
         """Close a takeover that the cooldown or the quarantine forbids.
