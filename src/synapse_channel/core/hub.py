@@ -83,7 +83,7 @@ from synapse_channel.core.hub_exposure import (
     is_loopback_host,
 )
 from synapse_channel.core.hub_federation_gate import FrameDisposition
-from synapse_channel.core.hub_frame_pipeline import read_frame, run_frame_gates
+from synapse_channel.core.hub_frame_pipeline import carry_out_frame, read_frame, run_frame_gates
 from synapse_channel.core.hub_frame_registration import (
     DeliveryRegistrationPorts,
     SenderRegistrationPorts,
@@ -1143,7 +1143,10 @@ class SynapseHub(HubConfigView):
             routine = bound is not None and msg_type in _ROUTINE_FRAMES
             level = logging.DEBUG if routine else logging.INFO
             self._log_frame(level, sender, target, msg_type, payload, data)
-        await self._gate_frame(sender, msg_type, data, websocket)
+        await carry_out_frame(
+            self._gate_frame(sender, msg_type, data, websocket),
+            holds_name=lambda: self._still_holds(sender, websocket),
+        )
 
     def _sender_registration_ports(self) -> SenderRegistrationPorts:
         """Bind the existing deferred admission hooks to this frame's owner."""

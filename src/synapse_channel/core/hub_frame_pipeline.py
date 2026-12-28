@@ -16,6 +16,7 @@ from typing import Any
 from synapse_channel.core.hub_ingress import HubIngress
 from synapse_channel.core.protocol import MessageType, loads_bounded
 from synapse_channel.core.ratelimit import RateLimiter
+from synapse_channel.core.request_standing import request_of
 
 
 def _decode(raw: str | bytes) -> tuple[dict[str, Any] | None, str | None]:
@@ -74,6 +75,20 @@ async def read_frame(
         await send_json(websocket, system(problem, msg_type=MessageType.ERROR))
         return None
     return data
+
+
+async def carry_out_frame(frame: Awaitable[None], *, holds_name: Callable[[], bool]) -> None:
+    """Carry out one admitted frame for as long as its connection holds the name.
+
+    Parameters
+    ----------
+    frame : Awaitable[None]
+        The gates and the handler of the frame, not yet started.
+    holds_name : Callable[[], bool]
+        Asked again before each state change that the frame makes.
+    """
+    with request_of(holds_name):
+        await frame
 
 
 async def run_frame_gates(gates: Iterable[Callable[[], Awaitable[bool]]]) -> bool:

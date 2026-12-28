@@ -38,6 +38,7 @@ from typing import TYPE_CHECKING
 
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.protocol import MessageType
+from synapse_channel.core.request_standing import hub_change
 from synapse_channel.core.state import SynapseState
 from synapse_channel.core.state_models import TaskClaim
 
@@ -262,9 +263,10 @@ async def release_abandoned_claims(
 
         persist = persist_releases
 
-    released: list[AbandonedRelease] = await hub.state_mutations.run(
-        hub.state, mutate, persist=persist
-    )
+    with hub_change():
+        released: list[AbandonedRelease] = await hub.state_mutations.run(
+            hub.state, mutate, persist=persist
+        )
     for item in released:
         hub.counters.claims_released_abandoned += 1
         holder = (

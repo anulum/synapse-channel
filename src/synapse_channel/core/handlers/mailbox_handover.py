@@ -14,7 +14,8 @@ optional ``through_seq`` and a ``reason``. The hub:
    neither the name, its custodian nor an operator granted ``mailbox-handover``;
 2. answers "already applied" for a ``(from, through_seq)`` it has journalled;
 3. for a handover, routes each covered pending chat to the successor as a new chat
-   from the actor that cites the original sequence, stopping at the first refusal;
+   from the actor that cites the original sequence, stopping at the first refusal or
+   when the actor's connection loses its name;
 4. journals one ``mailbox_handover`` event naming the chats it forwarded, then
    advances the old watermark with source ``handover`` or ``closed``;
 5. answers the actor privately with a ``mailbox_handover_result``.
@@ -52,6 +53,7 @@ from synapse_channel.core.mailbox_handover import (
     record_mailbox_handover,
 )
 from synapse_channel.core.protocol import MessageType
+from synapse_channel.core.request_standing import has_standing
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
@@ -140,7 +142,7 @@ async def _apply(
         if not forwarded:
             detail = "the successor refused the first forwarded message"
             return _refused(REFUSED_FORWARD, detail, chats[0].seq)
-        # A refused forward stops the run; the watermark covers only what was forwarded.
+        # The run stopped early; the watermark covers only what was forwarded.
         covered = forwarded[-1]
     record_mailbox_handover(store, request, actor=sender, through_seq=covered, forwarded=forwarded)
     hub.mailbox_handovers.add(request.source, covered)
@@ -167,6 +169,8 @@ async def _forward(
         return []
     forwarded: list[int] = []
     for event in chats:
+        if not has_standing():
+            break
         frame = forward_frame(event, source=request.source, successor=request.successor)
         frame["sender"] = actor
         routing = await route_chat(

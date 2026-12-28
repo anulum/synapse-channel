@@ -823,6 +823,11 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
         RuntimeError,
     ),
     "RelayWireError": ("synapse_channel.core.operator_relay_wire", "relay_wire", ValueError),
+    "RequestSupersededError": (
+        "synapse_channel.core.request_standing",
+        "request_superseded",
+        RuntimeError,
+    ),
     "RoleGrantError": ("synapse_channel.core.role_grants", "role_grant", ValueError),
     "RootCeremonyError": (
         "synapse_channel.core.root_ceremony",

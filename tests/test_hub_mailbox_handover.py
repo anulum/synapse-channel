@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 from hang_guard import HANG_GUARD_SECONDS
-from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
+from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub, until
 from synapse_channel.core.acl import MAILBOX_HANDOVER, MESSAGE, AclPolicy, AclRule
 from synapse_channel.core.handlers import mailbox_handover as handler
 from synapse_channel.core.handlers.messaging import ChatRouting, route_chat
@@ -259,6 +259,40 @@ def test_the_access_mapping_names_the_mailbox_and_the_successor() -> None:
     ]
     assert len(handler.handover_access({"from": OLD, "to": " "})) == 1
     assert len(handler.handover_access({})) == 1
+
+
+async def test_a_handover_ends_when_its_actor_loses_the_name(tmp_path: Path) -> None:
+    """An operator revokes the actor after the first message; the rest stays where it is."""
+    store = EventStore(tmp_path / "hub.db")
+    try:
+        async with running_hub(_hub(store)) as (hub, uri):
+            peer = await connect_agent("X/peer", uri)
+            boss = await connect_agent(BOSS, uri)
+            successor = await connect_agent(NEW, uri)
+            try:
+                for number in range(60):
+                    await _send(peer, OLD, f"mail {number}")
+                await _wait_pending(store, 60)
+                start = store.max_seq()
+                fields: dict[str, Any] = {"from": OLD, "to": NEW, "reason": "ended"}
+                await boss.agent.send_message(MessageType.MAILBOX_HANDOVER, **fields)
+                async with asyncio.timeout(HANG_GUARD_SECONDS):
+                    while not store.read_since(start, kinds=(EventKind.CHAT,)):
+                        await asyncio.sleep(0)
+                hub.clients.revoke_name(BOSS)
+                await until(lambda: bool(store.read_since(0, kinds=(EventKind.MAILBOX_HANDOVER,))))
+                left, _through = hub.mailbox_pending.pending_chats(OLD, through_seq=start, limit=60)
+            finally:
+                await close_agents(peer, boss, successor)
+        sent = store.read_since(start, kinds=(EventKind.CHAT,))
+        (record,) = store.read_since(0, kinds=(EventKind.MAILBOX_HANDOVER,))
+    finally:
+        store.close()
+    done = record.payload["forwarded"]
+    assert 0 < len(done) < 60
+    assert [event.payload["handover_of"] for event in sent] == done
+    assert record.payload["through_seq"] == done[-1]
+    assert len(done) + len(left) == 60
 
 
 async def test_a_project_custodian_closes_its_presence_holders_mailbox_and_strangers_are_refused(

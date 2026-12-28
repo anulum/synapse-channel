@@ -77,6 +77,14 @@ The ACL model and its evaluation are implemented in
   first-come semantics, and a pre-lease hub ignores the fields — a mixed fleet
   keeps working. A lapsed or lost token self-heals: past the offline window the
   name returns to first-come-first-owned.
+- **A state change needs the name until it is made** (`core/request_standing.py`):
+  state changes run one after the other, and each waits for its journal write. A
+  request that waits for its turn is checked again when the turn comes. If another
+  connection has taken over the name in the meantime, or an operator has revoked
+  it, the request changes nothing and writes no journal row. A mailbox handover
+  asks before each message that it forwards. It stops when the name is lost, and
+  its journal row names only what it had forwarded until then. The connection gets
+  no separate answer: the hub has already told it that the name is lost.
 - **Zero-config trust-on-first-use identity** (`machine_identity.py` +
   `core/identity_pins.py` + the trust-on-first-use posture in
   `core/hub_identity_gate.py`): with no operator input at all, the first

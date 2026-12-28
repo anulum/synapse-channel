@@ -450,22 +450,31 @@ async def until(holds: Callable[[], bool]) -> None:
             await asyncio.sleep(0.01)
 
 
+class SlowWrite:
+    """One state change of a hub whose journal write lasts until the test ends it.
+
+    It joins the queue of the state changes at the next turn of the event loop.
+    """
+
+    def __init__(self, hub: SynapseHub) -> None:
+        self.began = threading.Event()
+        self.end = threading.Event()
+        self.done = asyncio.create_task(
+            hub.state_mutations.run(hub.state, lambda _state: None, persist=self._write)
+        )
+
+    def _write(self, _result: None) -> None:
+        self.began.set()
+        self.end.wait(HANG_GUARD_SECONDS)
+
+
 @contextlib.asynccontextmanager
 async def slow_disk(hub: SynapseHub) -> AsyncIterator[Callable[[], None]]:
     """Hold the hub's state changes in one journal write; yield what lets it end."""
-    written = threading.Event()
-    began = threading.Event()
-
-    def write(_result: None) -> None:
-        began.set()
-        written.wait(HANG_GUARD_SECONDS)
-
-    task = asyncio.create_task(
-        hub.state_mutations.run(hub.state, lambda _state: None, persist=write)
-    )
+    write = SlowWrite(hub)
     try:
-        await until(began.is_set)
-        yield written.set
+        await until(write.began.is_set)
+        yield write.end.set
     finally:
-        written.set()
-        await task
+        write.end.set()
+        await write.done

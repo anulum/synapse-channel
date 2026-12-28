@@ -30,6 +30,7 @@ from synapse_channel.core.atomic_operations import (
     OperationDraft,
     OperationRecord,
 )
+from synapse_channel.core.request_standing import require_standing
 from synapse_channel.core.state import SynapseState
 
 if TYPE_CHECKING:
@@ -196,6 +197,10 @@ class SerializedStateMutationActor:
     Non-durable hubs mutate the live state directly under the same lock.  This
     keeps one ordering model without paying the copy cost when there is no I/O
     boundary to cross.
+
+    A request can wait here for a long time.  When its turn comes, it is refused
+    with :class:`~synapse_channel.core.request_standing.RequestSupersededError`
+    if its connection no longer holds the name of the sender.
     """
 
     def __init__(self) -> None:
@@ -263,6 +268,7 @@ class SerializedStateMutationActor:
             not publish its private candidate.
         """
         async with self._lock:
+            require_standing()
             if persist is None:
                 result = mutate(subject)
                 if publish is not None:
@@ -323,6 +329,7 @@ class SerializedStateMutationActor:
         else:
             candidate_publisher = publish_candidate
         async with self._lock:
+            require_standing()
             if authorize is not None:
                 authorize()
             existing = lookup()
