@@ -185,7 +185,7 @@ PROBE_EXCLUSIONS: dict[str, dict[int, tuple[str, str]]] = {
 
 #: Every conditional-skip line in ``tests/``, by file: (line count, justification class).
 SKIP_LEDGER: dict[str, tuple[int, str]] = {
-    # Fifteen platform markers, and one helper that skips when this process may
+    # Sixteen platform markers, and one helper that skips when this process may
     # not create a symbolic link.
     "tests/_platform_caps.py": (17, "platform-guard + filesystem-capability"),
     "tests/_portable_exec.py": (1, "platform-guard"),
