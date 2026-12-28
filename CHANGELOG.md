@@ -497,6 +497,9 @@ gigabyte or more.
 - **The page about protocol conformance says that the HTTP server answers MCP
   2026-07-28.** It called this revision refused, although the server has served it since
   0.99.70. The other pages were right.
+- **The command guide covers offline plans from the first draft to a revision.** It shows how
+  to save and read a plan, check its dependencies and assignments, and append a reviewed
+  revision, and tells these steps apart from tasks in an app and from the shared task plan.
 - **The page about the stability of the interface links the names of each module again.** Its
   link led to a file that the published site leaves out. Five more pages now stand in the
   menu of the site and in `llms.txt`, among them the ones about the Claude Code plugin and
