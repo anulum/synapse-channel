@@ -16,6 +16,10 @@ remain separate from the historical version entries below.
 
 ## Unreleased
 
+- Give Git ten seconds instead of one to name the worktree of a file that is
+  claimed or released. On a busy machine one second was not always enough, and
+  the claim was refused as if the file lay outside every workspace. A Git that
+  does not answer at all is now named as the reason.
 - Name the lease's fencing epoch when releasing the active file's claim.
   - The editor remembers the epoch from its own `claim_granted` or
     `handoff_granted`, never from a state snapshot.

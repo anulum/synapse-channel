@@ -31,6 +31,20 @@ export type WorkspaceClaimResult =
   | { ok: true; request: WorkspaceClaimRequest }
   | { ok: false; reason: string };
 
+/** How long a claim waits for Git. The limit only ends a Git that hangs. */
+const CLAIM_GIT_WAIT_MS = 10_000;
+
+/** Markers are drawn again at the next change, so a slow Git holds the editor up no longer. */
+const MARKER_GIT_WAIT_MS = 1_000;
+
+/** A scope that could not be named: no usable root, or a Git that did not answer in time. */
+interface ScopeFailure {
+  failure: "no-root" | "no-answer";
+}
+
+const NO_ROOT: ScopeFailure = { failure: "no-root" };
+const NO_ANSWER: ScopeFailure = { failure: "no-answer" };
+
 function isWithin(root: string, candidate: string): boolean {
   const path = relative(root, candidate);
   return path === "" || (path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path));
@@ -58,7 +72,7 @@ function canonicalFilePath(path: string): string | undefined {
   }
 }
 
-function repositoryRoot(workspaceRoot: string): string | undefined {
+function repositoryRoot(workspaceRoot: string, waitMs: number): { root: string } | ScopeFailure {
   const env: NodeJS.ProcessEnv = { ...process.env, LC_ALL: "C" };
   for (const name of [
     "GIT_DIR",
@@ -73,29 +87,31 @@ function repositoryRoot(workspaceRoot: string): string | undefined {
   const result = spawnSync("git", ["-C", workspaceRoot, "rev-parse", "--show-toplevel"], {
     encoding: "utf8",
     env,
-    timeout: 1000,
+    timeout: waitMs,
     killSignal: "SIGKILL",
     maxBuffer: 65_536,
     windowsHide: true,
   });
-  if (result.error !== undefined) return undefined;
+  if (result.error !== undefined) {
+    return (result.error as NodeJS.ErrnoException).code === "ETIMEDOUT" ? NO_ANSWER : NO_ROOT;
+  }
   if (result.status !== 0) {
     return result.status === 128 && result.stderr.includes("not a git repository")
-      ? workspaceRoot : undefined;
+      ? { root: workspaceRoot } : NO_ROOT;
   }
   const output = result.stdout.replace(/\r?\n$/, "");
   const root = canonicalPath(output);
-  return root !== undefined && isWithin(root, workspaceRoot) ? root : undefined;
+  return root !== undefined && isWithin(root, workspaceRoot) ? { root } : NO_ROOT;
 }
 
-/** Resolve an editor file against the narrowest containing workspace root. */
-export function workspaceFileScope(
+function fileScope(
   filePath: string,
   workspaceRoots: readonly string[],
-): WorkspaceFileScope | undefined {
+  waitMs: number,
+): WorkspaceFileScope | ScopeFailure {
   const file = canonicalFilePath(filePath);
   if (file === undefined) {
-    return undefined;
+    return NO_ROOT;
   }
   const containingRoots = workspaceRoots
     .map(canonicalPath)
@@ -103,14 +119,24 @@ export function workspaceFileScope(
     .sort((left, right) => right.length - left.length);
   const workspaceRoot = containingRoots[0];
   if (workspaceRoot === undefined) {
-    return undefined;
+    return NO_ROOT;
   }
-  const worktree = repositoryRoot(workspaceRoot);
-  if (worktree === undefined) {
-    return undefined;
+  const repository = repositoryRoot(workspaceRoot, waitMs);
+  if ("failure" in repository) {
+    return repository;
   }
+  const worktree = repository.root;
   const path = relative(worktree, file).split(sep).join("/");
-  return path.length > 0 && isWithin(worktree, file) ? { worktree, path } : undefined;
+  return path.length > 0 && isWithin(worktree, file) ? { worktree, path } : NO_ROOT;
+}
+
+/** Resolve an editor file against the narrowest containing workspace root, for its markers. */
+export function workspaceFileScope(
+  filePath: string,
+  workspaceRoots: readonly string[],
+): WorkspaceFileScope | undefined {
+  const scope = fileScope(filePath, workspaceRoots, MARKER_GIT_WAIT_MS);
+  return "failure" in scope ? undefined : scope;
 }
 
 function exactTaskId(identity: string, worktree: string, path: string): string {
@@ -128,16 +154,19 @@ export function workspaceClaimRequest(
   identity: string,
   filePath: string,
   workspaceRoots: readonly string[],
+  gitWaitMs = CLAIM_GIT_WAIT_MS,
 ): WorkspaceClaimResult {
   const canonicalIdentity = identity.trim();
   if (canonicalIdentity.length === 0) {
     return { ok: false, reason: "SYNAPSE mutation withheld because the editor identity is empty." };
   }
-  const scope = workspaceFileScope(filePath, workspaceRoots);
-  if (scope === undefined) {
+  const scope = fileScope(filePath, workspaceRoots, gitWaitMs);
+  if ("failure" in scope) {
     return {
       ok: false,
-      reason: "SYNAPSE mutation withheld because the file is not in a canonical workspace root.",
+      reason: scope.failure === "no-answer"
+        ? "SYNAPSE mutation withheld because Git did not name the worktree in time."
+        : "SYNAPSE mutation withheld because the file is not in a canonical workspace root.",
     };
   }
   return {

@@ -10,10 +10,24 @@ import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, relative, sep } from "node:path";
+import { delimiter, join, relative, sep } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { HANG_GUARD_MS } from "../../cockpit/test/hostTime.js";
-import { workspaceClaimRequest } from "../src/workspaceScope.js";
+import { workspaceClaimRequest, workspaceFileScope } from "../src/workspaceScope.js";
+
+/** Put a Git in front of the real one that first runs the given shell line. */
+async function withGitThat<T>(folder: string, line: string, use: () => T): Promise<T> {
+  await mkdir(folder);
+  const real = process.env.PATH ?? "";
+  const program = `#!/bin/sh\n${line}\nPATH='${real}' exec git "$@"\n`;
+  await writeFile(join(folder, "git"), program, { mode: 0o755 });
+  try {
+    process.env.PATH = `${folder}${delimiter}${real}`;
+    return use();
+  } finally {
+    process.env.PATH = real;
+  }
+}
 
 describe("workspaceClaimRequest", () => {
   let temporary = "";
@@ -135,6 +149,42 @@ describe("workspaceClaimRequest", () => {
       if (previous === undefined) delete process.env.PATH;
       else process.env.PATH = previous;
     }
+  });
+
+  it("waits for a Git that answers late on a busy machine, but draws no marker then", async () => {
+    const repository = join(temporary, "busy");
+    const file = join(repository, "live.ts");
+    await mkdir(repository);
+    const created = spawnSync("git", ["init", "--quiet", repository], {
+      encoding: "utf8", timeout: HANG_GUARD_MS,
+    });
+    expect(created.status, created.stderr).toBe(0);
+    await writeFile(file, "export {};\n");
+    const [claim, marker] = await withGitThat(join(temporary, "late"), "sleep 2", () => [
+      workspaceClaimRequest("seat", file, [repository]),
+      workspaceFileScope(file, [repository]),
+    ]);
+    expect(claim).toMatchObject({
+      ok: true,
+      request: { worktree: realpathSync.native(repository), paths: ["live.ts"] },
+    });
+    expect(marker).toBeUndefined();
+  });
+
+  it("names a Git that does not answer and draws no marker for it", async () => {
+    const workspace = join(temporary, "silent-git");
+    const file = join(workspace, "live.ts");
+    await mkdir(workspace);
+    await writeFile(file, "export {};\n");
+    const [claim, marker] = await withGitThat(join(temporary, "silent"), "exec sleep 3600", () => [
+      workspaceClaimRequest("seat", file, [workspace], 200),
+      workspaceFileScope(file, [workspace]),
+    ]);
+    expect(claim).toEqual({
+      ok: false,
+      reason: "SYNAPSE mutation withheld because Git did not name the worktree in time.",
+    });
+    expect(marker).toBeUndefined();
   });
 
   it("preserves meaningful whitespace in a real Git root", async () => {
