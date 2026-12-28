@@ -14,6 +14,8 @@ import shlex
 import unicodedata
 from pathlib import Path
 
+from synapse_channel.core.identifiers import MAX_SENDER_LENGTH
+
 
 def terminal_text(value: object) -> str:
     """Return ``value`` as one line with every control made visible.
@@ -41,6 +43,17 @@ def terminal_text(value: object) -> str:
         else:
             rendered.append(character)
     return "".join(rendered)
+
+
+def terminal_name(name: str) -> str:
+    """Return a claimed name for one line, cut where a valid name has to end.
+
+    The hub logs a name that it refuses and names it in its answer; one frame may
+    carry a name of many hundred thousand characters.
+    """
+    if len(name) <= MAX_SENDER_LENGTH:
+        return terminal_text(name)
+    return f"{terminal_text(name[:MAX_SENDER_LENGTH])}… ({len(name)} characters)"
 
 
 def terminal_chat_line(sender: object, payload: object) -> str:

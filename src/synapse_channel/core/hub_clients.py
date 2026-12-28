@@ -35,7 +35,7 @@ from synapse_channel.core.name_ownership import DEFAULT_LEASE_OFFLINE_TTL, NameO
 from synapse_channel.core.protocol import SENDER_HUB, MessageType
 from synapse_channel.core.role_mailbox import is_role_mailbox_key
 from synapse_channel.core.takeover_policy import TakeoverPolicy
-from synapse_channel.core.terminal_text import terminal_text
+from synapse_channel.core.terminal_text import terminal_name
 
 logger = logging.getLogger("synapse.hub")
 
@@ -61,7 +61,7 @@ def _disallowed_sender_refusal(sender: str) -> tuple[str, str, str] | None:
         return ("reserved identity refused", text, "reserved identity")
     if not is_valid_sender(sender):
         text = (
-            f"Name '{terminal_text(sender)}' is not a valid agent identifier. "
+            f"Name '{terminal_name(sender)}' is not a valid agent identifier. "
             "Use 1-256 ASCII characters (letters, digits, '.', '_', '-') with at most "
             "one '/' namespace separator, and not 'all'."
         )
@@ -745,7 +745,7 @@ class HubClientRegistry:
             logger.warning(
                 "%s sender=%s requester_host=%s",
                 log_prefix,
-                terminal_text(sender),
+                terminal_name(sender),
                 self.remote_host(websocket),
             )
             await send_json(

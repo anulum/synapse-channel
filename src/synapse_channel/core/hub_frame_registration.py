@@ -20,7 +20,7 @@ from synapse_channel.core.delivery_registration import bind_delivery_registratio
 from synapse_channel.core.hub_clients import DeliverySession, HubClientRegistry
 from synapse_channel.core.identifiers import is_valid_sender
 from synapse_channel.core.protocol import MessageType
-from synapse_channel.core.terminal_text import terminal_text
+from synapse_channel.core.terminal_text import terminal_name
 
 logger = logging.getLogger("synapse.hub")
 
@@ -95,7 +95,7 @@ async def register_sender(
     if clients.is_spent(websocket):
         logger.info(
             "frame dropped sender=%s requester_host=%s reason=connection lost its name",
-            terminal_text(sender),
+            terminal_name(sender),
             clients.remote_host(websocket),
         )
         return None

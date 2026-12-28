@@ -325,9 +325,13 @@ async def test_reserved_sender_stays_first_and_escapes_warning_log(
 
 
 async def test_invalid_sender_is_refused_before_authentication_and_pinning(
-    tmp_path: Path,
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """An invalid sender on a secured hub fails 4009 invalid identity before auth/TOFU."""
+    """An invalid sender on a secured hub fails 4009 invalid identity before auth/TOFU.
+
+    The log of the hub keeps no more of the name than a valid one may have.
+    """
+    crafted = "Syn\u0430pseHub" * 1000
     hub = SynapseHub(
         authenticator=TokenAuthenticator("secret-token"),
         require_identity_binding=True,
@@ -338,7 +342,7 @@ async def test_invalid_sender_is_refused_before_authentication_and_pinning(
             await websocket.send(
                 json.dumps(
                     {
-                        "sender": "Syn\u0430pseHub",
+                        "sender": crafted,
                         "type": "heartbeat",
                         "token": "wrong-token",
                     }
@@ -349,11 +353,16 @@ async def test_invalid_sender_is_refused_before_authentication_and_pinning(
                 await websocket.recv()
 
     assert refused["type"] == "name_conflict"
+    shown = f"{crafted[:256]}… (10000 characters)"
+    assert refused["payload"].startswith(f"Name '{shown}' is not a valid agent identifier.")
     assert exc_info.value.rcvd is not None
     assert exc_info.value.rcvd.code == 4009
     assert exc_info.value.rcvd.reason == "invalid identity"
     assert hub.agent_sockets == {}
     assert not (tmp_path / "pins.json").exists()
+    logged = "\n".join(record.getMessage() for record in caplog.records)
+    assert f"sender={shown} requester_host=" in logged
+    assert crafted[:257] not in logged
 
 
 def test_connect_failures_excludes_invalid_identity_from_name_conflict() -> None:

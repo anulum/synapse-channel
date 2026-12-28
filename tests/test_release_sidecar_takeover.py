@@ -125,17 +125,25 @@ async def test_a_connection_whose_name_was_revoked_registers_under_no_other(
     async with running_hub(hub) as (_, uri):
         async with connect(uri) as revoked:
             await _join(revoked, "P/x0", "own-secret", "T")
-            assert hub.clients.revoke_name("P/x0") is not None
+            lost = hub.clients.revoke_name("P/x0")
+            assert lost is not None and hub.clients.is_spent(lost)
 
-            for name in ("P/x1", "P/x0"):
+            for name, shown in {
+                "P/x1": "P/x1 ",
+                "P/x0": "P/x0 ",
+                "P/x2\n\x1b[2Jforged": r"P/x2\n\x1b[2Jforged ",
+                "x" * 9000: "x" * 256 + "… (9000 characters) ",
+                "y" * 256: "y" * 256 + " ",
+            }.items():
                 await send_json(revoked, sender=name, type="heartbeat", token="own-secret")
-                await _until(partial(_logged, caplog, f"frame dropped sender={name} "))
+                await _until(partial(_logged, caplog, f"frame dropped sender={shown}"))
                 assert hub.clients.agent_sockets == {}
 
             async with connect(uri) as successor:
                 await send_json(successor, sender="P/x0", type="heartbeat", token="own-secret")
                 await read_until_type(successor, "welcome")
         await _until(lambda: not hub.clients.connected_clients)
+        assert not hub.clients.is_spent(lost)
 
 
 async def test_a_takeover_whose_sender_left_at_once_takes_no_name() -> None:
