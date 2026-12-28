@@ -994,6 +994,12 @@ def verify_event_signature(
     -------
     SignedEventVerificationResult
         Stable result describing success or the refusal reason.
+
+    Notes
+    -----
+    The time of a signature is judged only after the signature itself. ``EXPIRED``
+    therefore says that the key is the right one and came too late, or that the key
+    has reached its own end; a forged signature is ``BAD_SIGNATURE`` at any time.
     """
     signature = frame.get("signature")
     if not isinstance(signature, Mapping):
@@ -1036,13 +1042,6 @@ def verify_event_signature(
         return SignedEventVerificationResult.BAD_SIGNATURE
     if isinstance(sequence_raw, bool) or not isinstance(sequence_raw, int) or sequence_raw < 1:
         return SignedEventVerificationResult.SEQUENCE_MISMATCH
-    if not _timestamp_is_fresh(
-        signed_at,
-        now_float,
-        window_seconds=trust_bundle.replay_cache.window_seconds,
-        future_skew_seconds=trust_bundle.replay_cache.future_skew_seconds,
-    ):
-        return SignedEventVerificationResult.EXPIRED
     nonce = str(signature.get("nonce") or "")
     supplied = str(signature.get("value") or "")
     if not nonce or not supplied:
@@ -1054,6 +1053,13 @@ def verify_event_signature(
         key.verifier().verify(decoded_signature, signed_payload)
     except (InvalidSignature, ValueError):
         return SignedEventVerificationResult.BAD_SIGNATURE
+    if not _timestamp_is_fresh(
+        signed_at,
+        now_float,
+        window_seconds=trust_bundle.replay_cache.window_seconds,
+        future_skew_seconds=trust_bundle.replay_cache.future_skew_seconds,
+    ):
+        return SignedEventVerificationResult.EXPIRED
     admission = trust_bundle.replay_cache.admit(
         key_id,
         required_sender,

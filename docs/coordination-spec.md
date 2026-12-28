@@ -1422,8 +1422,8 @@ The private refusal, same-key recovery, replay and restart journey is pinned by
 > reconnects on **one** hub; it does not span hubs. Cross-hub name continuity is
 > the separate trust-on-first-use key-pinning layer (close code `4013`), not this
 > lease. Note that close code `4013` is overloaded across identity-binding
-> failure, a genuine key change, and hub-at-capacity refusal; only `4016` is
-> unambiguous.
+> failure, a genuine key change, a registration signature that the hub read too
+> late, and hub-at-capacity refusal; only `4016` is unambiguous.
 
 ## 10. Operation attempts
 

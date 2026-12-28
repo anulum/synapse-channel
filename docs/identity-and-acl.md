@@ -98,6 +98,12 @@ The ACL model and its evaluation are implemented in
   `XDG_DATA_HOME` selects another machine key. Redirecting `XDG_DATA_HOME` creates a second machine key
   under that new data home; the hub then refuses the pinned seat with the same
   close code `4013`. `synapse doctor` names `XDG_DATA_HOME` as the holder.
+  A signature that the hub reads outside its time window of ten seconds says
+  nothing against the key: the hub refuses that attempt with `4013`,
+  `registration signature expired` and verification result `expired`, admits and
+  pins nothing, and the client signs in again. The same holds for a key of an
+  operator bundle, unless that key has itself expired. A forged signature is
+  refused as such, however late it comes.
   Unsigned names keep classic semantics unless the hub runs
   with `--require-identity-proof`, which refuses a registration that proves
   no key (close code `4013`, `identity proof required`, verification result

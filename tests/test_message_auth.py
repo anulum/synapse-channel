@@ -629,7 +629,7 @@ def test_event_signature_reports_missing_unknown_expired_and_malformed_metadata(
         SignedEventVerificationResult.BAD_SIGNATURE,
         SignedEventVerificationResult.BAD_SIGNATURE,
         SignedEventVerificationResult.SEQUENCE_MISMATCH,
-        SignedEventVerificationResult.EXPIRED,
+        SignedEventVerificationResult.BAD_SIGNATURE,
         SignedEventVerificationResult.BAD_SIGNATURE,
         SignedEventVerificationResult.BAD_SIGNATURE,
     )

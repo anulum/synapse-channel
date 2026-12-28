@@ -45,6 +45,15 @@ presence daemons add more, so a large fleet can reach the ceiling.
   clients need their caller to reconnect. Check readiness and pending messages.
 - **Retry.** The cap is transient under churn; a moment later a slot usually frees.
 
+## `[NAME] the signed registration reached the hub outside its time window … (code 4013)`
+
+A client signs its registration, and the hub accepts that signature for ten
+seconds. A hub or a workstation that stands still for longer, for example for
+lack of memory, reads it too late. The key is not refused: connect again. An
+unbounded waiter does so by itself. The hub logs `registration signature expired`
+with the age of the signature. If an idle hub repeats the refusal, compare the
+clocks of both machines.
+
 ## A WebSocket handshake fails through an SSH tunnel
 
 The hub checks the exact HTTP Host authority before admitting a WebSocket

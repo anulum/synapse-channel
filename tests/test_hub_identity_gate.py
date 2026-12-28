@@ -446,8 +446,7 @@ async def test_pin_refusal_same_key_id_and_trailing_space_are_distinguished(
     with caplog.at_level(logging.WARNING, logger="synapse.hub"):
         assert await gate.verify_identity("PROJ/alice", expired, _FakeWebSocket()) is False
     assert [record.getMessage() for record in caplog.records] == [
-        "identity pin refused name=PROJ/alice pinned_key=machine-aaa111 "
-        "presented_key=machine-aaa111 detail=expired"
+        "registration signature expired name=PROJ/alice key=machine-aaa111 age_seconds=15.0"
     ]
     assert "not presented key" not in sent[-1]["message"]
     assert "XDG_DATA_HOME" not in sent[-1]["message"]
@@ -464,8 +463,7 @@ async def test_pin_refusal_same_key_id_and_trailing_space_are_distinguished(
     with caplog.at_level(logging.WARNING, logger="synapse.hub"):
         assert await gate.verify_identity("PROJ/long", long_expired, _FakeWebSocket()) is False
     assert [record.getMessage() for record in caplog.records] == [
-        f"identity pin refused name=PROJ/long pinned_key={long_key_id} "
-        f"presented_key={'k' * 64}... detail=expired"
+        f"registration signature expired name=PROJ/long key={'k' * 64}... age_seconds=15.0"
     ]
     assert "not presented key" not in sent[-1]["message"]
 

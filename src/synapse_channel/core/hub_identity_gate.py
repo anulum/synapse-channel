@@ -140,6 +140,24 @@ def _bundle_for_connection(
     return EventSignatureTrustBundle(keys=keys, replay_cache=bundle.replay_cache)
 
 
+def _came_too_late(
+    result: SignedEventVerificationResult,
+    bundle: EventSignatureTrustBundle,
+    signature: dict[str, Any],
+    *,
+    now: float,
+) -> bool:
+    """Return whether the right key signed too long ago, and has not itself expired.
+
+    Only then does it help to sign in again. A key that has reached its end needs an
+    operator.
+    """
+    if result is not SignedEventVerificationResult.EXPIRED:
+        return False
+    ends_at = bundle.keys[str(signature["key_id"])].expires_at
+    return ends_at is None or ends_at >= now
+
+
 class HubIdentityGate:
     """Admit a socket only when it proves the identity it registers as.
 
@@ -307,12 +325,19 @@ class HubIdentityGate:
         if bundle is None:
             result = SignedEventVerificationResult.UNKNOWN_KEY
         else:
+            now = self._clock()
             result = verify_registration(
                 data,
                 trust_bundle=_bundle_for_connection(bundle, sender),
-                now=self._clock(),
+                now=now,
                 required_sender=sender,
             )
+            signature: dict[str, Any] = data.get("signature") or {}
+            if _came_too_late(result, bundle, signature, now=now):
+                await self._refuse_expired_proof(
+                    sender, signature, websocket, now=now, limits=bundle.replay_cache
+                )
+                return False
         if result is SignedEventVerificationResult.VALID:
             return True
         logger.warning("identity binding denied for %s: %s", sender, result.value)
@@ -335,6 +360,8 @@ class HubIdentityGate:
         - name pinned, frame proves the pinned key → admit;
         - name pinned, signature missing or proving anything else → refuse
           (the squatter path — omitting the signature must not bypass the pin);
+        - either way, a signature read outside its time window → refuse this
+          attempt only, so that the client signs in again;
         - name unpinned, frame carries a signature AND its public key, and the
           self-contained proof verifies → pin and admit (first use);
         - name unpinned, a presented proof FAILS → refuse (a broken proof is
@@ -379,6 +406,11 @@ class HubIdentityGate:
         except ImportError:
             self._warn_crypto_missing()
             return await self._admit_unproven(sender, websocket)
+        if result is SignedEventVerificationResult.EXPIRED:
+            await self._refuse_expired_proof(
+                sender, signature, websocket, now=now, limits=self._tofu_replay
+            )
+            return False
         if result is not SignedEventVerificationResult.VALID:
             logger.warning("identity first-use proof failed for %s: %s", sender, result.value)
             await self._refuse(
@@ -430,6 +462,11 @@ class HubIdentityGate:
         if result is SignedEventVerificationResult.VALID:
             self._touch_pinned_replay(subject, signed_at=float(signature["signed_at"]))
             return True
+        if result is SignedEventVerificationResult.EXPIRED:
+            await self._refuse_expired_proof(
+                sender, signature, websocket, now=now, limits=replay_cache
+            )
+            return False
         await self._refuse_pin_mismatch(
             pin_store,
             subject,
@@ -571,6 +608,43 @@ class HubIdentityGate:
             ),
             reason="identity pin mismatch",
             verification_result=detail,
+        )
+
+    async def _refuse_expired_proof(
+        self,
+        sender: str,
+        signature: dict[str, Any],
+        websocket: Any,
+        *,
+        now: float,
+        limits: MessageReplayCache,
+    ) -> None:
+        """Refuse a proof read outside its time window, without calling its key foreign.
+
+        A hub or client that stood still delivers a signature too late although the
+        key is the right one. A client that reads ``identity`` in the close reason
+        stops for good, so this reason does not contain the word and the client
+        signs in again. Nothing is admitted or pinned here.
+        """
+        age = now - float(signature["signed_at"])
+        logger.warning(
+            "registration signature expired name=%s key=%s age_seconds=%.1f",
+            sender,
+            _safe_key_id_token(str(signature.get("key_id") or "")),
+            age,
+        )
+        await self._refuse(
+            websocket,
+            sender,
+            message=(
+                f"registration signature expired: {sender!r} signed it {abs(age):.1f} seconds "
+                f"{'before' if age >= 0 else 'after'} the time of this hub, and the hub accepts "
+                f"at most {limits.window_seconds:g} before and {limits.future_skew_seconds:g} "
+                "after. The key is not refused: connect again. If this repeats, compare the "
+                "clocks of both machines."
+            ),
+            reason="registration signature expired",
+            verification_result=SignedEventVerificationResult.EXPIRED.value,
         )
 
     async def _admit_unproven(self, sender: str, websocket: Any) -> bool:

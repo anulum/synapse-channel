@@ -38,7 +38,9 @@ CAPACITY_CLOSE_CODE = 4013
 The hub overloads ``4013``: a connect refused because the table is full
 (``reason="hub at capacity"``) and a registration refused because it did not
 prove its identity (``reason="identity binding failed"`` / ``"identity pin
-mismatch"``). Disambiguate on the reason text, not the code alone.
+mismatch"``). A signature that the hub read too late reads ``"registration
+signature expired"`` and may be sent again. Disambiguate on the reason text, not
+the code alone.
 """
 
 NAME_CONFLICT_CLOSE_CODE = 4009
@@ -316,6 +318,37 @@ def registration_failure_exit_code(code: int | None, reason: str) -> int:
     return 1
 
 
+def _refused_or_full(reason: str) -> str:
+    """Return the guidance for ``4013``, which a refused proof and a full hub share.
+
+    Parameters
+    ----------
+    reason : str
+        The hub's reason text in lower case.
+
+    Returns
+    -------
+    str
+        What to do about a foreign key, a late signature or a full connection table.
+    """
+    if "identity" in reason:
+        return (
+            "identity proof refused: the name is bound to an identity key this "
+            "process did not prove. Connect from the machine holding that key, "
+            "or follow the recovery path in the hub error message"
+        )
+    if "expired" in reason:
+        return (
+            "the signed registration reached the hub outside its time window: the hub "
+            "or this machine was too busy, or their clocks differ. Connect again; if "
+            "this repeats, compare the clocks"
+        )
+    return (
+        "hub at capacity: too many connections are open. Retry shortly, reap "
+        "stale waiters, or restart the hub with a higher --max-clients"
+    )
+
+
 def _guidance_for(code: int, reason: str) -> str | None:
     """Return actionable guidance for a hub close, disambiguating reused codes.
 
@@ -348,16 +381,7 @@ def _guidance_for(code: int, reason: str) -> str | None:
             )
         return "name already online from another session. Reconnect with a unique --name"
     if code == CAPACITY_CLOSE_CODE:
-        if "identity" in reason_l:
-            return (
-                "identity proof refused: the name is bound to an identity key this "
-                "process did not prove. Connect from the machine holding that key, "
-                "or follow the recovery path in the hub error message"
-            )
-        return (
-            "hub at capacity: too many connections are open. Retry shortly, reap "
-            "stale waiters, or restart the hub with a higher --max-clients"
-        )
+        return _refused_or_full(reason_l)
     if code == SUPERSEDED_CLOSE_CODE:
         if "auth" in reason_l:
             return (
