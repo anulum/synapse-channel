@@ -15,6 +15,7 @@ in a child interpreter, so the test runner's own descriptors are never moved.
 from __future__ import annotations
 
 import asyncio
+import errno
 import io
 import json
 import logging
@@ -32,16 +33,17 @@ from typing import Any
 import pytest
 from websockets.asyncio.client import ClientConnection
 
-from _platform_caps import requires_linux
+from _platform_caps import requires_linux, requires_posix_mode_bits
 from full_disk import RefusedWrites, no_room_for_files
 from hang_guard import HANG_GUARD_SECONDS, read_until
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel import agent_tmux_wait, cli_messaging_wait, seat_waiter
-from synapse_channel.agent_tmux_registry import record_waiter_stop, registry_path
+from synapse_channel.agent_tmux_registry import passing_fault, record_waiter_stop, registry_path
 from synapse_channel.agent_tmux_types import AgentTmuxConfig, run_tmux_command
 from synapse_channel.agent_tmux_wait import _wait_command
 from synapse_channel.cli_messaging_wait import registered_line
 from synapse_channel.client.agent import SynapseAgent
+from synapse_channel.core.private_dir import PrivateDirError
 from synapse_channel.pane_bridge_wait import run_probed_wait
 from synapse_channel.seat_hold import SeatHolder
 from synapse_channel.seat_waiter import (
@@ -844,3 +846,26 @@ def test_a_stopped_waiter_is_also_recorded_in_the_session_ledger(
     without.waiter._record(config, "no ledger here")  # the registry only
     # Without a ledger only the registry hears of it; the ledger keeps its one line.
     assert len(list(read_events(tmp_path / "ledger"))) == 1
+
+
+def test_a_folder_that_a_full_disk_refuses_may_be_made_later() -> None:
+    """The refusal of the folder carries the storage error, and that one decides.
+
+    The limit that the other cases use refuses bytes and no folder, and a disk without
+    room for a folder would hurt the host, so the refusal is raised here by hand.
+    """
+    with pytest.raises(PrivateDirError) as refused:
+        raise PrivateDirError("cannot create") from OSError(errno.ENOSPC, "no space")
+    fault = passing_fault(refused.value)
+    assert fault is not None and fault.errno == errno.ENOSPC
+
+
+@requires_posix_mode_bits
+def test_a_folder_that_permissions_refuse_is_refused_for_good(tmp_path: Path) -> None:
+    """Waiting gives nobody a right, so the caller hears of it at once."""
+    locked = tmp_path / "locked"
+    locked.mkdir(mode=0o500)
+    with pytest.raises(PrivateDirError) as refused:
+        registry_path(replace(_config(tmp_path, "ws://h"), registry_dir=locked / "registry"))
+    assert isinstance(refused.value.__cause__, PermissionError)
+    assert passing_fault(refused.value) is None

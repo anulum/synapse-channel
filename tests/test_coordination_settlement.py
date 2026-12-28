@@ -388,6 +388,22 @@ def test_a_contradiction_of_another_attempt_changes_nothing(settled: Journal) ->
     assert settled.status() == before
 
 
+def test_a_contradiction_counts_when_another_attempt_closed_the_operation(
+    journal: Journal,
+) -> None:
+    """The attempt ledger keeps none here, so the settlement reads the observation itself."""
+    journal.open(OTHER_ATTEMPT)
+    journal.end(OTHER_ATTEMPT)
+    journal.observe("observed", "verified", attempt_id=OTHER_ATTEMPT)
+    journal.observe("observed", "verified")
+    journal.retain(journal.admit())
+    assert journal.status().reason == "eligible"
+    journal.observe("observed", "not_verified")
+    journal.observe("observed", "verified")
+    assert journal.status().reason == "contradiction_disqualified"
+    assert journal.ledger.operation_eligible(OPERATION) is False
+
+
 def test_an_observation_against_the_marker_of_the_hub_makes_nothing_eligible(
     tmp_path: Path,
 ) -> None:
