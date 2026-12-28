@@ -72,6 +72,11 @@ The hub does not compare what the executor says with what the observer saw. An a
 that ended as `not_started` or `confirmed_failed`, or that was sealed, can be admitted
 after a positive observation. The judge has to refuse it.
 
+The hub keeps the actors of the operation out of its settlement. It does not compare the
+observer, the judge and the keeper with each other, so one seat that holds the three
+grants may act as all of them. Give the grants to different projects when they have to
+be different people; the rows name each sender.
+
 A result is never more than cooperative here: a program that does not ask the hub is
 not stopped by it.
 
