@@ -22,6 +22,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from fixtures.open_files import paths_in_use
 from fixtures.opencode.llm import ScriptedLlmServer
 from fixtures.opencode.process import find_opencode, isolated_environment
 from fixtures.tmux_reap import stop_private_tmux_server
@@ -217,17 +218,7 @@ def _release_extracted_libraries(root: Path) -> None:
         and path.stat().st_uid == os.getuid()
         and path.stat().st_nlink == 1
     ]
-    lsof = shutil.which("lsof")
-    if not libraries or lsof is None:
-        return
-    observed = subprocess.run(
-        [lsof, "-nP", "--", *map(str, libraries)],
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=HANG_GUARD_SECONDS,
-    )
-    if observed.returncode == 1 and not observed.stdout.strip():
+    if libraries and not paths_in_use(libraries):
         for path in libraries:
             path.unlink()
 
