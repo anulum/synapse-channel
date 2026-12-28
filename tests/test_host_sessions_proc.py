@@ -529,10 +529,10 @@ time.sleep(0.001)
             assert child.stdin is not None
             child.stdin.write("x")
             child.stdin.flush()
-            reaper = threading.Thread(target=child.wait, kwargs={"timeout": 5})
+            reaper = threading.Thread(target=child.wait, kwargs={"timeout": HANG_GUARD_SECONDS})
             reaper.start()
             try:
-                deadline = time.monotonic() + 5
+                deadline = time.monotonic() + HANG_GUARD_SECONDS
                 while reaper.is_alive():
                     assert time.monotonic() < deadline
                     try:
@@ -548,6 +548,45 @@ time.sleep(0.001)
                 child.stdin.close()
                 reaper.join(timeout=HANG_GUARD_SECONDS)
                 assert not reaper.is_alive()
+
+
+@requires_proc
+def test_a_process_that_ends_before_its_descriptors_are_listed_yields_no_metadata(
+    tmp_path: Path,
+) -> None:
+    """The refusal names the closing identity check, not the listing that failed first."""
+    program = """
+import subprocess, sys
+from pathlib import Path
+from synapse_channel.host_sessions_proc import process_metadata
+observed = subprocess.Popen(
+    [sys.executable, "-c", sys.argv[1]], stdin=subprocess.PIPE, stdout=subprocess.PIPE
+)
+assert observed.stdout.readline() == b"ready\\n"
+listing = f"/proc/{observed.pid}/fd"
+def end_before_the_listing(event, arguments):
+    if event == "os.scandir" and str(arguments[0]) == listing:
+        observed.kill()
+        observed.wait()
+sys.addaudithook(end_before_the_listing)
+try:
+    process_metadata(observed.pid, paths=False, context=True, context_root=Path(sys.argv[2]))
+except FileNotFoundError as gone:
+    print(observed.returncode, str(gone.filename).replace(str(observed.pid), "PID"))
+"""
+    target = (
+        "import ctypes, sys; assert ctypes.CDLL(None).prctl(15, b'codex', 0, 0, 0) == 0; "
+        "print('ready', flush=True); sys.stdin.read()"
+    )
+    outcome = subprocess.run(
+        [sys.executable, "-c", program, target, str(tmp_path)],
+        env=_child_env(),
+        capture_output=True,
+        text=True,
+        timeout=HANG_GUARD_SECONDS,
+        check=False,
+    )
+    assert (outcome.returncode, outcome.stdout, outcome.stderr) == (0, "-9 /proc/PID\n", "")
 
 
 def test_kernel_clock_reports_the_host_or_its_absence() -> None:
