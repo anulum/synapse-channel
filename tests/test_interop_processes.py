@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import socket
 import stat
 import sys
 from datetime import UTC, datetime, timedelta
@@ -44,6 +45,7 @@ from tools.interop_journey import StepFailure, Steps
 from tools.interop_oracle import JournalOracle
 
 from _platform_caps import requires_posix_mode_bits
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.identity_binding import parse_identity_trust_document
 from synapse_channel.core.persistence import EventStore
 
@@ -149,6 +151,21 @@ def test_a_listening_process_is_used_and_then_reaped(tmp_path: Path) -> None:
     ) as process:
         assert process.poll() is None
     assert process.poll() is not None
+
+
+def test_a_process_that_ends_in_use_keeps_its_own_exit_code(tmp_path: Path) -> None:
+    port = free_port()
+    server = (
+        "import socket, sys\n"
+        f"s = socket.socket(); s.bind(('127.0.0.1', {port})); s.listen(2)\n"
+        "s.accept(); s.accept(); sys.exit(4)\n"
+    )
+    with running(
+        [sys.executable, "-c", server], port=port, label="listener", log=tmp_path / "l.log"
+    ) as process:
+        socket.create_connection(("127.0.0.1", port), timeout=HANG_GUARD_SECONDS).close()
+        assert process.wait(timeout=HANG_GUARD_SECONDS) == 4
+    assert process.returncode == 4
 
 
 def test_the_typescript_client_receives_paths_never_tokens(tmp_path: Path) -> None:
