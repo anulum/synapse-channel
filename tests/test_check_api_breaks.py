@@ -103,6 +103,15 @@ def test_only_the_first_unreleased_section_declares() -> None:
     assert gate.declaring_text(changelog) == "- top"
 
 
+def test_a_version_is_found_by_its_whole_name() -> None:
+    changelog = (
+        "# Changelog\n## [0.2.0]\n### Changed\n- newer\n## [0.2.0-rc1]\n### Changed\n- trial\n"
+        "## [0.1.10]\n### Changed\n- tenth\n## [0.1.1]\n### Changed\n- older\n"
+    )
+    assert gate.declaring_text(changelog, "0.1.1") == "- older"
+    assert gate.declaring_text(changelog, "0.2.0-rc1") == "- trial"
+
+
 @pytest.mark.parametrize(
     ("path", "text", "declared"),
     [
@@ -191,6 +200,22 @@ def test_a_version_that_may_be_released_declares_nothing(
     for tag in tags:
         _git(root, "tag", tag)
     assert _run(root, base) == gate.EXIT_UNDECLARED
+
+
+@pytest.mark.parametrize(
+    ("tags", "branch", "expected"),
+    [([], "v0.1.0", gate.EXIT_UNDECLARED), (["v0.1.0"], "v0.2.0", gate.EXIT_DECLARED)],
+    ids=["the-version-before", "the-version-in-preparation"],
+)
+def test_a_branch_named_like_a_version_is_no_release(
+    tmp_path: Path, tags: list[str], branch: str, expected: int
+) -> None:
+    """Only a tag releases a version, whatever else carries its name."""
+    root, base = _repository(tmp_path, _preparing())
+    for tag in tags:
+        _git(root, "tag", tag)
+    _git(root, "branch", branch)
+    assert _run(root, base) == expected
 
 
 def _fragment(root: Path, name: str, text: str | bytes) -> None:
