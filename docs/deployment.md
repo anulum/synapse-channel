@@ -1193,8 +1193,9 @@ takeover. On a busy hub it can keep its name until its last frames are handled; 
 client that is back before that waits for it, for about three seconds at most, and
 then takes the free name. An ownership lease protects the name in this time too, and a
 claim does not outlast a revocation of its name, a new key of its seat or the first key
-that the name is pinned to. A client that closes its connection while it waits gets
-neither the name nor a lease on it.
+that the name is pinned to. The same holds for a claim on the release connection of the
+seat. A client that closes its connection while it waits gets neither the name nor a
+lease on it.
 
 The takeover swap is atomic from every other session's point of view: the hub rebinds the name to the new socket *before* the
 eviction close handshake runs, so a directed message racing the takeover is

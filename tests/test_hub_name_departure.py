@@ -39,6 +39,7 @@ from synapse_channel.core.name_departure import (
     settle_departure,
 )
 from synapse_channel.core.name_ownership import DEFAULT_LEASE_OFFLINE_TTL
+from synapse_channel.core.release_sidecar import release_connection_name
 from synapse_channel.machine_identity import ensure_machine_identity
 
 NAME = "PROJ/builder"
@@ -59,14 +60,15 @@ async def _register(websocket: ClientConnection, **fields: object) -> None:
 
 async def _claim(hub: SynapseHub, websocket: ClientConnection, **fields: object) -> None:
     """Send the registration; return once the hub weighs this claim and waits with it."""
-    waiting = len(hub.clients.undecided_claims(NAME))
-    await send_json(websocket, **{"type": "heartbeat", "sender": NAME, **fields})
-    await until(lambda: len(hub.clients.undecided_claims(NAME)) > waiting)
+    name = str(fields.get("sender", NAME))
+    waiting = len(hub.clients.undecided_claims(name))
+    await send_json(websocket, **{"type": "heartbeat", "sender": name, **fields})
+    await until(lambda: len(hub.clients.undecided_claims(name)) > waiting)
 
 
-async def _held(hub: SynapseHub) -> object:
-    await until(lambda: NAME in hub.clients.agent_sockets)
-    return hub.clients.agent_sockets[NAME]
+async def _held(hub: SynapseHub, name: str = NAME) -> object:
+    await until(lambda: name in hub.clients.agent_sockets)
+    return hub.clients.agent_sockets[name]
 
 
 def _pinning_hub(tmp_path: Path) -> SynapseHub:
@@ -230,23 +232,7 @@ async def test_a_claim_without_a_proof_ends_when_the_name_gets_its_first_key(
     tmp_path: Path,
 ) -> None:
     """The unproven claim came first and waits; the owner of the key gets the name."""
-    hub = SynapseHub(
-        hub_id="syn-test", auth_timeout=HANG_GUARD_SECONDS, identity_pin_path=tmp_path / "pins.json"
-    )
-    identity = ensure_machine_identity(base=tmp_path)
-    proven = sign_registration(
-        {
-            "type": "heartbeat",
-            "sender": NAME,
-            "target": "System",
-            "payload": "",
-            "identity_public_key": identity.public_key,
-        },
-        private_key=load_signing_key(identity.key_path),
-        key_id=identity.key_id,
-        nonce="nonce-of-the-owner",
-        sequence=1,
-    )
+    hub = _pinning_hub(tmp_path)
     async with running_hub(hub) as (_, uri), connect(uri) as stranger, connect(uri) as owner:
         first = await connect(uri)
         await _register(first)
@@ -256,10 +242,32 @@ async def test_a_claim_without_a_proof_ends_when_the_name_gets_its_first_key(
             await first.close()
             await until(lambda: has_ended(former))
             await _claim(hub, stranger, takeover=True)
-            await _claim(hub, owner, **proven)
+            await _claim(hub, owner, **_proof(tmp_path))
             assert hub.identity_pins.pinned(NAME) is not None
             go_on()
             await read_until_type(stranger, "name_conflict")
+            assert await _verdict(owner) == "held"
+
+
+async def test_an_unproven_claim_on_the_release_connection_ends_with_the_first_key_too(
+    tmp_path: Path,
+) -> None:
+    """The release connection of a seat with a key has to prove that key."""
+    hub, side = _pinning_hub(tmp_path), release_connection_name(NAME)
+    async with running_hub(hub) as (_, uri), connect(uri) as stranger, connect(uri) as owner:
+        first = await connect(uri)
+        await _register(first, sender=side)
+        former = await _held(hub, side)
+        async with slow_disk(hub) as go_on:
+            await send_json(first, type="release", sender=side, task_id="T1")
+            await first.close()
+            await until(lambda: has_ended(former))
+            await _claim(hub, stranger, sender=side)
+            await _register(owner, **_proof(tmp_path))
+            await until(lambda: hub.identity_pins.pinned(NAME) is not None)
+            go_on()
+            await until(lambda: not hub.clients.undecided_claims(side))
+            assert side not in hub.clients.agent_sockets
             assert await _verdict(owner) == "held"
 
 

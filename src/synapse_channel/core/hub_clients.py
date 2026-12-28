@@ -304,10 +304,12 @@ class HubClientRegistry:
     def revoke_other_claims(self, name: str, websocket: Any) -> None:
         """Refuse every claim on ``name`` that is not decided yet, except that of ``websocket``.
 
-        Its proof gave the name its first key. The others were admitted without one.
+        Its proof gave the name its first key. The others were admitted without one, and so
+        were the claims on the release connection, which has to prove the same key.
         """
-        others = (claim for claim in self.undecided_claims(name) if claim is not websocket)
-        self._spent.update(dict.fromkeys(others, name))
+        for claimed in (name, release_connection_name(name)):
+            others = (claim for claim in self.undecided_claims(claimed) if claim is not websocket)
+            self._spent.update(dict.fromkeys(others, claimed))
 
     def belongs_to_another(self, name: str, claim: dict[str, Any], websocket: Any) -> bool:
         """Return whether ``claim`` on ``name`` is refused because another client has the name.
