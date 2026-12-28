@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import os
 import select
 import socket
 import subprocess
@@ -40,11 +41,13 @@ UNANSWERED = "did not answer the opening of the connection"
 
 
 @pytest.fixture
-def absent_hub() -> Iterator[str]:
-    """Return the address of a port that is taken and refuses every connection."""
-    with socket.socket() as taken:
-        taken.bind(("127.0.0.1", 0))
-        yield f"ws://127.0.0.1:{taken.getsockname()[1]}"
+def absent_hub() -> str:
+    """Return the closed address of the whole run, which refuses on every system.
+
+    A port that a test only holds refuses on Linux and Windows; macOS leaves the attempt
+    without an answer.
+    """
+    return os.environ["SYNAPSE_URI"]
 
 
 @contextlib.contextmanager
