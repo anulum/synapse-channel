@@ -207,6 +207,8 @@ as it is written. When nothing has that name, `read`, `edit`, `ls`, `grep` and
 given, so an edit could reach a file with another spelling than the one that was
 checked. The admitted 0.87.1 edits only the path it is given. Before adopting
 the new host, the guard has to refuse an edit whose path does not exist as written.
+The notes of [1.12.0](https://github.com/earendil-works/pi/releases/tag/v1.12.0) name
+no further change to it.
 
 [Codex CLI 0.180.0](https://github.com/openai/codex/releases/tag/rust-v0.180.0)
 gives eligible `workspace-write` sessions automatic approval review unless a
