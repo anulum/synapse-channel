@@ -926,3 +926,22 @@ def test_reconciliation_reserve_isolates_declarer_enforces_bound_and_replays_in_
     assert restored.seal_records_of("op-1") == 1
     assert restored.closing_readback_records_of("op-1") == 2
     assert restored.reconciliation_records_of("op-1") == 2
+
+
+def test_the_limit_is_named_only_when_nothing_else_is_wrong() -> None:
+    """The hub ends an attempt for a lost contradiction, so the limit may hide no other fault."""
+    ledger = OperationLedger(None)
+    ledger.declare("op-1", "T1", "file")
+    for _ in range(MAX_RECORDS_PER_OPERATION):
+        ledger.add_record("op-1")
+
+    def refusal(verifier: str = "file_change", about: str = "op-1", task: str = "T1") -> str | None:
+        seen = ResultVerification(about, verifier, "unknown", "unknown", "not_checked", "check")
+        request = {"record": "verification", "task_id": task, "operation_id": "op-1"}
+        decoded = decode_operation_record({**request, "verification": seen.to_json()})
+        return evidence_refusal(ledger, decoded, sender="Q/checker")
+
+    assert refusal() == REFUSED_RECORD_LIMIT
+    assert refusal(verifier="git_publication") == REFUSED_VERIFIER_MISMATCH
+    assert refusal(about="op-2") == REFUSED_OPERATION_MISMATCH
+    assert refusal(task="T2") == REFUSED_TASK_MISMATCH

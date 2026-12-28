@@ -23,6 +23,7 @@ from collections.abc import AsyncIterator, Callable, Iterator
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any, cast
 
 from cryptography import x509
@@ -281,8 +282,10 @@ async def connect_agent(
     token: str | None = None,
     takeover: bool = False,
     wake_capability: str | None = None,
+    identity_key: tuple[Path, str] | None = None,
 ) -> AgentHandle:
     recorder = Recorder()
+    key_path, key_id = (str(identity_key[0]), identity_key[1]) if identity_key else (None, "")
     if wake_capability is None:
         agent = SynapseAgent(
             name,
@@ -292,6 +295,8 @@ async def connect_agent(
             verbose=False,
             token=token,
             takeover=takeover,
+            identity_key_path=key_path,
+            identity_key_id=key_id,
         )
     else:
         agent = SynapseAgent(
@@ -303,6 +308,8 @@ async def connect_agent(
             token=token,
             takeover=takeover,
             wake_capability=wake_capability,
+            identity_key_path=key_path,
+            identity_key_id=key_id,
         )
     task = asyncio.create_task(agent.connect())
     handle = AgentHandle(agent=agent, recorder=recorder, task=task)

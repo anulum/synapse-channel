@@ -92,7 +92,6 @@ def _both_ledgers_read_the_same_attempts(journal: Path, expected: int) -> None:
             assert summary is not None
             _closed, attempts = summary
             opened += len(attempts)
-            assert settlement.capacity_snapshot(operation_id).attempts_opened == len(attempts)
             for attempt in attempts:
                 read = settlement.attempt_state(operation_id, attempt.attempt_id)
                 assert read == attempt.state

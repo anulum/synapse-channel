@@ -178,9 +178,15 @@ class HubIngress:
         An open hub, and a socket admitted by a shared token, are narrowed. A
         socket whose token names the seat keeps that seat's full release.
         """
-        if self._authenticator is None:
-            return True
-        return not self._sidecar_roster.bound(websocket)
+        return not self.token_names_the_seat(websocket)
+
+    def token_names_the_seat(self, websocket: Any) -> bool:
+        """Return whether the token that admitted ``websocket`` names its seat.
+
+        A shared token admits any name, so it proves none. An open hub admits
+        without a token.
+        """
+        return self._sidecar_roster.bound(websocket)
 
     def forget_owner_bound(self, websocket: Any) -> None:
         """Drop a closed socket from the sidecar roster."""

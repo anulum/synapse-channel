@@ -1994,6 +1994,87 @@ MUST NOT be refused for its level. Without the option the rule is not claimed.
 
 **Pinned by.** `tests/test_hub_operation_triggers.py`.
 
+### INV-ST-1 — only an authenticated outsider with the grant settles an attempt
+
+**Normative.** An `operation_admission`, `operation_custody` or
+`operation_custody_withdrawal` MUST be refused `unauthenticated` unless a credential of
+the connection proves its name (a connect token that names the seat, or a registration
+signed by a key enrolled for it; a token that admits any name proves none),
+`actor_forbidden` to the declarer of the operation and to the executor of any of its
+attempts, whatever they hold, and `not_authorised` without `operation-admit` or
+`operation-custody` on the task. The
+handler MUST enforce all three also on a hub without `--require-acl` or without an
+access file. A request with a missing or an unknown field MUST be refused
+`invalid_request`; no field may state who the caller is or which intent the attempt
+was opened for.
+
+**Implementation.** `core/handlers/operation_settlement.py`,
+`core/settlement_requests.py`,
+`core/coordination_settlement.py:CoordinationSettlementLedger`.
+
+**Pinned by.** `tests/test_hub_operation_settlement.py`,
+`tests/test_hub_settlement_expected_answers.py`,
+`tests/test_settlement_requests.py`.
+
+### INV-ST-2 — an admission names the state it has judged
+
+**Normative.** An admission MUST be refused `stale_state` unless its
+`observation_seq` is the latest verification that names the attempt and comes from no
+actor, its `admission_index` is the number of the attempt's admissions, its
+`parent_generation` is the generation the hub reads, and that generation fits the
+rules that the intent names. The attempt MUST have ended in a row that names it.
+`admitted` MUST follow a positive observation whose row stands after the row that ended
+the attempt. An attempt MUST have at most two
+admissions, the second with another verdict. The decision, the row and the stored
+answer MUST be made under the lock that orders every durable change, so that two
+requests from the same state leave one row.
+
+**Implementation.** `core/coordination_settlement.py`,
+`core/handlers/operation_settlement.py`.
+
+**Pinned by.** `tests/test_hub_operation_settlement.py`,
+`tests/test_coordination_settlement.py`.
+
+### INV-ST-3 — a refusal of the hub leaves no row
+
+**Normative.** A refused settlement request MUST write nothing to the journal, MUST
+count towards no limit and MUST NOT be stored under its key. An answer that added a
+row MUST be stored with it in one transaction, and the same request MUST return it
+without a second row.
+
+**Implementation.** `core/handlers/operation_settlement.py`.
+
+**Pinned by.** `tests/test_hub_operation_settlement.py`.
+
+### INV-ST-4 — an attempt is eligible only while every row says so
+
+**Normative.** An attempt MUST be reported eligible only when its latest admission is
+`admitted`, no `operation_fail_closed` row names it, no contradiction followed the
+admitted observation, its latest observation is positive and its custody is retained
+under exactly that admission. The answer MUST be derived from the journal alone and
+MUST be the same after a restart. An admission, a custody, a withdrawal or a closing row
+MUST count only when the hub would write exactly this row from the state before it.
+
+**Implementation.** `core/coordination_settlement.py`.
+
+**Pinned by.** `tests/test_coordination_settlement.py`,
+`tests/test_settlement_reads_the_hub_journal.py`,
+`tests/test_hub_settlement_expected_answers.py`.
+
+### INV-ST-5 — a contradiction that finds no place still ends the eligibility
+
+**Normative.** When the hub refuses a verification of a named attempt only because the
+records of the operation are full (`record_limit`), and that verification is a
+contradiction, the hub MUST write one `operation_fail_closed` row with the reason
+`capacity_refusal` before it answers, and MUST write no second one for the attempt.
+`record_limit` MUST be answered only when nothing else is wrong with the record.
+
+**Implementation.** `core/handlers/operation_records.py`,
+`core/operation_records.py:evidence_refusal`.
+
+**Pinned by.** `tests/test_hub_operation_settlement.py`,
+`tests/test_operation_records.py`.
+
 ## 11. Task status lifecycle
 
 ### INV-TS-1 — a terminal task status is final

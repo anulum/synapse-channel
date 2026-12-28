@@ -74,6 +74,7 @@ from synapse_channel.core.authorisation_intent import (
     IntentStatement,
     parse_intent_statement,
 )
+from synapse_channel.core.coordination_settlement import CoordinationSettlementLedger
 from synapse_channel.core.decision_notes import DecisionNotes
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.execution_outcome import ExecutionOutcome, outcome_from_json
@@ -562,6 +563,8 @@ class OperationLedger:
         self._entries: dict[str, _Entry] = {}
         self._attempts = AttemptLedger(None)
         self._decision_notes = DecisionNotes(store)
+        self._store = store
+        self._settlement: CoordinationSettlementLedger | None = None
         if store is None:
             return
         for event in store.iter_events(kinds=RESTORED_KINDS):
@@ -637,6 +640,17 @@ class OperationLedger:
     def decision_notes(self) -> DecisionNotes:
         """Return the evidence, verdict, correction and approval notes of the journal."""
         return self._decision_notes
+
+    @property
+    def settlement(self) -> CoordinationSettlementLedger | None:
+        """Return the settlements that the journal holds, or ``None`` without a journal.
+
+        They are read at the first question about one, so a hub that settles nothing
+        keeps nothing about them.
+        """
+        if self._settlement is None and self._store is not None:
+            self._settlement = CoordinationSettlementLedger(self._store)
+        return self._settlement
 
     def task_of(self, operation_id: str) -> str | None:
         """Return the task an operation was declared on, or ``None``."""
@@ -760,7 +774,10 @@ def _v2_verification_refusal(
 def evidence_refusal(
     ledger: OperationLedger, request: OperationRecordRequest, *, sender: str = ""
 ) -> str | None:
-    """Return why an outcome or verification record cannot be kept, or ``None``."""
+    """Return why an outcome or verification record cannot be kept, or ``None``.
+
+    The full bucket is the last reason: ``record_limit`` says that nothing else is wrong.
+    """
     task = ledger.task_of(request.operation_id)
     if task is None:
         return REFUSED_UNKNOWN
@@ -769,14 +786,6 @@ def evidence_refusal(
     v2_refusal = _v2_verification_refusal(ledger, request, sender)
     if v2_refusal is not None:
         return v2_refusal
-    bucket = evidence_bucket(ledger, request, sender=sender)
-    if bucket == BUCKET_RECONCILIATION:
-        if ledger.reconciliation_records_of(request.operation_id) >= (
-            ledger.reconciliation_limit_of(request.operation_id)
-        ):
-            return REFUSED_RECORD_LIMIT
-    elif ledger.records_of(request.operation_id) >= MAX_RECORDS_PER_OPERATION:
-        return REFUSED_RECORD_LIMIT
     body: ExecutionOutcome | ResultVerification | None = request.outcome or request.verification
     if body is None or body.operation_id != request.operation_id:
         return REFUSED_OPERATION_MISMATCH
@@ -785,6 +794,14 @@ def evidence_refusal(
         effect is None or request.verification.verifier != VERIFIER_FOR_EFFECT[effect]
     ):
         return REFUSED_VERIFIER_MISMATCH
+    bucket = evidence_bucket(ledger, request, sender=sender)
+    if bucket == BUCKET_RECONCILIATION:
+        if ledger.reconciliation_records_of(request.operation_id) >= (
+            ledger.reconciliation_limit_of(request.operation_id)
+        ):
+            return REFUSED_RECORD_LIMIT
+    elif ledger.records_of(request.operation_id) >= MAX_RECORDS_PER_OPERATION:
+        return REFUSED_RECORD_LIMIT
     return None
 
 

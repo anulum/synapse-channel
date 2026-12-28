@@ -641,6 +641,44 @@ does not add agent grades to protocol envelopes.
   `not_authorised` and learns nothing. An operation not declared on the named
   task is `unknown_operation`, a malformed request `invalid_request`. Nothing
   is journalled.
+- **Operation settlement:** three requests judge and keep the result of an
+  attempt, each with `idem_key` (1 to 256 characters), and a fourth one reads.
+  Their fields are closed sets; a missing or another field is `invalid_request`.
+  - `operation_admission`: `task_id`, `operation_id`, `attempt_id`,
+    `observation_seq`, `admission_index`, `parent_generation`, `verdict`
+    (`admitted` or `refused`), `reason` (one lower-case word for `refused`, the
+    empty text for `admitted`), `evidence_bundle_sha256`, `statement_sha256`.
+  - `operation_custody`: `task_id`, `operation_id`, `attempt_id`,
+    `admission_sha256`, `candidate_id`, `custody_id`, `manifest_sha256`,
+    `request_sha256`.
+  - `operation_custody_withdrawal`: `task_id`, `operation_id`, `attempt_id`,
+    `admission_sha256` and a `reason` of 1 to 512 characters.
+  - `operation_settlement`: `operation_id` and `attempt_id`, without `idem_key`.
+
+  All four are answered with `operation_settlement_result`: `request`, `answer`,
+  `operation_id`, `attempt_id`, `seq` (0 without a row), `request_key`,
+  `live.replayed`, and a sentence in `payload`. A recorded admission or custody
+  also carries `admission_sha256`. `answer` is `recorded`, `already_recorded`,
+  `status`, or a refusal: `invalid_request` (both ids are then empty),
+  `no_journal`, `unauthenticated`, `not_authorised`, `actor_forbidden`,
+  `unknown_operation`, `unknown_attempt`, `attempt_not_ended`,
+  `attempt_end_unnamed`, `stale_state`, `observation_not_decisive`,
+  `redundant_verdict`, `correction_limit_reached`, `no_admitted_row`,
+  `admission_digest_mismatch`, `custody_already_recorded` or
+  `no_retained_custody`. The writing requests need a credential that proves the name of
+  the caller (a token that names the seat, or a signed registration of an enrolled
+  key) and `operation-admit` or `operation-custody` on the task, which the handler enforces
+  also without `--require-acl`; an actor of the operation is always refused. Only
+  a request that adds a row stores its answer. A refusal journals nothing, and the
+  same request is decided again. `operation_settlement` is answered to the readers
+  of `operation_state` with `attempt_state`, `eligible`, `reason`,
+  `intent_sha256`, `observation_seq`, `observation_disposition`,
+  `admission_index` (what the next admission has to name), `admission_sha256`,
+  `custody_disposition` and `parent_generation`. The hub opens neither the
+  evidence bundle nor the statement. When a contradiction is refused with
+  `record_limit`, the hub journals one `operation_fail_closed` row for the attempt,
+  which is never eligible afterwards. See the
+  [settlement contract](coordination-settlement.md).
 - **Fleet planning input:** `entitlement_advert` records one owner's redacted
   pool advertisement as an audit-only journal row after the proven-sender,
   `entitlement-advertise` ACL and durable-journal gates. It is never broadcast.

@@ -5,10 +5,12 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — durable coordination settlement ledger
-"""Durable attempt-scoped admission, custody, fail-closed, and capacity settlement.
+"""Admission, custody and eligibility of one attempt, read from the hub's journal.
 
-This module implements the append-only coordination settlement contract over
-:class:`~synapse_channel.core.persistence.EventStore`:
+One process writes the journal: the hub. This module reads the rows, says what
+they mean and decides whether a request may add one. It writes nothing itself.
+A decision returns the row that the hub then commits, and the ledger counts that
+row only when it reads it back from the journal.
 
 * **Observation disposition** (:func:`classify_observation`): effect decides
   first, then result, splitting the seven valid ``(effect, result)`` pairs into
@@ -17,84 +19,82 @@ This module implements the append-only coordination settlement contract over
   ``absent``/``not_checked``), and three suspensions
   (``observed``/``not_checked``, ``unknown``/``not_verified``,
   ``unknown``/``not_checked``).
-* **Bounded per-operation capacity**: a shared pool of 32 general rows plus
-  ten writer-bound reserved rows for each opened attempt up to ``max_attempts``
-  (default 4, total bound ``32 + 10 * 4 = 72``). Opening past ``max_attempts``
-  is refused with ``capacity_exhausted`` before journalling.
-* **Compare-and-append admission**: an authenticated, non-actor holder of
-  ``operation-admit`` names the latest observation sequence, governing parent
-  generation, and admission head it read; any mismatch is refused without
-  appending. At most one correction row per attempt is permitted.
-* **Exact-digest custody**: an authenticated, non-actor holder of
-  ``operation-custody`` binds custody to the exact digest of the current
-  ``admitted`` row under unique scope ``<operation_id>:<attempt_id>``, with
-  idempotent exact retries and one reserved withdrawal row.
-* **Shared fail-closed slot**: one reserved row per attempt shared between hub
-  ``capacity_refusal`` and authenticated non-actor ``policy_invalidated``
-  (requiring exact admitted digest and a governing generation strictly later
-  than the admission's parent generation). The first writer wins; subsequent
-  valid callers receive the kept record without appending a second row.
-* **Replay-derived eligibility**: settlement eligibility is derived purely from
-  durable journal order so live state and cold replay after restart agree.
+* **Bounded rows**: an attempt has at most two admissions, one custody with one
+  withdrawal, and one fail-closed row
+  (:data:`MAX_SETTLEMENT_ROWS_PER_ATTEMPT`). Everything else about an operation
+  is counted where the hub admits it
+  (:class:`~synapse_channel.core.operation_records.OperationLedger`).
+* **Admission**: an authenticated holder of ``operation-admit`` who is no actor
+  of the operation names the latest observation, the generation of the rules and
+  the number of admissions it has read. Any difference is refused. One
+  correction is possible, and it has to change the verdict.
+* **Custody**: an authenticated holder of ``operation-custody`` who is no actor
+  binds custody to the digest of the current ``admitted`` row. The same values
+  again return the kept row. One withdrawal can follow.
+* **Fail-closed slot**: one row for each attempt, either ``capacity_refusal`` of
+  the hub or ``policy_invalidated`` under a strictly later generation of the
+  rules. The first one stays.
 * **One account of the attempts**: which operations and attempts exist, who their
-  actors are and whether an attempt has ended is read from the hub's own
+  actors are and whether an attempt has ended is read by the hub's own
   :class:`~synapse_channel.core.operation_attempt_ledger.AttemptLedger`, fed with
   the same rows. An attempt can be admitted only when the row that ended it names
   it; the end that a row of an earlier release left unnamed admits nothing.
+* **One set of rules**: a settlement row counts only when the hub would write exactly
+  this row from the state before it. The reading therefore asks the functions that
+  decide a request, and compares their row with the one in the journal.
 """
 
 from __future__ import annotations
 
 import hashlib
-import json
 import re
 import threading
-import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
 from synapse_channel.core.acl import (
     OPERATION_ADMIT,
     OPERATION_CUSTODY,
-    OPERATION_EVIDENCE,
-    OPERATION_SEAL,
     AclPolicy,
     task_grant,
 )
+from synapse_channel.core.aef_canonical import canonical_json
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.operation_attempt_ledger import RESTORED_KINDS, AttemptLedger
-from synapse_channel.core.operation_attempts import APPROVED_FRESH
 from synapse_channel.core.persistence import EventStore, StoredEvent
 from synapse_channel.core.result_verification_record import (
     EFFECTS,
     RESULTS,
-    SCHEMA_V2,
     parse_journal_verification_scope,
 )
-
-SHARED_POOL_LIMIT = 32
-"""Default per-operation shared pool for non-reserved rows."""
-
-RESERVED_ROWS_PER_ATTEMPT = 10
-"""Reserved writer-bound rows charged when an attempt opens."""
-
-MAX_RESERVED_ATTEMPTS = 4
-"""Default maximum number of opened attempts per operation."""
-
-TOTAL_OPERATION_ROW_BOUND = SHARED_POOL_LIMIT + RESERVED_ROWS_PER_ATTEMPT * MAX_RESERVED_ATTEMPTS
-"""Default maximum durable non-declaration rows per operation (72)."""
+from synapse_channel.core.settlement_requests import (
+    VERDICT_ADMITTED,
+    AdmissionRequest,
+    CustodyRequest,
+    SettlementRequestError,
+    WithdrawalRequest,
+    decode_admission_request,
+    decode_custody_request,
+    decode_withdrawal_request,
+)
 
 MAX_ADMISSIONS_PER_ATTEMPT = 2
 """Initial admission verdict plus at most one correction per attempt."""
 
+MAX_SETTLEMENT_ROWS_PER_ATTEMPT = MAX_ADMISSIONS_PER_ATTEMPT + 3
+"""Two admissions, one custody, its withdrawal and one fail-closed row."""
+
+HUB_RULE_GENERATION = 0
+"""The generation of compiled rules this hub reads: none, so prose rules govern it.
+
+A hub that reads generations has to keep counting the admissions of earlier ones: it
+decides a request by its own generation and reads a row by the one the row names.
+"""
+
 DISPOSITION_POSITIVE = "positive"
 DISPOSITION_CONTRADICTION = "contradiction"
 DISPOSITION_SUSPENSION = "suspension"
-
-VERDICT_ADMITTED = "admitted"
-VERDICT_REFUSED = "refused"
-ADMISSION_VERDICTS = frozenset({VERDICT_ADMITTED, VERDICT_REFUSED})
 
 CUSTODY_RETAINED = "retained"
 CUSTODY_WITHDRAWN = "withdrawn"
@@ -104,10 +104,10 @@ REASON_POLICY_INVALIDATED = "policy_invalidated"
 REASON_CAPACITY_REFUSAL = "capacity_refusal"
 FAIL_CLOSED_REASONS = frozenset({REASON_POLICY_INVALIDATED, REASON_CAPACITY_REFUSAL})
 
-TERMINAL_OUTCOME_STATES = frozenset({"not_started", "confirmed_done", "confirmed_failed"})
-CLOSING_READBACK_RESULTS = frozenset({"sealed", "applied", "unsealable"})
+ADMISSION_SCHEMA = "synapse.operation-admission.v2"
+"""The schema of an admission row and the domain of its digest."""
 
-_ADMISSION_DIGEST_DOMAIN = "synapse.operation-admission.v1"
+_PROSE_RULES = "prose-rules:"
 _HEX32 = re.compile(r"[0-9a-f]{32}")
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 
@@ -117,6 +117,7 @@ _REPLAY_KINDS = (
     EventKind.OPERATION_CUSTODY,
     EventKind.OPERATION_FAIL_CLOSED,
 )
+_READ_BATCH = 1000
 
 
 class SettlementError(SynapseError, ValueError):
@@ -130,6 +131,14 @@ class SettlementError(SynapseError, ValueError):
 
 
 @dataclass(frozen=True)
+class SettlementRow:
+    """One row that a decision allows; it counts once the hub has committed it."""
+
+    kind: str
+    payload: dict[str, object]
+
+
+@dataclass(frozen=True)
 class ObservationRecord:
     """One durable attempt-scoped verification observation."""
 
@@ -140,12 +149,11 @@ class ObservationRecord:
     effect: str
     result: str
     disposition: str
-    bucket: str
 
 
 @dataclass(frozen=True)
 class AdmissionRecord:
-    """One durable compare-and-append admission row for an attempt."""
+    """One durable admission row of an attempt."""
 
     seq: int
     operation_id: str
@@ -156,6 +164,10 @@ class AdmissionRecord:
     parent_generation: int
     sender: str
     admission_sha256: str
+    intent_sha256: str
+    reason: str
+    evidence_bundle_sha256: str
+    statement_sha256: str
 
 
 @dataclass(frozen=True)
@@ -170,7 +182,10 @@ class CustodyRecord:
     admission_sha256: str
     candidate_id: str
     sender: str
-    reason: str = ""
+    reason: str
+    custody_id: str
+    manifest_sha256: str
+    request_sha256: str
 
 
 @dataclass(frozen=True)
@@ -190,7 +205,11 @@ class FailClosedRecord:
 
 @dataclass(frozen=True)
 class SettlementStatus:
-    """Current replay-derived settlement eligibility for one attempt."""
+    """Current replay-derived settlement eligibility for one attempt.
+
+    ``admission_count`` and ``latest_observation_seq`` are what the next admission
+    has to name; ``intent_sha256`` is the intent the attempt was opened for.
+    """
 
     operation_id: str
     attempt_id: str
@@ -202,20 +221,8 @@ class SettlementStatus:
     latest_disposition: str = ""
     custody_disposition: str = ""
     fail_closed_reason: str = ""
-
-
-@dataclass(frozen=True)
-class CapacitySnapshot:
-    """Row accounting snapshot for one declared operation."""
-
-    operation_id: str
-    shared_used: int
-    shared_limit: int
-    attempts_opened: int
-    max_attempts: int
-    reserved_used: int
-    total_rows: int
-    total_bound: int
+    admission_count: int = 0
+    intent_sha256: str = ""
 
 
 @dataclass
@@ -224,36 +231,20 @@ class _AttemptState:
 
     attempt_id: str
     executor: str
-    end_named: bool = False
-    """The row that ended the attempt names it."""
-    used_seal: bool = False
-    used_closing_readback: bool = False
-    used_terminal_outcome: bool = False
-    used_closing_observation: bool = False
-    used_first_contradiction: bool = False
+    ended_seq: int = 0
+    """Place of the row that ended the attempt and names it; 0 without such a row."""
     observations: list[ObservationRecord] = field(default_factory=list)
     admissions: list[AdmissionRecord] = field(default_factory=list)
     custody_rows: list[CustodyRecord] = field(default_factory=list)
     fail_closed: FailClosedRecord | None = None
-
-    def reserved_count(self) -> int:
-        """Count reserved slots spent on this attempt (0 to 10)."""
-        flags = (
-            self.used_seal,
-            self.used_closing_readback,
-            self.used_terminal_outcome,
-            self.used_closing_observation,
-            self.used_first_contradiction,
-            self.fail_closed is not None,
-        )
-        return sum(flags) + len(self.admissions) + len(self.custody_rows)
 
 
 @dataclass
 class _OperationState:
     operation_id: str
     task_id: str
-    shared_used: int = 0
+    intent_sha256: str
+    rule_generation: str
     attempts: dict[str, _AttemptState] = field(default_factory=dict)
 
 
@@ -295,74 +286,38 @@ def classify_observation(effect: str, result: str) -> str:
     return DISPOSITION_SUSPENSION
 
 
-def compute_admission_digest(
-    *,
-    operation_id: str,
-    attempt_id: str,
-    admission_index: int,
-    verdict: str,
-    observation_seq: int,
-    parent_generation: int,
-    sender: str,
-) -> str:
-    """Return the canonical SHA-256 hex digest identifying one admission row."""
-    body = {
-        "domain": _ADMISSION_DIGEST_DOMAIN,
-        "operation_id": operation_id,
-        "attempt_id": attempt_id,
-        "admission_index": admission_index,
-        "verdict": verdict,
-        "observation_seq": observation_seq,
-        "parent_generation": parent_generation,
-        "sender": sender,
-    }
-    encoded = json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()
+def compute_admission_digest(row: Mapping[str, object]) -> str:
+    """Return the SHA-256 that names one admission row.
+
+    Parameters
+    ----------
+    row : Mapping[str, object]
+        The row, or the values it will have. Only the members that the digest
+        covers are read.
+
+    Returns
+    -------
+    str
+        SHA-256 of the RFC 8785 bytes of the eleven covered values and the
+        domain, as 64 lower-case hexadecimal digits.
+    """
+    body = {"domain": ADMISSION_SCHEMA, **{name: row[name] for name in _ADMISSION_MEMBERS}}
+    return hashlib.sha256(canonical_json(body)).hexdigest()
 
 
-def _require_non_empty(value: str, label: str) -> str:
-    if not isinstance(value, str) or not value.strip():
-        raise SettlementError(f"{label} must be non-empty text", reason="invalid_request")
-    return value
-
-
-def _require_positive_int(value: object, label: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-        raise SettlementError(f"{label} must be a positive integer", reason="invalid_request")
-    return value
-
-
-def _require_attempt_id(value: str) -> str:
-    if not isinstance(value, str) or not _HEX32.fullmatch(value):
-        raise SettlementError("attempt_id must be 32 lowercase hex chars", reason="invalid_request")
-    return value
-
-
-def _require_hex64(value: str, label: str) -> str:
-    if not isinstance(value, str) or not _HEX64.fullmatch(value):
-        raise SettlementError(f"{label} must be 64 lowercase hex chars", reason="invalid_request")
-    return value
-
-
-def _require_writer(
-    *,
-    op: _OperationState,
-    sender: str,
-    permission: str,
-    acl_policy: AclPolicy | None,
-    authenticated: bool,
-    actors: frozenset[str] = frozenset(),
-) -> None:
-    """Enforce authentication, deny-by-default ACL grant, and non-actor separation."""
-    _require_non_empty(sender, "sender")
-    if not authenticated:
-        raise SettlementError("writer must be authenticated", reason="unauthenticated")
-    if not task_grant(acl_policy, sender, op.task_id, permission):
-        raise SettlementError(f"sender lacks {permission} grant", reason="not_authorised")
-    if sender in actors:
-        raise SettlementError(
-            "operation actors cannot write settlement rows", reason="actor_forbidden"
-        )
+_ADMISSION_MEMBERS = (
+    "operation_id",
+    "attempt_id",
+    "intent_sha256",
+    "admission_index",
+    "verdict",
+    "reason",
+    "observation_seq",
+    "parent_generation",
+    "evidence_bundle_sha256",
+    "statement_sha256",
+    "sender",
+)
 
 
 def _find_admitted_row(attempt: _AttemptState) -> AdmissionRecord | None:
@@ -403,14 +358,14 @@ def _eligibility_verdict(
     return True, "eligible"
 
 
-def _evaluate_attempt_status(op_id: str, attempt: _AttemptState) -> SettlementStatus:
+def _evaluate_attempt_status(op: _OperationState, attempt: _AttemptState) -> SettlementStatus:
     """Derive exact settlement eligibility strictly from replayed durable rows."""
     latest_obs = attempt.observations[-1] if attempt.observations else None
     latest_adm = attempt.admissions[-1] if attempt.admissions else None
     latest_cust = attempt.custody_rows[-1] if attempt.custody_rows else None
     eligible, reason = _eligibility_verdict(attempt, latest_obs, latest_adm, latest_cust)
     return SettlementStatus(
-        operation_id=op_id,
+        operation_id=op.operation_id,
         attempt_id=attempt.attempt_id,
         eligible=eligible,
         reason=reason,
@@ -420,6 +375,8 @@ def _evaluate_attempt_status(op_id: str, attempt: _AttemptState) -> SettlementSt
         latest_disposition=latest_obs.disposition if latest_obs else "",
         custody_disposition=latest_cust.disposition if latest_cust else "",
         fail_closed_reason=attempt.fail_closed.reason if attempt.fail_closed else "",
+        admission_count=len(attempt.admissions),
+        intent_sha256=op.intent_sha256,
     )
 
 
@@ -433,518 +390,426 @@ def _int_field(payload: Mapping[str, object], key: str) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
-class CoordinationSettlementLedger:
-    """Durable coordination settlement engine backed by :class:`EventStore`.
+def _asked(
+    row: Mapping[str, object], form: type[AdmissionRequest | CustodyRequest | WithdrawalRequest]
+) -> dict[str, object]:
+    """Return the request that ``row`` answers; the row does not keep its key."""
+    named = {name: row[name] for name in form.__dataclass_fields__ if name in row}
+    return {**named, "idem_key": "not kept in the row"}
 
-    The constructor creates and replays a settlement ledger over ``store``.
+
+def _rule_generation_of(declaration: Mapping[str, object]) -> str:
+    """Return the rules that the intent of a declaration names, or the empty text."""
+    intent = declaration.get("intent")
+    return _str_field(intent, "rule_generation") if isinstance(intent, Mapping) else ""
+
+
+def _generation_fits(rule_generation: str, parent_generation: int) -> bool:
+    """Return whether the number and the text of the rules can both be true.
+
+    Prose rules have no compiled generation, which is 0. A digest names a compiled
+    rule set, which has a generation of 1 or more.
+    """
+    return rule_generation.startswith(_PROSE_RULES) == (parent_generation == 0)
+
+
+_NOT_WRITTEN_HERE = (SettlementError, SettlementRequestError)
+"""How a row is refused that the hub would not write from the state before it."""
+
+_CUSTODY_TEXTS = tuple(name for name in CustodyRecord.__dataclass_fields__ if name != "seq")
+_FAIL_CLOSED_TEXTS = tuple(
+    name
+    for name in FailClosedRecord.__dataclass_fields__
+    if name not in {"seq", "governing_generation"}
+)
+"""The members of the two rows that are texts."""
+
+
+def _check_what_was_read(
+    op: _OperationState, attempt: _AttemptState, request: AdmissionRequest
+) -> None:
+    """Refuse a request that was made from another state than the present one."""
+    if not attempt.observations:
+        raise SettlementError("no observation recorded for attempt", reason="stale_state")
+    if (
+        request.observation_seq != attempt.observations[-1].seq
+        or request.parent_generation != HUB_RULE_GENERATION
+        or request.admission_index != len(attempt.admissions)
+    ):
+        raise SettlementError("compare-and-append state mismatch", reason="stale_state")
+    if not _generation_fits(op.rule_generation, request.parent_generation):
+        raise SettlementError(
+            "the generation does not fit the rules that the intent names", reason="stale_state"
+        )
+
+
+def _check_verdict(attempt: _AttemptState, verdict: str) -> None:
+    """Refuse a verdict that the observation cannot carry or that corrects nothing."""
+    latest = attempt.observations[-1]
+    if verdict == VERDICT_ADMITTED and latest.disposition != DISPOSITION_POSITIVE:
+        raise SettlementError(
+            "only a positive latest observation can be admitted", reason="observation_not_decisive"
+        )
+    if verdict == VERDICT_ADMITTED and latest.seq < attempt.ended_seq:
+        raise SettlementError(
+            "the latest observation is older than the end of the attempt",
+            reason="observation_not_decisive",
+        )
+    if len(attempt.admissions) >= MAX_ADMISSIONS_PER_ATTEMPT:
+        raise SettlementError("attempt correction limit reached", reason="correction_limit_reached")
+    if attempt.admissions and attempt.admissions[-1].verdict == verdict:
+        raise SettlementError("verdict duplicates current admission", reason="redundant_verdict")
+
+
+def _repeats(kept: CustodyRecord, request: CustodyRequest) -> bool:
+    """Return whether ``request`` states the values of the kept row again."""
+    names = ("admission_sha256", "candidate_id", "custody_id", "manifest_sha256", "request_sha256")
+    return all(getattr(kept, name) == getattr(request, name) for name in names)
+
+
+def _admitting_row(
+    op: _OperationState, attempt: _AttemptState, request: AdmissionRequest, sender: str
+) -> SettlementRow:
+    """Return the admission that follows the rows before it, or refuse it."""
+    if not attempt.ended_seq:
+        raise SettlementError(
+            "the row that ended the attempt does not name it", reason="attempt_end_unnamed"
+        )
+    _check_what_was_read(op, attempt, request)
+    _check_verdict(attempt, request.verdict)
+    payload: dict[str, object] = {
+        "schema": ADMISSION_SCHEMA,
+        "operation_id": op.operation_id,
+        "task_id": op.task_id,
+        "attempt_id": attempt.attempt_id,
+        "intent_sha256": op.intent_sha256,
+        "admission_index": request.admission_index,
+        "verdict": request.verdict,
+        "reason": request.reason,
+        "observation_seq": request.observation_seq,
+        "parent_generation": request.parent_generation,
+        "evidence_bundle_sha256": request.evidence_bundle_sha256,
+        "statement_sha256": request.statement_sha256,
+        "sender": sender,
+    }
+    payload["admission_sha256"] = compute_admission_digest(payload)
+    return SettlementRow(EventKind.OPERATION_ADMISSION, payload)
+
+
+def _retaining_row(
+    op: _OperationState, attempt: _AttemptState, request: CustodyRequest, sender: str
+) -> SettlementRow:
+    """Return the custody that follows the rows before it, or refuse it."""
+    if attempt.custody_rows:
+        raise SettlementError(
+            "custody already recorded for attempt", reason="custody_already_recorded"
+        )
+    if not attempt.admissions or attempt.admissions[-1].verdict != VERDICT_ADMITTED:
+        raise SettlementError("attempt has no current admitted row", reason="no_admitted_row")
+    if attempt.admissions[-1].admission_sha256 != request.admission_sha256:
+        raise SettlementError("admission digest mismatch", reason="admission_digest_mismatch")
+    return SettlementRow(
+        EventKind.OPERATION_CUSTODY,
+        {
+            "operation_id": op.operation_id,
+            "task_id": op.task_id,
+            "attempt_id": attempt.attempt_id,
+            "submission_id": f"{op.operation_id}:{attempt.attempt_id}",
+            "disposition": CUSTODY_RETAINED,
+            "admission_sha256": request.admission_sha256,
+            "candidate_id": request.candidate_id,
+            "custody_id": request.custody_id,
+            "manifest_sha256": request.manifest_sha256,
+            "request_sha256": request.request_sha256,
+            "reason": "",
+            "sender": sender,
+        },
+    )
+
+
+def _withdrawing_row(
+    op: _OperationState, attempt: _AttemptState, request: WithdrawalRequest, sender: str
+) -> SettlementRow:
+    """Return the withdrawal of the retained row, or refuse it."""
+    if not attempt.custody_rows:
+        raise SettlementError("no retained custody to withdraw", reason="no_retained_custody")
+    latest = attempt.custody_rows[-1]
+    if latest.admission_sha256 != request.admission_sha256:
+        raise SettlementError("admission digest mismatch", reason="admission_digest_mismatch")
+    if latest.disposition == CUSTODY_WITHDRAWN:
+        raise SettlementError("the custody was withdrawn", reason="no_retained_custody")
+    return SettlementRow(
+        EventKind.OPERATION_CUSTODY,
+        {
+            "operation_id": op.operation_id,
+            "task_id": op.task_id,
+            "attempt_id": attempt.attempt_id,
+            "submission_id": latest.submission_id,
+            "disposition": CUSTODY_WITHDRAWN,
+            "admission_sha256": latest.admission_sha256,
+            "candidate_id": latest.candidate_id,
+            "custody_id": latest.custody_id,
+            "manifest_sha256": latest.manifest_sha256,
+            "request_sha256": latest.request_sha256,
+            "reason": request.reason,
+            "sender": sender,
+        },
+    )
+
+
+def _custody_again(
+    op: _OperationState, attempt: _AttemptState, row: Mapping[str, object], sender: str
+) -> SettlementRow:
+    """Make a custody row or its withdrawal again from the values that it names."""
+    if row.get("disposition") == CUSTODY_RETAINED:
+        kept = decode_custody_request(_asked(row, CustodyRequest))
+        return _retaining_row(op, attempt, kept, sender)
+    gone = decode_withdrawal_request(_asked(row, WithdrawalRequest))
+    return _withdrawing_row(op, attempt, gone, sender)
+
+
+def _invalidating_row(
+    op: _OperationState,
+    attempt: _AttemptState,
+    *,
+    sender: str,
+    admission_sha256: str,
+    governing_generation: int,
+) -> SettlementRow:
+    """Return the row with which later rules end an admission, or refuse it."""
+    admitted = _find_admitted_row(attempt)
+    if admitted is None:
+        raise SettlementError("attempt has no admitted row", reason="no_admitted_row")
+    if admitted.admission_sha256 != admission_sha256:
+        raise SettlementError("admission digest mismatch", reason="admission_digest_mismatch")
+    if governing_generation <= admitted.parent_generation:
+        raise SettlementError(
+            "governing generation must be strictly later than admission parent",
+            reason="generation_not_later",
+        )
+    return _fail_closed_row(
+        op,
+        attempt,
+        reason=REASON_POLICY_INVALIDATED,
+        sender=sender,
+        admission_sha256=admission_sha256,
+        governing_generation=governing_generation,
+    )
+
+
+def _closing_row(
+    op: _OperationState, attempt: _AttemptState, refused_update_kind: str, detail: str
+) -> SettlementRow:
+    """Return the row with which the hub closes an attempt after a lost contradiction."""
+    if refused_update_kind != DISPOSITION_CONTRADICTION:
+        raise SettlementError("only a lost contradiction closes an attempt")
+    return _fail_closed_row(
+        op,
+        attempt,
+        reason=REASON_CAPACITY_REFUSAL,
+        refused_update_kind=refused_update_kind,
+        detail=detail,
+    )
+
+
+def _fail_closed_row(
+    op: _OperationState,
+    attempt: _AttemptState,
+    *,
+    reason: str,
+    sender: str = "",
+    admission_sha256: str = "",
+    governing_generation: int | None = None,
+    refused_update_kind: str = "",
+    detail: str = "",
+) -> SettlementRow:
+    """Return the one fail-closed row of an attempt."""
+    return SettlementRow(
+        EventKind.OPERATION_FAIL_CLOSED,
+        {
+            "operation_id": op.operation_id,
+            "task_id": op.task_id,
+            "attempt_id": attempt.attempt_id,
+            "reason": reason,
+            "sender": sender,
+            "admission_sha256": admission_sha256,
+            "governing_generation": governing_generation,
+            "refused_update_kind": refused_update_kind,
+            "detail": detail,
+        },
+    )
+
+
+class CoordinationSettlementLedger:
+    """The settlement of every attempt, read from one journal.
+
+    The ledger reads the journal when it is made and again at :meth:`catch_up`. A
+    decision (:meth:`admission_row`, :meth:`custody_row`, :meth:`withdrawal_row`,
+    :meth:`invalidation_row`) returns the row to write or raises
+    :class:`SettlementError` with the reason of the refusal; it changes nothing.
     """
 
-    def __init__(
-        self,
-        store: EventStore,
-        *,
-        shared_limit: int = SHARED_POOL_LIMIT,
-        max_attempts: int = MAX_RESERVED_ATTEMPTS,
-    ) -> None:
-        if shared_limit < 1 or max_attempts < 1:
-            raise SettlementError("capacity limits must be positive", reason="invalid_request")
+    def __init__(self, store: EventStore) -> None:
         self._store = store
-        self._shared_limit = shared_limit
-        self._max_attempts = max_attempts
         self._lock = threading.RLock()
+        self._read_through = 0
         self._attempts = AttemptLedger(None)
         self._operations: dict[str, _OperationState] = {}
         self._folds: dict[str, Callable[[_OperationState, _AttemptState, StoredEvent], None]] = {
-            EventKind.OPERATION_OUTCOME: self._apply_outcome,
-            EventKind.OPERATION_SEALED: self._apply_seal,
-            EventKind.OPERATION_STOP_READBACK: self._apply_readback,
             EventKind.OPERATION_VERIFIED: self._apply_observation,
             EventKind.OPERATION_ADMISSION: self._apply_admission,
             EventKind.OPERATION_CUSTODY: self._apply_custody,
             EventKind.OPERATION_FAIL_CLOSED: self._apply_fail_closed,
         }
-        self.reload()
+        self.catch_up()
 
     def reload(self) -> None:
-        """Rebuild all settlement state strictly from durable journal rows."""
+        """Forget everything and read the journal again from its first row."""
         with self._lock:
+            self._read_through = 0
             self._attempts = AttemptLedger(None)
             self._operations = {}
-            after = 0
+            self.catch_up()
+
+    def catch_up(self) -> None:
+        """Read the rows that were committed since the last reading."""
+        with self._lock:
             while True:
-                batch = self._store.read_since(after, limit=1000, kinds=_REPLAY_KINDS)
-                if not batch:
-                    break
+                batch = self._store.read_since(
+                    self._read_through, limit=_READ_BATCH, kinds=_REPLAY_KINDS
+                )
                 for event in batch:
                     self._apply_event(event)
-                after = batch[-1].seq
+                    self._read_through = event.seq
+                if len(batch) < _READ_BATCH:
+                    return
 
-    def _get_operation(self, operation_id: str) -> _OperationState:
-        op = self._operations.get(operation_id)
-        if op is None:
-            raise SettlementError("unknown operation", reason="unknown_operation")
-        return op
-
-    def _get_attempt(
-        self, operation_id: str, attempt_id: str
+    def _writer_scope(
+        self,
+        named: AdmissionRequest | CustodyRequest | WithdrawalRequest,
+        sender: str,
+        permission: str,
+        acl_policy: AclPolicy | None,
     ) -> tuple[_OperationState, _AttemptState]:
-        op = self._get_operation(operation_id)
-        attempt = op.attempts.get(attempt_id)
+        """Return the operation and the attempt that ``sender`` may write about.
+
+        An actor of the operation learns that it is one, whether or not it holds the
+        grant. Everybody else learns nothing about an operation without the grant.
+        """
+        self._check_outsider(named.operation_id, sender)
+        if not task_grant(acl_policy, sender, named.task_id, permission):
+            raise SettlementError(f"sender lacks {permission} grant", reason="not_authorised")
+        op = self._operations.get(named.operation_id)
+        if op is None or op.task_id != named.task_id:
+            raise SettlementError(
+                "no such operation is declared on this task", reason="unknown_operation"
+            )
+        attempt = op.attempts.get(named.attempt_id)
         if attempt is None:
             raise SettlementError("unknown attempt", reason="unknown_attempt")
         return op, attempt
 
-    def _append_and_apply(self, kind: str, payload: dict[str, object]) -> StoredEvent:
-        seq = self._store.append(kind, payload, durable=True)
-        event = StoredEvent(seq=seq, ts=0.0, kind=kind, payload=payload)
-        self._apply_event(event)
-        return event
-
-    def declare_operation(self, *, operation_id: str, task_id: str, declarer: str) -> int:
-        """Journal a declared operation for settlement tracking."""
-        _require_non_empty(operation_id, "operation_id")
-        _require_non_empty(task_id, "task_id")
-        _require_non_empty(declarer, "declarer")
-        with self._lock:
-            if operation_id in self._operations:
-                raise SettlementError("operation already declared", reason="invalid_request")
-            event = self._append_and_apply(
-                EventKind.OPERATION_DECLARED,
-                {
-                    "operation_id": operation_id,
-                    "task_id": task_id,
-                    "sender": declarer,
-                    "recorded_at": time.time(),
-                },
-            )
-            return event.seq
-
-    def open_attempt(
-        self, *, operation_id: str, attempt_id: str, executor: str, approval_seq: int
-    ) -> int:
-        """Open one attempt that consumes ``approval_seq``; it charges ten reserved rows."""
-        _require_attempt_id(attempt_id)
-        _require_non_empty(executor, "executor")
-        _require_positive_int(approval_seq, "approval_seq")
-        with self._lock:
-            op = self._get_operation(operation_id)
-            if attempt_id in op.attempts:
-                raise SettlementError("attempt already opened", reason="invalid_request")
-            if self._attempts.attempt_count(operation_id) >= self._max_attempts:
-                raise SettlementError(
-                    "operation attempt capacity exhausted", reason="capacity_exhausted"
-                )
-            event = self._append_and_apply(
-                EventKind.OPERATION_ATTEMPT_ANSWERED,
-                {
-                    "operation_id": operation_id,
-                    "task_id": op.task_id,
-                    "attempt_id": attempt_id,
-                    "sender": executor,
-                    "answer": APPROVED_FRESH,
-                    "approval_seq": approval_seq,
-                },
-            )
-            return event.seq
-
-    def record_outcome(
-        self,
-        *,
-        operation_id: str,
-        attempt_id: str,
-        sender: str,
-        state: str,
-        authenticated: bool,
-    ) -> int:
-        """Record an executor outcome; terminal outcomes use the reserved slot."""
-        _require_non_empty(sender, "sender")
-        _require_non_empty(state, "state")
-        if not authenticated:
-            raise SettlementError("writer must be authenticated", reason="unauthenticated")
-        with self._lock:
-            op, attempt = self._get_attempt(operation_id, attempt_id)
-            if sender != attempt.executor:
-                raise SettlementError(
-                    "only the attempt executor may record outcome", reason="not_authorised"
-                )
-            is_terminal = state in TERMINAL_OUTCOME_STATES
-            if is_terminal and not attempt.used_terminal_outcome:
-                bucket = "reserved_terminal"
-            elif op.shared_used < self._shared_limit:
-                bucket = "shared"
-            else:
-                raise SettlementError(
-                    "shared operation pool exhausted", reason="capacity_exhausted"
-                )
-            event = self._append_and_apply(
-                EventKind.OPERATION_OUTCOME,
-                {
-                    "operation_id": operation_id,
-                    "task_id": op.task_id,
-                    "attempt_id": attempt_id,
-                    "sender": sender,
-                    "state": state,
-                    "bucket": bucket,
-                },
-            )
-            return event.seq
-
-    def record_seal(
-        self,
-        *,
-        operation_id: str,
-        attempt_id: str,
-        sender: str,
-        acl_policy: AclPolicy | None,
-        authenticated: bool,
-    ) -> int:
-        """Record a stop seal using the attempt's reserved seal slot."""
-        with self._lock:
-            op, attempt = self._get_attempt(operation_id, attempt_id)
-            _require_writer(
-                op=op,
-                sender=sender,
-                permission=OPERATION_SEAL,
-                acl_policy=acl_policy,
-                authenticated=authenticated,
-            )
-            if attempt.used_seal:
-                raise SettlementError("attempt already sealed", reason="invalid_request")
-            event = self._append_and_apply(
-                EventKind.OPERATION_SEALED,
-                {
-                    "operation_id": operation_id,
-                    "task_id": op.task_id,
-                    "attempt_id": attempt_id,
-                    "sender": sender,
-                },
-            )
-            return event.seq
-
-    def record_stop_readback(
-        self,
-        *,
-        operation_id: str,
-        attempt_id: str,
-        sender: str,
-        result: str,
-        acl_policy: AclPolicy | None,
-        authenticated: bool,
-    ) -> int:
-        """Record a stop read-back: closing results use the reserved slot, unread uses shared."""
-        _require_non_empty(result, "result")
-        with self._lock:
-            op, attempt = self._get_attempt(operation_id, attempt_id)
-            _require_writer(
-                op=op,
-                sender=sender,
-                permission=OPERATION_SEAL,
-                acl_policy=acl_policy,
-                authenticated=authenticated,
-            )
-            if result in CLOSING_READBACK_RESULTS and not attempt.used_closing_readback:
-                bucket = "reserved_closing_readback"
-            elif result == "unread" and op.shared_used < self._shared_limit:
-                bucket = "shared"
-            else:
-                raise SettlementError("readback capacity exhausted", reason="capacity_exhausted")
-            event = self._append_and_apply(
-                EventKind.OPERATION_STOP_READBACK,
-                {
-                    "operation_id": operation_id,
-                    "task_id": op.task_id,
-                    "attempt_id": attempt_id,
-                    "sender": sender,
-                    "result": result,
-                    "bucket": bucket,
-                },
-            )
-            return event.seq
-
-    def record_observation(
-        self,
-        *,
-        operation_id: str,
-        attempt_id: str,
-        sender: str,
-        effect: str,
-        result: str,
-        acl_policy: AclPolicy | None,
-        authenticated: bool,
-    ) -> ObservationRecord:
-        """Record an independent non-actor observation using the 7-pair disposition rule."""
-        disposition = classify_observation(effect, result)
-        with self._lock:
-            op, attempt = self._get_attempt(operation_id, attempt_id)
-            _require_writer(
-                op=op,
-                sender=sender,
-                permission=OPERATION_EVIDENCE,
-                acl_policy=acl_policy,
-                authenticated=authenticated,
-                actors=self._attempts.operation_actors(operation_id),
-            )
-            bucket = self._select_observation_bucket(op, attempt, disposition)
-            self._append_and_apply(
-                EventKind.OPERATION_VERIFIED,
-                {
-                    "schema": SCHEMA_V2,
-                    "operation_id": operation_id,
-                    "task_id": op.task_id,
-                    "attempt_id": attempt_id,
-                    "sender": sender,
-                    "effect": effect,
-                    "result": result,
-                    "disposition": disposition,
-                    "bucket": bucket,
-                },
-            )
-            return attempt.observations[-1]
-
-    def _select_observation_bucket(
-        self, op: _OperationState, attempt: _AttemptState, disposition: str
-    ) -> str:
-        """Choose reserved or shared capacity bucket, failing closed on refused contradiction."""
-        if disposition == DISPOSITION_POSITIVE and not attempt.used_closing_observation:
-            return "reserved_closing_observation"
-        if disposition == DISPOSITION_CONTRADICTION and not attempt.used_first_contradiction:
-            return "reserved_first_contradiction"
-        if op.shared_used < self._shared_limit:
-            return "shared"
-        if disposition == DISPOSITION_CONTRADICTION:
-            self._record_capacity_refusal_locked(
-                op, attempt, refused_update_kind="contradiction", detail="shared pool exhausted"
-            )
-        raise SettlementError("observation capacity exhausted", reason="capacity_exhausted")
-
-    def record_admission(
-        self,
-        *,
-        operation_id: str,
-        attempt_id: str,
-        sender: str,
-        verdict: str,
-        observation_seq: int,
-        parent_generation: int,
-        expected_admission_head: int,
-        current_parent_generation: int,
-        acl_policy: AclPolicy | None,
-        authenticated: bool,
-    ) -> AdmissionRecord:
-        """Atomically compare-and-append an admission verdict or single correction."""
-        if verdict not in ADMISSION_VERDICTS:
-            raise SettlementError("unknown admission verdict", reason="invalid_request")
-        _require_positive_int(observation_seq, "observation_seq")
-        _require_positive_int(parent_generation, "parent_generation")
-        _require_positive_int(current_parent_generation, "current_parent_generation")
-        if isinstance(expected_admission_head, bool) or expected_admission_head < 0:
+    def _check_outsider(self, operation_id: str, sender: str) -> None:
+        """Refuse an actor of the operation, whatever it holds, and a missing name."""
+        if not sender or self._attempts.is_actor(operation_id, sender):
             raise SettlementError(
-                "expected_admission_head must be non-negative", reason="invalid_request"
+                "operation actors cannot write settlement rows", reason="actor_forbidden"
             )
-        with self._lock:
-            op, attempt = self._get_attempt(operation_id, attempt_id)
-            _require_writer(
-                op=op,
-                sender=sender,
-                permission=OPERATION_ADMIT,
-                acl_policy=acl_policy,
-                authenticated=authenticated,
-                actors=self._attempts.operation_actors(operation_id),
-            )
-            self._validate_admission_preconditions(
-                attempt=attempt,
-                ended=self._attempts.attempt_ended(operation_id, attempt_id),
-                verdict=verdict,
-                observation_seq=observation_seq,
-                parent_generation=parent_generation,
-                expected_admission_head=expected_admission_head,
-                current_parent_generation=current_parent_generation,
-            )
-            index = len(attempt.admissions)
-            digest = compute_admission_digest(
-                operation_id=operation_id,
-                attempt_id=attempt_id,
-                admission_index=index,
-                verdict=verdict,
-                observation_seq=observation_seq,
-                parent_generation=parent_generation,
-                sender=sender,
-            )
-            self._append_and_apply(
-                EventKind.OPERATION_ADMISSION,
-                {
-                    "operation_id": operation_id,
-                    "task_id": op.task_id,
-                    "attempt_id": attempt_id,
-                    "admission_index": index,
-                    "verdict": verdict,
-                    "observation_seq": observation_seq,
-                    "parent_generation": parent_generation,
-                    "sender": sender,
-                    "admission_sha256": digest,
-                },
-            )
-            return attempt.admissions[-1]
 
-    def _validate_admission_preconditions(
-        self,
-        *,
-        attempt: _AttemptState,
-        ended: bool,
-        verdict: str,
-        observation_seq: int,
-        parent_generation: int,
-        expected_admission_head: int,
-        current_parent_generation: int,
-    ) -> None:
-        """Enforce a named end, compare-and-append, verdict alignment, and 1-correction cap."""
-        if not ended:
-            raise SettlementError("attempt must end before admission", reason="attempt_not_ended")
-        if not attempt.end_named:
-            raise SettlementError(
-                "the row that ended the attempt does not name it", reason="attempt_end_unnamed"
-            )
-        if not attempt.observations:
-            raise SettlementError("no observation recorded for attempt", reason="stale_state")
-        latest_obs = attempt.observations[-1]
-        if (
-            observation_seq != latest_obs.seq
-            or parent_generation != current_parent_generation
-            or expected_admission_head != len(attempt.admissions)
-        ):
-            raise SettlementError("compare-and-append state mismatch", reason="stale_state")
-        expected_verdict = {
-            DISPOSITION_POSITIVE: VERDICT_ADMITTED,
-            DISPOSITION_CONTRADICTION: VERDICT_REFUSED,
-        }.get(latest_obs.disposition)
-        if expected_verdict != verdict:
-            raise SettlementError(
-                "verdict does not match decisive observation disposition",
-                reason="observation_not_decisive",
-            )
-        if attempt.admissions:
-            if len(attempt.admissions) >= MAX_ADMISSIONS_PER_ATTEMPT:
-                raise SettlementError(
-                    "attempt correction limit reached", reason="correction_limit_reached"
-                )
-            previous = attempt.admissions[-1]
-            if previous.verdict == verdict:
-                raise SettlementError(
-                    "verdict duplicates current admission", reason="redundant_verdict"
-                )
+    def admission_row(
+        self, request: AdmissionRequest, *, sender: str, acl_policy: AclPolicy | None
+    ) -> SettlementRow:
+        """Return the admission row that ``request`` may add.
 
-    def record_custody(
-        self,
-        *,
-        operation_id: str,
-        attempt_id: str,
-        sender: str,
-        admission_sha256: str,
-        candidate_id: str,
-        acl_policy: AclPolicy | None,
-        authenticated: bool,
-    ) -> tuple[CustodyRecord, bool]:
-        """Record retained custody bound to the exact current admitted row digest."""
-        _require_hex64(admission_sha256, "admission_sha256")
-        _require_non_empty(candidate_id, "candidate_id")
-        submission_id = f"{operation_id}:{attempt_id}"
+        Parameters
+        ----------
+        request : AdmissionRequest
+            The decoded request.
+        sender : str
+            The authenticated caller.
+        acl_policy : AclPolicy | None
+            The grants of the hub; without them nobody may admit.
+
+        Returns
+        -------
+        SettlementRow
+            The complete row.
+
+        Raises
+        ------
+        SettlementError
+            If the caller may not write, the attempt has not ended in a row that names
+            it, or the verdict does not follow from the state that the hub reads.
+        """
         with self._lock:
-            op, attempt = self._get_attempt(operation_id, attempt_id)
-            _require_writer(
-                op=op,
-                sender=sender,
-                permission=OPERATION_CUSTODY,
-                acl_policy=acl_policy,
-                authenticated=authenticated,
-                actors=self._attempts.operation_actors(operation_id),
-            )
+            op, attempt = self._writer_scope(request, sender, OPERATION_ADMIT, acl_policy)
+            if not self._attempts.attempt_ended(op.operation_id, attempt.attempt_id):
+                raise SettlementError(
+                    "attempt must end before admission", reason="attempt_not_ended"
+                )
+            return _admitting_row(op, attempt, request, sender)
+
+    def custody_row(
+        self, request: CustodyRequest, *, sender: str, acl_policy: AclPolicy | None
+    ) -> SettlementRow | CustodyRecord:
+        """Return the custody row that ``request`` may add, or the kept row it repeats.
+
+        Parameters
+        ----------
+        request : CustodyRequest
+            The decoded request.
+        sender : str
+            The authenticated caller.
+        acl_policy : AclPolicy | None
+            The grants of the hub; without them nobody may retain.
+
+        Returns
+        -------
+        SettlementRow | CustodyRecord
+            The complete row, or the retained row when the same values are kept. A
+            caller who may not write, other kept values, an attempt without a current
+            admitted row and another admission raise :class:`SettlementError`.
+        """
+        with self._lock:
+            op, attempt = self._writer_scope(request, sender, OPERATION_CUSTODY, acl_policy)
             if attempt.custody_rows:
-                first = attempt.custody_rows[0]
-                if (
-                    len(attempt.custody_rows) == 1
-                    and first.admission_sha256 == admission_sha256
-                    and first.candidate_id == candidate_id
-                ):
-                    return first, False
-                raise SettlementError(
-                    "custody already recorded for attempt", reason="custody_already_recorded"
-                )
-            if not attempt.admissions or attempt.admissions[-1].verdict != VERDICT_ADMITTED:
-                raise SettlementError(
-                    "attempt has no current admitted row", reason="no_admitted_row"
-                )
-            if attempt.admissions[-1].admission_sha256 != admission_sha256:
-                raise SettlementError(
-                    "admission digest mismatch", reason="admission_digest_mismatch"
-                )
-            self._append_and_apply(
-                EventKind.OPERATION_CUSTODY,
-                {
-                    "operation_id": operation_id,
-                    "task_id": op.task_id,
-                    "attempt_id": attempt_id,
-                    "submission_id": submission_id,
-                    "disposition": CUSTODY_RETAINED,
-                    "admission_sha256": admission_sha256,
-                    "candidate_id": candidate_id,
-                    "sender": sender,
-                    "reason": "",
-                },
-            )
-            return attempt.custody_rows[-1], True
+                kept = attempt.custody_rows[-1]
+                if kept.disposition == CUSTODY_RETAINED and _repeats(kept, request):
+                    return kept
+            return _retaining_row(op, attempt, request, sender)
 
-    def withdraw_custody(
-        self,
-        *,
-        operation_id: str,
-        attempt_id: str,
-        sender: str,
-        admission_sha256: str,
-        reason: str,
-        acl_policy: AclPolicy | None,
-        authenticated: bool,
-    ) -> tuple[CustodyRecord, bool]:
-        """Withdraw retained custody for an attempt using its reserved withdrawal slot."""
-        _require_hex64(admission_sha256, "admission_sha256")
-        _require_non_empty(reason, "reason")
+    def withdrawal_row(
+        self, request: WithdrawalRequest, *, sender: str, acl_policy: AclPolicy | None
+    ) -> SettlementRow | CustodyRecord:
+        """Return the withdrawal that ``request`` may add, or the kept one it repeats.
+
+        Parameters
+        ----------
+        request : WithdrawalRequest
+            The decoded request. It names the admission of the retained row, also
+            when a correction has refused the attempt since.
+        sender : str
+            The authenticated caller.
+        acl_policy : AclPolicy | None
+            The grants of the hub; without them nobody may withdraw.
+
+        Returns
+        -------
+        SettlementRow | CustodyRecord
+            The complete row, or the withdrawal that is kept already. A caller who may
+            not write, nothing retained and another admission than the one of the
+            retained row raise :class:`SettlementError`.
+        """
         with self._lock:
-            op, attempt = self._get_attempt(operation_id, attempt_id)
-            _require_writer(
-                op=op,
-                sender=sender,
-                permission=OPERATION_CUSTODY,
-                acl_policy=acl_policy,
-                authenticated=authenticated,
-                actors=self._attempts.operation_actors(operation_id),
-            )
-            if not attempt.custody_rows:
-                raise SettlementError(
-                    "no retained custody to withdraw", reason="no_retained_custody"
-                )
-            retained = attempt.custody_rows[0]
-            if retained.admission_sha256 != admission_sha256:
-                raise SettlementError(
-                    "admission digest mismatch", reason="admission_digest_mismatch"
-                )
-            if attempt.custody_rows[-1].disposition == CUSTODY_WITHDRAWN:
-                return attempt.custody_rows[-1], False
-            self._append_and_apply(
-                EventKind.OPERATION_CUSTODY,
-                {
-                    "operation_id": operation_id,
-                    "task_id": op.task_id,
-                    "attempt_id": attempt_id,
-                    "submission_id": retained.submission_id,
-                    "disposition": CUSTODY_WITHDRAWN,
-                    "admission_sha256": admission_sha256,
-                    "candidate_id": retained.candidate_id,
-                    "sender": sender,
-                    "reason": reason,
-                },
-            )
-            return attempt.custody_rows[-1], True
+            op, attempt = self._writer_scope(request, sender, OPERATION_CUSTODY, acl_policy)
+            if attempt.custody_rows:
+                latest = attempt.custody_rows[-1]
+                withdrawn = latest.disposition == CUSTODY_WITHDRAWN
+                if withdrawn and latest.admission_sha256 == request.admission_sha256:
+                    return latest
+            return _withdrawing_row(op, attempt, request, sender)
 
-    def record_policy_invalidation(
+    def invalidation_row(
         self,
         *,
         operation_id: str,
@@ -953,124 +818,106 @@ class CoordinationSettlementLedger:
         admission_sha256: str,
         governing_generation: int,
         acl_policy: AclPolicy | None,
-        authenticated: bool,
-    ) -> tuple[FailClosedRecord, bool]:
-        """Retroactively invalidate an admitted row under a strictly later generation."""
-        _require_hex64(admission_sha256, "admission_sha256")
-        _require_positive_int(governing_generation, "governing_generation")
+    ) -> SettlementRow | FailClosedRecord:
+        """Return the row that invalidates an admission under later rules, or the kept one.
+
+        No message of the hub leads here yet, because the hub reads no generation of
+        compiled rules (:data:`HUB_RULE_GENERATION`).
+
+        Parameters
+        ----------
+        operation_id : str
+            Declared operation.
+        attempt_id : str
+            Attempt of it.
+        sender : str
+            The authenticated caller.
+        admission_sha256 : str
+            Digest of the admitted row, which may have been corrected since.
+        governing_generation : int
+            Generation of the rules that no longer admit the attempt.
+        acl_policy : AclPolicy | None
+            The grants of the hub; without them nobody may invalidate.
+
+        Returns
+        -------
+        SettlementRow | FailClosedRecord
+            The complete row, or the fail-closed row that the attempt has already.
+
+        Raises
+        ------
+        SettlementError
+            If the caller may not write, the attempt was never admitted, the request
+            names another admission, or the generation is not a later one.
+        """
         with self._lock:
-            op, attempt = self._get_attempt(operation_id, attempt_id)
-            _require_writer(
-                op=op,
-                sender=sender,
-                permission=OPERATION_ADMIT,
-                acl_policy=acl_policy,
-                authenticated=authenticated,
-                actors=self._attempts.operation_actors(operation_id),
-            )
-            admitted = _find_admitted_row(attempt)
-            if admitted is None:
-                raise SettlementError("attempt has no admitted row", reason="no_admitted_row")
-            if admitted.admission_sha256 != admission_sha256:
+            op, attempt = self._attempt_of(operation_id, attempt_id)
+            self._check_outsider(operation_id, sender)
+            if not task_grant(acl_policy, sender, op.task_id, OPERATION_ADMIT):
                 raise SettlementError(
-                    "admission digest mismatch", reason="admission_digest_mismatch"
+                    f"sender lacks {OPERATION_ADMIT} grant", reason="not_authorised"
                 )
-            if governing_generation <= admitted.parent_generation:
-                raise SettlementError(
-                    "governing generation must be strictly later than admission parent",
-                    reason="generation_not_later",
-                )
-            if attempt.fail_closed is not None:
-                return attempt.fail_closed, False
-            event = self._append_and_apply(
-                EventKind.OPERATION_FAIL_CLOSED,
-                {
-                    "operation_id": operation_id,
-                    "task_id": op.task_id,
-                    "attempt_id": attempt_id,
-                    "reason": REASON_POLICY_INVALIDATED,
-                    "sender": sender,
-                    "admission_sha256": admission_sha256,
-                    "governing_generation": governing_generation,
-                    "refused_update_kind": "",
-                    "detail": "",
-                },
-            )
-            record = FailClosedRecord(
-                seq=event.seq,
-                operation_id=operation_id,
-                attempt_id=attempt_id,
-                reason=REASON_POLICY_INVALIDATED,
+            row = _invalidating_row(
+                op,
+                attempt,
                 sender=sender,
                 admission_sha256=admission_sha256,
                 governing_generation=governing_generation,
             )
-            return record, True
+            return row if attempt.fail_closed is None else attempt.fail_closed
 
-    def record_capacity_refusal(
-        self,
-        *,
-        operation_id: str,
-        attempt_id: str,
-        refused_update_kind: str,
-        detail: str = "",
-    ) -> tuple[FailClosedRecord, bool]:
-        """Record a hub-authored fail-closed marker in the attempt's shared slot."""
-        _require_non_empty(refused_update_kind, "refused_update_kind")
+    def capacity_refusal_row(
+        self, *, operation_id: str, attempt_id: str, refused_update_kind: str, detail: str
+    ) -> SettlementRow | None:
+        """Return the row that closes an attempt whose contradiction the hub cannot keep.
+
+        Parameters
+        ----------
+        operation_id : str
+            Declared operation.
+        attempt_id : str
+            Attempt of it.
+        refused_update_kind : str
+            What the hub had to refuse.
+        detail : str
+            Why it had to.
+
+        Returns
+        -------
+        SettlementRow | None
+            The complete row, or ``None`` when the attempt is closed already. An
+            attempt that the journal does not know raises :class:`SettlementError`.
+        """
         with self._lock:
-            op, attempt = self._get_attempt(operation_id, attempt_id)
-            return self._record_capacity_refusal_locked(
-                op, attempt, refused_update_kind=refused_update_kind, detail=detail
-            )
+            op, attempt = self._attempt_of(operation_id, attempt_id)
+            if attempt.fail_closed is not None:
+                return None
+            return _closing_row(op, attempt, refused_update_kind, detail)
 
-    def _record_capacity_refusal_locked(
-        self,
-        op: _OperationState,
-        attempt: _AttemptState,
-        *,
-        refused_update_kind: str,
-        detail: str,
-    ) -> tuple[FailClosedRecord, bool]:
-        if attempt.fail_closed is not None:
-            return attempt.fail_closed, False
-        event = self._append_and_apply(
-            EventKind.OPERATION_FAIL_CLOSED,
-            {
-                "operation_id": op.operation_id,
-                "task_id": op.task_id,
-                "attempt_id": attempt.attempt_id,
-                "reason": REASON_CAPACITY_REFUSAL,
-                "sender": "",
-                "admission_sha256": "",
-                "governing_generation": None,
-                "refused_update_kind": refused_update_kind,
-                "detail": detail,
-            },
-        )
-        record = FailClosedRecord(
-            seq=event.seq,
-            operation_id=op.operation_id,
-            attempt_id=attempt.attempt_id,
-            reason=REASON_CAPACITY_REFUSAL,
-            sender="",
-            refused_update_kind=refused_update_kind,
-            detail=detail,
-        )
-        return record, True
+    def _attempt_of(
+        self, operation_id: str, attempt_id: str
+    ) -> tuple[_OperationState, _AttemptState]:
+        op = self._operations.get(operation_id)
+        if op is None:
+            raise SettlementError("unknown operation", reason="unknown_operation")
+        attempt = op.attempts.get(attempt_id)
+        if attempt is None:
+            raise SettlementError("unknown attempt", reason="unknown_attempt")
+        return op, attempt
 
     def settlement_status(self, operation_id: str, attempt_id: str) -> SettlementStatus:
         """Return replay-derived settlement eligibility for one attempt."""
         with self._lock:
-            _, attempt = self._get_attempt(operation_id, attempt_id)
-            return _evaluate_attempt_status(operation_id, attempt)
+            return _evaluate_attempt_status(*self._attempt_of(operation_id, attempt_id))
 
     def operation_eligible(self, operation_id: str) -> bool:
         """Return whether any attempt of ``operation_id`` currently satisfies settlement."""
         with self._lock:
-            op = self._get_operation(operation_id)
+            op = self._operations.get(operation_id)
+            if op is None:
+                raise SettlementError("unknown operation", reason="unknown_operation")
             return any(
-                _evaluate_attempt_status(operation_id, attempt).eligible
-                for attempt in op.attempts.values()
+                _evaluate_attempt_status(op, attempt).eligible for attempt in op.attempts.values()
             )
 
     def attempt_state(self, operation_id: str, attempt_id: str) -> str:
@@ -1091,75 +938,40 @@ class CoordinationSettlementLedger:
         with self._lock:
             return self._attempts.attempt_state(operation_id, attempt_id)
 
-    def capacity_snapshot(self, operation_id: str) -> CapacitySnapshot:
-        """Return exact shared, reserved, and total durable row counts for ``operation_id``."""
-        with self._lock:
-            op = self._get_operation(operation_id)
-            reserved = sum(a.reserved_count() for a in op.attempts.values())
-            bound = self._shared_limit + RESERVED_ROWS_PER_ATTEMPT * self._max_attempts
-            return CapacitySnapshot(
-                operation_id=operation_id,
-                shared_used=op.shared_used,
-                shared_limit=self._shared_limit,
-                attempts_opened=self._attempts.attempt_count(operation_id),
-                max_attempts=self._max_attempts,
-                reserved_used=reserved,
-                total_rows=op.shared_used + reserved,
-                total_bound=bound,
-            )
-
     def _apply_event(self, event: StoredEvent) -> None:
         """Fold one durable event, first into the attempt ledger, then into settlement state."""
         op_id = _str_field(event.payload, "operation_id")
         attempt_id = _str_field(event.payload, "attempt_id")
         was_ended = self._attempts.attempt_ended(op_id, attempt_id)
         self._attempts.apply_event(event)
-        op, attempt = self._tracked(op_id, attempt_id)
-        if op is None or attempt is None:
+        if event.kind == EventKind.OPERATION_DECLARED:
+            self._apply_declaration(op_id, event.payload)
+            return
+        attempt = self._tracked(op_id, attempt_id)
+        if attempt is None:
             return
         if not was_ended and self._attempts.attempt_ended(op_id, attempt_id):
-            attempt.end_named = True
+            attempt.ended_seq = event.seq
         fold = self._folds.get(event.kind)
         if fold is not None:
-            fold(op, attempt, event)
+            fold(self._operations[op_id], attempt, event)
 
-    def _tracked(
-        self, op_id: str, attempt_id: str
-    ) -> tuple[_OperationState | None, _AttemptState | None]:
-        """Return what settlement keeps about an operation and an attempt the hub has."""
+    def _apply_declaration(self, op_id: str, payload: Mapping[str, object]) -> None:
+        """Keep the first declaration of an operation, as the attempt ledger does."""
         fact = self._attempts.operation(op_id)
-        if fact is None:
-            return None, None
-        op = self._operations.setdefault(op_id, _OperationState(op_id, fact.task_id))
+        if fact is not None:
+            state = _OperationState(
+                op_id, fact.task_id, fact.intent_sha256 or "", _rule_generation_of(payload)
+            )
+            self._operations.setdefault(op_id, state)
+
+    def _tracked(self, op_id: str, attempt_id: str) -> _AttemptState | None:
+        """Return what settlement keeps about an attempt that the hub has."""
+        op = self._operations.get(op_id)
         executor = self._attempts.executor_of(op_id, attempt_id)
-        if executor is None or _HEX32.fullmatch(attempt_id) is None:
-            return op, None
-        return op, op.attempts.setdefault(attempt_id, _AttemptState(attempt_id, executor))
-
-    def _apply_outcome(
-        self, op: _OperationState, attempt: _AttemptState, event: StoredEvent
-    ) -> None:
-        if _str_field(event.payload, "sender") != attempt.executor:
-            return
-        terminal = _str_field(event.payload, "state") in TERMINAL_OUTCOME_STATES
-        if terminal and not attempt.used_terminal_outcome:
-            attempt.used_terminal_outcome = True
-            return
-        op.shared_used += 1
-
-    def _apply_seal(
-        self, _op: _OperationState, attempt: _AttemptState, _event: StoredEvent
-    ) -> None:
-        attempt.used_seal = True
-
-    def _apply_readback(
-        self, op: _OperationState, attempt: _AttemptState, event: StoredEvent
-    ) -> None:
-        result = _str_field(event.payload, "result")
-        if result in CLOSING_READBACK_RESULTS and not attempt.used_closing_readback:
-            attempt.used_closing_readback = True
-            return
-        op.shared_used += 1
+        if op is None or executor is None or _HEX32.fullmatch(attempt_id) is None:
+            return None
+        return op.attempts.setdefault(attempt_id, _AttemptState(attempt_id, executor))
 
     def _apply_observation(
         self, op: _OperationState, attempt: _AttemptState, event: StoredEvent
@@ -1174,15 +986,6 @@ class CoordinationSettlementLedger:
             disposition = classify_observation(effect, result)
         except SettlementError:
             return
-        if disposition == DISPOSITION_POSITIVE and not attempt.used_closing_observation:
-            attempt.used_closing_observation = True
-            bucket = "reserved_closing_observation"
-        elif disposition == DISPOSITION_CONTRADICTION and not attempt.used_first_contradiction:
-            attempt.used_first_contradiction = True
-            bucket = "reserved_first_contradiction"
-        else:
-            op.shared_used += 1
-            bucket = "shared"
         attempt.observations.append(
             ObservationRecord(
                 seq=event.seq,
@@ -1192,101 +995,88 @@ class CoordinationSettlementLedger:
                 effect=effect,
                 result=result,
                 disposition=disposition,
-                bucket=bucket,
             )
         )
 
     def _apply_admission(
         self, op: _OperationState, attempt: _AttemptState, event: StoredEvent
     ) -> None:
-        verdict = _str_field(event.payload, "verdict")
+        """Count an admission row that this hub can have written, and no other."""
         sender = _str_field(event.payload, "sender")
-        obs_seq = _int_field(event.payload, "observation_seq")
-        parent_gen = _int_field(event.payload, "parent_generation")
-        adm_idx = _int_field(event.payload, "admission_index")
-        stored_digest = _str_field(event.payload, "admission_sha256")
-        if (
-            not attempt.end_named
-            or verdict not in ADMISSION_VERDICTS
-            or not sender
-            or obs_seq is None
-            or parent_gen is None
-            or adm_idx is None
-            or adm_idx != len(attempt.admissions)
-            or len(attempt.admissions) >= MAX_ADMISSIONS_PER_ATTEMPT
-        ):
+        try:
+            self._check_outsider(op.operation_id, sender)
+            request = decode_admission_request(_asked(event.payload, AdmissionRequest))
+            row = _admitting_row(op, attempt, request, sender).payload
+        except _NOT_WRITTEN_HERE:
             return
-        expected_digest = compute_admission_digest(
-            operation_id=op.operation_id,
-            attempt_id=attempt.attempt_id,
-            admission_index=adm_idx,
-            verdict=verdict,
-            observation_seq=obs_seq,
-            parent_generation=parent_gen,
-            sender=sender,
-        )
-        if stored_digest != expected_digest:
+        if row != event.payload:
             return
         attempt.admissions.append(
             AdmissionRecord(
                 seq=event.seq,
                 operation_id=op.operation_id,
                 attempt_id=attempt.attempt_id,
-                admission_index=adm_idx,
-                verdict=verdict,
-                observation_seq=obs_seq,
-                parent_generation=parent_gen,
+                admission_index=request.admission_index,
+                verdict=request.verdict,
+                observation_seq=request.observation_seq,
+                parent_generation=request.parent_generation,
                 sender=sender,
-                admission_sha256=expected_digest,
+                admission_sha256=str(row["admission_sha256"]),
+                intent_sha256=op.intent_sha256,
+                reason=request.reason,
+                evidence_bundle_sha256=request.evidence_bundle_sha256,
+                statement_sha256=request.statement_sha256,
             )
         )
 
     def _apply_custody(
         self, op: _OperationState, attempt: _AttemptState, event: StoredEvent
     ) -> None:
-        disposition = _str_field(event.payload, "disposition")
-        digest = _str_field(event.payload, "admission_sha256")
-        candidate_id = _str_field(event.payload, "candidate_id")
+        """Count a custody row or its withdrawal that this hub can have written."""
         sender = _str_field(event.payload, "sender")
-        submission_id = _str_field(event.payload, "submission_id")
-        if (
-            disposition not in CUSTODY_DISPOSITIONS
-            or not _HEX64.fullmatch(digest)
-            or not candidate_id
-            or not sender
-            or submission_id != f"{op.operation_id}:{attempt.attempt_id}"
-        ):
+        try:
+            self._check_outsider(op.operation_id, sender)
+            row = _custody_again(op, attempt, event.payload, sender).payload
+        except _NOT_WRITTEN_HERE:
             return
-        attempt.custody_rows.append(
-            CustodyRecord(
-                seq=event.seq,
-                operation_id=op.operation_id,
-                attempt_id=attempt.attempt_id,
-                submission_id=submission_id,
-                disposition=disposition,
-                admission_sha256=digest,
-                candidate_id=candidate_id,
-                sender=sender,
-                reason=_str_field(event.payload, "reason"),
-            )
-        )
+        if row == event.payload:
+            named = {name: str(row[name]) for name in _CUSTODY_TEXTS}
+            attempt.custody_rows.append(CustodyRecord(seq=event.seq, **named))
 
     def _apply_fail_closed(
         self, op: _OperationState, attempt: _AttemptState, event: StoredEvent
     ) -> None:
+        """Count the first fail-closed row that this hub can have written."""
         if attempt.fail_closed is not None:
             return
-        reason = _str_field(event.payload, "reason")
-        if reason not in FAIL_CLOSED_REASONS:
+        generation = _int_field(event.payload, "governing_generation")
+        try:
+            row = self._closed_again(op, attempt, event.payload, generation).payload
+        except _NOT_WRITTEN_HERE:
             return
-        attempt.fail_closed = FailClosedRecord(
-            seq=event.seq,
-            operation_id=op.operation_id,
-            attempt_id=attempt.attempt_id,
-            reason=reason,
-            sender=_str_field(event.payload, "sender"),
-            admission_sha256=_str_field(event.payload, "admission_sha256"),
-            governing_generation=_int_field(event.payload, "governing_generation"),
-            refused_update_kind=_str_field(event.payload, "refused_update_kind"),
-            detail=_str_field(event.payload, "detail"),
+        if row == event.payload:
+            named = {name: str(row[name]) for name in _FAIL_CLOSED_TEXTS}
+            attempt.fail_closed = FailClosedRecord(
+                seq=event.seq, governing_generation=generation, **named
+            )
+
+    def _closed_again(
+        self,
+        op: _OperationState,
+        attempt: _AttemptState,
+        row: Mapping[str, object],
+        generation: int | None,
+    ) -> SettlementRow:
+        """Make a fail-closed row again from the values that it names."""
+        if generation is None:
+            lost = _str_field(row, "refused_update_kind")
+            return _closing_row(op, attempt, lost, _str_field(row, "detail"))
+        sender = _str_field(row, "sender")
+        self._check_outsider(op.operation_id, sender)
+        return _invalidating_row(
+            op,
+            attempt,
+            sender=sender,
+            admission_sha256=_str_field(row, "admission_sha256"),
+            governing_generation=generation,
         )

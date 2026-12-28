@@ -1773,6 +1773,16 @@ class SynapseHub(HubConfigView):
         """Return whether a sidecar on ``websocket`` may release only its trigger."""
         return self._ingress.release_sidecar_is_narrowed(websocket)
 
+    def name_is_proven(self, websocket: Any) -> bool:
+        """Return whether a credential of ``websocket`` proves the name it is bound to.
+
+        A connect token that names the seat proves it, and so does a registration
+        signed by a key the operator enrolled for the name. A shared token does not:
+        whoever holds it can register under any free name.
+        """
+        signed = self.clients.identity_proof(websocket) is not None
+        return signed or self._ingress.token_names_the_seat(websocket)
+
     def _trigger_watcher(self) -> Coroutine[Any, Any, None] | None:
         """Return the operations' trigger watcher of a hub with a journal and ``--ladder on``."""
         return trigger_watcher_for(self)

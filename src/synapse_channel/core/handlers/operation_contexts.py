@@ -5,7 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — operation contexts
-"""Static capabilities for operation attempts, level changes, stops and triggers."""
+"""Static capabilities for operation attempts, levels, stops, triggers and settlements."""
 
 from __future__ import annotations
 
@@ -178,6 +178,24 @@ class OperationStopContext(HandlerContext, Protocol):
     @abstractmethod
     def operation_records(self) -> OperationLedger:
         """Return the declared operations, their attempts and the stops."""
+
+
+class OperationSettlementContext(HandlerContext, Protocol):
+    """Capabilities the settlement handlers consume beyond the shared ones."""
+
+    @property
+    @abstractmethod
+    def acl_policy(self) -> AclPolicy | None:
+        """Return the loaded access file, or ``None``."""
+
+    @property
+    @abstractmethod
+    def operation_records(self) -> OperationLedger:
+        """Return the declared operations and the settlement of their attempts."""
+
+    @abstractmethod
+    def name_is_proven(self, websocket: Any) -> bool:
+        """Return whether a credential of ``websocket`` proves the name it is bound to."""
 
 
 class TriggerWatchContext(Protocol):

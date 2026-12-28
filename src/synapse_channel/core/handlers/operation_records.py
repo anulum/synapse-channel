@@ -69,10 +69,17 @@ from synapse_channel.core.authorisation_intent import (
     compose_intent,
     intent_time_refusal,
 )
+from synapse_channel.core.coordination_settlement import (
+    DISPOSITION_CONTRADICTION,
+    classify_observation,
+)
 from synapse_channel.core.handlers.operation_attempts import VERB_SPECS as ATTEMPT_VERB_SPECS
 from synapse_channel.core.handlers.operation_level_lower import VERB_SPECS as LOWER_VERB_SPECS
 from synapse_channel.core.handlers.operation_level_raise import VERB_SPECS as RAISE_VERB_SPECS
 from synapse_channel.core.handlers.operation_levels import VERB_SPECS as LEVEL_VERB_SPECS
+from synapse_channel.core.handlers.operation_settlement import (
+    VERB_SPECS as SETTLEMENT_VERB_SPECS,
+)
 from synapse_channel.core.handlers.operation_state import VERB_SPECS as STATE_VERB_SPECS
 from synapse_channel.core.handlers.operation_stops import VERB_SPECS as STOP_VERB_SPECS
 from synapse_channel.core.handlers.operation_triggers import record_trigger
@@ -234,6 +241,33 @@ def _record_contradiction_trigger(
         record_trigger(store, ledger.attempts, trigger, time.time())
 
 
+def _close_unheard_attempt(
+    store: EventStore, ledger: OperationLedger, request: OperationRecordRequest
+) -> None:
+    """Close the settlement of an attempt whose contradiction finds no place any more.
+
+    The refused row would have disqualified the attempt. Without it the journal would
+    go on calling the attempt eligible, so one row says that a contradiction was lost.
+    ``evidence_refusal`` names the limit only for a record without another fault, so the
+    observer is no actor and the attempt is known.
+    """
+    verification, settlement = request.verification, ledger.settlement
+    if verification is None or verification.attempt_id is None or settlement is None:
+        return
+    disposition = classify_observation(verification.effect, verification.result)
+    if disposition != DISPOSITION_CONTRADICTION:
+        return
+    settlement.catch_up()
+    row = settlement.capacity_refusal_row(
+        operation_id=request.operation_id,
+        attempt_id=verification.attempt_id,
+        refused_update_kind=DISPOSITION_CONTRADICTION,
+        detail="the records of the operation are full",
+    )
+    if row is not None:
+        store.append(row.kind, row.payload, durable=True)
+
+
 def _limit_detail(prefix: str, refusal: str, bucket: str) -> str:
     """Format a refusal detail, naming the exhausted bucket on ``record_limit``."""
     if refusal == REFUSED_RECORD_LIMIT:
@@ -255,6 +289,8 @@ def _evidence(
         )
     bucket = evidence_bucket(ledger, request, sender=sender)
     refusal = evidence_refusal(ledger, request, sender=sender)
+    if refusal == REFUSED_RECORD_LIMIT:
+        _close_unheard_attempt(store, ledger, request)
     if refusal is not None:
         return _refused(
             refusal, _limit_detail(f"the {request.record} record cannot be kept", refusal, bucket)
@@ -456,6 +492,7 @@ VERB_SPECS = (
             EventKind.OPERATION_STOP_READBACK,
             EventKind.OPERATION_TRIGGER,
             EventKind.OPERATION_LEVEL,
+            EventKind.OPERATION_FAIL_CLOSED,
         ),
         minimum_wire_version=7,
         commands=("operation",),
@@ -466,5 +503,6 @@ VERB_SPECS = (
     *LEVEL_VERB_SPECS,
     *RAISE_VERB_SPECS,
     *LOWER_VERB_SPECS,
+    *SETTLEMENT_VERB_SPECS,
 )
-"""The operation family: records, attempts, reads, and the stops and levels of its scopes."""
+"""The operation family: records, attempts, reads, stops, levels and the settlement."""

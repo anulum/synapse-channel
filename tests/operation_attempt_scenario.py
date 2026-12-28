@@ -17,6 +17,7 @@ own attempts must.
 
 from __future__ import annotations
 
+import hashlib
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -45,7 +46,8 @@ CHECKER = "Q/checker"
 TASK = "T1"
 OPERATION = "op-1"
 INPUT = "1" * 64
-TARGET_SHA = "c" * 64
+TARGET = b"the report of the attempt\n"
+TARGET_SHA = hashlib.sha256(TARGET).hexdigest()
 
 
 def policy() -> AclPolicy:
