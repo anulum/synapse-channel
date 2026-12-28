@@ -474,6 +474,23 @@ def test_the_same_seeds_give_the_same_key_everywhere() -> None:
         HybridKey.from_seeds("root", 1, bytes(63))
 
 
+ROLE_STEMS = {
+    "approver": "c5aa7a310837c80c462f471b87c148aa5d974e46cb162f78d39943a046d02d76",
+    "observer": "b752d42291caf0f5f60639211e9df21468f298cb70930ee9fdeaa985a2257c40",
+    "custodian": "3e1c406c03e5e3a26ad2b7e5e601e1120b273029998f8c8e97157d4b0fe61fde",
+}
+"""Digest of the bundle that 64 zero bytes give each role, for every other implementation."""
+
+
+@pytest.mark.parametrize("role", sorted(ROLE_STEMS))
+def test_the_roles_of_a_governed_change_have_fixed_names(role: str) -> None:
+    """Another program that knows the role computes the same name from the same seeds."""
+    key = HybridKey.from_seeds(role, 1, bytes(64))
+    assert key.algorithm == "ml-dsa-65"
+    assert key.stem == f"gotm:key:{role}:e1:{ROLE_STEMS[role]}"
+    assert ROLE_DAYS[role] == (30 if role == "approver" else 90)
+
+
 def test_a_changed_envelope_is_refused() -> None:
     """Each field counts, and so does each of the two signatures."""
     key = HybridKey.generate("release", 1)

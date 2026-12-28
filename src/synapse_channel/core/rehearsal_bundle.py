@@ -29,6 +29,9 @@ ROLES = (
     "uwg_service",
     "revocation_delegate",
     "uwg_witness",
+    "approver",
+    "observer",
+    "custodian",
 )
 LIMITS = ProtectedWriteJsonLimits(8192, 4, 4096, 64)
 

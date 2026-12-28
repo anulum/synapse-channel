@@ -52,6 +52,9 @@ ROLE_DAYS = {
     "hub_sequencer": 90,
     "uwg_service": 90,
     "revocation_delegate": 365,
+    "approver": 30,
+    "observer": 90,
+    "custodian": 90,
 }
 """The delegated roles and the longest time, in days, that a certificate gives each."""
 

@@ -39,8 +39,11 @@ new key signs its own request, so nobody can ask for a key that they do not hold
 | --- | --- |
 | `group_intermediate`, `revocation_delegate` | 365 days |
 | `release`, `rigor_gate` | 180 days |
-| `hub_sequencer`, `uwg_service` | 90 days |
-| `committer_seat`, `reviewer` | 30 days |
+| `hub_sequencer`, `uwg_service`, `observer`, `custodian` | 90 days |
+| `committer_seat`, `reviewer`, `approver` | 30 days |
+
+`approver` signs the decision that lets an operation start, `observer` what it saw of
+the result, and `custodian` that the result is kept.
 
 ## 2. Prepare the offline machine
 
