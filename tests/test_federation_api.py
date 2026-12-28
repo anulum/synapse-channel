@@ -24,6 +24,7 @@ from pathlib import Path
 import pytest
 
 import synapse_channel
+from hang_guard import HANG_GUARD_SECONDS, OUTLASTS_THE_GUARD_SECONDS
 from synapse_channel import federation_api
 
 # The federation surface inventory (109 at its introduction, 110 once the fleet tier dropped
@@ -95,7 +96,7 @@ def test_importing_the_surface_loads_no_other_module() -> None:
         cwd=package_root,
         env={**os.environ, "PYTHONPATH": str(package_root)},
         text=True,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.stdout.strip() == "['synapse_channel.federation_api']"
 
@@ -195,7 +196,7 @@ def test_type_checking_imports_are_the_runtime_lazy_exports(tmp_path: Path) -> N
         cwd=package_root.parent,
         env={**os.environ, "PYTHONPATH": str(package_root.parent)},
         text=True,
-        timeout=180,
+        timeout=OUTLASTS_THE_GUARD_SECONDS,
     )
     assert probe.returncode == 0, probe.stdout + probe.stderr
 
@@ -372,7 +373,7 @@ def test_shared_models_import_without_loading_the_hub_or_optional_dependencies()
         capture_output=True,
         check=True,
         text=True,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert ast.literal_eval(result.stdout) == [
         "synapse_channel.federation_api",
@@ -409,6 +410,6 @@ def test_shared_models_preserve_static_consumer_types(tmp_path: Path) -> None:
         ],
         capture_output=True,
         text=True,
-        timeout=90,
+        timeout=OUTLASTS_THE_GUARD_SECONDS,
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr

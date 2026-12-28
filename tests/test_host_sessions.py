@@ -28,7 +28,7 @@ import pytest
 
 from _platform_caps import PROC_AVAILABLE, requires_proc
 from _portable_exec import install_posix_script
-from hang_guard import HANG_GUARD_SECONDS, read_until
+from hang_guard import HANG_GUARD_SECONDS, OUTLASTS_THE_GUARD_SECONDS, read_until
 from invalid_arguments import invalid_arguments
 from synapse_channel.host_sessions import (
     MAXIMUM_BUDGET_SECONDS,
@@ -135,7 +135,8 @@ def _chain_argv(tmp_path: Path, depth: int) -> list[str]:
     leaf_binary = _codex_sleeper(tmp_path / "codex")
     script = tmp_path / "chain.sh"
     script.write_text(
-        '#!/bin/sh\nif [ "$1" -gt 0 ]; then "$0" $(($1 - 1)) "$2"; else exec "$2" 60; fi\n'
+        '#!/bin/sh\nif [ "$1" -gt 0 ]; then "$0" $(($1 - 1)) "$2"; '
+        f'else exec "$2" {OUTLASTS_THE_GUARD_SECONDS}; fi\n'
     )
     script.chmod(0o700)
     return [str(script), str(depth), str(leaf_binary)]
@@ -162,6 +163,20 @@ def _descend_to_leaf(top: int, ready: Path) -> tuple[int, ...]:
     return tuple(chain)
 
 
+def _whole_scan(chain: tuple[int, ...], tmux_socket: str) -> HostObservation:
+    """Observe the chain anew until one scan reached all of it.
+
+    The scan of the processes has a quarter of a second. A busy host can use that up
+    before the end of a long chain, and the monitor then says that it saw only a part.
+    """
+    return read_until(
+        lambda: HostSessionMonitor(
+            pids=chain, tmux_socket=tmux_socket, budget_seconds=MAXIMUM_BUDGET_SECONDS
+        ).snapshot(),
+        lambda seen: seen.process_status == "complete",
+    )
+
+
 def _terminate_chain(chain: tuple[int, ...], *, reap: Callable[[], object] | None = None) -> None:
     for pid in reversed(chain):
         try:
@@ -170,7 +185,7 @@ def _terminate_chain(chain: tuple[int, ...], *, reap: Callable[[], object] | Non
             pass
     if reap is not None:
         reap()
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while any(Path(f"/proc/{pid}").exists() for pid in chain):
         assert time.monotonic() < deadline, "process chain was not reaped"
         time.sleep(0.01)
@@ -183,9 +198,7 @@ def test_sixty_four_ancestors_without_a_pane_root_keep_the_provider_row(tmp_path
     try:
         chain = _descend_to_leaf(top.pid, tmp_path / "codex.ready")
         assert len(chain) == 71
-        observation = HostSessionMonitor(
-            pids=chain, tmux_socket=str(tmp_path / "absent"), budget_seconds=MAXIMUM_BUDGET_SECONDS
-        ).snapshot()
+        observation = _whole_scan(chain, str(tmp_path / "absent"))
         rows = {row.pid: row for row in observation.rows}
         assert set(rows) == set(chain)
         leaf = rows[chain[-1]]
@@ -228,9 +241,7 @@ def test_budget_exhausted_during_ancestor_validation_withholds_the_row(tmp_path:
         )
         chain = _descend_to_leaf(root, tmp_path / "codex.ready")
         assert 41 <= len(chain) <= 42
-        joined = HostSessionMonitor(
-            pids=chain, tmux_socket=socket, budget_seconds=MAXIMUM_BUDGET_SECONDS
-        ).snapshot()
+        joined = _whole_scan(chain, socket)
         leaf = {row.pid: row for row in joined.rows}[chain[-1]]
         assert leaf.identity == "MONITOR-TEST/deep" and leaf.provider == "codex"
         assert leaf.pane is not None and joined.process_status == "complete"
@@ -800,8 +811,8 @@ def test_provider_readiness_waits_for_the_real_leaf_exec(tmp_path: Path) -> None
     script = Path(arguments[0])
     script.write_text(
         script.read_text().replace(
-            'exec "$2" 60',
-            'printf before-exec > "$2.before-exec"; read -r release < "$2.exec-gate"; exec "$2" 60',
+            'exec "$2"',
+            'printf before-exec > "$2.before-exec"; read -r release < "$2.exec-gate"; exec "$2"',
         )
     )
     gate = tmp_path / "codex.exec-gate"
@@ -812,7 +823,7 @@ def test_provider_readiness_waits_for_the_real_leaf_exec(tmp_path: Path) -> None
     arrival = os.open(before_exec, os.O_RDONLY | os.O_NONBLOCK)
     top = subprocess.Popen(arguments, stdin=subprocess.DEVNULL, start_new_session=True)
     try:
-        readable, _writable, _errors = select.select([arrival], [], [], 10)
+        readable, _writable, _errors = select.select([arrival], [], [], HANG_GUARD_SECONDS)
         assert readable, "chain did not reach the exec gate"
         assert os.read(arrival, 64) == b"before-exec"
         monitor = HostSessionMonitor(

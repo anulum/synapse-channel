@@ -392,7 +392,7 @@ def test_actual_cli_passes_the_explicit_owner_ledger_to_http(tmp_path: Path) -> 
             if child.poll() is None:
                 child.send_signal(signal.SIGINT)
             try:
-                child.wait(timeout=20)
+                child.wait(timeout=HANG_GUARD_SECONDS)
             except subprocess.TimeoutExpired:
                 child.kill()
                 child.wait(timeout=HANG_GUARD_SECONDS)

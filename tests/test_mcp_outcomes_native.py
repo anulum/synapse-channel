@@ -33,7 +33,7 @@ from websockets.asyncio.client import connect
 from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
 
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, HUB_ANSWER_SECONDS
 from hub_e2e_helpers import running_hub
 from mcp_http_helpers import access_token, https_server, operation_meta, provision
 from synapse_channel.a2a_server import A2ABridge
@@ -237,7 +237,7 @@ async def native_session(uri: str, root: Path) -> AsyncIterator[ClientSession]:
             "--name",
             "TEST/outcome",
             "--request-timeout",
-            "0.25",
+            str(HUB_ANSWER_SECONDS),
         ],
         env=env,
     )
