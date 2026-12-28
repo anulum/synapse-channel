@@ -174,11 +174,13 @@ synapse operation seal --task T --name R/recovery --operation-id op-1 \
   --repository repo --branch main --base <declared base commit>
 ```
 
-`seal` asks the hub first and stops unless the attempt is open. It then writes
+`seal` asks the hub first and stops when the attempt has already ended. An attempt
+whose worker never reported can be sealed also after another identity saw the
+effect and the operation closed. The command then writes
 the attempt's `sealed` marker `refs/synapse/attempts/<attempt id>` in the
 repository, or with `--remote` by an atomic push, reads it back, and only then
 sends the `seal` record. Exit 0 means sealed and recorded. Exit 1 means the
-attempt was not open, the effect landed first (follow the result as in step 5),
+attempt had ended, the effect landed first (follow the result as in step 5),
 or the hub refused the record. Exit 2 means nothing reached the repository or
 the hub was silent: run it again. Exit 3 means the repository's state is
 unknown: inquire. A seal in place without its record is safe, and running the

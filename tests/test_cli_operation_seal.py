@@ -477,3 +477,37 @@ async def test_an_attempt_the_hub_does_not_list_is_not_sealed(
     assert await _fake_run("seal", replies, tmp_path, fakes=fakes) == command.EXIT_REFUSED
     assert capsys.readouterr().out == f"attempt {'a' * 32} is none; nothing sealed\n"
     assert [frame["type"] for frame in fakes[0].sent] == [MessageType.OPERATION_STATE]
+
+
+async def test_an_attempt_without_an_end_is_sealed_after_its_effect_was_seen(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The worker is gone, a checker verified the effect, and the operation is closed."""
+    work, base, _x = _repository(tmp_path)
+    store = EventStore(tmp_path / "hub.db")
+    try:
+        async with running_hub(SynapseHub(journal=store, acl_policy=_policy())) as (_h, uri):
+            _epoch, digest, attempt = await _opened(uri)
+            checker = await connect_agent(scene.CHECKER, uri)
+            try:
+                seen = scene.verification("observed", "verified", attempt_id=attempt)
+                assert (await scene.record(checker, **seen))["status"] == "accepted"
+                args = _marker_args(attempt, digest, work, base, "seal")
+                said = []
+                for action, extra in (("state", ["--json"]), ("seal", args), ("seal", args)):
+                    run = command.show_state if action == "state" else command.seal_attempt
+                    code = await _command(checker, run(_args(action, uri, *extra)))
+                    said.append((code, capsys.readouterr().out))
+            finally:
+                await close_agents(checker)
+    finally:
+        store.close()
+    listed = json.loads(said[0][1])["attempts"]
+    assert [(item["state"], item["ended"]) for item in listed] == [("closed", False)]
+    ref = AttemptMarker(scene.OPERATION, attempt, digest).ref
+    assert said[1][0] == command.EXIT_DONE
+    assert said[1][1].startswith(f"attempt {attempt} sealed at {ref}; recorded at seq ")
+    assert said[2] == (
+        command.EXIT_REFUSED,
+        f"attempt {attempt} is closed; nothing sealed\n",
+    )

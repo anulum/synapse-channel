@@ -157,6 +157,7 @@ def _answer(
                 "executor": item.executor,
                 "state": item.state,
                 "approval_seq": item.approval_seq,
+                "ended": ledger.attempts.attempt_ended(operation_id, item.attempt_id),
             }
             for item in attempts
         ],

@@ -13,8 +13,10 @@ in; the hub answers only an identity holding ``operation-read``,
 prints the latest approval note about the operation's intent.
 
 ``seal`` ends an attempt whose executor fell silent, for certain. On one
-connection it asks the hub for the attempt's state and refuses unless it is
-open; then it creates the attempt's ``sealed`` marker at the system of record
+connection it asks the hub for the attempt's state and refuses when a row already
+ended it. An attempt without an end can be sealed also when its operation closed,
+because another identity saw the effect. The command
+creates the attempt's ``sealed`` marker at the system of record
 (a ref transaction in ``--repository``, or an atomic push to ``--remote``),
 reads it back, and only then sends the ``seal`` record. A seal with no hub
 record is safe; a hub record with no seal cannot happen in this order. It needs
@@ -24,7 +26,7 @@ record is safe; a hub record with no seal cannot happen in this order. It needs
 the hub reports the operation closed, and only while the marker holds this
 attempt's ``applied`` blob. A ``sealed`` marker is never removed here.
 
-Exit codes: 0 done; 1 refused (by the hub, or the attempt is not open, or the
+Exit codes: 0 done; 1 refused (by the hub, or the attempt has ended, or the
 effect landed first, or the operation is not closed, or the marker is not
 ``applied``); 2 no verdict (the hub is unreachable or silent, or the seal did
 not reach the repository: send it again); 3 the repository's state is
@@ -182,22 +184,38 @@ async def _state(link: _HubLink, args: argparse.Namespace) -> tuple[int, dict[st
     return EXIT_DONE, reply
 
 
-def _attempt_state(answer: dict[str, Any], attempt_id: str) -> str:
-    """Return the named attempt's state in a state answer, or ``none``."""
+def _attempt(answer: dict[str, Any], attempt_id: str) -> dict[str, Any]:
+    """Return what a state answer says about the named attempt, or nothing."""
     attempts = answer.get("attempts")
     for item in attempts if isinstance(attempts, list) else []:
         if isinstance(item, dict) and item.get("attempt_id") == attempt_id:
-            return str(item.get("state") or "none")
-    return "none"
+            return item
+    return {}
+
+
+def _attempt_state(answer: dict[str, Any], attempt_id: str) -> str:
+    """Return the named attempt's state in a state answer, or ``none``."""
+    return str(_attempt(answer, attempt_id).get("state") or "none")
+
+
+def _may_be_sealed(answer: dict[str, Any], attempt_id: str) -> bool:
+    """Return whether no row ended the attempt, as far as the hub says so.
+
+    An older hub does not say it for an attempt of a closed operation, and refuses its
+    seal; then nothing is written.
+    """
+    if _attempt_state(answer, attempt_id) == "open":
+        return True
+    return _attempt(answer, attempt_id).get("ended") is False
 
 
 async def _seal(link: _HubLink, args: argparse.Namespace, marker: AttemptMarker, git: str) -> int:
-    """Refuse unless the attempt is open, seal it in Git, read it back, then record it."""
+    """Refuse an attempt that has ended, seal it in Git, read it back, then record it."""
     code, answer = await _state(link, args)
     if code != EXIT_DONE:
         return code
-    state = _attempt_state(answer, marker.attempt_id)
-    if state != "open":
+    if not _may_be_sealed(answer, marker.attempt_id):
+        state = _attempt_state(answer, marker.attempt_id)
         print(f"attempt {marker.attempt_id} is {state}; nothing sealed")
         return EXIT_REFUSED
     target = Target(Path(args.repository), args.branch, args.base, args.remote)

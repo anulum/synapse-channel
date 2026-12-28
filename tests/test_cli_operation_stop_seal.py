@@ -2624,8 +2624,8 @@ async def test_applied_marker_verification_and_sealed_marker_contradict_in_both_
                 expected_shown = seals[0].seq
             elif case == "observed_verified_then_readback":
                 # Stop lists the open attempt first; then observed(applied, verified) closes the
-                # operation while a reconnecting stopper sends seal (refused attempt_ended) and
-                # its recomputed sealed stop_readback (accepted -> contradicts at readback).
+                # operation, but no row ended the attempt. A reconnecting stopper's seal is kept
+                # and contradicts at once; its recomputed sealed stop_readback is kept too.
                 operator = await connect_agent("H/operator", uri)
                 try:
                     stopped = await scene.answer(
@@ -2650,7 +2650,7 @@ async def test_applied_marker_verification_and_sealed_marker_contradict_in_both_
                 await send_applied_ver("observed", "verified")
                 recovery = await connect_agent(RECOVERY, uri)
                 try:
-                    refused_seal = await scene.record(
+                    late_seal = await scene.record(
                         recovery,
                         record="seal",
                         task_id=task,
@@ -2664,8 +2664,7 @@ async def test_applied_marker_verification_and_sealed_marker_contradict_in_both_
                             "stop_seq": stop_seq,
                         },
                     )
-                    assert refused_seal["status"] == "refused", refused_seal
-                    assert refused_seal["reason"] == "attempt_ended", refused_seal
+                    assert late_seal["status"] == "accepted", late_seal
                     rb_reply = await scene.record(
                         recovery,
                         record="stop_readback",
@@ -2685,9 +2684,9 @@ async def test_applied_marker_verification_and_sealed_marker_contradict_in_both_
                     await close_agents(recovery)
                 seals = store.read_since(0, kinds=(EventKind.OPERATION_SEALED,))
                 readbacks = store.read_since(0, kinds=(EventKind.OPERATION_STOP_READBACK,))
-                assert len(seals) == 0
+                assert [row.seq for row in seals] == [late_seal["seq"]]
                 assert len(readbacks) == 1
-                expected_shown = readbacks[0].seq
+                expected_shown = seals[0].seq
             elif case == "absent_moved_then_seal":
                 await send_applied_ver("absent", "not_verified")
                 await run_stop_seal()

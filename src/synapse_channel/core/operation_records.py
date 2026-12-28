@@ -82,7 +82,6 @@ from synapse_channel.core.journal import EventKind
 from synapse_channel.core.operation_attempt_ledger import (
     OBSERVED_EFFECTS,
     RESTORED_KINDS,
-    STATE_NONE,
     STATE_OPEN,
     AttemptLedger,
 )
@@ -829,9 +828,11 @@ def evidence_refusal(
 def seal_refusal(ledger: OperationLedger, request: OperationRecordRequest) -> str | None:
     """Return why a seal record cannot be kept, or ``None``.
 
-    The operation must be declared on the same task, with the named attempt open,
-    below the per-attempt seal reserve, and the record must name exactly that
-    attempt's seal (:func:`synapse_channel.core.operation_seals.seal_mismatch`).
+    The operation must be declared on the same task, no row may have ended the named
+    attempt yet, the record must stay below the per-attempt seal reserve, and it must
+    name exactly that attempt's seal
+    (:func:`synapse_channel.core.operation_seals.seal_mismatch`). An operation that
+    closed on an observation does not count as the end of its attempt.
     """
     task = ledger.task_of(request.operation_id)
     if task is None:
@@ -840,10 +841,9 @@ def seal_refusal(ledger: OperationLedger, request: OperationRecordRequest) -> st
         return REFUSED_TASK_MISMATCH
     seal = request.seal
     assert seal is not None, "decode_operation_record gives every seal record its body"
-    state = ledger.attempts.attempt_state(request.operation_id, seal.attempt_id)
-    if state == STATE_NONE:
+    if not ledger.attempts.has_attempt(request.operation_id, seal.attempt_id):
         return REFUSED_ATTEMPT_UNKNOWN
-    if state != STATE_OPEN:
+    if ledger.attempts.attempt_ended(request.operation_id, seal.attempt_id):
         return REFUSED_ATTEMPT_ENDED
     if ledger.seal_records_of(request.operation_id) >= ledger.seal_limit_of(request.operation_id):
         return REFUSED_RECORD_LIMIT

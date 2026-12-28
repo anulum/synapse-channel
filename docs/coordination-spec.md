@@ -1494,15 +1494,16 @@ hub's clock is detected; the host keeps its clock synchronised (INV-CK-3).
 **Pinned by.** `tests/test_operation_attempt_facts.py`,
 `tests/test_hub_operation_attempts.py`.
 
-### INV-OA-5 — an attempt ends only by its executor, by its verified effect, by a seal, or by a recomputed applied read-back
+### INV-OA-5 — an attempt stops being open only by its executor, by its verified effect, by a seal, or by a recomputed applied read-back
 
-**Normative.** An open attempt MUST end only when its own executor publishes an
-outcome of `not_started`, `confirmed_done` or `confirmed_failed`, when an
-identity other than the declarer publishes a `verified` verification, which
-also closes the operation, when the hub keeps a seal of it (INV-OA-6), or when
+**Normative.** An attempt MUST stop being open only when its own executor
+publishes an outcome of `not_started`, `confirmed_done` or `confirmed_failed`,
+when an identity other than the declarer publishes a `verified` verification,
+which closes the operation, when the hub keeps a seal of it (INV-OA-6), or when
 the hub keeps an `applied` stop read-back whose marker recomputes to `applied`
-for an attempt the named stop listed (INV-OS-6). An outcome from any other
-identity MUST end nothing. After an attempt ends, no attempt MUST open until an
+for an attempt the named stop listed (INV-OS-6). The verification MUST NOT count
+as the end of the attempt itself: its executor can still report, and INV-OA-6
+still admits its seal. An outcome from any other identity MUST end nothing. After an attempt ends, no attempt MUST open until an
 identity other than the declarer publishes a verification whose effect is
 `observed` or `absent`; when a verification carries a non-empty `marker_object`,
 the hub MUST recompute the marker blob from `(operation_id, attempt_id,
@@ -1562,13 +1563,15 @@ marker-bearing verification records.
 `test_applied_marker_verification_and_sealed_marker_contradict_in_both_orders`,
 `test_sealed_marker_verification_and_applied_read_back_contradict_in_both_orders`).
 
-### INV-OA-6 — a seal names exactly one open attempt's sealed marker and reconciles nothing
+### INV-OA-6 — a seal names exactly one unended attempt's sealed marker and reconciles nothing
 
 **Normative.** The hub MUST keep a `seal` record only from an identity that
 holds `operation-seal` on the task, which the handler enforces also on a hub
-without an ACL policy, where no identity holds it. The named attempt MUST be an
-open attempt of the named operation, otherwise the record MUST be refused
-`attempt_unknown` or `attempt_ended`. The hub MUST recompute, in the stated
+without an ACL policy, where no identity holds it. The record MUST be refused
+`attempt_unknown` when the named operation has no such attempt, and
+`attempt_ended` when a journal row already ended it. An observation that closed
+the operation is no such row: an attempt whose executor never reported MUST
+still be sealed. The hub MUST recompute, in the stated
 object format, the id of the `sealed` marker blob of that operation, attempt
 and declared intent digest, and MUST refuse as `seal_not_observed` a record
 whose object or ref differs, whose observation is not `landed` or
@@ -1587,7 +1590,8 @@ answer with the attempt state `sealed`.
 `core/operation_attempt_ledger.py:AttemptLedger.note_seal`.
 
 **Pinned by.** `tests/test_operation_seals.py`,
-`tests/test_hub_operation_seals.py`.
+`tests/test_hub_operation_seals.py`, `tests/test_hub_operation_settlement.py`
+(`test_a_seal_ends_an_attempt_whose_worker_is_gone_after_the_effect`).
 
 ### INV-OA-7 — an operation is read only by holders on the task
 
@@ -1600,7 +1604,7 @@ operation not declared on the named task MUST be answered `unknown_operation`.
 The answer MUST list each attempt's id, executor and state (from the closed set
 `open`, `applied`, `sealed`, `ended`, `reconciled` or `closed`, with `none`
 when no attempt exists in `live.attempt_state`), the `approval_seq` it consumed,
-whether the operation is closed, and the latest approval note about its intent
+whether a row ended it, whether the operation is closed, and the latest approval note about its intent
 with its author and reason, and MUST journal nothing. When the request asks for it,
 the answer MUST carry the canonical text of the declared intent if and only if the
 SHA-256 of that text is the declared `intent_sha256`; otherwise it MUST carry an

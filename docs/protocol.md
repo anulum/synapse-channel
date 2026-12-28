@@ -333,7 +333,8 @@ does not add agent grades to protocol envelopes.
   marker was written, and may name `stop_seq`, the stop it was made for, which
   must have listed the attempt (`stop_unknown`). It needs the `operation-seal` grant, which no identity
   holds unless a policy grants it, also on a hub without an ACL policy; the
-  named attempt must be open (`attempt_unknown`, `attempt_ended`), and the hub
+  named attempt must exist (`attempt_unknown`) and no row may have ended it
+  (`attempt_ended`; an observation that closed the operation did not), and the hub
   recomputes the `sealed` marker blob of that operation, attempt and intent
   digest and refuses any other object or ref, an observation other than
   `landed` or `landed_earlier`, or an operation without an intent
@@ -1045,8 +1046,9 @@ Clients and dashboards retain the prior task until an accepted write arrives.
   `effect`, its `effect_target` and the `intent_sha256` the hub holds (empty
   without an intent), `attempts`, one
   object per attempt with `attempt_id`, `executor`, `state` (`open`,
-  `applied`, `sealed`, `ended`, `reconciled` or `closed`) and the `approval_seq`
-  it consumed; `approval`: the latest approval note about the intent with `seq`,
+  `applied`, `sealed`, `ended`, `reconciled` or `closed`), the `approval_seq`
+  it consumed and `ended`, whether a row ended the attempt itself, which `closed`
+  leaves open; `approval`: the latest approval note about the intent with `seq`,
   `state` (`requested`, `approved` or `rejected`), `author` and `reason` (`null`
   when the journal does not give the note back), or `null` without a note;
   and `stopped_by`: the

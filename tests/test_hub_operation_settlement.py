@@ -26,7 +26,14 @@ import pytest
 import operation_attempt_scenario as scene
 import settlement_scenario as settle
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
-from synapse_channel.core.acl import BOARD, OPERATION_ADMIT, OPERATION_CUSTODY, AclRule
+from synapse_channel.core.acl import (
+    BOARD,
+    OPERATION_ADMIT,
+    OPERATION_CUSTODY,
+    OPERATION_SEAL,
+    AclRule,
+)
+from synapse_channel.core.attempt_markers import LANDED, AttemptMarker
 from synapse_channel.core.coordination_settlement import CoordinationSettlementLedger
 from synapse_channel.core.execution_outcome import OutcomeState
 from synapse_channel.core.hub import SynapseHub
@@ -523,3 +530,49 @@ async def test_an_attempt_that_no_row_ended_is_not_admitted(store: EventStore) -
         )
         assert (answer["answer"], answer["seq"]) == ("attempt_not_ended", 0)
     assert run.rows() == []
+
+
+async def test_a_seal_ends_an_attempt_whose_worker_is_gone_after_the_effect(
+    store: EventStore,
+) -> None:
+    """The effect was seen and closed the operation, but no row ended the attempt.
+
+    The holder of ``operation-seal`` ends it once. After that a judge can refuse the
+    attempt, and a new start of the hub reads the same from the journal.
+    """
+    grants = settle.policy(AclRule(OPERATION_SEAL, "claim", "T*", "CUST", "recovery"))
+    async with settle.bench(store, grants=grants) as run:
+        await run.open()
+        seen = await run.observe()
+        assert (await run.status())["attempt_state"] == "closed"
+        marker = AttemptMarker(scene.OPERATION, run.attempt, run.digest)
+        seal = {
+            "attempt_id": run.attempt,
+            "marker_ref": marker.ref,
+            "object_format": "sha1",
+            "marker_object": marker.objects("sha1").sealed,
+            "observation": LANDED,
+        }
+        named = {"record": "seal", "task_id": scene.TASK, "operation_id": scene.OPERATION}
+        recovery = run.seats[settle.CUSTODIAN]
+        kept = await scene.record(recovery, **named, seal=seal)
+        again = await scene.record(recovery, **named, seal=seal)
+        judged = [
+            await run.ask(
+                settle.ADMITTER,
+                MessageType.OPERATION_ADMISSION,
+                verdict,
+                **run.admission(seen, verdict=verdict, reason=reason),
+            )
+            for verdict, reason in (("admitted", ""), ("refused", "attempt_without_effect"))
+        ]
+        status = await run.status()
+    assert (kept["status"], kept["reason"]) == ("accepted", "")
+    assert (again["status"], again["reason"]) == ("refused", "attempt_ended")
+    assert [answer["answer"] for answer in judged] == ["observation_not_decisive", "recorded"]
+    assert (status["eligible"], status["reason"]) == (False, "not_admitted")
+    async with settle.bench(store, grants=grants) as later:
+        later.attempt = run.attempt
+        replayed = await later.status()
+    read = ("eligible", "reason", "attempt_state", "observation_seq", "admission_sha256")
+    assert [replayed[name] for name in read] == [status[name] for name in read]
