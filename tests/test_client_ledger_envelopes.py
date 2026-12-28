@@ -23,6 +23,8 @@ async def test_post_task_sends_full_and_minimal_envelopes() -> None:
             suggested_owner="FAST",
             causal_parent=parent,
             idem_key="declare-1",
+            plan_item="ABC-1",
+            intake_doc={"intake": "plan"},
         )
         await wait_for_recorded_count(messages, 2)
         full = messages[-1]
@@ -37,11 +39,13 @@ async def test_post_task_sends_full_and_minimal_envelopes() -> None:
     assert full["suggested_owner"] == "FAST"
     assert full["idem_key"] == "declare-1"
     assert full["causal_parent"] == parent.to_dict()
+    assert (full["plan_item"], full["intake_doc"]) == ("ABC-1", {"intake": "plan"})
     assert "description" not in minimal
     assert "depends_on" not in minimal
     assert "suggested_owner" not in minimal
     assert "idem_key" not in minimal
     assert "causal_parent" not in minimal
+    assert not {"plan_item", "intake_doc"} & minimal.keys()
 
 
 async def test_update_ledger_task_sends_status_and_owner() -> None:

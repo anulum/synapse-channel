@@ -4146,6 +4146,13 @@ synapse task declare FIX --title "Repair parser" --expected-version 0   # create
 synapse task update FIX --suggested-owner SYNAPSE-CHANNEL/reviewer --expected-version 2
 ```
 
+`--plan-item ITEM` with `--intake-doc FILE` ties the task to an item of a plan and to
+the JSON document that registered the work. The hub keeps the item and the SHA-256 of
+the document, and nothing changes the pair afterwards. A document that calls itself
+`synapse.run-registration.v1` is checked against
+[that contract](narrow-waist-contracts.md#closed-contract-the-registration-of-a-governed-run).
+A file that is no JSON object with whole numbers and unique names exits `2`.
+
 A re-declaration with a conflicting `--project` is refused.
 `--expected-version` refuses the write unless the board's current `version`
 matches, so two planners cannot silently overwrite each other's assignment.

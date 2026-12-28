@@ -8,14 +8,13 @@
 
 # Narrow-Waist Contracts and Signature-Suite Annex
 
-Synapse Channel defines six narrow-waist contract families plus one shared
+Synapse Channel defines narrow-waist contract families and one shared
 signature-suite annex so Core, Fleet, policy planes, custody services, and
 polyglot verifiers evolve independently without breaking wire or proof bytes.
 
 ## Contract Registry
 
-All seven JSON Schema 2020-12 contract envelopes live under
-`docs/contracts/waist/`:
+The JSON Schema 2020-12 contract envelopes live under `docs/contracts/waist/`:
 
 | Contract | Schema file | Scope |
 | --- | --- | --- |
@@ -46,6 +45,33 @@ Implemented in `synapse_channel.core.waist_compatibility`:
    serialise through `synapse_channel.core.aef_canonical` (UTF-16 code-unit
    key order, integers only in the exact I-JSON range, refusing `-0`, floats,
    `2^53`, duplicate keys, BOMs, and unpaired surrogates).
+
+## Closed contract: the registration of a governed run
+
+`synapse.run-registration.v1` does not follow the policy above. Its schema is
+`docs/contracts/closed/synapse.run-registration.v1.schema.json`, and it takes no
+unknown field at any level: a field that nobody reads would look like a limit that
+somebody enforces.
+
+The record says before a run what the run may do. It names the task and the item of
+the plan with its four digests, the operation and the digest of its intent, the commit
+to publish, the case with its expected answer, the program that makes the change, one
+hub identity for each of the seven duties, the scope of the custody, and the limits.
+A task takes it as its intake document:
+
+```bash
+synapse task declare TASK --title "One governed change" --name PROJECT/driver \
+  --plan-item ABC-1 --intake-doc run.json
+```
+
+The hub refuses a record with a missing or unknown field, with a value of another
+form, or for another task or plan item, and names the place. It keeps the SHA-256 of
+the RFC 8785 form, not the record itself; from then on nothing changes the pair of
+item and digest, and the same record may be presented again. The hub does not compare
+the other values with what happens later. Each reader of the run compares its own part.
+
+One accepted and four refused records with their bytes and digests are in
+`tests/fixtures/run_registration_v1_vectors.json`.
 
 ## Adapter Rule
 

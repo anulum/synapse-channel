@@ -28,8 +28,10 @@ import argparse
 import asyncio
 import sys
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Any
 
+from synapse_channel.cli_json_object import read_json_object
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.cli_queries import _query_hub
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
@@ -124,6 +126,15 @@ def _cmd_task_declare(
         getattr(args, "project", None), getattr(args, "name", "") or ""
     )
     deps = tuple(args.depends_on) if args.depends_on else ()
+    intake_file: Path | None = getattr(args, "intake_doc", None)
+    try:
+        intake = None if intake_file is None else read_json_object(intake_file, "document")
+    except (OSError, ValueError) as exc:
+        print(
+            f"task declare refused: cannot read the intake document: {type(exc).__name__}",
+            file=sys.stderr,
+        )
+        return 2
 
     async def send(agent: SynapseAgent) -> None:
         await agent.post_task(
@@ -135,6 +146,8 @@ def _cmd_task_declare(
             expected_version=getattr(args, "expected_version", None),
             causal_parent=getattr(args, "causal_parent", None),
             idem_key=getattr(args, "idem_key", None),
+            plan_item=getattr(args, "plan_item", None) or "",
+            intake_doc=intake,
         )
 
     def render(msg: dict[str, Any]) -> str:
@@ -255,22 +268,20 @@ def _add_causal_parent(parser_: argparse.ArgumentParser) -> None:
     )
 
 
-def add_parsers(subparsers: _SubParsers) -> None:
-    """Register the ``task`` subparser and its declare/update/progress subcommands."""
-    task = subparsers.add_parser("task", help="Declare and update the shared task plan.")
-    task.set_defaults(func=_cmd_task_help)
-    task_sub = task.add_subparsers(dest="task_command")
+def _add_task_common(parser_: argparse.ArgumentParser) -> None:
+    """Register where the hub is, who asks, and the retry key."""
+    parser_.add_argument("--uri", default=default_hub_uri())
+    parser_.add_argument("--name", default="USER")
+    parser_.add_argument("--token", default=None, help="Shared-secret token for a secured hub.")
+    parser_.add_argument(
+        "--idem-key",
+        default=None,
+        help="Stable retry key; changed-payload reuse is refused on a durable hub.",
+    )
 
-    def _add_task_common(parser_: argparse.ArgumentParser) -> None:
-        parser_.add_argument("--uri", default=default_hub_uri())
-        parser_.add_argument("--name", default="USER")
-        parser_.add_argument("--token", default=None, help="Shared-secret token for a secured hub.")
-        parser_.add_argument(
-            "--idem-key",
-            default=None,
-            help="Stable retry key; changed-payload reuse is refused on a durable hub.",
-        )
 
+def _add_declare_parser(task_sub: _SubParsers) -> None:
+    """Register ``task declare``."""
     declare = task_sub.add_parser("declare", help="Declare a task on the blackboard.")
     declare.add_argument("task_id")
     declare.add_argument("--title", default="")
@@ -295,10 +306,26 @@ def add_parsers(subparsers: _SubParsers) -> None:
         default=None,
         help="Compare-and-set guard: refuse unless the board version matches.",
     )
+    declare.add_argument(
+        "--plan-item", default=None, help="Item of a plan that the task carries out (set once)."
+    )
+    declare.add_argument(
+        "--intake-doc",
+        type=Path,
+        default=None,
+        metavar="FILE",
+        help=(
+            "JSON document that registered the work; the hub keeps its digest with "
+            "--plan-item, and nothing changes the pair afterwards."
+        ),
+    )
     _add_causal_parent(declare)
     _add_task_common(declare)
     declare.set_defaults(func=_cmd_task_declare)
 
+
+def _add_update_parser(task_sub: _SubParsers) -> None:
+    """Register ``task update``."""
     update = task_sub.add_parser("update", help="Update a task's status or suggested owner.")
     update.add_argument("task_id")
     update.add_argument("--status", default=None, help="New status, e.g. done.")
@@ -313,6 +340,15 @@ def add_parsers(subparsers: _SubParsers) -> None:
     _add_causal_parent(update)
     _add_task_common(update)
     update.set_defaults(func=_cmd_task_update)
+
+
+def add_parsers(subparsers: _SubParsers) -> None:
+    """Register the ``task`` subparser and its declare/update/progress subcommands."""
+    task = subparsers.add_parser("task", help="Declare and update the shared task plan.")
+    task.set_defaults(func=_cmd_task_help)
+    task_sub = task.add_subparsers(dest="task_command")
+    _add_declare_parser(task_sub)
+    _add_update_parser(task_sub)
 
     progress = task_sub.add_parser("progress", help="Post a progress note on a task.")
     progress.add_argument("task_id")

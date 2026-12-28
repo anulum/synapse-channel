@@ -10,6 +10,9 @@
 Core stores the plan item as text and never reads planning state. The
 registration digest is SHA-256 of the canonical intake document when that
 document is presented. Once the pair is written, a later write cannot change it.
+
+One kind of intake document is read as well: a document that calls itself the
+registration record of a governed run must be one, for this task and this plan item.
 """
 
 from __future__ import annotations
@@ -21,6 +24,10 @@ from dataclasses import dataclass
 from typing import Any
 
 from synapse_channel.core.aef_canonical import AefCanonicalizationError, canonical_json
+from synapse_channel.core.run_registration import (
+    RUN_REGISTRATION_CONTRACT,
+    run_registration_fault,
+)
 
 _DIGEST = re.compile(r"^[0-9a-f]{64}$")
 _ITEM_LIMIT = 256
@@ -138,7 +145,7 @@ def bind_plan_spine(
     stated, stated_error = _registration(task_id, registration_sha256)
     if stated_error is not None:
         return None, stated_error
-    derived, doc_error = _intake(task_id, intake_doc)
+    derived, doc_error = _intake(task_id, intake_doc, item or current_item)
     if doc_error is not None:
         return None, doc_error
     checked, check_error = _checked_digest(task_id, stated, derived)
@@ -172,16 +179,29 @@ def _registration(task_id: str, value: object) -> tuple[str | None, str | None]:
     return None, f"Task '{task_id}' registration digest must be 64 hexadecimal characters."
 
 
-def _intake(task_id: str, value: object) -> tuple[str | None, str | None]:
+def _intake(task_id: str, value: object, item: str) -> tuple[str | None, str | None]:
     """Return the digest of a presented intake document, or a refusal."""
     if value is _OMITTED or value is None:
         return None, None
     if not isinstance(value, dict):
         return None, f"Task '{task_id}' intake document must be an object."
+    if value.get("contract") == RUN_REGISTRATION_CONTRACT:
+        fault = run_registration_fault(value) or _elsewhere(value, task_id, item)
+        if fault is not None:
+            return None, f"Task '{task_id}' registration of a run is refused: {fault}."
     try:
         return registration_digest(value), None
     except AefCanonicalizationError:
         return None, f"Task '{task_id}' intake document cannot be canonicalised."
+
+
+def _elsewhere(record: Mapping[str, Any], task_id: str, item: str) -> str | None:
+    """Return why a registration of a run belongs to another task, or ``None``."""
+    if record["task_id"] != task_id:
+        return "it names another task"
+    if record["plan_item"] != item:
+        return "it names another plan item"
+    return None
 
 
 def _checked_digest(

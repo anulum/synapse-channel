@@ -50,6 +50,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.cli_hub_request import ask_hub
+from synapse_channel.cli_json_object import read_json_object
 from synapse_channel.cli_messaging_types import AgentFactory
 from synapse_channel.cli_operation_attempt import add_attempt_parser
 from synapse_channel.cli_operation_intent import add_intent_parser
@@ -60,7 +61,6 @@ from synapse_channel.cli_operation_settlement import add_settlement_parsers
 from synapse_channel.cli_operation_stop import add_stop_parsers
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
-from synapse_channel.core.aef_canonical import canonicalize_json
 from synapse_channel.core.protocol import MessageType, loads_document
 from synapse_channel.core.result_verification_record import (
     SCHEMA,
@@ -227,18 +227,6 @@ def _read_record(path: Path) -> dict[str, Any]:
     return document
 
 
-def _read_intent(path: Path) -> dict[str, Any]:
-    """Read one intent statement strictly: one JSON object, integers only, no repeated key."""
-    with path.open("rb") as handle:
-        data = handle.read(_MAX_RECORD_BYTES + 1)
-    if len(data) > _MAX_RECORD_BYTES:
-        raise ValueError(f"the intent is larger than {_MAX_RECORD_BYTES} bytes")
-    document = loads_document(canonicalize_json(data))
-    if not isinstance(document, dict):
-        raise ValueError("the intent is not a JSON object")
-    return document
-
-
 _CHAINED_DEPLOYMENT_FIELDS = (
     "chain",
     "start_record",
@@ -313,7 +301,7 @@ def _cmd_declare(args: argparse.Namespace) -> int:
         fields["budget_remaining"] = args.budget
     if args.intent is not None:
         try:
-            fields["intent"] = _read_intent(args.intent)
+            fields["intent"] = read_json_object(args.intent, "intent")
         except (OSError, ValueError) as exc:
             print(f"operation declare refused: cannot read the intent: {type(exc).__name__}")
             return EXIT_UNREADABLE

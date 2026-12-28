@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from synapse_channel.client.agent_outbound_types import _OutboundAgent
@@ -35,25 +36,32 @@ class AgentLedgerMixin:
         expected_version: int | None = None,
         causal_parent: TaskCausalParent | None = None,
         idem_key: str | None = None,
+        plan_item: str = "",
+        intake_doc: Mapping[str, Any] | None = None,
     ) -> None:
-        """Declare or re-declare a task on the shared plan."""
+        """Declare or re-declare a task on the shared plan.
+
+        ``plan_item`` and ``intake_doc`` tie the task to an item of a plan and to the
+        document that registered the work. The hub keeps the item and the digest of the
+        document, and a later write changes neither.
+        """
         extra: dict[str, Any] = {"task_id": task_id.strip(), "title": title}
-        if description:
-            extra["description"] = description
-        if depends_on:
-            extra["depends_on"] = list(depends_on)
-        if suggested_owner:
-            extra["suggested_owner"] = suggested_owner
-        if project:
-            extra["project"] = project
-        if default_project:
-            extra["default_project"] = default_project
+        stated: dict[str, Any] = {
+            "description": description,
+            "depends_on": list(depends_on),
+            "suggested_owner": suggested_owner,
+            "project": project,
+            "default_project": default_project,
+            "idem_key": idem_key,
+            "plan_item": plan_item,
+        }
+        extra.update((name, value) for name, value in stated.items() if value)
         if expected_version is not None:
             extra["expected_version"] = expected_version
         if causal_parent is not None:
             extra["causal_parent"] = causal_parent.to_dict()
-        if idem_key:
-            extra["idem_key"] = idem_key
+        if intake_doc is not None:
+            extra["intake_doc"] = dict(intake_doc)
         await self.send_message(MessageType.LEDGER_TASK, target="System", **extra)
 
     async def update_ledger_task(
