@@ -35,6 +35,7 @@ from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.git.attempt_marker_changes import ChangeOutcome, Target, apply_effect
 from synapse_channel.git.git_runtime import GitError, git_executable, run_git
+from synapse_channel.result_verification import verify_git_publication
 
 RECOVERY = "R/recovery"
 
@@ -99,13 +100,25 @@ async def _command(watcher: AgentHandle, run: Any) -> int:
     return code
 
 
-async def _opened(uri: str) -> tuple[int, str, str]:
-    """Claim, declare, review, approve and open an attempt as the scenario's seats."""
+async def _opened(uri: str, publishes: tuple[str, str] | None = None) -> tuple[int, str, str]:
+    """Claim, declare, review, approve and open an attempt as the scenario's seats.
+
+    The operation writes a file, or moves main from the first commit of ``publishes`` to
+    the second one.
+    """
+    effect: dict[str, Any] | None = None
+    intent = scene.statement()
+    if publishes is not None:
+        base, revision = publishes
+        target = {"repository": "origin", "branch": "main", "revision": revision}
+        effect = {"effect": "git_publication", "effect_target": target}
+        files = [{"path": "a.txt", "mode": "100644"}]
+        intent = scene.statement(pre_state=base, changed_files=files)
     names = (scene.WORKER, scene.REVIEWER, scene.APPROVER)
     worker, reviewer, approver = [await connect_agent(name, uri) for name in names]
     try:
         epoch = await scene.claim(worker)
-        digest = await scene.declare(worker, epoch, intent=scene.statement())
+        digest = await scene.declare(worker, epoch, intent=intent, effect=effect)
         await scene.review(reviewer, digest)
         await scene.approve(approver, digest)
         opened = await scene.attempt(worker, epoch, digest, "k1")
@@ -180,7 +193,7 @@ async def test_an_effect_that_landed_first_is_not_sealed_and_unmark_follows_cust
     store = EventStore(tmp_path / "hub.db")
     try:
         async with running_hub(SynapseHub(journal=store, acl_policy=_policy())) as (_h, uri):
-            _epoch, digest, attempt = await _opened(uri)
+            _epoch, digest, attempt = await _opened(uri, (b, x))
             marker = AttemptMarker(scene.OPERATION, attempt, digest)
             apply_effect(Target(work, "main", b), marker, candidate=x, git=git_executable())
             watcher = await connect_agent("X/watcher", uri)
@@ -192,8 +205,15 @@ async def test_an_effect_that_landed_first_is_not_sealed_and_unmark_follows_cust
                 first_out = capsys.readouterr().out.splitlines()
                 checker = await connect_agent(scene.CHECKER, uri)
                 try:
+                    seen = verify_git_publication(
+                        work, str(work), "main", x, operation_id=scene.OPERATION
+                    )
                     verified = await scene.record(
-                        checker, **scene.verification("observed", "verified")
+                        checker,
+                        record="verification",
+                        task_id=scene.TASK,
+                        operation_id=scene.OPERATION,
+                        verification=seen.to_json(),
                     )
                 finally:
                     await close_agents(checker)
@@ -210,10 +230,10 @@ async def test_an_effect_that_landed_first_is_not_sealed_and_unmark_follows_cust
                 await close_agents(watcher)
     finally:
         store.close()
-    assert (first, first_out) == (
-        command.EXIT_REFUSED,
-        [f"the effect of attempt {attempt} landed first; nothing sealed"],
-    )
+    assert first == command.EXIT_REFUSED
+    assert first_out[0] == f"the effect of attempt {attempt} landed first; nothing sealed"
+    assert first_out[1].startswith("its applied marker ends the attempt; recorded at seq ")
+    assert len(first_out) == 2
     assert verified["status"] == "accepted"
     assert (removed, removed_out) == (command.EXIT_DONE, [f"applied marker {marker.ref} removed"])
     assert (gone, gone_out) == (
@@ -273,6 +293,7 @@ async def _fake_run(
     *,
     ready: bool = True,
     fakes: list[_Fake] | None = None,
+    made: tuple[Path, str] | None = None,
 ) -> int:
     def factory(_name: str, callback: Any, **_kwargs: Any) -> Any:
         fake = _Fake(callback, replies, ready)
@@ -280,7 +301,7 @@ async def _fake_run(
             fakes.append(fake)
         return fake
 
-    work, b, _x = _repository(tmp_path)
+    work, b = _repository(tmp_path)[:2] if made is None else made
     marker_args = _marker_args("a" * 32, "d" * 64, work, b, action)
     args = _args(action, "ws://hub", *([] if action == "state" else marker_args))
     args.timeout = args.ready_timeout = 0.2
@@ -338,6 +359,63 @@ async def test_the_seal_record_refused_after_the_seal_says_where_the_seal_is(
         "sha1",
     )
     assert sent["seal"]["marker_object"] == marker.objects("sha1").sealed
+
+
+@pytest.mark.parametrize(
+    ("answer", "code", "line"),
+    [
+        (
+            {
+                "type": MessageType.OPERATION_RECORD_RESULT,
+                "status": "refused",
+                "reason": "invalid_request",
+                "payload": "readback stop_seq must be a journal sequence",
+            },
+            command.EXIT_REFUSED,
+            "applied marker record refused (invalid_request): "
+            "readback stop_seq must be a journal sequence",
+        ),
+        (
+            None,
+            command.EXIT_NO_VERDICT,
+            "applied marker record unconfirmed: the hub returned no answer",
+        ),
+    ],
+    ids=["an-older-hub", "a-silent-hub"],
+)
+async def test_a_marker_that_the_hub_did_not_record_stays_where_it_is(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    answer: dict[str, Any] | None,
+    code: int,
+    line: str,
+) -> None:
+    """The refusal or the silence decides the exit code, and the effect is told either way."""
+    work, base, x = _repository(tmp_path)
+    marker = AttemptMarker(scene.OPERATION, "a" * 32, "d" * 64)
+    git = git_executable()
+    apply_effect(Target(work, "main", base), marker, candidate=x, git=git)
+    replies = {MessageType.OPERATION_STATE: _state_reply(), MessageType.OPERATION_RECORD: answer}
+    fakes: list[_Fake] = []
+    assert await _fake_run("seal", replies, tmp_path, fakes=fakes, made=(work, base)) == code
+    assert capsys.readouterr().out.splitlines() == [
+        f"the effect of attempt {'a' * 32} landed first; nothing sealed",
+        line,
+    ]
+    sent = fakes[0].sent[-1]
+    assert (sent["record"], sent["readback"]) == (
+        "stop_readback",
+        {
+            "attempt_id": "a" * 32,
+            "result": "applied",
+            "marker_ref": marker.ref,
+            "object_format": "sha1",
+            "marker_object": marker.objects("sha1").applied,
+        },
+    )
+    assert run_git(git, work, ["rev-parse", marker.ref]).stdout.strip() == (
+        marker.objects("sha1").applied
+    )
 
 
 async def test_git_answers_other_than_a_landed_seal_send_no_record(

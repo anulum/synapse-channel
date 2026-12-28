@@ -18,7 +18,7 @@ token :data:`SHARED` admits any name, which proves none.
 from __future__ import annotations
 
 import tempfile
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -109,11 +109,15 @@ class Bench:
     digest: str = ""
     attempt: str = ""
 
-    async def open(self, **intent: Any) -> None:
-        """Claim, declare, review and approve, and open the attempt; ``intent`` changes it."""
+    async def open(self, effect: Mapping[str, Any] | None = None, **intent: Any) -> None:
+        """Claim, declare, review and approve, and open the attempt; ``intent`` changes it.
+
+        The operation writes a file unless ``effect`` names another effect and its target.
+        """
         worker = self.seats[scene.WORKER]
         self.epoch = await scene.claim(worker)
-        self.digest = await scene.declare(worker, self.epoch, intent=scene.statement(**intent))
+        stated = scene.statement(**intent)
+        self.digest = await scene.declare(worker, self.epoch, intent=stated, effect=effect)
         await scene.review(self.seats[scene.REVIEWER], self.digest)
         await scene.approve(self.seats[scene.APPROVER], self.digest)
         opened = await scene.attempt(worker, self.epoch, self.digest, "k1")

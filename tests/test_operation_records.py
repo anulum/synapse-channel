@@ -918,13 +918,19 @@ def test_reconciliation_reserve_isolates_declarer_enforces_bound_and_replays_in_
             EventKind.OPERATION_STOP_READBACK,
             {"operation_id": "op-1", "sender": "R/recovery", "result": "unsealable"},
         )
+        # Without a stop, an applied read-back draws from the reserve of the seals.
+        for stop_seq in ({}, {"stop_seq": 9}):
+            store.append(
+                EventKind.OPERATION_STOP_READBACK,
+                {"operation_id": "op-1", "sender": "R/recovery", "result": "applied", **stop_seq},
+            )
         restored = OperationLedger(store)
     finally:
         store.close()
     assert restored.declarer_of("op-1") == "P/worker"
     assert restored.records_of("op-1") == 4
-    assert restored.seal_records_of("op-1") == 1
-    assert restored.closing_readback_records_of("op-1") == 2
+    assert restored.seal_records_of("op-1") == 2
+    assert restored.closing_readback_records_of("op-1") == 3
     assert restored.reconciliation_records_of("op-1") == 2
 
 

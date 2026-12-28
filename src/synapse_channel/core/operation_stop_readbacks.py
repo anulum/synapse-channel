@@ -23,6 +23,10 @@ and records what it read in one ``stop_readback`` record:
 * ``unread``: the seal did not reach the system of record, or what it read
   cannot be told (``not_reached``, ``base_gone`` or ``unknown``).
 
+An ``applied`` read-back may also name no stop. The holder of ``operation-seal``
+then found the effect in place when it wanted to seal one attempt that no row had
+ended. Such a record ends the attempt as ``applied`` and belongs to no stop.
+
 Only ``sealed`` and ``applied`` close an attempt for the stop. An executor's
 own report closes nothing for it: a stop trusts markers, not reports. A kept
 ``sealed`` read-back whose marker the hub recomputes marks the attempt sealed,
@@ -80,14 +84,14 @@ _MAX_SEQ = 2**53
 
 @dataclass(frozen=True)
 class StopReadback:
-    """What one stop read back for one of its listed attempts.
+    """What was read back for one attempt, for the stop that listed it or for none.
 
     Attributes
     ----------
-    stop_seq : int
-        The journal sequence of the stop that listed the attempt.
+    stop_seq : int | None
+        The journal sequence of the stop that listed the attempt, or ``None``.
     attempt_id : str
-        The listed attempt.
+        The attempt.
     result : str
         One of :data:`READBACK_RESULTS`.
     reason : str, default=""
@@ -101,7 +105,7 @@ class StopReadback:
         Marker object read back, as for ``marker_ref``.
     """
 
-    stop_seq: int
+    stop_seq: int | None
     attempt_id: str
     result: str
     reason: str = ""
@@ -111,11 +115,8 @@ class StopReadback:
 
     def to_payload(self) -> dict[str, Any]:
         """Return the fields the journal row keeps; empty fields are left out."""
-        payload: dict[str, Any] = {
-            "stop_seq": self.stop_seq,
-            "attempt_id": self.attempt_id,
-            "result": self.result,
-        }
+        payload: dict[str, Any] = {} if self.stop_seq is None else {"stop_seq": self.stop_seq}
+        payload |= {"attempt_id": self.attempt_id, "result": self.result}
         for name in ("reason", *_MARKER_FIELDS):
             value = getattr(self, name)
             if value:
@@ -167,7 +168,8 @@ def decode_stop_readback(value: object) -> StopReadback:
     if unexpected:
         raise ValueError(f"readback names only {sorted(allowed)}")
     stop_seq = value.get("stop_seq")
-    if type(stop_seq) is not int or not 0 < stop_seq < _MAX_SEQ:
+    without_a_stop = stop_seq is None and value.get("result") == RESULT_APPLIED
+    if not without_a_stop and (type(stop_seq) is not int or not 0 < stop_seq < _MAX_SEQ):
         raise ValueError("readback stop_seq must be a journal sequence")
     attempt_id = value.get("attempt_id")
     if not isinstance(attempt_id, str) or _ATTEMPT_ID.fullmatch(attempt_id) is None:

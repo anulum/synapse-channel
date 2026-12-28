@@ -219,6 +219,12 @@ def _attempt_answered(p: Mapping[str, Any]) -> EventWords:
     return EventWords("", line)
 
 
+def _marker_readback(p: Mapping[str, Any]) -> EventWords:
+    asked_by = "stop" if "stop_seq" in p else "marker"
+    line = f"{asked_by} read-back of {_text(p, 'operation_id')}: {_text(p, 'result')}"
+    return EventWords(_text(p, "sender"), line)
+
+
 def _entitlement_advert(p: Mapping[str, Any]) -> EventWords:
     return EventWords(_text(p, "advertiser"), "entitlement advert")
 
@@ -322,9 +328,7 @@ EVENT_WORDS: Mapping[str, Describer] = {
     EventKind.OPERATION_STOP_ANSWERED: lambda p: EventWords(
         _text(p, "sender"), f"{_text(p, 'request')} of {_text(p, 'scope')}: {_text(p, 'answer')}"
     ),
-    EventKind.OPERATION_STOP_READBACK: lambda p: EventWords(
-        _text(p, "sender"), f"stop read-back of {_text(p, 'operation_id')}: {_text(p, 'result')}"
-    ),
+    EventKind.OPERATION_STOP_READBACK: _marker_readback,
     EventKind.OPERATION_STOP_STATE: lambda p: EventWords(
         "", f"stop of {_text(p, 'scope')}: {_text(p, 'state')} ({_text(p, 'profile')})"
     ),

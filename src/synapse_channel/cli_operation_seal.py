@@ -19,17 +19,21 @@ because another identity saw the effect. The command
 creates the attempt's ``sealed`` marker at the system of record
 (a ref transaction in ``--repository``, or an atomic push to ``--remote``),
 reads it back, and only then sends the ``seal`` record. A seal with no hub
-record is safe; a hub record with no seal cannot happen in this order. It needs
+record is safe; a hub record with no seal cannot happen in this order. When the
+effect landed first, the marker already says ``applied``: the command seals
+nothing and records that marker, so the attempt ends as what it is. It needs
 ``operation-seal`` on the task, which no identity holds by default.
 
 ``unmark`` removes one attempt's ``applied`` marker after custody: only when
-the hub reports the operation closed, and only while the marker holds this
-attempt's ``applied`` blob. A ``sealed`` marker is never removed here.
+the hub reports the operation closed and does not say that the attempt is
+without an end, and only while the marker holds this attempt's ``applied``
+blob. A ``sealed`` marker is never removed here.
 
 Exit codes: 0 done; 1 refused (by the hub, or the attempt has ended, or the
-effect landed first, or the operation is not closed, or the marker is not
-``applied``); 2 no verdict (the hub is unreachable or silent, or the seal did
-not reach the repository: send it again); 3 the repository's state is
+effect landed first, or the operation is not closed, or no row ended the
+attempt yet, or the marker is not ``applied``); 2 no verdict (the hub is
+unreachable or silent, or the seal did not reach the repository: send it
+again); 3 the repository's state is
 unknown; 4 the hub does not know ``operation_state``; 5 an input could not be
 used (no ``git``, or an identifier of the wrong form).
 """
@@ -50,6 +54,7 @@ from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure, welcomed
 from synapse_channel.core.attempt_markers import (
+    APPLIED,
     LANDED,
     LANDED_EARLIER,
     NOT_REACHED,
@@ -204,8 +209,11 @@ def _may_be_sealed(answer: dict[str, Any], attempt_id: str) -> bool:
     An older hub does not say it for an attempt of a closed operation, and refuses its
     seal; then nothing is written.
     """
-    if _attempt_state(answer, attempt_id) == "open":
-        return True
+    return _attempt_state(answer, attempt_id) == "open" or _has_no_end(answer, attempt_id)
+
+
+def _has_no_end(answer: dict[str, Any], attempt_id: str) -> bool:
+    """Return whether the hub says that no row ended the attempt; an older hub never does."""
     return _attempt(answer, attempt_id).get("ended") is False
 
 
@@ -225,9 +233,9 @@ async def _seal(link: _HubLink, args: argparse.Namespace, marker: AttemptMarker,
     except GitError as exc:
         print(f"seal state unknown: {terminal_text(str(exc))}")
         return EXIT_UNKNOWN
-    if outcome.answer == OTHER_PARTY_FIRST:
+    if outcome.answer == OTHER_PARTY_FIRST and outcome.marker is not None:
         print(f"the effect of attempt {marker.attempt_id} landed first; nothing sealed")
-        return EXIT_REFUSED
+        return await _record_applied(link, args, marker, fmt, outcome.marker)
     if outcome.answer == NOT_REACHED:
         print(f"the seal did not reach the repository; send it again: {outcome.detail}")
         return EXIT_NO_VERDICT
@@ -258,6 +266,32 @@ async def _seal(link: _HubLink, args: argparse.Namespace, marker: AttemptMarker,
     return EXIT_DONE
 
 
+async def _record_applied(
+    link: _HubLink, args: argparse.Namespace, marker: AttemptMarker, fmt: str, found: str
+) -> int:
+    """Record the attempt's own ``applied`` marker, which ends an attempt nobody reported."""
+    reply = await link.ask(
+        MessageType.OPERATION_RECORD,
+        MessageType.OPERATION_RECORD_RESULT,
+        record="stop_readback",
+        task_id=args.task,
+        operation_id=args.operation_id,
+        readback={
+            "attempt_id": marker.attempt_id,
+            "result": APPLIED,
+            "marker_ref": marker.ref,
+            "object_format": fmt,
+            "marker_object": found,
+        },
+    )
+    refused = _hub_refusal(reply, "applied marker record")
+    if refused is not None:
+        return refused
+    assert reply is not None
+    print(f"its applied marker ends the attempt; recorded at seq {reply.get('seq')}")
+    return EXIT_REFUSED
+
+
 async def _unmark(link: _HubLink, args: argparse.Namespace, marker: AttemptMarker, git: str) -> int:
     """Remove the attempt's ``applied`` marker once the hub reports the operation closed."""
     code, answer = await _state(link, args)
@@ -265,6 +299,9 @@ async def _unmark(link: _HubLink, args: argparse.Namespace, marker: AttemptMarke
         return code
     if answer.get("closed") is not True:
         print(f"operation {args.operation_id} is not closed; the marker stays")
+        return EXIT_REFUSED
+    if _has_no_end(answer, marker.attempt_id):
+        print(f"no row ended attempt {marker.attempt_id}; run seal first, the marker stays")
         return EXIT_REFUSED
     try:
         removal = await asyncio.to_thread(

@@ -79,6 +79,14 @@ def test_each_result_decodes_whole_and_its_payload_keeps_only_what_it_names() ->
     )
     assert seen.marker_object == "f" * 40
     assert decode_stop_readback(_body("unsealable")).to_payload()["result"] == "unsealable"
+    alone = decode_stop_readback(_body("applied", stop_seq=None))
+    assert alone.to_payload() == {
+        "attempt_id": ATTEMPT,
+        "result": "applied",
+        "marker_ref": MARKER.ref,
+        "object_format": "sha1",
+        "marker_object": OBJECTS.applied,
+    }
 
 
 @pytest.mark.parametrize(
@@ -88,6 +96,9 @@ def test_each_result_decodes_whole_and_its_payload_keeps_only_what_it_names() ->
         (_body("sealed", extra=1), "readback names only"),
         (_body("sealed", stop_seq=0), "readback stop_seq must be a journal sequence"),
         (_body("sealed", stop_seq=True), "readback stop_seq must be a journal sequence"),
+        (_body("applied", stop_seq=0), "readback stop_seq must be a journal sequence"),
+        (_body("sealed", stop_seq=None), "readback stop_seq must be a journal sequence"),
+        (_body("unsealable", stop_seq=None), "readback stop_seq must be a journal sequence"),
         (_body("sealed", attempt_id="A" * 32), "readback attempt_id has the wrong form"),
         (_body("lost"), "readback result must be one of"),
         (_body("unread"), "an unread readback names its reason"),
@@ -189,6 +200,33 @@ def test_the_read_backs_are_restored_and_a_malformed_row_is_skipped(tmp_path: Pa
     assert restored.stop_lists(stopped, "op-1", "a1")
     assert restored.readback_of(stopped, "a1") == "applied"
     assert restored.stop_closed(stopped)
+
+
+@pytest.mark.parametrize(
+    ("result", "blob", "state"),
+    [
+        ("applied", "applied", "applied"),
+        ("applied", "sealed", "open"),
+        ("sealed", "sealed", "open"),
+    ],
+)
+def test_a_restored_read_back_without_a_stop_counts_only_as_an_applied_marker(
+    tmp_path: Path, result: str, blob: str, state: str
+) -> None:
+    """A hub writes no other row without a stop, and a foreign one ends nothing."""
+    store = EventStore(tmp_path / "hub.db")
+    base = {"task_id": "T1", "operation_id": OPERATION}
+    try:
+        declared = {"effect": "git_publication", "recorded_at": 1.0, "intent_sha256": DIGEST}
+        store.append(EventKind.OPERATION_DECLARED, {**base, "sender": "P/worker", **declared})
+        opened = {"answer": "approved_fresh", "attempt_id": ATTEMPT, "approval_seq": 1}
+        store.append(EventKind.OPERATION_ATTEMPT_ANSWERED, {**base, "sender": "P/worker", **opened})
+        body = _body(result, stop_seq=None, marker_object=getattr(OBJECTS, blob))
+        store.append(EventKind.OPERATION_STOP_READBACK, {**base, "sender": "R/recovery", **body})
+        restored = AttemptLedger(store)
+    finally:
+        store.close()
+    assert restored.attempt_state(OPERATION, ATTEMPT) == state
 
 
 def test_a_read_back_past_the_operation_s_record_limit_is_refused() -> None:

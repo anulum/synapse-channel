@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
 from hang_guard import HANG_GUARD_SECONDS
@@ -122,8 +122,9 @@ async def declare(
     *,
     operation_id: str = OPERATION,
     intent: dict[str, Any] | None = None,
+    effect: Mapping[str, Any] | None = None,
 ) -> str:
-    """Declare a file operation, with ``intent`` when given, and return the kept digest."""
+    """Declare a file operation, or ``effect``, and return the kept digest of ``intent``."""
     fields: dict[str, Any] = {
         "record": "declare",
         "task_id": TASK,
@@ -131,6 +132,7 @@ async def declare(
         "epoch": epoch,
         "effect": "file",
         "effect_target": {"path": "out/result.txt", "sha256": TARGET_SHA},
+        **(effect or {}),
     }
     if intent is not None:
         fields["intent"] = intent

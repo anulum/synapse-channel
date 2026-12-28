@@ -346,7 +346,10 @@ does not add agent grades to protocol envelopes.
   `unread` (`not_reached`, `base_gone` or `unknown`), and `marker_ref`,
   `object_format` and `marker_object` as read back, required for `sealed` and
   `applied`. It needs `operation-seal` as a seal does. The named stop must have
-  listed the attempt (`stop_unknown`); the hub recomputes the `sealed` or
+  listed the attempt (`stop_unknown`). Only an `applied` read-back may leave out
+  `stop_seq`: it then ends one attempt that no row had ended (`attempt_unknown`,
+  `attempt_ended`), belongs to no stop and draws from the seal reserve; a reader of
+  a release before this one reports such a row as malformed. The hub recomputes the `sealed` or
   `applied` blob and the ref, keeps `unsealable` only for an effect without a
   marker (today every effect but `git_publication`) and any other result only
   for one with a marker (`readback_mismatch`); a `sealed` read-back of an

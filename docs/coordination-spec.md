@@ -1500,8 +1500,9 @@ hub's clock is detected; the host keeps its clock synchronised (INV-CK-3).
 publishes an outcome of `not_started`, `confirmed_done` or `confirmed_failed`,
 when an identity other than the declarer publishes a `verified` verification,
 which closes the operation, when the hub keeps a seal of it (INV-OA-6), or when
-the hub keeps an `applied` stop read-back whose marker recomputes to `applied`
-for an attempt the named stop listed (INV-OS-6). The verification MUST NOT count
+the hub keeps an `applied` read-back whose marker recomputes to `applied`, either
+for an attempt the named stop listed (INV-OS-6) or, without a stop, for an
+attempt that no row had ended. The verification MUST NOT count
 as the end of the attempt itself: its executor can still report, and INV-OA-6
 still admits its seal. An outcome from any other identity MUST end nothing. After an attempt ends, no attempt MUST open until an
 identity other than the declarer publishes a verification whose effect is
@@ -1571,7 +1572,10 @@ without an ACL policy, where no identity holds it. The record MUST be refused
 `attempt_unknown` when the named operation has no such attempt, and
 `attempt_ended` when a journal row already ended it. An observation that closed
 the operation is no such row: an attempt whose executor never reported MUST
-still be sealed. The hub MUST recompute, in the stated
+still be sealed. An `applied` read-back that names no stop MUST be kept under the
+same conditions, by the same holder and from the same reserve, and MUST be refused
+`readback_mismatch` unless its marker recomputes to the attempt's `applied` blob;
+any other read-back MUST name its stop. The hub MUST recompute, in the stated
 object format, the id of the `sealed` marker blob of that operation, attempt
 and declared intent digest, and MUST refuse as `seal_not_observed` a record
 whose object or ref differs, whose observation is not `landed` or
@@ -1591,7 +1595,8 @@ answer with the attempt state `sealed`.
 
 **Pinned by.** `tests/test_operation_seals.py`,
 `tests/test_hub_operation_seals.py`, `tests/test_hub_operation_settlement.py`
-(`test_a_seal_ends_an_attempt_whose_worker_is_gone_after_the_effect`).
+(`test_a_seal_ends_an_attempt_whose_worker_is_gone_after_the_effect`),
+`tests/test_cli_operation_applied_marker.py`.
 
 ### INV-OA-7 — an operation is read only by holders on the task
 
@@ -1627,8 +1632,11 @@ empty text and one of `no_intent`, `row_unreadable` and `digest_mismatch`.
 hub, write the `sealed` marker and read it back before it sends the record, and
 MUST send no record unless the read-back answer is `landed` or
 `landed_earlier`; a seal in place without a record is therefore possible and
-safe, a record without a seal is not. `synapse operation unmark` MUST remove a
-marker only when the hub reports the operation closed, and only while the
+safe, a record without a seal is not. When the effect landed first, it MUST seal
+nothing and record the `applied` marker it read back, which ends the attempt as
+what it is. `synapse operation unmark` MUST remove a
+marker only when the hub reports the operation closed and does not say that no row
+ended the attempt, and only while the
 marker holds this attempt's `applied` blob, by a compare-and-delete on that
 exact object; it MUST NOT remove a `sealed` marker.
 
@@ -1636,6 +1644,7 @@ exact object; it MUST NOT remove a `sealed` marker.
 `git/attempt_marker_changes.py:remove_applied_marker`.
 
 **Pinned by.** `tests/test_cli_operation_seal.py`,
+`tests/test_cli_operation_applied_marker.py`,
 `tests/test_git_attempt_marker_changes.py`.
 
 ### INV-OA-9 — a Git verification with an attempt reads its marker beside the branch

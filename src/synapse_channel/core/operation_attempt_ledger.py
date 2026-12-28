@@ -592,7 +592,8 @@ class AttemptLedger:
             payload.get("attempt_id"),
             payload.get("result"),
         )
-        if type(stop_seq) is int and isinstance(attempt, str) and isinstance(result, str):
+        named = stop_seq is None or type(stop_seq) is int
+        if named and isinstance(attempt, str) and isinstance(result, str):
             self.note_readback(
                 stop_seq,
                 attempt,
@@ -622,7 +623,7 @@ class AttemptLedger:
 
     def note_readback(
         self,
-        stop_seq: int,
+        stop_seq: int | None,
         attempt_id: str,
         result: str,
         *,
@@ -640,13 +641,17 @@ class AttemptLedger:
         marker verification on it records a contradiction. When they recompute
         to ``applied``, the attempt ends as ``applied`` (not sealed), and an
         earlier ``not_started`` claim or matched ``sealed`` marker verification
-        on it records a contradiction.
+        on it records a contradiction. A read-back that names no stop belongs to
+        none, and only an ``applied`` marker counts in it.
         """
-        self._stop_ledger.record_readback(stop_seq, attempt_id, result, seq=seq)
         entry = self._operations.get(operation_id)
-        if entry is None or not self.stop_lists(stop_seq, operation_id, attempt_id):
+        if stop_seq is not None:
+            self._stop_ledger.record_readback(stop_seq, attempt_id, result, seq=seq)
+            if not self.stop_lists(stop_seq, operation_id, attempt_id):
+                return
+        if entry is None:
             return
-        if marker_reads_sealed(
+        if stop_seq is not None and marker_reads_sealed(
             operation_id=operation_id,
             attempt_id=attempt_id,
             intent_sha256=entry.fact.intent_sha256,

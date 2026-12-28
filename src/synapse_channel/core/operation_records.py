@@ -101,6 +101,7 @@ from synapse_channel.core.operation_stop_readbacks import (
     CLOSING_RESULTS,
     REFUSED_READBACK_CLOSED,
     REFUSED_STOP_UNKNOWN,
+    RESULT_APPLIED,
     RESULT_UNSEALABLE,
     StopReadback,
     decode_stop_readback,
@@ -526,8 +527,14 @@ def is_reconciliation_verification(
     )
 
 
-def readback_bucket(result: str) -> str:
-    """Return the capacity bucket name for a stop read-back ``result``."""
+def readback_bucket(result: str, *, for_a_stop: bool = True) -> str:
+    """Return the capacity bucket name for a read-back ``result``.
+
+    A read-back that belongs to no stop ends its attempt as a seal does and draws from
+    the same reserve.
+    """
+    if not for_a_stop:
+        return BUCKET_SEAL
     return BUCKET_CLOSING_READBACK if result in RESERVED_READBACK_RESULTS else BUCKET_GENERAL
 
 
@@ -614,7 +621,12 @@ class OperationLedger:
         if event.kind == EventKind.OPERATION_SEALED:
             entry.seal_records += 1
         elif event.kind == EventKind.OPERATION_STOP_READBACK:
-            if event.payload.get("result") in RESERVED_READBACK_RESULTS:
+            result = str(event.payload.get("result") or "")
+            for_a_stop = result != RESULT_APPLIED or event.payload.get("stop_seq") is not None
+            bucket = readback_bucket(result, for_a_stop=for_a_stop)
+            if bucket == BUCKET_SEAL:
+                entry.seal_records += 1
+            elif bucket == BUCKET_CLOSING_READBACK:
                 entry.closing_readback_records += 1
             else:
                 entry.records += 1
@@ -748,7 +760,7 @@ class OperationLedger:
         self._entries[operation_id].records += 1
 
     def add_seal_record(self, operation_id: str) -> None:
-        """Count one journalled seal row in the seal reserve."""
+        """Count one journalled end of an attempt by its marker in the seal reserve."""
         self._entries[operation_id].seal_records += 1
 
     def add_closing_readback_record(self, operation_id: str) -> None:
@@ -825,6 +837,19 @@ def evidence_refusal(
     return None
 
 
+def _end_by_marker_refusal(
+    ledger: OperationLedger, operation_id: str, attempt_id: str
+) -> str | None:
+    """Return why no marker can end this attempt now, or ``None``."""
+    if not ledger.attempts.has_attempt(operation_id, attempt_id):
+        return REFUSED_ATTEMPT_UNKNOWN
+    if ledger.attempts.attempt_ended(operation_id, attempt_id):
+        return REFUSED_ATTEMPT_ENDED
+    if ledger.seal_records_of(operation_id) >= ledger.seal_limit_of(operation_id):
+        return REFUSED_RECORD_LIMIT
+    return None
+
+
 def seal_refusal(ledger: OperationLedger, request: OperationRecordRequest) -> str | None:
     """Return why a seal record cannot be kept, or ``None``.
 
@@ -841,12 +866,9 @@ def seal_refusal(ledger: OperationLedger, request: OperationRecordRequest) -> st
         return REFUSED_TASK_MISMATCH
     seal = request.seal
     assert seal is not None, "decode_operation_record gives every seal record its body"
-    if not ledger.attempts.has_attempt(request.operation_id, seal.attempt_id):
-        return REFUSED_ATTEMPT_UNKNOWN
-    if ledger.attempts.attempt_ended(request.operation_id, seal.attempt_id):
-        return REFUSED_ATTEMPT_ENDED
-    if ledger.seal_records_of(request.operation_id) >= ledger.seal_limit_of(request.operation_id):
-        return REFUSED_RECORD_LIMIT
+    refusal = _end_by_marker_refusal(ledger, request.operation_id, seal.attempt_id)
+    if refusal is not None:
+        return refusal
     if seal.stop_seq is not None and not ledger.attempts.stop_lists(
         seal.stop_seq, request.operation_id, seal.attempt_id
     ):
@@ -875,9 +897,23 @@ def kept_stop_readback(
     """Return ``(result, seq)`` when ``request`` repeats the kept read-back, else ``None``."""
     readback = request.readback
     assert readback is not None, "decode_operation_record gives every read-back record its body"
+    if readback.stop_seq is None:
+        return None
     kept = ledger.attempts.kept_readback(readback.stop_seq, readback.attempt_id)
     if kept is not None and kept[0] == readback.result:
         return kept
+    return None
+
+
+def _listed_attempt_refusal(
+    ledger: OperationLedger, operation_id: str, readback: StopReadback, stop_seq: int
+) -> str | None:
+    """Return why the named stop keeps no such read-back of the attempt, or ``None``."""
+    if not ledger.attempts.stop_lists(stop_seq, operation_id, readback.attempt_id):
+        return REFUSED_STOP_UNKNOWN
+    kept = ledger.attempts.kept_readback(stop_seq, readback.attempt_id)
+    if kept is not None and kept[0] in CLOSING_RESULTS and readback.result != kept[0]:
+        return REFUSED_READBACK_CLOSED
     return None
 
 
@@ -885,7 +921,8 @@ def stop_readback_refusal(ledger: OperationLedger, request: OperationRecordReque
     """Return why a stop read-back record cannot be kept, or ``None``.
 
     The operation must be declared on the same task; the named stop must have
-    listed the attempt; once a closing read-back is kept, a different result is
+    listed the attempt, and without a stop no row may have ended the attempt yet;
+    once a closing read-back is kept, a different result is
     refused ``readback_closed`` while the same result returns the kept row; the
     record must agree with what the hub recomputes
     (:func:`synapse_channel.core.operation_stop_readbacks.readback_mismatch`);
@@ -900,12 +937,13 @@ def stop_readback_refusal(ledger: OperationLedger, request: OperationRecordReque
         return REFUSED_TASK_MISMATCH
     readback = request.readback
     assert readback is not None, "decode_operation_record gives every read-back record its body"
-    attempts = ledger.attempts
-    if not attempts.stop_lists(readback.stop_seq, request.operation_id, readback.attempt_id):
-        return REFUSED_STOP_UNKNOWN
-    kept = attempts.kept_readback(readback.stop_seq, readback.attempt_id)
-    if kept is not None and kept[0] in CLOSING_RESULTS and readback.result != kept[0]:
-        return REFUSED_READBACK_CLOSED
+    attempts, stop_seq = ledger.attempts, readback.stop_seq
+    if stop_seq is None:
+        refusal = _end_by_marker_refusal(ledger, request.operation_id, readback.attempt_id)
+    else:
+        refusal = _listed_attempt_refusal(ledger, request.operation_id, readback, stop_seq)
+    if refusal is not None:
+        return refusal
     fact = attempts.operation(request.operation_id)
     state = attempts.attempt_state(request.operation_id, readback.attempt_id)
     mismatch = readback_mismatch(
@@ -915,7 +953,7 @@ def stop_readback_refusal(ledger: OperationLedger, request: OperationRecordReque
         marked=ledger.effect_of(request.operation_id) in MARKED_EFFECTS,
         attempt_open=state == STATE_OPEN,
     )
-    if mismatch is not None:
+    if mismatch is not None or stop_seq is None:
         return mismatch
     if kept_stop_readback(ledger, request) is None:
         if readback.result in RESERVED_READBACK_RESULTS:

@@ -174,14 +174,20 @@ synapse operation seal --task T --name R/recovery --operation-id op-1 \
   --repository repo --branch main --base <declared base commit>
 ```
 
+The effect of an attempt that keeps to the protocol moves the branch and creates the
+attempt's marker with the value `applied` in one change, so the repository itself
+says that the effect landed.
+
 `seal` asks the hub first and stops when the attempt has already ended. An attempt
 whose worker never reported can be sealed also after another identity saw the
 effect and the operation closed. The command then writes
 the attempt's `sealed` marker `refs/synapse/attempts/<attempt id>` in the
 repository, or with `--remote` by an atomic push, reads it back, and only then
 sends the `seal` record. Exit 0 means sealed and recorded. Exit 1 means the
-attempt had ended, the effect landed first (follow the result as in step 5),
-or the hub refused the record. Exit 2 means nothing reached the repository or
+attempt had ended, the effect landed first, or the hub refused the record. When the
+effect landed first, the command seals nothing and records the `applied` marker it
+found. That ends the attempt too, and says what happened; follow the result as in
+step 5, with a new observation when the attempt is to be admitted. Exit 2 means nothing reached the repository or
 the hub was silent: run it again. Exit 3 means the repository's state is
 unknown: inquire. A seal in place without its record is safe, and running the
 command again records it.
@@ -207,8 +213,8 @@ it ends `base_gone` at its compare-and-swap, so no second effect can land.
 
 Sealing needs `operation-seal` on the task, which no identity holds unless a
 rule grants it: grant it to a recovery or custody role that is neither the
-executor nor the approver. Once the operation is closed, `unmark` removes an
-attempt's `applied` marker and never a `sealed` one:
+executor nor the approver. Once the operation is closed and a row has ended the
+attempt, `unmark` removes the attempt's `applied` marker and never a `sealed` one:
 
 ```bash
 synapse operation unmark --task T --name R/recovery --operation-id op-1 \

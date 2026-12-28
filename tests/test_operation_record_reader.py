@@ -933,6 +933,49 @@ def test_seal_after_ended_attempt_does_not_mark_sealed_or_contradict() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("reported", "blob", "malformed", "expected"),
+    [
+        (False, "applied", 0, (True, False, True)),
+        (True, "applied", 0, (True, False, False)),
+        (False, "sealed", 1, (False, False, False)),
+    ],
+    ids=["it-ends-the-attempt", "the-worker-had-reported", "another-marker"],
+)
+def test_an_applied_read_back_without_a_stop_ends_only_an_attempt_without_an_end(
+    reported: bool, blob: str, malformed: int, expected: tuple[bool, bool, bool]
+) -> None:
+    """It is judged as a seal is: by its marker, and only while no row ended the attempt."""
+    marker = AttemptMarker("op-git", _ATTEMPT_1, _DIGEST)
+    row = {
+        "task_id": "T",
+        "operation_id": "op-git",
+        "attempt_id": _ATTEMPT_1,
+        "result": RESULT_APPLIED,
+        "marker_ref": marker.ref,
+        "object_format": "sha1",
+        "marker_object": getattr(marker.objects("sha1"), blob),
+    }
+    reader = OperationRecordReader(task_id="T")
+    _feed_all(
+        reader,
+        [
+            _declared("T", "op-git", 1, intent_sha256=_DIGEST),
+            _opened("T", "op-git", _ATTEMPT_1),
+            *([_outcome("T", "op-git", state="confirmed_done")] if reported else []),
+            (EventKind.OPERATION_STOP_READBACK, row),
+        ],
+    )
+    snapshot = reader.snapshot()
+    ((attempt,), kept) = (
+        snapshot.operations["op-git"].attempts,
+        snapshot.operations["op-git"].applied_readback_seqs,
+    )
+    assert len(snapshot.malformed) == malformed
+    assert (attempt.ended, attempt.sealed, attempt.applied) == expected
+    assert len(kept) == int(expected[2])
+
+
 def test_declarer_self_verification_never_reconciles_and_independent_verifier_does() -> None:
     """Only a sender distinct from a known declarer can reconcile attempts."""
     marker_1 = AttemptMarker("op-indep", _ATTEMPT_1, _DIGEST)

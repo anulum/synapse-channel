@@ -28,8 +28,9 @@ The hub:
    holds it by default) and capacity in its bucket: the per-attempt seal
    reserve for ``seal``, the per-listed-pair closing read-back reserve for
    newly journalled ``sealed``, ``applied`` and ``unsealable`` read-backs, and
-   the 32-row general cap for ``unread`` read-backs; a kept seal ends an open
-   attempt without reconciling it;
+   the 32-row general cap for ``unread`` read-backs; a kept seal ends an attempt
+   without reconciling it, and so does an ``applied`` read-back that names no stop,
+   which draws from the seal reserve;
 5. journals one event and answers the sender privately with an
    ``operation_record_result`` naming the status, the reason, the sequence and,
    for a declaration that kept an intent, its ``intent_sha256``.
@@ -360,7 +361,7 @@ def _stop_readback(
     sender: str,
     request: OperationRecordRequest,
 ) -> _Verdict:
-    """Journal what a stop read back for one listed attempt, or return its kept row."""
+    """Journal what was read back for one attempt, or return the kept row of its stop."""
     if not task_grant(hub.acl_policy, sender, request.task_id, OPERATION_SEAL):
         return _refused(
             REFUSED_NOT_AUTHORISED, f"{sender} lacks operation-seal for {request.task_id}"
@@ -368,8 +369,8 @@ def _stop_readback(
     readback = request.readback
     assert readback is not None, "decode_operation_record gives every read-back record its body"
     refusal = stop_readback_refusal(ledger, request)
+    bucket = readback_bucket(readback.result, for_a_stop=readback.stop_seq is not None)
     if refusal is not None:
-        bucket = readback_bucket(readback.result)
         return _refused(
             refusal, _limit_detail("the stop read-back cannot be kept", refusal, bucket)
         )
@@ -386,7 +387,9 @@ def _stop_readback(
     )
     assert recomputed is not None, "stop_readback_refusal recomputed the read-back"
     seq = record_operation(store, request, sender=sender)
-    if recomputed in RESERVED_READBACK_RESULTS:
+    if bucket == BUCKET_SEAL:
+        ledger.add_seal_record(request.operation_id)
+    elif recomputed in RESERVED_READBACK_RESULTS:
         ledger.add_closing_readback_record(request.operation_id)
     else:
         ledger.add_record(request.operation_id)

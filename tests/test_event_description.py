@@ -179,6 +179,16 @@ def test_long_text_is_cut_and_counts_and_hubs_are_named_when_present() -> None:
     )
 
 
+def test_a_read_back_names_a_stop_only_when_a_stop_asked_for_it() -> None:
+    row = {"sender": "P/c", "operation_id": "op-1", "result": "applied"}
+    kind = EventKind.OPERATION_STOP_READBACK
+
+    assert describe_event(kind, {**row, "stop_seq": 7}) == EventWords(
+        "P/c", "stop read-back of op-1: applied"
+    )
+    assert describe_event(kind, row) == EventWords("P/c", "marker read-back of op-1: applied")
+
+
 def test_the_events_feed_carries_the_words_and_the_wire_does_not(tmp_path: Path) -> None:
     db = tmp_path / "hub.db"
     store = EventStore(db)

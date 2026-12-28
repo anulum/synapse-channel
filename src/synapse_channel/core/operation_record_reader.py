@@ -44,6 +44,8 @@ sharing Core's marker recomputation and verification-marker matching helpers in
   attempts from a read-back's marker blob without consulting the kept
   read-back; this reader intentionally enforces the stricter kept-read-back
   invariant for recovery verdicts.
+* **Read-backs without a stop:** an ``applied`` read-back that names no stop ends its
+  attempt when no earlier row did, as a seal does. Any other result needs its stop.
 """
 
 from __future__ import annotations
@@ -171,7 +173,7 @@ class OperationRecordSnapshot:
     attempts : tuple[OperationAttemptSnapshot, ...]
         Every attempt, in opening order.
     applied_readback_seqs : tuple[int, ...]
-        Journal sequences of the kept ``applied`` stop read-backs.
+        Journal sequences of the kept ``applied`` read-backs, of a stop or of none.
     contradicted_seq : int | None
         Journal sequence of the first opposing marker or executor-claim
         contradiction (``confirmed_done`` vs. ``sealed``, ``not_started`` vs.
@@ -801,6 +803,9 @@ class OperationRecordReader:
         stop_seq = payload.get("stop_seq")
         attempt_id = _text(payload.get("attempt_id"))
         result = _text(payload.get("result"))
+        if stop_seq is None and attempt_id is not None and result == RESULT_APPLIED:
+            self._apply_own_marker(seq, kind, operation_id, attempt_id, payload, entry, bucket)
+            return
         if (
             isinstance(stop_seq, bool)
             or not isinstance(stop_seq, int)
@@ -837,6 +842,25 @@ class OperationRecordReader:
         if current is None or (current == RESULT_UNREAD and result in CLOSING_RESULTS):
             self._stop_readbacks[key] = result
         _apply_kept_readback(seq, attempt_id, result, self._stop_readbacks.get(key), entry)
+
+    def _apply_own_marker(
+        self,
+        seq: int,
+        kind: str,
+        operation_id: str,
+        attempt_id: str,
+        payload: Mapping[str, Any],
+        entry: _OperationBucket,
+        bucket: _TaskBucket,
+    ) -> None:
+        """End an attempt that no row had ended by the ``applied`` marker read back for it."""
+        result = RESULT_APPLIED
+        if not self._marker_matches_readback(
+            seq, kind, operation_id, attempt_id, result, payload, entry, bucket
+        ):
+            return
+        if any(item.attempt_id == attempt_id and not item.ended for item in entry.attempts):
+            _apply_kept_readback(seq, attempt_id, result, result, entry)
 
     def _marker_matches_readback(
         self,
