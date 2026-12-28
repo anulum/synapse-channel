@@ -51,14 +51,17 @@ def build_clients(
         takeover_quarantine=config.takeover.takeover_quarantine,
         lease_offline_ttl=config.takeover.lease_offline_ttl,
         secured=config.auth.authenticator is not None,
+        # Its connection still has to close, but the seat is away from this moment.
+        name_revoked=lambda name: claim_holders.left(name),
+    )
+    claim_holders = ClaimHolderPresence(
+        clock=clock, started_at=started, window=clients.ownership.offline_ttl
     )
     return HubClientComponents(
         channels=ChannelRegistry(),
         counters=counters,
         clients=clients,
-        claim_holders=ClaimHolderPresence(
-            clock=clock, started_at=started, window=clients.ownership.offline_ttl
-        ),
+        claim_holders=claim_holders,
         capabilities=CapabilityRegistry(trust_bundle=config.auth.capability_card_trust_bundle),
         waits={},
     )

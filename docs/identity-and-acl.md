@@ -233,7 +233,8 @@ The ACL model and its evaluation are implemented in
     replacement, for example after a lost laptop. It passes the same authority
     gates. The key is kept as revoked history and its live socket is closed
     (4018). A registration that the hub has not finished ends too, and the
-    request that came with it is not handed on. Keys in the startup-loaded trust
+    request that came with it is not handed on. The seat's tasks stay its own for
+    the offline window, as after any other end of its connection. Keys in the startup-loaded trust
     file require restarting the CLI hub with the updated bundle; editing the file
     alone is not live revocation or eviction of an already admitted socket.
   - **Storage:** the enrolled keys live in the hub-owned, owner-only store, in

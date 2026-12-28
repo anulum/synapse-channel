@@ -1078,11 +1078,12 @@ becomes a local holder.
 
 **Implementation.** `core/claim_holder_presence.py` (`liveness_subject`), called from
 `handlers/leasing.py:handle_claim` and `handlers/multihub_claim.py`; departures from
-`hub_connection.py:unregister`; state marks in `handlers/snapshots.py`; the
+`hub_connection.py:unregister` and, when an operator takes the name away, from
+`hub_clients.py:revoke_name`; state marks in `handlers/snapshots.py`; the
 forwarding peer recorded as `TaskClaim.via_peer` (`core/state_models.py`).
 
 **Pinned by.** `tests/test_claim_holder_presence.py`,
-`tests/test_federated_claim_liveness.py`.
+`tests/test_federated_claim_liveness.py`, `tests/test_hub_identity_enrollment.py`.
 
 ## 7. Per-verb delivery guarantees
 

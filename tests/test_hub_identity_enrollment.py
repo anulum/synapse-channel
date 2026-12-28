@@ -29,6 +29,7 @@ from websockets.asyncio.client import connect
 from _platform_caps import requires_posix_mode_bits
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import Recorder, running_hub, slow_disk, until
+from stepping_clock import SteppingClock
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.acl import IDENTITY_ENROLL, AclPolicy, AclRule
 from synapse_channel.core.handlers.identity_enrollments import KEY_ROTATED_CLOSE_CODE
@@ -483,6 +484,94 @@ async def _revoke(recorder: Recorder, agent: SynapseAgent, **fields: Any) -> dic
     recorder.messages.clear()
     await agent.send_message(MessageType.IDENTITY_REVOKE, target="System", **fields)
     return await recorder.wait_for(lambda m: m.get("type") == MessageType.IDENTITY_REVOKE_RESULT)
+
+
+async def _claim(recorder: Recorder, agent: SynapseAgent, task: str) -> str:
+    await agent.claim(task, worktree="/repo", paths=[task])
+    verdict = await recorder.wait_for(
+        lambda m: (
+            m.get("task_id") == task
+            and m.get("type") in (MessageType.CLAIM_GRANTED, MessageType.CLAIM_DENIED)
+        )
+    )
+    return str(verdict["type"])
+
+
+async def test_a_revoked_seat_keeps_its_tasks_until_the_offline_window_ends(
+    tmp_path: Path,
+) -> None:
+    """The hub has run for longer than the window when an operator revokes the seat's key."""
+    machines = Machines(tmp_path / "machines")
+    clock = SteppingClock()
+    hub = _hub(tmp_path, machines, clock=clock)
+    window = hub.claim_holders.window = 10.0
+    async with (
+        running_hub(hub) as (_hub_ref, uri),
+        _connected(OPERATOR, uri, machines.kwargs("operator")) as (operator, inbox),
+    ):
+        assert (await _enrol(inbox, operator, **_seat_request(machines)))["applied"]
+        clock.advance(2 * window)
+        async with _connected(SEAT, uri, machines.kwargs("seat")) as (seat, seat_inbox):
+            assert await _claim(seat_inbox, seat, "T-SEAT") == MessageType.CLAIM_GRANTED
+            key_id, _ = machines.public("seat")
+            revoke = {"name": SEAT, "key_id": key_id, "reason": "laptop stolen"}
+            assert (await _revoke(inbox, operator, **revoke))["applied"]
+            await inbox.wait_for(lambda m: (m.get("event"), m.get("agent")) == ("left", SEAT))
+        await _claim(inbox, operator, "T-1")
+        assert set(hub.state.claims) == {"T-SEAT", "T-1"}
+        clock.advance(window - 1.0)
+        await _claim(inbox, operator, "T-2")
+        assert set(hub.state.claims) == {"T-SEAT", "T-1", "T-2"}
+        clock.advance(1.0)
+        await _claim(inbox, operator, "T-3")
+        assert set(hub.state.claims) == {"T-1", "T-2", "T-3"}
+    assert hub.journal is not None
+    hub.journal.close()
+
+
+async def test_a_seat_is_away_from_the_moment_its_name_is_revoked(tmp_path: Path) -> None:
+    """Another agent claims before the connection of the revoked seat has closed."""
+    machines = Machines(tmp_path / "machines")
+    clock = SteppingClock()
+    hub = _hub(tmp_path, machines, clock=clock, require_binding=False)
+    hub.claim_holders.window = 10.0
+    async with (
+        running_hub(hub) as (_hub_ref, uri),
+        _connected("PROJ/other", uri, {}) as (other, inbox),
+        _connected(SEAT, uri, {}) as (seat, seat_inbox),
+    ):
+        clock.advance(20.0)
+        assert await _claim(seat_inbox, seat, "T-SEAT") == MessageType.CLAIM_GRANTED
+        assert hub.clients.revoke_name(SEAT) is not None
+        await _claim(inbox, other, "T-1")
+        assert set(hub.state.claims) == {"T-SEAT", "T-1"}
+    assert hub.journal is not None
+    hub.journal.close()
+
+
+async def test_a_seat_that_is_back_is_not_reported_as_left(tmp_path: Path) -> None:
+    """The former connection ends only after the seat has registered again."""
+    hub = _hub(tmp_path, Machines(tmp_path / "machines"), require_binding=False)
+    async with (
+        running_hub(hub) as (_hub_ref, uri),
+        _connected("PROJ/other", uri, {}) as (other, inbox),
+        contextlib.AsyncExitStack() as former,
+    ):
+        seat, own = await former.enter_async_context(_connected(SEAT, uri, {}))
+        # The hub announces a seat before it has finished registering it, and ends a
+        # connection that loses its name in between. This answer comes after both.
+        await seat.send_message(MessageType.WHO_REQUEST, target="System")
+        await own.wait_for(lambda m: m.get("type") == MessageType.WHO_SNAPSHOT)
+        lost = hub.clients.revoke_name(SEAT)
+        assert lost is not None
+        async with _connected(SEAT, uri, {}):
+            await former.aclose()
+            await until(lambda: lost not in hub.clients.connected_clients)
+            await _claim(inbox, other, "T-1")
+            assert ("left", SEAT) not in [(m.get("event"), m.get("agent")) for m in inbox.messages]
+        await inbox.wait_for(lambda m: (m.get("event"), m.get("agent")) == ("left", SEAT))
+    assert hub.journal is not None
+    hub.journal.close()
 
 
 async def test_a_revoked_key_is_refused_and_its_socket_closed(tmp_path: Path) -> None:

@@ -88,10 +88,12 @@ class HubClientRegistry:
         takeover_quarantine: float = 60.0,
         lease_offline_ttl: float = DEFAULT_LEASE_OFFLINE_TTL,
         secured: bool = False,
+        name_revoked: Callable[[str], None] = lambda name: None,
     ) -> None:
         self.counters = counters if counters is not None else HubCounters()
         self._clock = clock
         self._secured = secured
+        self._name_revoked = name_revoked
         self._capacity = ConnectionCapacity(
             max_clients=max_clients,
             max_unauth_clients=max_unauth_clients,
@@ -118,6 +120,7 @@ class HubClientRegistry:
         self._departures: Departures = {}
         self._claims: dict[Any, str] = {}
         self._unannounced: set[str] = set()
+        self._revoked: dict[str, Any] = {}
         self._receipts: Receipts = set()
 
     @property
@@ -202,12 +205,13 @@ class HubClientRegistry:
 
         A name whose registration was not complete yet was never announced as online, so
         it does not count as one that disappeared. A fresh lease goes with a connection
-        that broke off before its client had the token.
+        that broke off before its client had the token. A revoked name disappears with
+        the connection that held it, unless its seat has come back in the meantime.
         """
         self.connected_clients.discard(websocket)
         self.socket_quota_principals.pop(websocket, None)
         self._socket_identity_proofs.pop(websocket, None)
-        self._spent.pop(websocket, None)
+        lost = self._spent.pop(websocket, None)
         self._capacity.note_disconnected(websocket)
         name = self.socket_agent.pop(websocket, None)
         announced = False
@@ -220,6 +224,9 @@ class HubClientRegistry:
                 self.ownership.release_unconfirmed(name)
             self.ownership.mark_offline(name)
         settle_departure(self._departures, websocket)
+        if lost is not None and self._revoked.get(lost) is websocket:
+            del self._revoked[lost]
+            return lost
         return name if announced else None
 
     def revoke_name(self, name: str) -> Any | None:
@@ -250,6 +257,9 @@ class HubClientRegistry:
         websocket = self.agent_sockets.pop(name, None)
         if websocket is not None:
             self._take_name_from(websocket, name)
+            if name not in self._unannounced:
+                self._revoked[name] = websocket
+                self._name_revoked(name)
         self.revoke_claims(name)
         self._unannounced.discard(name)
         self._sessions.clear(name)
@@ -420,6 +430,7 @@ class HubClientRegistry:
         """
         is_new_agent = sender in self._unannounced or sender not in self.agent_sockets
         self._unannounced.discard(sender)
+        self._revoked.pop(sender, None)
         self.agent_sockets[sender] = websocket
         return is_new_agent
 
