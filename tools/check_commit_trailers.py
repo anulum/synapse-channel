@@ -455,24 +455,55 @@ def _resolve_git() -> str | None:
     return str(resolved)
 
 
-def _run_git(git: str, repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    """Run one non-shell Git command in the selected repository."""
+def _run_git(git: str, repo: Path, *args: str, feed: str = "") -> bytes:
+    """Return what one non-shell Git command prints, or raise when it fails."""
     return subprocess.run(
         [git, "-C", str(repo), *args],
-        check=False,
+        check=True,
         capture_output=True,
-        text=True,
-    )
+        input=feed.encode(),
+    ).stdout
 
 
-def _stamp_violations(git: str, root: Path, commit: str, message: str) -> list[str]:
-    """Return why ``commit`` lacks a valid hooks stamp, when its configuration needs one."""
-    config = subprocess.run(
-        [git, "-C", str(root), "show", f"{commit}:{CONFIG_PATH}"],
-        check=False,
-        capture_output=True,
+def _messages(git: str, root: Path, commits: list[str]) -> dict[str, str]:
+    """Return the message of every commit, read with one Git command."""
+    if not commits:
+        return {}
+    shown = _run_git(
+        git,
+        root,
+        "log",
+        "--stdin",
+        "--no-walk=unsorted",
+        "--no-show-signature",
+        "-z",
+        "--format=%B",
+        feed="\n".join(commits),
     )
-    if config.returncode != 0 or STAMP_MARKER.encode() not in config.stdout:
+    return dict(zip(commits, shown.decode().split("\0")[:-1], strict=True))
+
+
+def _versions(git: str, root: Path, commits: list[str], path: str) -> dict[str, bytes]:
+    """Return the content of ``path`` in each commit that has it.
+
+    Most commits share one version of a file, so Git is asked once for each version.
+    """
+    found = _run_git(
+        git,
+        root,
+        "cat-file",
+        "--batch-check=%(objectname) %(objecttype)",
+        feed="".join(f"{commit}:{path}\n" for commit in commits),
+    )
+    lines = zip(commits, found.decode().splitlines(), strict=True)
+    blobs = {commit: line.split()[0] for commit, line in lines if line.endswith(" blob")}
+    contents = {blob: _run_git(git, root, "cat-file", "blob", blob) for blob in set(blobs.values())}
+    return {commit: contents[blob] for commit, blob in blobs.items()}
+
+
+def _stamp_violations(config: bytes | None, message: str) -> list[str]:
+    """Return why a commit lacks a valid hooks stamp, when its configuration needs one."""
+    if config is None or STAMP_MARKER.encode() not in config:
         return []
     stamps = [
         match.group(1)
@@ -481,30 +512,39 @@ def _stamp_violations(git: str, root: Path, commit: str, message: str) -> list[s
     ]
     if not stamps:
         return ["no `Hooks-Verified:` stamp: the commit was made without the pre-commit hooks"]
-    if stamps[0] != config_digest(config.stdout):
+    if stamps[0] != config_digest(config):
         return ["`Hooks-Verified:` stamp does not match this commit's hook configuration"]
     return []
 
 
-def _versioned_policy_violations(git: str, root: Path, commit: str, message: str) -> list[str]:
-    """Return subject, body and trailer-order violations under ``commit``'s tool copy."""
-    tool = subprocess.run(
-        [git, "-C", str(root), "show", f"{commit}:{TOOL_PATH}"],
-        check=False,
-        capture_output=True,
-    )
-    if tool.returncode != 0:
+def _versioned_policy_violations(tool: bytes | None, message: str) -> list[str]:
+    """Return subject, body and trailer-order violations under a commit's own tool copy."""
+    if tool is None:
         return []
     violations: list[str] = []
-    if SUBJECT_POLICY_MARKER.encode() in tool.stdout:
+    if SUBJECT_POLICY_MARKER.encode() in tool:
         violations += subject_violations(message)
-    if TRAILER_ORDER_POLICY_MARKER.encode() in tool.stdout:
+    if TRAILER_ORDER_POLICY_MARKER.encode() in tool:
         violations += locked_trailer_violations(message)
-    if BODY_POLICY_MARKER.encode() in tool.stdout:
+    if BODY_POLICY_MARKER.encode() in tool:
         violations += body_violations(message)
-    elif FIRST_BODY_POLICY_MARKER.encode() in tool.stdout:
+    elif FIRST_BODY_POLICY_MARKER.encode() in tool:
         violations += body_violations(message, FIRST_BODY_TOKEN_RULES)
     return violations
+
+
+def _violations(git: str, root: Path, commits: list[str]) -> list[str]:
+    """Return one line for every commit that breaks the policy of its own time."""
+    configs = _versions(git, root, commits, CONFIG_PATH)
+    tools = _versions(git, root, commits, TOOL_PATH)
+    failures: list[str] = []
+    for commit, message in _messages(git, root, commits).items():
+        violations = _message_violations(message)
+        violations += _stamp_violations(configs.get(commit), message)
+        violations += _versioned_policy_violations(tools.get(commit), message)
+        if violations:
+            failures.append(f"{commit[:12]}: {'; '.join(violations)}")
+    return failures
 
 
 def _audit_range(range_spec: str, *, repo: Path | None = None) -> int:
@@ -514,27 +554,19 @@ def _audit_range(range_spec: str, *, repo: Path | None = None) -> int:
         print("git executable unavailable", file=sys.stderr)
         return 2
     root = Path.cwd() if repo is None else repo
-    revisions = _run_git(git, root, "rev-list", "--reverse", range_spec)
-    if revisions.returncode != 0:
-        print(f"git rev-list failed: {revisions.stderr.strip()}", file=sys.stderr)
+    try:
+        commits = _run_git(git, root, "rev-list", "--reverse", range_spec).decode().splitlines()
+        exemptions = [
+            f"{commit[:12]}: {HISTORY_EXEMPTIONS[commit]}"
+            for commit in commits
+            if commit in HISTORY_EXEMPTIONS
+        ]
+        audited = [commit for commit in commits if commit not in HISTORY_EXEMPTIONS]
+        failures = _violations(git, root, audited)
+    except subprocess.CalledProcessError as error:
+        detail = error.stderr.decode(errors="replace").strip()
+        print(f"git {error.cmd[3]} failed: {detail}", file=sys.stderr)
         return 2
-
-    failures: list[str] = []
-    exemptions: list[str] = []
-    commits = [line for line in revisions.stdout.splitlines() if line]
-    for commit in commits:
-        if reason := HISTORY_EXEMPTIONS.get(commit):
-            exemptions.append(f"{commit[:12]}: {reason}")
-            continue
-        result = _run_git(git, root, "show", "-s", "--format=%B", commit)
-        if result.returncode != 0:
-            print(f"git show failed for {commit}: {result.stderr.strip()}", file=sys.stderr)
-            return 2
-        violations = _message_violations(result.stdout)
-        violations += _stamp_violations(git, root, commit, result.stdout)
-        violations += _versioned_policy_violations(git, root, commit, result.stdout)
-        if violations:
-            failures.append(f"{commit[:12]}: {'; '.join(violations)}")
 
     print(f"Audited {len(commits)} commit(s) in {range_spec}")
     print(f"Explicit history exemptions: {len(exemptions)}")

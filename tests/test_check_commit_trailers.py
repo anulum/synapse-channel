@@ -10,13 +10,15 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import subprocess
 import sys
-from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 
 import pytest
+
+from hang_guard import HANG_GUARD_SECONDS
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TOOL_PATH = REPO_ROOT / "tools" / "check_commit_trailers.py"
@@ -381,25 +383,61 @@ def test_git_resolution_refuses_a_vanished_or_non_executable_candidate(
         assert GATE._resolve_git() is None
 
 
-def test_a_commit_git_cannot_show_fails_the_audit_closed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """An object store that lists a commit but cannot show it is an environment failure."""
+def _audit(repo: Path, range_spec: str, trace: Path | None = None) -> tuple[int, str]:
+    """Run the audit as the hooks run it; return its status and what it reports."""
+    environment = dict(os.environ)
+    if trace is not None:
+        environment["GIT_TRACE"] = str(trace)
+    done = subprocess.run(
+        [sys.executable, str(TOOL_PATH), "--range", range_spec],
+        cwd=repo,
+        env=environment,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=HANG_GUARD_SECONDS,
+    )
+    return done.returncode, done.stdout + done.stderr
+
+
+def test_a_commit_git_cannot_show_fails_the_audit_closed(tmp_path: Path) -> None:
+    """A commit that the commit graph lists while its object is gone cannot be audited."""
     repo = _repo(tmp_path)
     baseline = _commit(repo, "historical baseline", "base")
-    _commit(repo, _message(), "clean")
-    real: Callable[..., subprocess.CompletedProcess[str]] = GATE._run_git
+    lost = _commit(repo, _message(), "lost")
+    tip = _commit(repo, _message(), "tip")
+    _git(repo, "commit-graph", "write", "--reachable")
+    (repo / ".git" / "objects" / lost[:2] / lost[2:]).unlink()
 
-    def failing_show(git: str, root: Path, *args: str) -> subprocess.CompletedProcess[str]:
-        """Fail as git would when the staged configuration cannot be shown."""
-        if args[0] == "show":
-            return subprocess.CompletedProcess(args, 128, "", "object unreadable")
-        return real(git, root, *args)
+    status, report = _audit(repo, f"{baseline}..{tip}")
 
-    monkeypatch.setattr(GATE, "_run_git", failing_show)
+    assert status == 2
+    assert "failed:" in report and lost in report
 
-    assert GATE._audit_range(f"{baseline}..HEAD", repo=repo) == 2
-    assert "git show failed" in capsys.readouterr().err
+
+def test_an_audit_of_an_empty_range_finds_nothing(tmp_path: Path) -> None:
+    """A range without a commit is no failure and reads no other commit instead."""
+    repo = _repo(tmp_path)
+    _commit(repo, "ci: missing trailers", "only")
+
+    status, report = _audit(repo, "HEAD..HEAD")
+
+    assert status == 0
+    assert "Audited 0 commit(s)" in report and "Violations: 0" in report
+
+
+def test_a_longer_history_asks_git_no_more_often(tmp_path: Path) -> None:
+    """The audit reads all commits together: its Git calls do not grow with the range."""
+    repo = _repo(tmp_path)
+    baseline = _commit(repo, "historical baseline", "base")
+    commits = [_commit(repo, _message(), f"clean {number}") for number in range(9)]
+    calls: list[int] = []
+    for tip in (commits[0], commits[-1]):
+        trace = tmp_path / f"trace-{tip}"
+        assert _audit(repo, f"{baseline}..{tip}", trace)[0] == 0
+        calls.append(trace.read_text(encoding="utf-8").count("trace: built-in: git"))
+
+    assert calls[0] == calls[1] > 0
 
 
 def test_the_hook_stamps_in_process_from_the_staged_configuration(
