@@ -176,6 +176,16 @@ async def contradiction_before_custody(run: settle.Bench) -> None:
     assert await eligibility(run) == (False, "contradiction_disqualified")
 
 
+async def contradiction_that_names_no_attempt(run: settle.Bench) -> None:
+    """The record of an older checker speaks against every attempt of the operation."""
+    await settled(run)
+    unnamed = scene.verification("observed", "not_verified")
+    assert (await scene.record(run.seats[scene.CHECKER], **unnamed))["status"] == "accepted"
+    assert await eligibility(run) == (False, "contradiction_disqualified")
+    await run.observe()
+    assert await eligibility(run) == (False, "contradiction_disqualified")
+
+
 async def second_judgement_after_a_contradiction(run: settle.Bench) -> None:
     """The latest observation contradicts the admitted one, and the judge says so."""
     await settled(run)
@@ -288,6 +298,7 @@ CASES: dict[str, Callable[[settle.Bench], Awaitable[None]]] = {
     "an-observation-without-an-effect": observation_without_an_effect,
     "a-contradiction-after-custody": contradiction_after_custody,
     "a-contradiction-before-custody": contradiction_before_custody,
+    "a-contradiction-that-names-no-attempt": contradiction_that_names_no_attempt,
     "a-second-judgement-after-a-contradiction": second_judgement_after_a_contradiction,
     "a-second-judgement-after-a-repaired-contradiction": (
         second_judgement_after_a_repaired_contradiction

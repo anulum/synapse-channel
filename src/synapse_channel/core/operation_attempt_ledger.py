@@ -225,6 +225,8 @@ class _Operation:
     """The sequences of its executors' reports of an ``unknown`` outcome."""
     triggered: set[str] = field(default_factory=set)
     """The causes of the triggers the hub recorded for it, so none is written twice."""
+    latest_contradictions: dict[str, int] = field(default_factory=dict)
+    """The latest contradiction of each attempt; under ``""`` the latest that names none."""
 
 
 @dataclass(frozen=True)
@@ -295,10 +297,15 @@ def _mark_ended(attempt: _Attempt) -> None:
         attempt.reconciled = True
 
 
-def _record_contradiction(entry: _Operation, seq: int) -> None:
-    """Record the first contradiction on ``entry``; refuse a non-positive sequence."""
+def _record_contradiction(entry: _Operation, seq: int, attempt_id: str = "") -> None:
+    """Record a contradiction of ``attempt_id``, or of the whole operation without one.
+
+    The operation keeps its first contradiction, each attempt its latest. A
+    non-positive sequence is refused.
+    """
     if seq < 1:
         raise ValueError("a contradiction requires a positive journal sequence")
+    entry.latest_contradictions[attempt_id] = seq
     if not entry.contradicted_seq:
         entry.contradicted_seq = seq
 
@@ -338,11 +345,11 @@ def _note_outcome_claims(
     if "confirmed_done" in (state, external_effect):
         last.claimed_done = True
         if last.sealed:
-            _record_contradiction(entry, seq)
+            _record_contradiction(entry, seq, last.attempt_id)
     if "not_started" in (state, external_effect):
         last.claimed_none = True
         if last.applied:
-            _record_contradiction(entry, seq)
+            _record_contradiction(entry, seq, last.attempt_id)
 
 
 def _apply_matched_marker(
@@ -353,11 +360,11 @@ def _apply_matched_marker(
     if blob_kind == RESULT_APPLIED:
         matched.verified_applied = True
         if matched.sealed:
-            _record_contradiction(entry, seq)
+            _record_contradiction(entry, seq, matched.attempt_id)
     else:
         matched.verified_sealed = True
         if matched.applied:
-            _record_contradiction(entry, seq)
+            _record_contradiction(entry, seq, matched.attempt_id)
     if matched.ended:
         matched.reconciled = True
 
@@ -373,7 +380,9 @@ def _note_verification_v1(
     """Apply one independent v1 verification to ``entry``."""
     if result == "verified" and not entry.closed:
         entry.closed, entry.closed_seq, entry.closed_attempt = True, seq, None
-    elif result == "not_verified" and entry.closed:
+    elif entry.closed and (
+        result == "not_verified" or (effect == "absent" and result == "not_checked")
+    ):
         _record_contradiction(entry, seq)
     if effect not in OBSERVED_EFFECTS:
         return
@@ -389,8 +398,13 @@ def _note_verification_v1(
 def _is_v2_contradiction(
     effect: str, result: str, closed_attempt: str | None, attempt_id: str
 ) -> bool:
-    """Return whether a post-close v2 verification contradicts the closed operation."""
-    if effect != "absent" and not (effect == "observed" and result == "not_verified"):
+    """Return whether a post-close v2 verification contradicts the closed operation.
+
+    A verified result of an absent effect is a pair that no hub writes; it says nothing.
+    """
+    if result == "verified" or not (
+        effect == "absent" or (effect == "observed" and result == "not_verified")
+    ):
         return False
     return closed_attempt is None or closed_attempt == attempt_id
 
@@ -410,11 +424,11 @@ def _note_verification_v2(
         return
     if effect == "observed" and result == "verified":
         if target.sealed:
-            _record_contradiction(entry, seq)
+            _record_contradiction(entry, seq, attempt_id)
         elif not entry.closed:
             entry.closed, entry.closed_seq, entry.closed_attempt = True, seq, attempt_id
     elif entry.closed and _is_v2_contradiction(effect, result, entry.closed_attempt, attempt_id):
-        _record_contradiction(entry, seq)
+        _record_contradiction(entry, seq, attempt_id)
     if effect not in OBSERVED_EFFECTS:
         return
     match_kind, matched, blob_kind = _match_marker_attempt(entry, operation_id, effect, evidence)
@@ -680,12 +694,12 @@ class AttemptLedger:
                 attempt.sealed = True
                 _mark_ended(attempt)
                 if attempt.claimed_done or attempt.verified_applied:
-                    _record_contradiction(entry, seq)
+                    _record_contradiction(entry, seq, attempt_id)
             elif kind == RESULT_APPLIED and not attempt.sealed:
                 attempt.applied = True
                 _mark_ended(attempt)
                 if attempt.claimed_none or attempt.verified_sealed:
-                    _record_contradiction(entry, seq)
+                    _record_contradiction(entry, seq, attempt_id)
 
     def readback_of(self, stop_seq: int, attempt_id: str) -> str | None:
         """Return the kept read-back result of an attempt for a stop, or ``None``."""
@@ -849,6 +863,18 @@ class AttemptLedger:
         """Return the sequence of the operation's first independent contradiction, or 0."""
         entry = self._operations.get(operation_id)
         return 0 if entry is None else entry.contradicted_seq
+
+    def latest_contradiction(self, operation_id: str, attempt_id: str) -> int:
+        """Return the sequence of the latest contradiction that concerns an attempt, or 0.
+
+        That is a contradiction which names the attempt, or one which names no
+        attempt and so speaks against the whole operation.
+        """
+        entry = self._operations.get(operation_id)
+        if entry is None:
+            return 0
+        latest = entry.latest_contradictions
+        return max(latest.get(attempt_id, 0), latest.get("", 0))
 
     def operation_trigger(self, operation_id: str, cause: str, *, shown_by: int = 0) -> Trigger:
         """Return the trigger ``cause`` of an operation.
@@ -1167,25 +1193,25 @@ class AttemptLedger:
     ) -> None:
         """Reconcile ended or marker-matched attempts, and close on verified.
 
-        A verification from the declarer or the executor of any attempt of the
-        operation already opened when this row is applied counts for nothing
-        (no closure, no contradiction, no reconciliation).
+        A verification from nobody, from the declarer or from the executor of any
+        attempt of the operation already opened when this row is applied counts for
+        nothing (no closure, no contradiction, no reconciliation).
 
         When ``attempt_id`` is ``None`` (v1), ``effect`` in ``observed``/``absent``
         reconciles ended attempts (or the marker-matched attempt when
         ``marker_object`` is present), ``verified`` closes with
-        ``closed_attempt = None``, and a post-close ``not_verified`` records a
-        contradiction.
+        ``closed_attempt = None``, and a post-close ``not_verified``, or ``absent``
+        with ``not_checked``, records a contradiction.
 
         When ``attempt_id`` is given (v2), reconciliation is scoped strictly to
         that attempt; ``observed``/``verified`` against a sealed attempt records
         a contradiction without closing, otherwise closes and records
-        ``closed_attempt = attempt_id``; after closure, ``absent`` (any result)
+        ``closed_attempt = attempt_id``; after closure, ``absent`` without ``verified``
         or ``observed``/``not_verified`` records a contradiction when it names
         ``closed_attempt`` or when a v1 row closed the operation.
         """
         entry = self._operations.get(operation_id)
-        if entry is None or self.is_actor(operation_id, sender):
+        if entry is None or not sender or self.is_actor(operation_id, sender):
             return
         if attempt_id is not None:
             _note_verification_v2(entry, operation_id, attempt_id, effect, result, seq, evidence)
@@ -1208,7 +1234,7 @@ class AttemptLedger:
                 attempt.sealed = True
                 _mark_ended(attempt)
                 if attempt.claimed_done or attempt.verified_applied:
-                    _record_contradiction(entry, seq)
+                    _record_contradiction(entry, seq, attempt_id)
 
     def open_attempt(
         self, operation_id: str, attempt_id: str, *, executor: str, approval_seq: int

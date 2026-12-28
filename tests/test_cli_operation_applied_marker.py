@@ -28,7 +28,7 @@ import operation_attempt_scenario as scene
 import settlement_scenario as settle
 from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import build_parser
-from synapse_channel.core.acl import OPERATION_SEAL, AclRule
+from synapse_channel.core.acl import OPERATION_SEAL, OPERATION_STOP, AclRule
 from synapse_channel.core.attempt_markers import LANDED, AttemptMarker
 from synapse_channel.core.event_description import describe_event
 from synapse_channel.core.execution_outcome import OutcomeState
@@ -43,6 +43,7 @@ from synapse_channel.result_verification_attempt import AttemptCheck
 
 CUSTODIAN = "CUST/desk"
 _RECOVERY = AclRule(OPERATION_SEAL, "claim", "T*", "CUST", "the keeper ends lost attempts")
+_STOPPING = AclRule(OPERATION_STOP, "project", "P", "CUST", "the keeper stops the project")
 
 
 @pytest.fixture
@@ -136,7 +137,7 @@ async def _lost(store: EventStore, tmp_path: Path) -> AsyncIterator[_Lost]:
     candidate = _git(work, "commit-tree", tree, "-p", base, "-m", "x")
     _git(work, "update-ref", "refs/heads/main", base)
     target = {"repository": "origin", "branch": "main", "revision": candidate}
-    async with settle.bench(store, grants=settle.policy(_RECOVERY)) as run:
+    async with settle.bench(store, grants=settle.policy(_RECOVERY, _STOPPING)) as run:
         await run.open(
             {"effect": "git_publication", "effect_target": target},
             pre_state=base,
@@ -205,6 +206,46 @@ async def test_the_marker_that_landed_ends_the_attempt_and_stays_until_then(
         replayed = await later.status()
     read = ("eligible", "reason", "attempt_state", "observation_seq", "admission_sha256")
     assert [replayed[name] for name in read] == [status[name] for name in read]
+
+
+async def test_a_read_back_that_finds_a_seal_ends_the_eligibility(
+    store: EventStore, tmp_path: Path
+) -> None:
+    """A stop listed the attempt; a later read-back reports the marker of a seal for it."""
+    async with _lost(store, tmp_path) as lost:
+        run, keeper = lost.run, lost.run.seats[settle.CUSTODIAN]
+        lost.land()
+        stopped = await scene.answer(
+            keeper,
+            lambda: keeper.agent.send_message(
+                MessageType.OPERATION_STOP, scope="project:P", reason="r", idem_key="stop"
+            ),
+            lambda frame: frame.get("type") == MessageType.OPERATION_STOP_RESULT,
+        )
+        await run.end()
+        assert await lost.judge("admitted", await lost.observe()) == "recorded"
+        admitted = str((await run.status())["admission_sha256"])
+        request = MessageType.OPERATION_CUSTODY
+        kept = await run.ask(settle.CUSTODIAN, request, "retain", **run.custody(admitted))
+        assert kept["answer"] == "recorded"
+        assert (await run.status())["reason"] == "eligible"
+        found = await scene.record(
+            keeper,
+            record="stop_readback",
+            task_id=scene.TASK,
+            operation_id=scene.OPERATION,
+            readback={
+                "stop_seq": int(stopped["seq"]),
+                "attempt_id": run.attempt,
+                "result": "sealed",
+                "marker_ref": lost.marker.ref,
+                "object_format": "sha1",
+                "marker_object": lost.marker.objects("sha1").sealed,
+            },
+        )
+        assert found["status"] == "accepted", found
+        status = await run.status()
+        assert (status["eligible"], status["reason"]) == (False, "contradiction_disqualified")
 
 
 async def test_the_result_of_a_lost_worker_can_be_refused_with_its_marker_in_place(

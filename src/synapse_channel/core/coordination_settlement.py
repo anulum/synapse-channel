@@ -38,7 +38,9 @@ row only when it reads it back from the journal.
   actors are and whether an attempt has ended is read by the hub's own
   :class:`~synapse_channel.core.operation_attempt_ledger.AttemptLedger`, fed with
   the same rows. An attempt can be admitted only when the row that ended it names
-  it; the end that a row of an earlier release left unnamed admits nothing.
+  it; the end that a row of an earlier release left unnamed admits nothing. A
+  contradiction that it records, also from a marker or from an observation that names
+  no attempt, ends the eligibility.
 * **One set of rules**: a settlement row counts only when the hub would write exactly
   this row from the state before it. The reading therefore asks the functions that
   decide a request, and compares their row with the one in the journal.
@@ -328,9 +330,13 @@ def _find_admitted_row(attempt: _AttemptState) -> AdmissionRecord | None:
     return None
 
 
-def _is_contradicted_after(attempt: _AttemptState, admission: AdmissionRecord) -> bool:
-    """Return whether any contradiction occurred after ``admission.observation_seq``."""
-    return any(
+def _is_contradicted(attempt: _AttemptState, admission: AdmissionRecord, latest: int) -> bool:
+    """Return whether the admitted observation is contradicted.
+
+    ``latest`` is the attempt ledger's latest contradiction of the attempt. It can be the
+    admitted observation itself, when that one disagrees with what the hub knows already.
+    """
+    return latest >= admission.observation_seq or any(
         obs.seq > admission.observation_seq and obs.disposition == DISPOSITION_CONTRADICTION
         for obs in attempt.observations
     )
@@ -341,13 +347,14 @@ def _eligibility_verdict(
     latest_obs: ObservationRecord | None,
     latest_adm: AdmissionRecord | None,
     latest_cust: CustodyRecord | None,
+    contradicted_seq: int,
 ) -> tuple[bool, str]:
     """Return ``(eligible, reason)`` strictly from replayed durable rows."""
     if latest_adm is None or latest_adm.verdict != VERDICT_ADMITTED:
         return False, "not_admitted"
     if attempt.fail_closed is not None:
         return False, attempt.fail_closed.reason
-    if _is_contradicted_after(attempt, latest_adm):
+    if _is_contradicted(attempt, latest_adm, contradicted_seq):
         return False, "contradiction_disqualified"
     if latest_obs is None or latest_obs.disposition != DISPOSITION_POSITIVE:
         return False, "observation_suspended"
@@ -358,12 +365,16 @@ def _eligibility_verdict(
     return True, "eligible"
 
 
-def _evaluate_attempt_status(op: _OperationState, attempt: _AttemptState) -> SettlementStatus:
+def _evaluate_attempt_status(
+    op: _OperationState, attempt: _AttemptState, contradicted_seq: int
+) -> SettlementStatus:
     """Derive exact settlement eligibility strictly from replayed durable rows."""
     latest_obs = attempt.observations[-1] if attempt.observations else None
     latest_adm = attempt.admissions[-1] if attempt.admissions else None
     latest_cust = attempt.custody_rows[-1] if attempt.custody_rows else None
-    eligible, reason = _eligibility_verdict(attempt, latest_obs, latest_adm, latest_cust)
+    eligible, reason = _eligibility_verdict(
+        attempt, latest_obs, latest_adm, latest_cust, contradicted_seq
+    )
     return SettlementStatus(
         operation_id=op.operation_id,
         attempt_id=attempt.attempt_id,
@@ -908,7 +919,7 @@ class CoordinationSettlementLedger:
     def settlement_status(self, operation_id: str, attempt_id: str) -> SettlementStatus:
         """Return replay-derived settlement eligibility for one attempt."""
         with self._lock:
-            return _evaluate_attempt_status(*self._attempt_of(operation_id, attempt_id))
+            return self._status_of(*self._attempt_of(operation_id, attempt_id))
 
     def operation_eligible(self, operation_id: str) -> bool:
         """Return whether any attempt of ``operation_id`` currently satisfies settlement."""
@@ -916,9 +927,12 @@ class CoordinationSettlementLedger:
             op = self._operations.get(operation_id)
             if op is None:
                 raise SettlementError("unknown operation", reason="unknown_operation")
-            return any(
-                _evaluate_attempt_status(op, attempt).eligible for attempt in op.attempts.values()
-            )
+            return any(self._status_of(op, attempt).eligible for attempt in op.attempts.values())
+
+    def _status_of(self, op: _OperationState, attempt: _AttemptState) -> SettlementStatus:
+        """Return the status, with the contradictions that the attempt ledger knows."""
+        latest = self._attempts.latest_contradiction(op.operation_id, attempt.attempt_id)
+        return _evaluate_attempt_status(op, attempt, latest)
 
     def attempt_state(self, operation_id: str, attempt_id: str) -> str:
         """Return the attempt's state as the attempt ledger of the hub derives it.

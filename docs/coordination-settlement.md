@@ -141,8 +141,9 @@ positive observation, three contradictions and three suspensions:
 | `unknown` | `not_verified` | `suspension` |
 | `unknown` | `not_checked` | `suspension` |
 
-`verified` together with `absent` or `unknown` is refused. An observation counts here
-only when it names the attempt and its sender is no actor of the operation.
+`verified` together with `absent` or `unknown` is refused. An observation can be
+admitted only when it names the attempt, and it counts only when its sender is no actor
+of the operation. A contradiction also counts without a name, see below.
 
 The row of an observation keeps of its `evidence` only the values that are digests of 40
 or 64 hexadecimal digits, and `attempt_id`. Paths, branch names and other words are not
@@ -159,12 +160,30 @@ answers `eligible: false` with the first of these reasons that applies:
 | --- | --- |
 | `not_admitted` | no admission yet, or the latest one is `refused` |
 | `capacity_refusal`, `policy_invalidated` | the attempt was closed for good, see below |
-| `contradiction_disqualified` | a contradiction came after the admitted observation; a later positive observation does not repair it |
+| `contradiction_disqualified` | the admitted observation is contradicted, see below; a later positive observation does not repair it |
 | `observation_suspended` | the latest observation is unclear; a later positive one repairs it |
 | `no_matching_custody` | no custody of the current admission |
 | `custody_withdrawn` | the custody was taken back |
 
 Otherwise the answer is `eligible: true` with the reason `eligible`.
+
+### What contradicts an admitted observation
+
+Not only a later observation of the same attempt. The hub keeps contradictions in one
+place, the attempt ledger, and each of these ends the eligibility:
+
+- a later observation of the attempt that the table above calls a contradiction;
+- a later verification of an older form that names no attempt and says that the effect is
+  absent or that the result is not the declared one: it speaks against every attempt of
+  the operation;
+- a marker of the attempt, read back after a stop or named by a verification, that says
+  the opposite of the observation, for example the marker of a seal;
+- the admitted observation itself, when it says that the effect is there and the hub
+  already knows the attempt as sealed.
+
+A contradiction that names another attempt of the operation changes nothing, and neither
+does one that came before the admitted observation. A stop alone is no contradiction: it
+forbids new attempts and leaves what was settled as it is.
 
 ## An attempt that is closed for good
 
@@ -173,9 +192,10 @@ contradiction finds no place any more, the journal would go on calling the attem
 eligible. So the hub writes one `operation_fail_closed` row for that attempt, with the
 reason `capacity_refusal`, and the attempt is never eligible again.
 
-Only a contradiction does this. When an unclear observation finds no place, the hub
-refuses it with `record_limit` and the attempt stays as it was, also eligible. The
-observer has the refusal and tells the judge, who can still correct the verdict.
+Only a contradiction that names the attempt does this. When an unclear observation or a
+verification without a name finds no place, the hub refuses it with `record_limit` and
+the attempt stays as it was, also eligible. The observer has the refusal and tells the
+judge, who can still correct the verdict.
 
 The same row can say `policy_invalidated`: a strictly later generation of the rules no
 longer admits what was admitted. No message leads there yet, because the hub reads no

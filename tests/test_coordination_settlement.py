@@ -31,6 +31,7 @@ from synapse_channel.core.acl import (
     AclPolicy,
     AclRule,
 )
+from synapse_channel.core.attempt_markers import AttemptMarker
 from synapse_channel.core.coordination_settlement import (
     CUSTODY_RETAINED,
     DISPOSITION_CONTRADICTION,
@@ -71,6 +72,7 @@ EXECUTOR = "PROJ/executor"
 OBSERVER = "OBS/verifier"
 ADMITTER = "ADM/reviewer"
 CUSTODIAN = "CUST/keeper"
+RECOVERY = "PROJ/recovery"
 INTENT = "e" * 64
 GRANTS = AclPolicy(
     [
@@ -125,6 +127,32 @@ class Journal:
         return self.append(
             EventKind.OPERATION_VERIFIED,
             {**fields, "effect": effect, "result": result, **changes},
+        )
+
+    def disagree(self, effect: str = "observed", result: str = "not_verified") -> int:
+        """Append the verification of an older checker, which names no attempt."""
+        fields = {"sender": OBSERVER, "effect": effect, "result": result}
+        return self.append(EventKind.OPERATION_VERIFIED, fields)
+
+    def stop(self) -> int:
+        """Append the stop that lists the attempt, and return its place."""
+        listed = [{"operation_id": OPERATION, "attempt_id": ATTEMPT}]
+        return self.append(EventKind.OPERATION_STOPPED, {"scope": "project:PROJ", "listed": listed})
+
+    def read_seal(self, stop: int) -> int:
+        """Append the kept read-back that found the marker of a sealed attempt."""
+        marker = AttemptMarker(OPERATION, ATTEMPT, INTENT)
+        return self.append(
+            EventKind.OPERATION_STOP_READBACK,
+            {
+                "sender": RECOVERY,
+                "stop_seq": stop,
+                "attempt_id": ATTEMPT,
+                "result": "sealed",
+                "marker_ref": marker.ref,
+                "object_format": "sha1",
+                "marker_object": marker.objects("sha1").sealed,
+            },
         )
 
     def keep(self, row: object) -> int:
@@ -294,6 +322,86 @@ def test_a_suspension_lifts_and_a_contradiction_never_does(settled: Journal) -> 
     settled.observe("observed", "verified")
     assert settled.status().reason == "contradiction_disqualified"
     assert settled.ledger.operation_eligible(OPERATION) is False
+
+
+@pytest.mark.parametrize("source", ["the marker of a seal", "an observation without a name"])
+def test_a_contradiction_that_the_hub_keeps_elsewhere_ends_the_eligibility(
+    journal: Journal, source: str
+) -> None:
+    """The settlement asks the attempt ledger, which also hears markers and older checkers."""
+    stop = journal.stop()
+    journal.observe("observed", "verified")
+    journal.retain(journal.admit())
+    assert journal.status().reason == "eligible"
+    if source == "the marker of a seal":
+        journal.read_seal(stop)
+    else:
+        journal.disagree()
+    assert journal.status().reason == "contradiction_disqualified"
+    journal.observe("observed", "verified")
+    assert journal.status().reason == "contradiction_disqualified"
+    assert journal.ledger.operation_eligible(OPERATION) is False
+
+
+@pytest.mark.parametrize("result", ["not_verified", "not_checked"])
+def test_an_absent_effect_without_a_name_ends_the_eligibility(
+    settled: Journal, result: str
+) -> None:
+    """Both pairs are a contradiction, with the name of an attempt and without one."""
+    assert settled.status().reason == "eligible"
+    settled.disagree("absent", result)
+    assert settled.status().reason == "contradiction_disqualified"
+    settled.ledger.reload()
+    assert settled.status().reason == "contradiction_disqualified"
+
+
+def test_an_unclear_effect_without_a_name_and_a_verdict_changes_nothing(settled: Journal) -> None:
+    """An older checker that saw nothing and checked nothing says nothing."""
+    settled.disagree("unknown", "not_checked")
+    assert settled.status().reason == "eligible"
+
+
+def test_only_the_latest_contradiction_decides(journal: Journal) -> None:
+    """One before the admitted observation is judged with it; one after it is not."""
+    journal.observe("observed", "verified")
+    journal.disagree()
+    journal.observe("observed", "verified")
+    journal.retain(journal.admit())
+    assert journal.status().reason == "eligible"
+    journal.disagree()
+    assert journal.status().reason == "contradiction_disqualified"
+
+
+def test_a_contradiction_of_another_attempt_changes_nothing(settled: Journal) -> None:
+    """The executor of a second attempt first says that it did nothing, then that it did."""
+    before = settled.status()
+    settled.open(OTHER_ATTEMPT)
+    marker = AttemptMarker(OPERATION, OTHER_ATTEMPT, INTENT).objects("sha1")
+    for effect in (marker.sealed, marker.applied):
+        settled.observe(
+            "observed",
+            "not_checked",
+            attempt_id=OTHER_ATTEMPT,
+            evidence={"attempt_id": OTHER_ATTEMPT, "marker_object": effect},
+        )
+    settled.append(EventKind.OPERATION_SEALED, {"sender": RECOVERY, "attempt_id": OTHER_ATTEMPT})
+    assert settled.status() == before
+
+
+def test_an_observation_against_the_marker_of_the_hub_makes_nothing_eligible(
+    tmp_path: Path,
+) -> None:
+    """The attempt was sealed before its effect, and a checker says that the effect is there."""
+    store = EventStore(tmp_path / "sealed.db")
+    try:
+        made = Journal(store, CoordinationSettlementLedger(store))
+        made.begin(ended=False)
+        made.read_seal(made.stop())
+        made.observe("observed", "verified")
+        made.retain(made.admit())
+        assert made.status().reason == "contradiction_disqualified"
+    finally:
+        store.close()
 
 
 def test_the_status_names_what_is_missing_at_every_step(journal: Journal) -> None:

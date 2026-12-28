@@ -2071,9 +2071,10 @@ without a second row.
 ### INV-ST-4 — an attempt is eligible only while every row says so
 
 **Normative.** An attempt MUST be reported eligible only when its latest admission is
-`admitted`, no `operation_fail_closed` row names it, no contradiction followed the
-admitted observation, its latest observation is positive and its custody is retained
-under exactly that admission. The answer MUST be derived from the journal alone and
+`admitted`, no `operation_fail_closed` row names it, the attempt ledger holds no
+contradiction at or after the admitted observation that names the attempt or no attempt
+at all, its latest observation is positive and its custody is retained under exactly
+that admission. The answer MUST be derived from the journal alone and
 MUST be the same after a restart. An admission, a custody, a withdrawal or a closing row
 MUST count only when the hub would write exactly this row from the state before it.
 
@@ -2082,6 +2083,7 @@ MUST count only when the hub would write exactly this row from the state before 
 **Pinned by.** `tests/test_coordination_settlement.py`,
 `tests/test_settlement_reads_the_hub_journal.py`,
 `tests/test_hub_settlement_expected_answers.py`,
+`tests/test_cli_operation_applied_marker.py`,
 `tests/test_settlement_vectors.py`.
 
 ### INV-ST-5 — a contradiction that finds no place still ends the eligibility

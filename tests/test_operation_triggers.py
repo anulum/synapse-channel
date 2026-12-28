@@ -295,3 +295,4 @@ def test_the_actors_of_a_scope_and_the_a1_floor_of_an_intent() -> None:
     assert ledger.automated_floor("e" * 64) is None
     assert ledger.contradicted_at("op-1") == 0
     assert ledger.contradicted_at("op-unknown") == 0
+    assert ledger.latest_contradiction("op-unknown", "a1") == 0
