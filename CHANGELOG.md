@@ -216,6 +216,9 @@ gigabyte or more.
 - **The vendor-discovery baseline records the weekly review of 2026-12-21.** It holds 1,370
   unreviewed MCP and provider signals, four new withdrawals and one new provenance hold. No
   integration was admitted.
+- **The weekly vendor review of 2026-12-28 covers Claude Code 2.1.358, Codex CLI 0.180.0,
+  OpenCode 2.6.7 and Pi 1.12.0.** The verified host versions are unchanged, and the
+  compatibility matrix lists the checks each migration needs.
 - **`SynapseHub.broadcast_chat` replaces `broadcast_directed`.** The new method takes the
   recipients, whose writes the receipt reports, apart from the observers of a private
   message; without observers the chat goes to every client. A program that embeds the
@@ -487,9 +490,17 @@ gigabyte or more.
 - **The hub cuts a refused name.** The log line and the answer for a frame with an invalid
   name, or from a connection without a name, keep at most 256 characters of the name and
   state its full length. One such frame could write hundreds of thousands of characters.
+- **The licence texts in the wheel are no longer marked as executable.** Five
+  data files of the repository carried the mode of a program, among them both
+  licence texts, and the wheel took it over. A commit hook now refuses an
+  executable file without an interpreter line.
 - **The page about protocol conformance says that the HTTP server answers MCP
   2026-07-28.** It called this revision refused, although the server has served it since
   0.99.70. The other pages were right.
+- **The page about the stability of the interface links the names of each module again.** Its
+  link led to a file that the published site leaves out. Five more pages now stand in the
+  menu of the site and in `llms.txt`, among them the ones about the Claude Code plugin and
+  the host integrations.
 - **The start of a hub needs little memory, however long its log is.** The start held every
   message, receipt and stored answer of the log at once and then kept only the newest of them. A
   hub with a log of 1.4 GB needed 2.2 GB for that. It now holds what it keeps, about 60 MB. An answer that is older
@@ -638,7 +649,12 @@ gigabyte or more.
   pattern with several `**` busy for seconds. A second one (GHSA-h4vr-vm2g-mqw3) covers
   13.0.1 and earlier: a numeric range can do the same. Semgrep uses the package in CI to
   choose the files it reads. The package itself never used it.
-- **The `docs` extra takes only the repaired `pymdown-extensions`.** Versions 5.0 to 13.1.2 can be brought to a standstill by a crafted code fence (GHSA-c48q-f8xx-rh7r). The extra got such a version on Python 3.11.0 to 3.11.4, because the repaired 14.0 needs Python 3.11.5. It now asks for 14.0 or newer, so an installation with this extra on the older interpreters is refused. The package itself still runs on every Python 3.11.
+- **The `docs` extra takes only `pymdown-extensions` 14.1 or newer.** Crafted Markdown can
+  bring the build of the pages to a standstill with every earlier version: a code fence with
+  5.0 to 13.1.2 (GHSA-c48q-f8xx-rh7r), four more cases up to 14.0.1 (GHSA-f37v-jhx3-fwrv,
+  GHSA-rqp6-q632-qw36, GHSA-prvm-5m5m-wh9v, GHSA-w87c-rh4m-rw6g). The repaired versions need
+  Python 3.11.5, so an installation with this extra on 3.11.0 to 3.11.4 is refused. The
+  package itself does not use it and still runs on every Python 3.11.
 - **The container image is checked for serious vulnerabilities that have no repair yet.** Until now
   the scan reported only those that an update clears. The `docker` job now lists every high or critical
   one that nobody has assessed, also in the SQLite and OpenSSL that the wheels `sqlcipher3` and
@@ -661,6 +677,7 @@ gigabyte or more.
   releases on its own; `pip install --upgrade starlette python-multipart` renews an older
   one. The MCP server over HTTPS reads no forms, has no compound routes and lets no path
   with a line break past the bearer check, which a test now covers.
+- **The first key of a name also ends a release connection that is already open.** On a hub that binds a name to the first key that proves it, the release connection of a seat with a key, `<name>-release`, has to prove that key. One that was open before the seat proved its first key went on, whether it had shown no proof, another key or the same key, and could still release the claims of the seat that wait for a commit or a merge. The hub now closes it with code 4013 when the name gets its first key, and the client signs in again. Hubs with `--require-identity-binding` were not affected.
 - **The first key of a name also ends the claims that wait for its release connection.** On a hub that binds a name to the first key that proves it, the first proof refused every claim on the name that the hub had not decided yet. A claim on the seat's release connection, `<name>-release`, was left out. When it had begun without a proof just before, it went through afterwards, although the release connection of a seat with a key has to prove that key. The hub now refuses it as well, and the client signs in again.
 - **The first request of a connection ends with its name.** A registration can carry a request,
   such as the claim of a task or the enrolment of a key. While the hub announced the new seat
