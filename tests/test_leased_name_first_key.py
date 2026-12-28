@@ -13,7 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from hub_e2e_helpers import running_hub
+from hub_e2e_helpers import running_hub, until
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.hub import SynapseHub
 from test_hub_identity_tofu import (
@@ -33,7 +33,7 @@ async def test_the_holder_of_a_lease_binds_its_name_to_its_first_key(tmp_path: P
         unsigned: dict[str, Any] = {"uri": uri, "verbose": False, "machine_identity": False}
         holder = SynapseAgent(NAME, None, request_lease=True, **unsigned)
         task = await _run_until_closed_or_ready(holder)
-        await _await_bound(hub, NAME)
+        await until(lambda: bool(holder.owner_lease))  # the token comes after the name is bound
         await _close(holder, task)
         await _await_unbound(hub, NAME)
         assert hub.clients.ownership.is_leased(NAME)
