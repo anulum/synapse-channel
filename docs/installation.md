@@ -80,11 +80,12 @@ digest and successful matching run before claiming that artifact passed.
 | `cloud-hsm` | Boto3-backed cloud-HSM wrapping adapters. |
 | `all` | Aggregate runtime extras; it excludes contributor-only `dev`, `docs`, and `benchmark`. |
 
-The `docs` extra uses the current mkdocstrings highlighter API and builds the
-full API reference. It needs Python 3.11.5 or newer: `pymdown-extensions` before
-14.0 can be brought to a standstill by a crafted code fence
-([GHSA-c48q-f8xx-rh7r](https://github.com/facelessuser/pymdown-extensions/security/advisories/GHSA-c48q-f8xx-rh7r)),
-and 14.0 does not run on Python 3.11.0 to 3.11.4.
+The `docs` extra builds the full API reference with mkdocstrings.
+Use Python 3.11.5 or newer for this extra. It requires
+[`pymdown-extensions` 14.1](https://pypi.org/project/pymdown-extensions/14.1/)
+or newer because earlier releases could stall while processing Markdown.
+See the [upstream advisories](https://github.com/facelessuser/pymdown-extensions/security/advisories).
+Installing the package without this extra still supports Python 3.11.0.
 
 Install one or more with, for example:
 

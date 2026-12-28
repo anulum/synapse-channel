@@ -181,8 +181,8 @@ all = [
 docs = [
   "mkdocs-material>=9.5",
   "mkdocstrings[python]>=0.26",
-  # 5.0 to 13.1.2 hang on a crafted code fence: GHSA-c48q-f8xx-rh7r. 14.0 needs Python 3.11.5.
-  "pymdown-extensions>=14.0",
+  # Four Markdown processing fixes in 14.1. The docs extra needs Python 3.11.5.
+  "pymdown-extensions>=14.1",
 ]
 
 [dependency-groups]
