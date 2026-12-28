@@ -914,7 +914,7 @@ configured principal grants as protected dashboard data:
 - `/state-at.json?seq=N` — coordination state (claims + board) reconstructed as of event `seq` by bounded replay, in the live snapshot shape plus `as_of_seq` and `log_end_seq`; deterministic (judged at the bounded event's own timestamp), `seq` clamped into range, presence/roster omitted (not journalled).
 - `/merkle-proof.json?seq=N` — an RFC 6962 Merkle inclusion proof for event `seq`, in the same shape `synapse debug merkle` emits, so a cockpit row's verify button can check consistency against the computed stored-log root; authenticating
   that root requires a separately trusted commitment or signed tree head; a `seq` the committed log does not hold returns `{"present": false}` with a note, never a fabricated proof.
-- `/health-anomalies.json` — the honest hub-side alert surface: the orphaned, dangling, and stale coordination anomalies the causality graph makes visible, in the same shape `synapse causality --health` emits, with an `anomaly_count` for a cockpit alerts badge. Fired alerts stay collector-side off `/metrics`; this is only what the durable log can prove.
+- `/health-anomalies.json` — the honest hub-side alert surface: the orphaned, dangling, and stale coordination anomalies the causality graph makes visible, in the same shape `synapse causality health --json` emits, with an `anomaly_count` for a cockpit alerts badge. Fired alerts stay collector-side off `/metrics`; this is only what the durable log can prove.
 - `/sessions.json` — the opt-in `session_metric` telemetry the fleet left in the log, in the same shape `synapse participant costs` renders: per-session token counts, cost, latency, and error/abstention rates, with `totals` aggregated across sessions. Every record carries the `seq` of the snapshot it was read from, so a cockpit joins a session's cost straight to its causal cone via `/causality.json`; each record's coordination `task_id` (from the note body) is the same join key `synapse participant costs` reports. A log with no session notes reports empty `sessions` and zeroed `totals`, never a fabricated cost.
 - `/findings.json?before=SEQ&limit=N` — the findings the hub recorded from agents' `finding` requests, newest first, from the journalled `finding` events: each row keeps its sequence and time, the statement and subkind, the three honesty axes (`evidence_kind`, `claim_status`, `freshness`), the `lifecycle`, the `evidence_ref`, the provenance (project, actor, session, source event, time) and the re-check record `verified_at_source`. Its `by` and `at` are the identity and time the hub attested on receipt, present on every finding; only `checked_this_session` (and a `freshness` of `verified-at-source`) says the producer re-checked the reference at its source. `limit` is 1 to 200 (default 50); `before` is an exclusive sequence cursor of at least 1, and `next_before` names the next older page or is `null`. `total` counts every finding in the log, without decoding payloads; the page itself is read backwards in sequence windows and stops once full. The cockpit's findings panel reads it.
 - `/waits.json` — the pending coordination gates reconstructed from the plan: each non-terminal task blocked on a dependency that has not reached a terminal status, with `who` is waiting (the task's suggested owner, or whoever declared it), `on_what` dependency ids it is blocked on, and `since` when it was declared, plus a `wait_count`. This is the "what is the fleet stuck behind" panel. Transient socket waiters (a client's `-rx` connection) are not journalled and are omitted; this is only the coordination gates the durable plan can prove.
@@ -1032,7 +1032,7 @@ retries that exact name conflict within `--ready-timeout` instead of answering
 `503`.
 
 **Approval decisions.** `POST /approval/decide` records the note that
-`synapse approvals decide` records, a progress note of kind `approval` on
+`synapse approval decide` records, a progress note of kind `approval` on
 `sha256:<digest>`, under the principal's relay identity; it needs the
 `task_update` capability. The body is exactly the four fields above, and any
 other field, an identity among them, is a `400`. A reason over 4096 UTF-8 bytes
@@ -1148,6 +1148,11 @@ passes that result to `synapse who --name ...`, which avoids the shared `USER`
 name. For `--me`, pass the identity whose presence and waiter you intend to
 inspect; the command itself connects as `<name>-who`, so it does not create the
 subject presence it reports.
+
+Three options before the verb name another identity for one call:
+`syn --project PROJECT --id ID --type TYPE who --me` acts as `PROJECT/TYPE-ID`.
+Without `--type` the type is `claude`; without `--id` the identity is the bare
+project.
 
 On an open hub, `synapse who --name observer/query --project demo` lists
 `demo` and its seats, including their waiters. It leaves out `demo-extra` and
@@ -4965,7 +4970,8 @@ For a secured hub, pass `--token-file FILE` to the commands that connect to it. 
 form `--token SECRET` works as well and shows the token to everybody who lists the
 processes.
 
-Run any command with `--help` for its full set of options.
+Run any command with `--help` for its full set of options. Those that no other
+section explains are listed under [Further options](#further-options).
 
 A Git claim timeout is an **unknown outcome** (exit `3`), not proof of denial. Use `--confirm-only` with the original identity and scope to verify an exact live lease without replaying a mutation. [Claim recovery](git-claims.md#claim-outcomes-and-recovery).
 
@@ -5255,3 +5261,109 @@ unranked. The projection does not authorise execution or change routing;
 self-attested evidence and row authentication do not independently verify work.
 See [advisory agent ranking](reputation.md) for counts, read-only snapshots,
 existing key requirements, complete-read budgets and filters.
+
+## Further options
+
+These options are explained in no other section. A default of `none` means that the
+option has no value unless you give one.
+
+| Command | Option | Default | Meaning |
+| --- | --- | --- | --- |
+| `hub` | `--log-format` | `text` | Log lines as readable `text` or as one JSON object per line (`json`). |
+| `hub` | `--max-history` | `10000` | Chat messages that the hub keeps in memory. |
+| `hub` | `--max-unauth-clients` | `none` | Sockets that may be in the middle of signing in at once on a secured hub; without it the limit of `--max-clients` holds. |
+| `hub` | `--max-offers-per-agent` | `64` | Live resource offers of one agent before the hub refuses a new one. |
+| `hub` | `--max-paths-per-claim` | `512` | Different paths one claim may name before its scope widens to the whole worktree. |
+| `hub` | `--compact-hint-threshold` | `100000` | Records in the event log above which the hub suggests `synapse compact`. |
+| `hub` | `--warn-stale-recipients` | on | Treat a directed recipient that is connected but not proven able to wake as absent: the message becomes a dead letter and the sender gets `no_live_recipient`. `--no-warn-stale-recipients` restores the older check of the socket alone. |
+| `hub` | `--recipient-liveness-window` | `90` | Seconds after its last own reaction in which a recipient counts as live. |
+| `hub` | `--waiter-liveness-window` | `20` | Seconds without a keepalive after which a waiter no longer vouches for its agent. |
+| `hub` | `--multihub-watch-token` | `none` | Token that the hub sends to secured peers that it watches. |
+| `hub` | `--claim-peer-pin` | `none` | Certificate pin `HUB_ID=sha256:HEX` of the hub that owns a claim namespace; repeat it for each. Required for every claim route when `--multihub-client-certfile` is set. |
+| `hub` | `--relay-peer-token` | `none` | Token that the hub sends to every relay peer. |
+| `worker` | `--max-context` | `8` | Recent chat messages that the worker gives to the model. |
+| `worker` | `--reply-target-mode` | `all` | `all` answers to everybody, `sender` to the asking agent alone. |
+| `worker` | `--capability-card-lifetime-seconds` | `300` | Lifetime of the signed capability card. |
+| `team` | `--no-workers` | off | Start the hub without its workers. |
+| `team` | `--fast-model` | `none` | Model of the fast worker. |
+| `team` | `--reason-model` | `none` | Model of the reasoning worker. |
+| `quickstart-coding` | `--keep` | off | Keep the temporary workspace when no path was given. |
+| `participant ask` | `--topic` | `none` | Topic id that ties this turn to others; a new one without it. |
+| `participant ask` | `--pi-synapse-bin` | `synapse` | Path of the `synapse` program that the Pi host calls. |
+| `progress beat` | `--started-at` | `none` | Start of the lifetime; counts only when the progress file does not exist yet. |
+| `arm` | `--broadcasts` | off | Wake on routine broadcasts too. |
+| `arm` | `--no-mailbox` | off | Do not replay what arrived while the waiter was away. `syn-wait` replays by default, a bare `synapse arm` does not. |
+| `arm` | `--reconnect-delay` | `1` | Seconds before the next attempt after a lost connection. |
+| `waker uncertain` | `--marks-dir` | `none` | Folder of the wake marks; the data folder without it. |
+| `status` | `--plain` | off | ASCII alone, for prompts that cannot show other characters. |
+| `dashboard` | `--refresh-seconds` | `5` | Seconds between two refreshes of the HTML page. |
+| `dispatch` | `--suggestion-ttl` | `900` | Seconds after which a suggestion that nobody claimed is open again. |
+| `dispatch` | `--capacity` | `1` | Active claims that one seat may hold. |
+| `dispatch` | `--outbox` | `none` | File of the suggestions; `~/.synapse/dispatch-outbox/<project>.jsonl` without it. |
+| `capability-card keygen` | `--expires-at` | `none` | End of the key's validity, as Unix time. |
+| `capability-card sign` | `--manifest-digest` | `none` | Digest of the manifest that the card names. |
+| `capability-card sign` | `--signed-at` | `none` | Time of the signature, as Unix time; now without it. |
+| `capability-card sign` | `--lifetime-seconds` | `300` | Lifetime of the card when `--expires-at` is not given. |
+| `capability-card verify` | `--clock-skew-seconds` | `30` | Difference between two clocks that the check forgives. |
+| `deliberate conclude` | `--receipt-key` | `none` | Private key that seals the package as a signed receipt. |
+| `worker-session` | `--syn-bin` | `syn` | Program that starts the waiter beside the session. |
+| `worker-session` | `--terminal-tmux` | `auto` | Run an interactive provider in a lasting tmux session: `auto`, `on` or `off`. |
+| `worker-session` | `--tmux-session` | `none` | Name of that tmux session; the identity without it. |
+| `service hub-restart` | `--hub-unit` | `synapse-hub.service` | Name of the hub's user unit. |
+| `service hub-restart` | `--lock-file` | `none` | Lock file of the restart; the redeploy lock below `XDG_RUNTIME_DIR` without it. |
+| `channel create` | `--label` | `none` | Name of the channel for people. |
+| `encrypt-key generate-wrapped-pkcs11` | `--key-label` | `synapse-at-rest-kek` | Label of the wrapping key in the token. |
+| `encrypt-key generate-wrapped-cloud-hsm` | `--master-key-file` | `none` | Owner-only file with the 32-byte master key; required for `local-aes-kw`. |
+| `encrypt-key envelope-seal` | `--in` | `none` | File with the plaintext. |
+| `encrypt-key envelope-seal` | `--hard-limit` | `1073741824` | Seals of one key after which the command refuses. |
+| `encrypt-key envelope-seal` | `--soft-limit` | `268435456` | Seals of one key after which the command asks for a rotation. |
+| `row-mac rotate` | `--force-hub-stopped` | off | Rotate a store that is older than the hub's writer lock. The hub must be stopped. |
+| `token-set new` | `--not-before` | `none` | Start of validity, `YYYY-MM-DDTHH:MM:SSZ`; now without it. |
+| `mcp-call` | `--args-json` | `none` | All arguments of the tool as one JSON object. |
+| `a2a-card` | `--bridge-name` | `SYNAPSE CHANNEL` | Name on the agent card. |
+| `a2a-card` | `--description` | `none` | Description on the agent card. |
+| `a2a-card` | `--documentation-url` | `https://anulum.github.io/synapse-channel` | Address of the documentation on the agent card. |
+| `a2a-serve` | `--target-allow` | `none` | Seat `PROJECT/SEAT` that a caller may select in place of `--target`; repeat it for each. `all`, a pattern, a peer address and an empty name are refused at the start. |
+| `a2a-serve` | `--mtls-client-ca-file` | `none` | CA bundle for client certificates on the bridge's own HTTPS. Needs `--tls-certfile` and `--tls-keyfile`. |
+| `adapters claude-continuity-hook` | `--event` | `none` | Event that called the hook: `user-prompt-submit`, `session-start`, `stop`, `pre-compact` or `post-compact`. |
+| `adapters kimi-claim-hook` | `--kimi-config` | `none` | Configuration file in place of `$KIMI_CODE_HOME/config.toml`. |
+| `adapters opencode install` | `--mcp-timeout-ms` | `30000` | Milliseconds that the client waits for the MCP server. |
+| `git-init` | `--service-project` | `none` | Project of the generated services; the name of the current folder without it. |
+| `git-init` | `--service-identity` | `none` | Identity whose waiter the services arm; the service project without it. |
+| `git-release` | `--trigger` | `none` | Event that releases the claim, `commit` or `merge`; the hooks pass it. |
+| `verify-release` | `--signature` | `none` | Signature, or a reference to one, for the receipt. |
+| `work-state build` | `--unknown` | `none` | Operation id with an unknown outcome; repeat it for each. |
+| `work-state build` | `--condition` | `none` | Condition that remains; repeat it for each. |
+| `work-state build` | `--agent-claim` | `none` | Statement of an agent; repeat it for each. |
+| `work-state build` | `--tool-result` | `none` | Report of a tool; repeat it for each. |
+| `work-state build` | `--verified` | `none` | Subject and text of a statement that the receiver can check again; repeat it for each. |
+| `compact` | `--finding-grace-seconds` | `none` | Remove findings whose validity ended more than this many seconds ago. |
+| `compact` | `--vacuum` | off | Give the freed pages back to the disk. It writes the whole database file again. |
+| `federation relay` | `--peer-token` | `none` | Token of a secured peer hub. |
+| `bundle export` | `--suite` | `ed25519` | Signature suite, `ed25519` or `ed25519+ml-dsa-65/v1`. |
+| `bundle export` | `--from-seq` | `none` | First sequence number of the export. |
+| `bundle export` | `--to-seq` | `none` | Last sequence number of the export. |
+| `bundle verify` | `--trust-file` | `none` | JSON file with the trusted signers. |
+| `accounting record` | `--calls` | `1` | Number of model calls. |
+| `accounting record` | `--cost` | `none` | Cost that the caller states for them. |
+| `models apply` | `--journal-directory` | `none` | Folder of the journal of model changes. |
+| `attention list` | `--max-items` | `50` | Alerts that the list shows. |
+| `ttl-advice` | `--current-default` | `3600` | Lifetime in use, in seconds. |
+| `ttl-advice` | `--min-samples` | `3` | Finished samples before the advice for everybody changes. |
+| `ttl-advice` | `--min-owner-samples` | `3` | Finished samples before one owner gets advice. |
+| `ttl-advice` | `--min-ttl` | `30` | Shortest lifetime that is advised, in seconds. |
+| `ttl-advice` | `--max-ttl` | `14400` | Longest lifetime that is advised, in seconds. |
+| `ttl-advice` | `--safety-multiplier` | `1.5` | Factor on the observed 90th percentile. |
+| `native-record` | `--sender-native-session` | `none` | Session id of the sender in its own client. |
+| `native-record` | `--recipient-native-session` | `none` | Session id of the recipient in its own client. |
+| `native-record` | `--recipient-address` | `none` | Address of the recipient as the client wrote it. |
+| `native-record` | `--native-call-id` | `none` | Id of the call in the client that records the message. |
+| `native-record` | `--source-msg-seq` | `none` | Sequence number of the hub message that this one belongs to. |
+| `native-record` | `--sent-at` | `none` | Time of the message in UTC; now without it. |
+| `native-record` | `--tool-result-json` | `none` | What the client's tool reported, as JSON. |
+| `native-hook claude` | `--register-dir` | `none` | Folder of the seat register. |
+| `doctor` | `--send-name` | `none` | Sender whose name the check tries for replies by project; the resolved identity without it. |
+| `doctor` | `--disk-warn-used-percent` | `95` | Used share of the disk that brings a warning. |
+| `doctor` | `--disk-warn-free-mib` | `1024` | Free MiB below which the disk brings a warning. |
+| `doctor` | `--a2a-insecure-off-loopback` | off | Judge as if `a2a-serve --insecure-off-loopback` were set. |
+| `doctor` | `--mcp-policy` | off | Report the security state of the MCP server. |

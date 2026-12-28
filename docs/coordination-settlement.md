@@ -101,7 +101,7 @@ therefore leave one row.
   the word and keeps no list of them.
 - One correction is possible. It has to change the verdict (`redundant_verdict`), and
   a third row is `correction_limit_reached`.
-- `parent_generation` is 0. This hub reads no compiled generation of rules, and 0
+- `parent_generation` is 0, the default of `--parent-generation`. This hub reads no compiled generation of rules, and 0
   says so. It fits an intent whose `rule_generation` begins with `prose-rules:`. An
   intent that names a rule set by its digest cannot be admitted by this hub
   (`stale_state`).

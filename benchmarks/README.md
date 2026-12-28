@@ -167,7 +167,7 @@ rate. Details: [docs/benchmarks.md](../docs/benchmarks.md#contract-conflict-benc
 
 ## `routing_benchmark.py`
 
-Measures how the task-class router (`synapse_channel.routing.classify`) sorts a
+Measures how the task-class router (`synapse_channel.client.routing.classify`) sorts a
 fixed prompt set into `rule`, `slm`, and `heavy`, and verifies that a
 `TieredChatClient` dispatches each prompt to the backend for its class. The
 output is the class distribution, the per-prompt decision, and a

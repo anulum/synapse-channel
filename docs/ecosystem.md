@@ -128,7 +128,7 @@ until an operator configures it.
 ## Status at a glance
 
 This snapshot uses the project tags, changelogs and package metadata
-available on 2026-12-24. A source version identifies development work.
+available on 2026-12-28. A source version identifies development work.
 Check the dependency selected by the consumer before combining releases.
 
 | Project | Visibility | Latest release | Maturity | How far it is proven |
@@ -378,8 +378,8 @@ only through its delivery agreement.
 
 - Session identity: `synapse mcp --native-client claude` binds the bridge name
   and role prefixes to the Claude Code session, `--name-suffix` names a Codex
-  seat's bridge after its forwarded seat identity, and `synapse claude-plugin
-  install --native-session` binds the plugin's bridge and claim hook to the
+  seat's bridge after its forwarded seat identity, and `synapse adapters
+  claude-plugin install --native-session` binds the plugin's bridge and claim hook to the
   session, so several sessions of one client on a host no longer share one hub
   name or one claim.
 - Federation and tooling: twelve scoped modules under

@@ -394,7 +394,7 @@ def add_parsers(subparsers: _SubParsers) -> None:
         default=None,
         metavar="DB",
         help="Append the run receipt to this durable event store as an audit "
-        "attestation (query it later with `synapse event-query --kind sandbox_run`).",
+        "attestation (read it later with `synapse ingest DB --kind sandbox_run`).",
     )
     runner.add_argument(
         "--db-key-file",

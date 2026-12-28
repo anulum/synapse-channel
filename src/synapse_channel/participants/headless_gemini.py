@@ -203,7 +203,7 @@ class GeminiParticipant:
         -------
         ParticipantHealth
             ``available`` is true when the configured binary is found. Turn enablement
-            is separate: ``synapse ask --provider gemini`` is gated on
+            is separate: ``synapse participant ask gemini`` is gated on
             :data:`~synapse_channel.participants.gemini_stream.GEMINI_SCHEMA_VERIFIED`,
             and account eligibility/setup can fail independently of this probe.
         """

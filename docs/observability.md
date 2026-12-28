@@ -143,9 +143,9 @@ happened. The signals that matter operationally:
   missing reader learns of the gap. The forward leaves a matching audit on both
   hubs, distinguished by a `direction` field — `out` on the origin that sent it,
   `in` on the owning hub that received it (naming the verified sending peer) —
-  and the owning hub broadcasts the incoming pointer to its own operators. Query
-  both with `synapse event-query --kind dead_letter_escalation` and
-  `--kind dead_letter_forwarding`.
+  and the owning hub broadcasts the incoming pointer to its own operators. Read
+  both with `synapse ingest ~/synapse/hub.db --kind dead_letter_escalation
+  --kind dead_letter_forwarding`.
 - **Mailbox pending is not the dead-letter ledger.** Dead letters record the
   send-time fact that no socket matched; the mailbox projection counts durable
   directed chats after an identity's receiver-acknowledged watermark, even across
@@ -164,9 +164,11 @@ happened. The signals that matter operationally:
   Eviction removes only a cached count, not journal evidence or message bodies;
   durable journal compaction remains an explicit operator retention decision.
 - Any movement on `synapse_auth_failures_total` or
-  `synapse_federation_denied_total` on a locked-down hub deserves a look
-  at `synapse event-query --kind error` — expected during key rotation,
-  suspicious otherwise.
+  `synapse_federation_denied_total` on a locked-down hub deserves a look:
+  expected during key rotation, suspicious otherwise. The hub's log names the
+  sender that a federation or access rule refused. A frame without valid
+  authentication is not journalled; the client that sent it gets the reason as an
+  `error` frame.
 - `synapse_takeover_quarantines_total` moving means two waiters fought
   over one identity until the hub pinned it — `syn reap --stale` cleans
   the corpse that caused it.

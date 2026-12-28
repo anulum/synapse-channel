@@ -109,7 +109,8 @@ Add `--grpc-port` only when the proxy is also configured for gRPC and forwards
 the bearer metadata, or use native TLS/mTLS for both listeners:
 
 ```bash
-synapse --token-file /run/secrets/synapse-hub-token a2a-serve \
+synapse a2a-serve \
+  --token-file /run/secrets/synapse-hub-token \
   --uri ws://127.0.0.1:8876 \
   --host 127.0.0.1 \
   --port 8877 \

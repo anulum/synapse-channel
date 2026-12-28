@@ -452,7 +452,7 @@ class OperatorRelay:
     async def relay_approval_decision(self, digest: str, state: str, reason: str) -> RelayOutcome:
         """Record an approval decision on ``sha256:<digest>`` under the operator identity.
 
-        The note is the one ``synapse approvals decide`` posts: a progress note of
+        The note is the one ``synapse approval decide`` posts: a progress note of
         kind ``approval`` whose body is :func:`format_approval_note`. The hub's
         verdict gate may refuse an ``approved`` note when it is posted; otherwise
         the hub journals it and judges it only when an attempt is asked.

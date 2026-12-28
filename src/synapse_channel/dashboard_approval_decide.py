@@ -7,7 +7,7 @@
 # SYNAPSE_CHANNEL — approval decisions from the cockpit, checked before any relay
 """Serve ``POST /approval/decide``: record a person's approval decision from the cockpit.
 
-The route records what ``synapse approvals decide`` records: one progress note of
+The route records what ``synapse approval decide`` records: one progress note of
 kind ``approval`` on ``sha256:<digest>``, under the relay identity of the
 authenticated principal (its ``operator_name`` in the access file). It never takes
 an identity from the request.

@@ -153,7 +153,11 @@ views and denial messages.
 Device/object keys are local values, so the resolver also sends an opaque hashed
 host namespace and the canonical worktree root's object key. Object equality is
 trusted only when both values match; coincident inode numbers from different
-hosts cannot widen conflicts. Object equality is deliberately conflict-only: it
+hosts cannot widen conflicts. The namespace is the SHA-256 digest of the machine
+id, or of the host name and network address where no machine id is readable.
+`SYNAPSE_FILESYSTEM_NAMESPACE` puts a name of your own in its place: set the same
+one in two containers that mount the same filesystem but have different machine
+ids. Object equality is deliberately conflict-only: it
 can deny a competing hard-link claim, but cannot authorize an edit or release a
 lease after the filesystem object may have changed.
 

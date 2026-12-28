@@ -182,7 +182,7 @@ class GrokParticipant:
         -------
         ParticipantHealth
             ``available`` is true when the configured binary is found. Turn enablement
-            is separate: ``synapse ask --provider grok`` is gated on
+            is separate: ``synapse participant ask grok`` is gated on
             :data:`~synapse_channel.participants.grok_stream.GROK_SCHEMA_VERIFIED`, and
             the opt-in real smoke still requires ``SYNAPSE_GROK_SMOKE=1``.
         """

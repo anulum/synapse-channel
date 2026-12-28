@@ -797,7 +797,7 @@ def build_sessions_feed(db_path: str | Path) -> dict[str, object]:
 
     Aggregates the ``session_metric`` progress notes participants emit (turns,
     token counts, cost, latency, error and abstention rates) into the same JSON
-    the ``synapse participants costs`` report renders, so a cockpit can join a
+    the ``synapse participant costs`` report renders, so a cockpit can join a
     session's cost to its causal cone: every per-session record carries the
     ``seq`` of the snapshot it was read from, which indexes straight back into
     the event log the causality feed walks.
@@ -817,7 +817,7 @@ def build_sessions_feed(db_path: str | Path) -> dict[str, object]:
     Returns
     -------
     dict[str, object]
-        The sessions report in the ``synapse participants costs`` JSON shape, each
+        The sessions report in the ``synapse participant costs`` JSON shape, each
         record carrying the ``seq`` of its snapshot.
 
     Raises
@@ -836,7 +836,7 @@ def build_health_anomalies_feed(
     """Flag coordination anomalies the causality graph makes visible.
 
     Assesses the durable log for the three anomaly shapes ``synapse causality
-    --health`` reports — orphaned claims (a claim is its task's final recorded
+    health`` reports — orphaned claims (a claim is its task's final recorded
     event), dangling dependencies (a declared dependency that never completed),
     and stale claims (unreleased and silent past ``stale_after``) — and returns
     them in the same JSON shape that CLI emits, plus an ``anomaly_count`` a
@@ -859,7 +859,7 @@ def build_health_anomalies_feed(
     Returns
     -------
     dict[str, object]
-        The anomaly report in the ``synapse causality --health`` JSON shape, with
+        The anomaly report in the ``synapse causality health`` JSON shape, with
         ``anomaly_count`` and the nested local fleet report.
 
     Raises

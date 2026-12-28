@@ -123,7 +123,8 @@ groups:
           description: >-
             A required-auth hub refused frames in the last 10 minutes:
             either an agent lost its key material or something unauthorised
-            is knocking. `synapse event-query --kind error` shows who.
+            is knocking. The refused client gets the reason in an error frame;
+            the hub does not journal it.
 
       - alert: SynapseTakeoverQuarantine
         expr: increase(synapse_takeover_quarantines_total[30m]) > 0

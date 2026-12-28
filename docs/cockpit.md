@@ -1055,7 +1055,7 @@ processes.
   the dashboard encoded it. Beside it are the digest the declaration recorded
   and the digest the dashboard recomputed. When they are equal, the view shows
   the requester's own words in a box marked as not checked, and the two
-  `synapse approvals decide` commands for that digest (approve, reject), each
+  `synapse approval decide` commands for that digest (approve, reject), each
   with a copy button. The commands carry a placeholder approver and never a
   token. When the login holds `task_update`, the view also offers **Decide
   here**: the person's reason (at most 4096 bytes, refused rather than

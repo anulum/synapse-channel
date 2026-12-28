@@ -1260,7 +1260,7 @@ so a lease that expired with nothing else happening in between cannot be
 renewed back to life. The hub's host MUST therefore run the same clock
 synchronisation INV-CK-2 requires and SHOULD slew rather than step its clock.
 Displays that compare a lease's `lease_expires_at` with the viewer's clock
-(`synapse locks`, the dashboard) are diagnostic and may be off by that
+(`syn locks`, the dashboard) are diagnostic and may be off by that
 viewer's skew. A lease is coordination, not a filesystem lock.
 
 **Implementation.** `core/state.py` (`claim`, `renew_claim`, `_expire_claims`

@@ -719,7 +719,7 @@ def check_multi_seat_posture(
         if trust_bits:
             remedy_parts.append(
                 "for multi-seat trust: set --token, enrol keys "
-                "(`synapse identity keygen … --enroll`), grant roles "
+                "(`synapse identity keygen … --trust FILE`), grant roles "
                 "(`synapse role grant …`), then start "
                 "`synapse hub --team-secure --identity-trust … --role-grants …` "
                 "(see docs/team-secure.md and the multi-seat golden path)"
