@@ -32,6 +32,7 @@ from synapse_channel.core.idempotency import IdempotencyCache
 from synapse_channel.core.journal import record_idempotency
 from synapse_channel.core.protocol import SENDER_HUB, MessageType
 from synapse_channel.core.release_confirmation import log_release_refusal
+from synapse_channel.core.utf8_text import utf8_size
 
 if TYPE_CHECKING:
     from synapse_channel.core.persistence import EventStore
@@ -39,6 +40,17 @@ if TYPE_CHECKING:
 
 _MUTATING_TYPES = frozenset(request for request, spec in VERBS.items() if spec.replay_protected)
 """Handler-declared request types eligible for idempotent replay protection."""
+
+
+def _unusable_request(data: dict[str, Any], reason: str) -> dict[str, Any]:
+    """Return the error for a keyed request that the hub can neither store nor compare."""
+    return {
+        "sender": SENDER_HUB,
+        "target": str(data.get("sender") or ""),
+        "type": MessageType.ERROR,
+        "payload": reason,
+        "error_code": "invalid_idempotency_request",
+    }
 
 
 @dataclass
@@ -248,6 +260,11 @@ class HubLedgerGuard:
         key = self.idempotency_key(data)
         if not key:
             return False
+        if utf8_size(key) is None:
+            log_release_refusal(data, str(data.get("sender") or ""), "idem_key is no UTF-8 text")
+            reason = "idem_key must be text that UTF-8 can write."
+            await send_json(websocket, _unusable_request(data, reason))
+            return True
         cached = self.lookup_operation(key)
         if cached is None:
             return False
@@ -255,16 +272,8 @@ class HubLedgerGuard:
             digest = canonical_request_digest(data)
         except (TypeError, ValueError):
             log_release_refusal(data, str(data.get("sender") or ""), "not strict canonical JSON")
-            await send_json(
-                websocket,
-                {
-                    "sender": SENDER_HUB,
-                    "target": str(data.get("sender") or ""),
-                    "type": MessageType.ERROR,
-                    "payload": "Request cannot be represented as strict canonical JSON.",
-                    "error_code": "invalid_idempotency_request",
-                },
-            )
+            reason = "Request cannot be represented as strict canonical JSON."
+            await send_json(websocket, _unusable_request(data, reason))
             return True
         if cached.request_digest is not None and cached.request_digest != digest:
             log_release_refusal(data, str(data.get("sender") or ""), "idempotency conflict")

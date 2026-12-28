@@ -61,6 +61,7 @@ from synapse_channel.core.causality import (
 from synapse_channel.core.lifecycle import TaskStatus
 from synapse_channel.core.persistence import StoredEvent
 from synapse_channel.core.persistence_reader import EventLogReader
+from synapse_channel.core.utf8_text import text_bytes
 
 TRACE_ID_HEX_LENGTH = 32
 """OTel trace ids are 16 bytes — 32 lowercase hex characters."""
@@ -202,7 +203,7 @@ class OtelProjection:
 
 def trace_id_for_task(task_id: str) -> str:
     """Return the deterministic 32-hex-character trace id of a task."""
-    return hashlib.sha256(_TRACE_DOMAIN + task_id.encode("utf-8")).hexdigest()[:TRACE_ID_HEX_LENGTH]
+    return hashlib.sha256(_TRACE_DOMAIN + text_bytes(task_id)).hexdigest()[:TRACE_ID_HEX_LENGTH]
 
 
 def span_id_for_event(seq: int) -> str:
@@ -213,7 +214,7 @@ def span_id_for_event(seq: int) -> str:
 
 def span_id_for_root(task_id: str) -> str:
     """Return the deterministic 16-hex-character span id of a task's root span."""
-    digest = hashlib.sha256(_ROOT_DOMAIN + task_id.encode("utf-8"))
+    digest = hashlib.sha256(_ROOT_DOMAIN + text_bytes(task_id))
     return digest.hexdigest()[:SPAN_ID_HEX_LENGTH]
 
 

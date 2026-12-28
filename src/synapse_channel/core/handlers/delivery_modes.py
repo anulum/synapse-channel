@@ -35,6 +35,7 @@ from synapse_channel.core.message_forward_origin import (
     forward_delivery_request,
 )
 from synapse_channel.core.protocol import MIN_DELIVERY_PROTOCOL_VERSION, MessageType
+from synapse_channel.core.utf8_text import utf8_size
 from synapse_channel.core.verb_access import delivery_request_access
 from synapse_channel.core.verb_registry import VerbSpec
 
@@ -47,18 +48,10 @@ if TYPE_CHECKING:
 logger = logging.getLogger("synapse.delivery")
 
 
-def _utf8_size(value: str) -> int | None:
-    """Return the encoded size, or reject an unpaired Unicode surrogate."""
-    try:
-        return len(value.encode("utf-8"))
-    except UnicodeEncodeError:
-        return None
-
-
 def _correlation(data: dict[str, Any]) -> str:
     """Echo only a bounded printable request id in a private refusal."""
     value = data.get("request_id")
-    if not isinstance(value, str) or (size := _utf8_size(value)) is None or size > 128:
+    if not isinstance(value, str) or (size := utf8_size(value)) is None or size > 128:
         return ""
     if any(ord(char) < 0x20 or ord(char) == 0x7F for char in value):
         return ""
@@ -432,7 +425,7 @@ async def delivery_status_frame(
 def _mutation_id(data: dict[str, Any]) -> str:
     """Require one printable sender-chosen identity for an idempotent transition."""
     value = data.get("mutation_id")
-    if not isinstance(value, str) or not value or (size := _utf8_size(value)) is None or size > 128:
+    if not isinstance(value, str) or not value or (size := utf8_size(value)) is None or size > 128:
         raise DeliveryRefusal("invalid_shape", "mutation_id is malformed")
     if any(ord(char) < 0x20 or ord(char) == 0x7F for char in value):
         raise DeliveryRefusal("invalid_shape", "mutation_id is malformed")
@@ -455,7 +448,7 @@ def _evidence(data: dict[str, Any]) -> dict[str, str]:
         raise DeliveryRefusal("invalid_shape", "delivery evidence shape is unsupported")
     evidence: dict[str, str] = {}
     for key, value in raw.items():
-        if not isinstance(value, str) or (size := _utf8_size(value)) is None or size > 128:
+        if not isinstance(value, str) or (size := utf8_size(value)) is None or size > 128:
             raise DeliveryRefusal("invalid_shape", "delivery evidence field is malformed")
         if any(ord(char) < 0x20 or ord(char) == 0x7F for char in value):
             raise DeliveryRefusal("invalid_shape", "delivery evidence field is malformed")

@@ -28,6 +28,8 @@ import hashlib
 import hmac
 from collections.abc import Iterable, Mapping
 
+from synapse_channel.core.utf8_text import text_bytes
+
 _QUOTA_PRINCIPAL_DOMAIN = b"synapse-channel:claim-quota-principal:v1\x00"
 """Domain prefix for non-secret, stable connect-token quota buckets."""
 
@@ -93,9 +95,9 @@ class TokenAuthenticator:
         candidate = str(token)
         if not candidate:
             return False
-        probe = candidate.encode("utf-8")
+        probe = text_bytes(candidate)
         for known, allowed in self._tokens.items():
-            if hmac.compare_digest(known.encode("utf-8"), probe):
+            if hmac.compare_digest(text_bytes(known), probe):
                 return bool(allowed) and agent in allowed
         return False
 
@@ -125,9 +127,9 @@ class TokenAuthenticator:
         candidate = str(token)
         if not candidate:
             return False, "Authentication token required.", None
-        probe = candidate.encode("utf-8")
+        probe = text_bytes(candidate)
         for known, allowed in self._tokens.items():
-            if hmac.compare_digest(known.encode("utf-8"), probe):
+            if hmac.compare_digest(text_bytes(known), probe):
                 if allowed and agent not in allowed:
                     return False, f"Token is not authorised for agent '{agent}'.", None
                 digest = hashlib.sha256(_QUOTA_PRINCIPAL_DOMAIN + probe).hexdigest()

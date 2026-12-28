@@ -29,6 +29,12 @@ restart; without a journal the suppression is process-local. Chat has its
 separate retry identity below. On a secured hub, the first message of a
 connection must carry a `token`.
 
+A JSON text may hold half of a UTF-16 pair as an escape, such as `\ud800`, which
+UTF-8 cannot write. The hub keeps it in the body of a chat or a note. An
+`idem_key` that holds one is refused with `invalid_idempotency_request`, a chat
+whose `target` holds one is refused, and the connection stays open. A `token`, an
+`owner_lease` and the name of a task are compared with it as they are.
+
 The hub advertises its wire-protocol version in the `welcome` handshake as
 `protocol_version` (an integer; the current wire is version `7`), and it is also
 reported by `/health` as `protocol_version`. It is decoupled from the package

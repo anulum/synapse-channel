@@ -85,6 +85,7 @@ def test_untargeted_kinds_refuse_a_target_and_accept_none(kind: str) -> None:
     ("overrides", "message"),
     [
         ({"kind": "broadcast"}, "unknown forward kind"),
+        ({"kind": ["chat"]}, "unknown forward kind"),
         ({"target_seat": ""}, "requires target_seat"),
         ({"forward_id": ""}, "must not be empty"),
         ({"forward_id": "x" * 129}, "exceeds 128 bytes"),
@@ -153,6 +154,7 @@ def test_result_round_trips(result: MessageForwardResult) -> None:
     ("overrides", "message"),
     [
         ({"disposition": "delivered"}, "unknown forward disposition"),
+        ({"disposition": {}}, "unknown forward disposition"),
         ({"answering_hub": "bad hub"}, "invalid answering_hub"),
         ({"answering_hub": 5}, "invalid answering_hub"),
         ({"reason_code": "why"}, "only valid on a refusal"),

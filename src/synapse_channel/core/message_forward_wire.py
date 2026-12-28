@@ -197,7 +197,7 @@ def decode_message_forward_request(raw: object) -> MessageForwardRequest:
     """
     body = _require_mapping(raw, "request")
     kind = body.get(KIND_FIELD)
-    if kind not in FORWARD_KINDS:
+    if not isinstance(kind, str) or kind not in FORWARD_KINDS:
         raise MessageForwardWireError(f"unknown forward kind {kind!r}")
     target = _text(body.get(TARGET_FIELD, ""), TARGET_FIELD, MAX_NAME_BYTES, allow_empty=True)
     if kind in TARGETED_KINDS and not target:
@@ -266,7 +266,7 @@ def decode_message_forward_result(raw: object) -> MessageForwardResult:
     """
     body = _require_mapping(raw, "result")
     disposition = body.get(DISPOSITION_FIELD)
-    if disposition not in FORWARD_DISPOSITIONS:
+    if not isinstance(disposition, str) or disposition not in FORWARD_DISPOSITIONS:
         raise MessageForwardWireError(f"unknown forward disposition {disposition!r}")
     answering_hub = body.get(ANSWERING_HUB_FIELD)
     if not isinstance(answering_hub, str) or not is_valid_hub_id(answering_hub):

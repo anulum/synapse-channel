@@ -46,6 +46,7 @@ from synapse_channel.core.message_forward_origin import forward_chat
 from synapse_channel.core.message_response import validate_semantic_response
 from synapse_channel.core.numeric_coercion import safe_float
 from synapse_channel.core.protocol import MessageType, is_recipient
+from synapse_channel.core.utf8_text import utf8_size
 from synapse_channel.core.verb_access import message_access
 from synapse_channel.core.verb_registry import VerbSpec
 
@@ -75,15 +76,23 @@ def _normalize_client_msg_id(data: dict[str, Any]) -> str:
         data.pop("client_msg_id", None)
         return ""
     value = raw.strip()
+    size = utf8_size(value)
     if (
-        not value
-        or len(value.encode("utf-8")) > MAX_CLIENT_MSG_ID_BYTES
+        not size
+        or size > MAX_CLIENT_MSG_ID_BYTES
         or any(ord(char) < 0x20 or ord(char) == 0x7F for char in value)
     ):
         data.pop("client_msg_id", None)
         return ""
     data["client_msg_id"] = value
     return value
+
+
+def _target_refusal(data: dict[str, Any]) -> str | None:
+    """Return why no mailbox can be named after the chat's target, or ``None``."""
+    if utf8_size(str(data.get("target") or "")) is None:
+        return "The target of a chat must be text that UTF-8 can write."
+    return None
 
 
 def _client_timestamp(raw: Any) -> float | None:
@@ -318,7 +327,7 @@ async def route_chat(
         data,
         sender,
         hub.roles_of(sender),
-    )
+    ) or _target_refusal(data)
     if response_error is not None:
         return await _refuse_chat(hub, sender, websocket, response_error, report=report_refusal)
 

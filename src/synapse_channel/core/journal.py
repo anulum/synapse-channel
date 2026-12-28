@@ -71,6 +71,7 @@ from synapse_channel.core.token_audit import (
     SET_APPLIED_KIND,
     SET_REJECTED_KIND,
 )
+from synapse_channel.core.utf8_text import text_bytes
 
 
 class EventKind:
@@ -239,16 +240,16 @@ def record_claim_denial(
         ensure_ascii=False,
         sort_keys=True,
         separators=(",", ":"),
-    ).encode("utf-8")
+    )
     payload = {
         "claimant": claimant_text[:256],
-        "claimant_sha256": hashlib.sha256(claimant_text.encode("utf-8")).hexdigest(),
+        "claimant_sha256": hashlib.sha256(text_bytes(claimant_text)).hexdigest(),
         "claimant_truncated": len(claimant_text) > 256,
         "decision": "deny",
         "path_count": len(paths),
         "reason_code": str(reason_code),
-        "scope_sha256": hashlib.sha256(scope).hexdigest(),
-        "task_id_sha256": hashlib.sha256(str(task_id).encode("utf-8")).hexdigest(),
+        "scope_sha256": hashlib.sha256(text_bytes(scope)).hexdigest(),
+        "task_id_sha256": hashlib.sha256(text_bytes(str(task_id))).hexdigest(),
     }
     return store.append(EventKind.CLAIM_DENIAL, payload, durable=True)
 

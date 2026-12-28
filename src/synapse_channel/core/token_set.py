@@ -51,6 +51,7 @@ from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 from synapse_channel.core.utc_instants import parse_utc_instant
+from synapse_channel.core.utf8_text import text_bytes
 
 TOKEN_DIGEST_DOMAIN = b"synapse-channel:connect-token:v1\x00"
 """Domain prefix hashed before a secret, separate from the quota principal."""
@@ -175,7 +176,7 @@ def connect_token_digest(secret: str) -> str:
     str
         Lowercase hex SHA-256 over the domain prefix and the UTF-8 secret.
     """
-    return hashlib.sha256(TOKEN_DIGEST_DOMAIN + secret.encode("utf-8")).hexdigest()
+    return hashlib.sha256(TOKEN_DIGEST_DOMAIN + text_bytes(secret)).hexdigest()
 
 
 def _instant(value: object, *, field: str, label: str) -> float | None:
@@ -667,7 +668,7 @@ class TokenSetAuthenticator(TokenAuthenticator):
         refusal = self.policy_refusal(matched, now)
         if refusal is not None:
             return TokenOutcome(False, refusal, None, token_id, "policy")
-        principal = hashlib.sha256(_QUOTA_PRINCIPAL_DOMAIN + candidate.encode("utf-8"))
+        principal = hashlib.sha256(_QUOTA_PRINCIPAL_DOMAIN + text_bytes(candidate))
         return TokenOutcome(
             True,
             "Authenticated.",

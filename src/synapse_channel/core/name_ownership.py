@@ -38,6 +38,7 @@ import secrets
 from collections.abc import Callable
 
 from synapse_channel.core.numeric_coercion import safe_float
+from synapse_channel.core.utf8_text import text_bytes
 
 DEFAULT_LEASE_OFFLINE_TTL = 3600.0
 """Seconds a name's ownership lease outlives its holder's disconnect.
@@ -61,7 +62,7 @@ def _digest(token: str) -> str:
     str
         The token's SHA-256 hex digest, the only form the table stores.
     """
-    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+    return hashlib.sha256(text_bytes(token)).hexdigest()
 
 
 class NameOwnership:

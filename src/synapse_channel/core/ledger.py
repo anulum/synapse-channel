@@ -106,7 +106,8 @@ def progress_note_refusal(text: str) -> str | None:
     str | None
         The refusal naming :data:`MAX_PROGRESS_NOTE_BYTES`, or ``None``.
     """
-    if len(text.encode("utf-8")) > MAX_PROGRESS_NOTE_BYTES:
+    # The journal keeps half of a UTF-16 pair as an escape, so it is counted, not refused.
+    if len(text.encode("utf-8", errors="surrogatepass")) > MAX_PROGRESS_NOTE_BYTES:
         return f"progress note text exceeds {MAX_PROGRESS_NOTE_BYTES} UTF-8 bytes"
     return None
 

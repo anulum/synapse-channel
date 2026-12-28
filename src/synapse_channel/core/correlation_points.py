@@ -49,6 +49,7 @@ from synapse_channel.core.correlation_contract import (
 )
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import StoredEvent
+from synapse_channel.core.utf8_text import text_bytes
 
 PointAttributeValue = str | int | float
 """A point attribute value: text, an integer or a float."""
@@ -164,7 +165,7 @@ def correlation_points(
     """
     projected = frozenset(task_ids)
     recorded = projected | frozenset(recorded_task_ids or ())
-    by_digest = {hashlib.sha256(task.encode("utf-8")).hexdigest(): task for task in recorded}
+    by_digest = {hashlib.sha256(text_bytes(task)).hexdigest(): task for task in recorded}
     reads: list[_Read] = []
     unreadable = 0
     for event in sorted(events, key=lambda item: item.seq):
