@@ -35,6 +35,7 @@ from synapse_channel.core.name_departure import (
 )
 from synapse_channel.core.name_ownership import DEFAULT_LEASE_OFFLINE_TTL, NameOwnership
 from synapse_channel.core.protocol import SENDER_HUB, MessageType
+from synapse_channel.core.release_sidecar import release_connection_name
 from synapse_channel.core.role_mailbox import is_role_mailbox_key
 from synapse_channel.core.takeover_policy import TakeoverPolicy
 from synapse_channel.core.terminal_text import terminal_name
@@ -265,6 +266,32 @@ class HubClientRegistry:
         self._sessions.clear(name)
         self.ownership.release(name)
         return websocket
+
+    def revoke_seat(self, name: str, *, keep: bool = False) -> tuple[Any, ...]:
+        """Detach ``name`` and its release connection after their key was revoked.
+
+        The release connection of a seat proves itself with the seat's key, so what ends
+        the key ends it as well.
+
+        Parameters
+        ----------
+        name : str
+            Agent identity whose key was revoked.
+        keep : bool, default=False
+            Leave the seat's own connection and refuse only the undecided claims on it.
+
+        Returns
+        -------
+        tuple[Any, ...]
+            The connections that lost a name, for the caller to close.
+        """
+        if keep:
+            self.revoke_claims(name)
+        held = (
+            None if keep else self.revoke_name(name),
+            self.revoke_name(release_connection_name(name)),
+        )
+        return tuple(websocket for websocket in held if websocket is not None)
 
     def revoke_claims(self, name: str) -> None:
         """Refuse every claim on ``name`` that is not decided yet.

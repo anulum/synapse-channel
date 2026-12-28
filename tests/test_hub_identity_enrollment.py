@@ -20,6 +20,7 @@ import contextlib
 import json
 import stat
 from collections.abc import AsyncIterator, Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -572,6 +573,74 @@ async def test_a_seat_that_is_back_is_not_reported_as_left(tmp_path: Path) -> No
         await inbox.wait_for(lambda m: (m.get("event"), m.get("agent")) == ("left", SEAT))
     assert hub.journal is not None
     hub.journal.close()
+
+
+@pytest.mark.parametrize("change", ["revoked", "rotated", "rotated by the seat"])
+async def test_the_release_connection_of_a_seat_ends_with_its_key(
+    tmp_path: Path, change: str
+) -> None:
+    """It proved itself with the seat's key, so it must not release tasks any longer."""
+    machines = Machines(tmp_path / "machines")
+    roles = {
+        "OPS/identity-enroller": frozenset({OPERATOR}),
+        "PROJ/identity-enroller": frozenset({SEAT}),
+    }
+    hub = _hub(tmp_path, machines, roles=roles, acl_pattern="*", acl_namespace="")
+    key, (key_id, _) = machines.kwargs("seat"), machines.public("seat")
+    async with (
+        running_hub(hub) as (_hub_ref, uri),
+        _connected(OPERATOR, uri, machines.kwargs("operator")) as (operator, inbox),
+    ):
+        assert (await _enrol(inbox, operator, **_seat_request(machines)))["applied"]
+        async with (
+            _connected(SEAT, uri, key) as (seat, seat_inbox),
+            _connected(f"{SEAT}-release", uri, key) as (release, _release_inbox),
+        ):
+            if change == "revoked":
+                revoke = {"name": SEAT, "key_id": key_id, "reason": "laptop stolen"}
+                result = await _revoke(inbox, operator, **revoke)
+            else:
+                own = change == "rotated by the seat"
+                sender = (seat_inbox, seat) if own else (inbox, operator)
+                request = _seat_request(machines, "seat-2")
+                result = await _enrol(*sender, **request, expected_key_id=key_id)
+            assert result["applied"], result
+            await until(lambda: release.last_close_code is not None)
+            assert release.last_close_code == KEY_ROTATED_CLOSE_CODE
+            if change == "rotated by the seat":
+                assert seat.last_close_code is None
+            else:
+                await until(lambda: seat.last_close_code is not None)
+                assert seat.last_close_code == KEY_ROTATED_CLOSE_CODE
+    assert hub.journal is not None
+    hub.journal.close()
+    assert _audit(tmp_path)[-1]["evicted_live_socket"] is True
+
+
+async def test_a_new_key_ends_the_connection_of_the_expired_one(tmp_path: Path) -> None:
+    """The key runs out while its connection goes on; its successor names no current key."""
+    machines = Machines(tmp_path / "machines")
+    hub = _hub(tmp_path, machines)
+    async with (
+        running_hub(hub) as (_hub_ref, uri),
+        _connected(OPERATOR, uri, machines.kwargs("operator")) as (operator, inbox),
+    ):
+        assert (await _enrol(inbox, operator, **_seat_request(machines)))["applied"]
+        async with _connected(SEAT, uri, machines.kwargs("seat")) as (seat, _seat_inbox):
+            expired = {
+                key_id: replace(key, expires_at=1.0)
+                for key_id, key in hub.enrolled_identity_keys.items()
+            }
+            hub.replace_enrolled_identity_keys(expired)
+            result = await _enrol(inbox, operator, **_seat_request(machines, "seat-2"))
+            assert result["applied"], result
+            await until(lambda: seat.last_close_code is not None)
+            assert seat.last_close_code == KEY_ROTATED_CLOSE_CODE
+        async with _connected(SEAT, uri, machines.kwargs("seat-2")):
+            pass
+    assert hub.journal is not None
+    hub.journal.close()
+    assert _audit(tmp_path)[-1]["evicted_live_socket"] is True
 
 
 async def test_a_revoked_key_is_refused_and_its_socket_closed(tmp_path: Path) -> None:

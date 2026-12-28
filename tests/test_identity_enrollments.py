@@ -24,6 +24,7 @@ from synapse_channel.core.identity_enrollments import (
     IdentityEnrollmentError,
     decode_public_key,
     enrollment_denial,
+    has_lapsed_key,
     live_enrolled_key,
     load_enrolled_keys,
     merge_enrolled_keys,
@@ -127,6 +128,22 @@ def test_only_a_live_unexpired_key_counts_as_current() -> None:
     assert live_enrolled_key(keys, "P/a", now=200.0) is None
     assert live_enrolled_key({"x": _key("x", "P/a")}, "P/a", now=1e12) == _key("x", "P/a")
     assert live_enrolled_key(keys, "P/b", now=0.0) is None
+
+
+@pytest.mark.parametrize(
+    ("key", "lapsed"),
+    [
+        (_key("k", "P/a", expires=100.0), True),
+        (_key("k", "P/a", expires=100.5), False),
+        (_key("k", "P/a"), False),
+        (_key("k", "P/a", expires=10.0, revoked=True), False),
+        (_key("k", "P/b", expires=10.0), False),
+    ],
+)
+def test_a_key_lapsed_when_it_expired_without_being_revoked(
+    key: EventSignatureKey, lapsed: bool
+) -> None:
+    assert has_lapsed_key({"k": key, "other": _key("other", "P/a")}, "P/a", now=100.0) is lapsed
 
 
 def test_public_keys_decode_only_as_32_raw_bytes() -> None:

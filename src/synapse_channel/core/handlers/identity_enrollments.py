@@ -16,8 +16,9 @@ answer the operator privately.
 
 - An enrolled key is usable at the next registration, with no restart.
 - Rotating or revoking another name's key detaches that name's live socket,
-  which proved the superseded key. An operator acting on its own key stays
-  connected.
+  which proved the superseded key. The same holds for a new key after the former
+  one expired. An operator acting on its own key stays connected.
+- The release connection of the name goes with the key in every case.
 """
 
 from __future__ import annotations
@@ -37,6 +38,7 @@ from synapse_channel.core.identity_enrollments import (
     authority_denial,
     decode_public_key,
     enrollment_denial,
+    has_lapsed_key,
     revocation_denial,
     write_enrolled_keys,
 )
@@ -112,6 +114,13 @@ def _authority(
     )
 
 
+def _follows_a_former_key(hub: IdentityEnrollmentsContext, request: EnrollmentRequest) -> bool:
+    """Return whether the new key replaces one that the request names, or one that expired."""
+    return bool(request.expected_key_id) or has_lapsed_key(
+        hub.enrolled_identity_keys, request.name, now=time.time()
+    )
+
+
 async def handle_identity_enroll(
     hub: IdentityEnrollmentsContext, sender: str, data: dict[str, Any], websocket: Any
 ) -> None:
@@ -178,7 +187,7 @@ async def handle_identity_enroll(
         provenance,
         result,
         updated,
-        evict=bool(request.expected_key_id),
+        evict=_follows_a_former_key(hub, request),
         detail=detail,
     )
 
@@ -299,12 +308,8 @@ async def _apply(
         return
     hub.replace_enrolled_identity_keys(updated)
     hub.enrollment_rate.record(sender, now=authority.moment)
-    evicted = None
-    if evict and result.name == sender:
-        # The seat keeps its own connection; a claim proven with its former key ends.
-        hub.clients.revoke_claims(sender)
-    elif evict:
-        evicted = hub.clients.revoke_name(result.name)
+    # An operator acting on its own key keeps its own connection.
+    evicted = hub.clients.revoke_seat(result.name, keep=result.name == sender) if evict else ()
     try:
         applied_seq = record_identity_enrollment(
             journal,
@@ -313,14 +318,14 @@ async def _apply(
                 "status": "applied",
                 "applied": True,
                 "approved_seq": approved_seq,
-                "evicted_live_socket": evicted is not None,
+                "evicted_live_socket": bool(evicted),
             },
         )
     finally:
         # The hub drops its frames from now on, so it ends even when the row was refused.
-        if evicted is not None:
+        for connection in evicted:
             await hub.clients.close_socket(
-                evicted, code=KEY_ROTATED_CLOSE_CODE, reason="identity key rotated or revoked"
+                connection, code=KEY_ROTATED_CLOSE_CODE, reason="identity key rotated or revoked"
             )
     logger.warning(
         "identity %s applied operator=%s name=%s key_id=%s audit_seq=%d",

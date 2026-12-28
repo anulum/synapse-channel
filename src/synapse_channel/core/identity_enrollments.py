@@ -162,6 +162,20 @@ def live_enrolled_key(
     return None
 
 
+def has_lapsed_key(enrolled: Mapping[str, EventSignatureKey], name: str, *, now: float) -> bool:
+    """Return whether a key of ``name`` expired without being revoked.
+
+    A connection that such a key proved goes on. It ends when the name gets a new key.
+    """
+    return any(
+        name in key.senders
+        and not key.revoked
+        and key.expires_at is not None
+        and key.expires_at <= now
+        for key in enrolled.values()
+    )
+
+
 def write_enrolled_keys(path: str | Path, enrolled: Mapping[str, EventSignatureKey]) -> None:
     """Persist the overlay atomically and owner-only, in the trust-bundle format.
 
@@ -393,6 +407,7 @@ __all__ = [
     "IdentityEnrollmentError",
     "decode_public_key",
     "enrollment_denial",
+    "has_lapsed_key",
     "live_enrolled_key",
     "load_enrolled_keys",
     "merge_enrolled_keys",

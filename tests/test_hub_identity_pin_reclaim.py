@@ -225,9 +225,14 @@ async def test_break_glass_is_required_to_evict_a_live_exact_pin(tmp_path: Path)
             request_lease=True,
             **_machine(tmp_path, "target"),
         )
+        release = SynapseAgent(
+            f"{PIN_NAME}-release", None, uri=uri, verbose=False, **_machine(tmp_path, "target")
+        )
         operator_task = await _start(operator)
         target_task = await _start(target)
         await _await_registry(hub, PIN_NAME, online=True)
+        release_task = await _start(release)
+        await _await_registry(hub, release.name, online=True)
         pin = hub.identity_pins.pinned(PIN_NAME)
         assert pin is not None
 
@@ -271,14 +276,16 @@ async def test_break_glass_is_required_to_evict_a_live_exact_pin(tmp_path: Path)
         await _await_registry(hub, PIN_NAME, online=False)
         loop = asyncio.get_running_loop()
         deadline = loop.time() + HANG_GUARD_SECONDS
-        while loop.time() < deadline and target.last_close_code is None:
+        while loop.time() < deadline and None in (target.last_close_code, release.last_close_code):
             await asyncio.sleep(0.01)
-        assert target.last_close_code == PIN_RECLAIM_CLOSE_CODE
-        assert target.last_close_reason == "identity pin reclaimed"
+        for evicted in (target, release):
+            assert evicted.last_close_code == PIN_RECLAIM_CLOSE_CODE
+            assert evicted.last_close_reason == "identity pin reclaimed"
         assert hub.identity_pins.pinned(PIN_NAME) is None
         assert not hub.clients.ownership.is_leased(PIN_NAME)
         await _stop(operator, operator_task)
         await _stop(target, target_task)
+        await _stop(release, release_task)
 
     audits = [event for event in store.read_all() if event.kind == EventKind.IDENTITY_PIN_RECLAIM]
     store.close()

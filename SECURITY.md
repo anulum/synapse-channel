@@ -1196,6 +1196,8 @@ with that suffix removed. A pin stored under that name is ignored, and none
 is migrated. `release_owner` refuses a remainder that ends in `-release`,
 `-rx` or `-pane-rx`, and the hub refuses a primary name that is only the suffix.
 When the sidecar registration fails, the client tries the seat name once.
+A rotation or revocation of the seat's key and a reclaim of its pin close the
+sidecar together with the seat's own connection.
 
 On a shared-token hub, or a hub with no token, anyone who can connect can
 open `<seat>-release`. That sidecar may release only a claim whose

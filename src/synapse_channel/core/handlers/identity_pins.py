@@ -48,12 +48,12 @@ async def _evict_and_record(
     provenance: dict[str, Any],
     approved_seq: int,
 ) -> int:
-    """Take the name from its live connection, record that, and end the connection.
+    """Take the name from its live connections, record that, and end them.
 
     The hub drops every frame of a connection that lost its name, so the connection
     ends even when the journal refuses the row.
     """
-    evicted = hub.clients.revoke_name(pin_name)
+    evicted = hub.clients.revoke_seat(pin_name)
     try:
         return record_identity_pin_reclaim(
             journal,
@@ -62,13 +62,13 @@ async def _evict_and_record(
                 "status": "applied",
                 "applied": True,
                 "approved_seq": approved_seq,
-                "evicted_live_socket": evicted is not None,
+                "evicted_live_socket": bool(evicted),
             },
         )
     finally:
-        if evicted is not None:
+        for connection in evicted:
             await hub.clients.close_socket(
-                evicted, code=PIN_RECLAIM_CLOSE_CODE, reason="identity pin reclaimed"
+                connection, code=PIN_RECLAIM_CLOSE_CODE, reason="identity pin reclaimed"
             )
 
 

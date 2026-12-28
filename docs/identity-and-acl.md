@@ -225,13 +225,22 @@ The ACL model and its evaluation are implemented in
     Ed25519 bytes, and the name must be `<project>/<id>` and not covered by the
     trust file. The trust file stays authoritative for its names.
   - **Rotation:** `--expected-key-id` names the name's current enrolled key. It
-    is a compare-and-swap. The old key is kept as revoked history, and a live
-    socket that proved it is closed with code 4018. An operator may rotate only
-    its own key, never add a second one for itself.
+    is a compare-and-swap. The old key is kept as revoked history, and the live
+    connections that proved it are closed with code 4018: the seat's own and its
+    release connection. An expired key is not current any more, so its successor
+    is enrolled without `--expected-key-id`; a connection that the expired key had
+    proved goes on until then and is closed in the same way. An operator may
+    rotate only its own key, never add a second one for itself, and keeps its own
+    connection.
+    A request whose connection ends before the answer may have been applied or
+    not. Send the same request again: it changes nothing twice. When the first one
+    was applied, the second is refused because its key id is already in use.
+    An operator that replaced its own key signs in with the new one as soon as
+    the old one is refused.
   - **Revocation:** `synapse identity revoke <name> --operator <identity>
     --key-id <id> --reason <text>` revokes an enrolled key without a
     replacement, for example after a lost laptop. It passes the same authority
-    gates. The key is kept as revoked history and its live socket is closed
+    gates. The key is kept as revoked history and its live connections are closed
     (4018). A registration that the hub has not finished ends too, and the
     request that came with it is not handed on. The seat's tasks stay its own for
     the offline window, as after any other end of its connection. Keys in the startup-loaded trust
