@@ -461,7 +461,6 @@ def test_windows_readers_refuse_any_other_host() -> None:
     """Windows readers return an explicit gap on a host that has no Windows API."""
     if sys.platform == "win32":
         pytest.skip("the Windows bodies are measured on Windows")
-    from ctypes import wintypes
 
     from synapse_channel.host_sessions_accounting import (
         _account_windows,
@@ -477,7 +476,7 @@ def test_windows_readers_refuse_any_other_host() -> None:
     assert _windows_snapshot() == {}
     assert _windows_birth(os.getpid()) is None
     assert _image_of(os.getpid()) == ""
-    for handle in (wintypes.HANDLE(), wintypes.HANDLE(1)):
+    for handle in (0, 1):
         assert _working_set_kib(handle) is None
         assert _owner_sid(None, handle) is None
 

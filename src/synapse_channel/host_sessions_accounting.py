@@ -459,14 +459,16 @@ def _windows_snapshot() -> dict[int, tuple[int, str]]:
     return found
 
 
-def _open_process(kernel: Any, pid: int) -> wintypes.HANDLE | None:
+def _open_process(kernel: Any, pid: int) -> int | None:
+    """Open a process for reading. ctypes hands its handle over as a number."""
     kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
     kernel.OpenProcess.restype = wintypes.HANDLE
     handle = kernel.OpenProcess(0x1000, False, pid)
     return handle or None
 
 
-def _close(kernel: Any, handle: wintypes.HANDLE) -> None:
+def _close(kernel: Any, handle: int | wintypes.HANDLE) -> None:
+    """Close a process handle, a number, or a token handle, an object."""
     kernel.CloseHandle.argtypes = [wintypes.HANDLE]
     kernel.CloseHandle(handle)
 
@@ -493,7 +495,7 @@ def _windows_birth(pid: int) -> int | None:
     return _birth_ticks(birth)
 
 
-def _windows_times(kernel: Any, handle: wintypes.HANDLE) -> tuple[str | None, float | None]:
+def _windows_times(kernel: Any, handle: int) -> tuple[str | None, float | None]:
     class _FileTime(ctypes.Structure):
         _fields_ = (("dwLowDateTime", wintypes.DWORD), ("dwHighDateTime", wintypes.DWORD))
 
@@ -517,7 +519,7 @@ def _windows_times(kernel: Any, handle: wintypes.HANDLE) -> tuple[str | None, fl
     return str(unix), cpu
 
 
-def _working_set_kib(handle: wintypes.HANDLE) -> int | None:
+def _working_set_kib(handle: int) -> int | None:
     """Return the Windows working set in KiB. Any other host has none."""
     if sys.platform != "win32":
         return None
@@ -550,7 +552,7 @@ def _working_set_kib(handle: wintypes.HANDLE) -> int | None:
     return int(counters.WorkingSetSize) // 1024
 
 
-def _image_path(kernel: Any, handle: wintypes.HANDLE) -> str | None:
+def _image_path(kernel: Any, handle: int) -> str | None:
     kernel.QueryFullProcessImageNameW.argtypes = [
         wintypes.HANDLE,
         wintypes.DWORD,
@@ -579,7 +581,7 @@ def _image_of(pid: int) -> str:
         _close(kernel, handle)
 
 
-def _priority_name(kernel: Any, handle: wintypes.HANDLE) -> str | None:
+def _priority_name(kernel: Any, handle: int) -> str | None:
     kernel.GetPriorityClass.argtypes = [wintypes.HANDLE]
     kernel.GetPriorityClass.restype = wintypes.DWORD
     value = int(kernel.GetPriorityClass(handle))
@@ -644,7 +646,7 @@ def _token_user_sid(advapi: Any, kernel: Any, token: wintypes.HANDLE) -> str | N
     return _sid_from_sized_token(advapi, kernel, token, int(needed.value))
 
 
-def _owner_sid(kernel: Any, handle: wintypes.HANDLE) -> str | None:
+def _owner_sid(kernel: Any, handle: int) -> str | None:
     """Read the process token SID. Token APIs live in advapi32, not kernel32."""
     if sys.platform != "win32":
         return None
