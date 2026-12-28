@@ -115,7 +115,8 @@ The `Makefile` wraps the common tasks (`make help` lists them):
 
 The [minimum dependency policy](docs/installation.md#minimum-supported-dependencies)
 covers the installed package. For development, the PEP 735 `dev` group pins
-the shared test and analysis tools. The `assurance` group includes those tools,
+the shared test and analysis tools. The development lock needs Python 3.11.5 or
+newer, because the repaired `pymdown-extensions` does. The `assurance` group includes those tools,
 a Jupyter kernel, the notebook executor and the build backend. Neither group
 adds dependencies to a normal installation.
 
@@ -167,9 +168,8 @@ names it. A version may stay behind only with a reason in this list:
 - **The editors of the OpenCode journeys** (`integrations/opencode/compatibility.json`):
   Neovim, Emacs, Zed and IntelliJ IDEA with their extensions. A version is admitted
   after its journey has passed in the real editor.
-- **`pymdown-extensions` 12.3 and `rpds-py` 2026.9.1** stand in the development lock
-  beside the newest releases. They serve Python below 3.11.5 and below 3.12, for which
-  their makers publish nothing newer. The documentation is built with a newer Python.
+- **`rpds-py` 2026.9.1** stands in the development lock beside the newest release. It
+  serves Python 3.11, for which its makers publish nothing newer.
 - **Old on purpose:** the lowest supported dependencies, two earlier releases of this
   package and the Wasmtime fixture. These locks test old versions.
 
