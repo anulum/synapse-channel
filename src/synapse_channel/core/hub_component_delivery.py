@@ -236,7 +236,7 @@ def build_gates(
         config,
         security,
         callbacks,
-        first_pinned=clients.clients.revoke_other_claims,
+        first_pinned=clients.clients.settle_first_key,
         belongs_to_another=clients.clients.belongs_to_another,
     )
     counters = clients.counters

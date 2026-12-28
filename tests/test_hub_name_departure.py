@@ -80,7 +80,9 @@ def _pinning_hub(tmp_path: Path) -> SynapseHub:
     )
 
 
-def _proof(tmp_path: Path, **fields: object) -> dict[str, object]:
+def _proof(
+    tmp_path: Path, nonce: str = "nonce-of-the-owner", **fields: object
+) -> dict[str, object]:
     """Return a registration of the name that proves the key of a machine in ``tmp_path``."""
     identity = ensure_machine_identity(base=tmp_path)
     return sign_registration(
@@ -94,9 +96,14 @@ def _proof(tmp_path: Path, **fields: object) -> dict[str, object]:
         },
         private_key=load_signing_key(identity.key_path),
         key_id=identity.key_id,
-        nonce="nonce-of-the-owner",
+        nonce=nonce,
         sequence=1,
     )
+
+
+def _closings() -> list[asyncio.Task[object]]:
+    """Return the closings of release connections that the hub has not finished."""
+    return [task for task in asyncio.all_tasks() if task.get_name() == "synapse-close-unjudged"]
 
 
 async def _verdict(websocket: ClientConnection, name: str = NAME) -> str:
@@ -293,6 +300,74 @@ async def test_an_unproven_claim_on_the_release_connection_ends_with_the_first_k
             await until(lambda: not hub.clients.undecided_claims(side))
             assert side not in hub.clients.agent_sockets
             assert await _verdict(owner) == "held"
+
+
+@pytest.mark.parametrize("key", [None, "another-machine", "the-same-machine"])
+async def test_the_first_key_ends_an_open_release_connection_that_nobody_could_judge(
+    tmp_path: Path, key: str | None
+) -> None:
+    """Whatever it showed was compared with nothing; the seat's own one signs in again."""
+    hub, side = _pinning_hub(tmp_path), release_connection_name(NAME)
+    seat = tmp_path / "the-same-machine"
+    shown = {} if key is None else _proof(tmp_path / key, sender=side)
+    async with running_hub(hub) as (_, uri), connect(uri) as early, connect(uri) as owner:
+        await _register(early, **{"sender": side, **shown})
+        former = await _held(hub, side)
+        await _register(owner, **_proof(seat))
+        assert await _verdict(owner) == "held"
+        assert former not in hub.clients.agent_sockets.values()
+        async with asyncio.timeout(HANG_GUARD_SECONDS):
+            await early.wait_closed()
+        assert (early.close_code, early.close_reason) == (4013, "identity proof required")
+        async with connect(uri) as again:
+            await _register(again, **_proof(seat, sender=side, nonce="nonce-of-the-side"))
+            assert await _held(hub, side) is not former
+
+
+async def test_a_release_connection_that_answers_no_close_holds_up_no_first_key(
+    tmp_path: Path,
+) -> None:
+    """The hub would wait for its answer longer than this test may last."""
+    hub, side = _pinning_hub(tmp_path), release_connection_name(NAME)
+    hub.shutdown_close_timeout = 4 * HANG_GUARD_SECONDS
+    async with running_hub(hub) as (_, uri), connect(uri) as early, connect(uri) as owner:
+        await _register(early, sender=side)
+        await _held(hub, side)
+        early.transport.pause_reading()
+        try:
+            await _register(owner, **_proof(tmp_path))
+            assert await _verdict(owner) == "held"
+            assert side not in hub.clients.agent_sockets
+        finally:
+            early.transport.resume_reading()
+        async with asyncio.timeout(HANG_GUARD_SECONDS):
+            await early.wait_closed()
+        assert early.close_code == 4013
+
+
+async def test_a_hub_that_is_stopped_twice_leaves_no_closing_behind(tmp_path: Path) -> None:
+    """The first stop waits for the client that answers nothing, the second one does not."""
+    hub, side = _pinning_hub(tmp_path), release_connection_name(NAME)
+    hub.shutdown_close_timeout = 4 * HANG_GUARD_SECONDS
+    serving = asyncio.create_task(hub.serve("127.0.0.1", 0))
+    host, port = await hub.wait_until_serving(HANG_GUARD_SECONDS)
+    uri = f"ws://{host}:{port}"
+    async with connect(uri) as early, connect(uri) as owner:
+        await _register(early, sender=side)
+        await _held(hub, side)
+        early.transport.pause_reading()
+        try:
+            await _register(owner, **_proof(tmp_path))
+            assert await _verdict(owner) == "held"
+            assert _closings()
+            serving.cancel()
+            await owner.wait_closed()
+            assert not serving.done() and _closings()
+            serving.cancel()
+            await asyncio.wait({serving}, timeout=HANG_GUARD_SECONDS)
+            assert serving.cancelled() and not _closings()
+        finally:
+            early.transport.resume_reading()
 
 
 async def test_a_claim_that_has_the_name_is_out_of_reach_of_a_later_refusal() -> None:

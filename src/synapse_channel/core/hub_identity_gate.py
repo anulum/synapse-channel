@@ -191,7 +191,8 @@ class HubIdentityGate:
     first_pinned : Callable[[str, Any], None], default=lambda name, websocket: None
         Told each name that gets its first pin, with the connection that proved the key,
         before anything else can run: a claim on the name that was admitted without a
-        proof and still waits must not get it any more.
+        proof and still waits must not get it any more, and neither may a release
+        connection go on whose proof nobody could judge. It must not wait.
     belongs_to_another : Callable[[str, dict[str, Any], Any], bool], default=lambda *claim: False
         Whether the registry refuses this claim because another client has the name,
         asked with the name, the frame and the connection. Such a claim gets no pin.

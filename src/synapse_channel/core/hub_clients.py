@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
@@ -26,7 +27,7 @@ from synapse_channel.core.delivery_modes import DeliveryRefusal
 from synapse_channel.core.hub_address import is_hub_qualified_name
 from synapse_channel.core.hub_counters import HubCounters
 from synapse_channel.core.identifiers import is_valid_sender
-from synapse_channel.core.lease_receipt import Receipts, ask_for_receipt, broke_off
+from synapse_channel.core.lease_receipt import ask_for_receipt, broke_off
 from synapse_channel.core.name_departure import (
     Departures,
     ended_holder_left,
@@ -122,7 +123,7 @@ class HubClientRegistry:
         self._claims: dict[Any, str] = {}
         self._unannounced: set[str] = set()
         self._revoked: dict[str, Any] = {}
-        self._receipts: Receipts = set()
+        self._detached: set[asyncio.Task[None]] = set()
 
     @property
     def max_clients(self) -> int:
@@ -305,12 +306,45 @@ class HubClientRegistry:
         """Refuse every claim on ``name`` that is not decided yet, except that of ``websocket``.
 
         Its proof gave the name its first key. The other claims were admitted before the name
-        had one, whatever they brought with them. The same holds for the claims on the
-        release connection, which has to prove the same key.
+        had one, whatever they brought with them.
         """
-        for claimed in (name, release_connection_name(name)):
-            others = (claim for claim in self.undecided_claims(claimed) if claim is not websocket)
-            self._spent.update(dict.fromkeys(others, claimed))
+        others = (claim for claim in self.undecided_claims(name) if claim is not websocket)
+        self._spent.update(dict.fromkeys(others, name))
+
+    def settle_first_key(self, name: str, websocket: Any) -> None:
+        """End what was admitted before ``name`` got its first key, except ``websocket``.
+
+        The release connection has to prove the same key. Before the pin nobody could judge
+        that, so the connection that holds its name ends as well as the claims on it. It
+        loses the name at once and is closed apart: a client that does not answer the close
+        must not hold up the registration that proved the key.
+
+        Parameters
+        ----------
+        name : str
+            Agent identity that is pinned to its first key.
+        websocket : Any
+            The connection that proved the key and goes on.
+        """
+        self.revoke_other_claims(name, websocket)
+        unjudged = self.revoke_name(release_connection_name(name))
+        if unjudged is not None:
+            closing = asyncio.get_running_loop().create_task(
+                self.close_socket(unjudged, code=4013, reason="identity proof required"),
+                name="synapse-close-unjudged",
+            )
+            self._detached.add(closing)
+            closing.add_done_callback(self._detached.discard)
+
+    async def end_detached(self) -> None:
+        """Cancel and join what still waits for a client when the hub has stopped.
+
+        These are the open closings and the open questions about a token. A stop that was
+        interrupted does not wait for every client's answer.
+        """
+        for task in self._detached:
+            task.cancel()
+        await asyncio.gather(*self._detached, return_exceptions=True)
 
     def belongs_to_another(self, name: str, claim: dict[str, Any], websocket: Any) -> bool:
         """Return whether ``claim`` on ``name`` is refused because another client has the name.
@@ -585,7 +619,7 @@ class HubClientRegistry:
                 lease_name=sender,
             ),
         )
-        ask_for_receipt(self._receipts, websocket, partial(self.ownership.confirm, sender, token))
+        ask_for_receipt(self._detached, websocket, partial(self.ownership.confirm, sender, token))
 
     async def _replace_owner(
         self,

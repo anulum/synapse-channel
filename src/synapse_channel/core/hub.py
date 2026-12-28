@@ -1743,18 +1743,21 @@ class SynapseHub(HubConfigView):
             Server TLS context; None serves plain WebSockets.
         """
         stop = self._prepare_serving(host, port, ssl_context)
-        await self._server.serve(
-            host,
-            port,
-            ssl_context,
-            stop=stop,
-            services=self._service_lifetime(),
-            handler=self.handler,
-            process_request=self._process_request,
-            max_size=self.max_msg_bytes,
-            close_timeout=self.shutdown_close_timeout,
-            journal=self.journal,
-        )
+        try:
+            await self._server.serve(
+                host,
+                port,
+                ssl_context,
+                stop=stop,
+                services=self._service_lifetime(),
+                handler=self.handler,
+                process_request=self._process_request,
+                max_size=self.max_msg_bytes,
+                close_timeout=self.shutdown_close_timeout,
+                journal=self.journal,
+            )
+        finally:
+            await self.clients.end_detached()
 
     def _prepare_serving(
         self, host: str, port: int, ssl_context: ssl.SSLContext | None
