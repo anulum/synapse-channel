@@ -356,6 +356,12 @@ something, and when its own tests run in seconds.
 
 ## Standards a change must meet
 
+A session tests the package of its own checkout. When the interpreter would
+import `synapse_channel` from somewhere else, such as a released wheel or an
+editable install of another checkout, `tests/conftest.py` stops the session
+and names both places. To test an installed package on purpose, name its
+folder in `SYNAPSE_TESTED_PACKAGE`.
+
 A test must close every file, socket and child process it opens. The pytest
 settings in `pyproject.toml` turn `ResourceWarning` and
 `pytest.PytestUnraisableExceptionWarning` into errors, so a leak fails the test

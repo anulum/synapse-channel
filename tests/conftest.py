@@ -33,6 +33,7 @@ if TYPE_CHECKING:
 _HANG_IDENTITY_NAME = "synapse_pytest_hang_identity"
 _HANG_IDENTITY_PLUGIN = Path(__file__).resolve().parents[1] / "tools" / "pytest_hang_identity.py"
 _TESTS_DIR = str(Path(__file__).resolve().parent) + os.sep
+_PACKAGE_SOURCE = Path(__file__).resolve().parents[1] / "src" / "synapse_channel"
 _TEST_OWNED_HUBS: list[SynapseHub] = []
 """Hubs the running test constructed itself, in creation order."""
 _TEST_OWNED_STORES: list[EventStore] = []
@@ -120,8 +121,32 @@ def _hang_identity_module() -> ModuleType:
     return module
 
 
+def _require_the_tested_package() -> None:
+    """Stop a session that would test another ``synapse_channel`` than it is meant to.
+
+    An interpreter with a released wheel, or with an editable install of another
+    checkout, imports that one, and a green run would say nothing about this tree.
+    Whoever wants to test an installed package names its folder in
+    ``SYNAPSE_TESTED_PACKAGE``. A contract-only CI lane installs no package at all: it
+    tests none, and a test that needs one fails there by itself.
+    """
+    spec = importlib.util.find_spec("synapse_channel")
+    if spec is None:
+        return
+    wanted = Path(os.environ.get("SYNAPSE_TESTED_PACKAGE", _PACKAGE_SOURCE)).resolve()
+    found = None if spec.origin is None else Path(spec.origin).resolve().parent
+    if found == wanted:
+        return
+    raise pytest.UsageError(
+        f"synapse_channel would come from {found}, not from {wanted}; install this checkout "
+        "with 'pip install -e .', put its src folder on PYTHONPATH, or name the folder of the "
+        "package you mean to test in SYNAPSE_TESTED_PACKAGE"
+    )
+
+
 def pytest_configure(config: pytest.Config) -> None:
-    """Register the hang-identity watcher for every caller of this conftest."""
+    """Check what is tested and register the hang-identity watcher."""
+    _require_the_tested_package()
     if config.pluginmanager.has_plugin(_HANG_IDENTITY_NAME):
         return
     config.pluginmanager.register(_hang_identity_module(), _HANG_IDENTITY_NAME)
