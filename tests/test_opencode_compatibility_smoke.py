@@ -17,13 +17,17 @@ import os
 import runpy
 import shutil
 import signal
+import socketserver
 import stat
 import subprocess
 import sys
 import tarfile
+import threading
 import time
 import urllib.error
+import urllib.request
 import zipfile
+from collections.abc import Iterator
 from dataclasses import replace
 from email.message import Message
 from pathlib import Path
@@ -359,6 +363,61 @@ def test_a_refused_download_is_closed_and_reported(
         install_module.download_archive(contract, artifact, destination)
     assert refused.fp.closed
     assert not destination.exists()
+
+
+@contextlib.contextmanager
+def _release_server(answers: list[bytes]) -> Iterator[tuple[str, list[bytes]]]:
+    """Serve one answer per connection on this machine; an empty one hangs up without a word."""
+    asked: list[bytes] = []
+
+    class _Answer(socketserver.StreamRequestHandler):
+        def handle(self) -> None:
+            asked.append(self.rfile.readline())
+            while self.rfile.readline().strip():
+                pass
+            self.wfile.write(answers[len(asked) - 1])
+
+    with socketserver.TCPServer(("127.0.0.1", 0), _Answer) as server:
+        serving = threading.Thread(target=server.serve_forever)
+        serving.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_address[1]}/opencode.zip", asked
+        finally:
+            server.shutdown()
+            serving.join()
+
+
+_SERVED = b"HTTP/1.0 200 OK\r\nContent-Length: 7\r\n\r\narchive"
+_MISSING = b"HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\n\r\n"
+
+
+def test_a_download_that_nobody_answered_is_asked_for_again() -> None:
+    """A lost connection says nothing about the release, so the next attempt may still get it."""
+    with _release_server([b"", b"", _SERVED]) as (url, asked):
+        with install_module.open_when_answered(
+            urllib.request.build_opener(), urllib.request.Request(url), pauses=(0.0, 0.0)
+        ) as response:
+            assert response.read() == b"archive"
+        assert len(asked) == 3
+
+
+def test_a_download_that_stays_unanswered_fails_after_the_last_attempt() -> None:
+    with _release_server([b"", b""]) as (url, asked):
+        with pytest.raises(ConnectionError):
+            install_module.open_when_answered(
+                urllib.request.build_opener(), urllib.request.Request(url), pauses=(0.0,)
+            )
+        assert len(asked) == 2
+
+
+def test_a_refused_download_is_not_asked_for_again() -> None:
+    with _release_server([_MISSING, _SERVED]) as (url, asked):
+        with pytest.raises(urllib.error.HTTPError, match="404") as refused:
+            install_module.open_when_answered(
+                urllib.request.build_opener(), urllib.request.Request(url), pauses=(0.0,)
+            )
+        refused.value.close()
+        assert len(asked) == 1
 
 
 def test_smoke_refuses_non_regular_or_wrong_version_executables(tmp_path: Path) -> None:

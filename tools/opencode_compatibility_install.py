@@ -17,15 +17,16 @@ import os
 import stat
 import struct
 import tarfile
+import time
 import zipfile
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
-from http.client import HTTPMessage
+from http.client import HTTPMessage, HTTPResponse
 from pathlib import Path
 from typing import IO, BinaryIO, cast
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, OpenerDirector, Request, build_opener
 
 from tools.opencode_compatibility_contract import Artifact, Compatibility
 
@@ -38,6 +39,8 @@ _ALLOWED_DOWNLOAD_HOSTS = frozenset({"github.com", "objects.githubusercontent.co
 _ZIP_EOCD = b"PK\x05\x06"
 _ZIP_EOCD_BYTES = 22
 _ZIP_MAX_COMMENT_BYTES = 65_535
+_DOWNLOAD_TIMEOUT_SECONDS = 90.0
+_PAUSES_BETWEEN_ATTEMPTS = (5.0, 20.0)
 
 
 class SmokeError(RuntimeError):
@@ -226,6 +229,42 @@ def verify_archive(path: Path, artifact: Artifact) -> None:
         )
 
 
+def open_when_answered(
+    opener: OpenerDirector, request: Request, *, pauses: tuple[float, ...]
+) -> HTTPResponse:
+    """Open the request, and again after each pause while no server answers.
+
+    A refusal with an HTTP status is an answer: it is raised at once.
+
+    Parameters
+    ----------
+    opener : OpenerDirector
+        The opener whose handlers judge redirects.
+    request : Request
+        The request to send.
+    pauses : tuple[float, ...]
+        Seconds to wait before each further attempt.
+
+    Returns
+    -------
+    HTTPResponse
+        The open response of the first attempt that was answered.
+
+    Raises
+    ------
+    OSError
+        When the server refused, or the last attempt was not answered either.
+    """
+    for pause in pauses:
+        try:
+            return cast("HTTPResponse", opener.open(request, timeout=_DOWNLOAD_TIMEOUT_SECONDS))
+        except HTTPError:
+            raise
+        except OSError:
+            time.sleep(pause)
+    return cast("HTTPResponse", opener.open(request, timeout=_DOWNLOAD_TIMEOUT_SECONDS))
+
+
 def download_archive(contract: Compatibility, artifact: Artifact, destination: Path) -> None:
     """Download one exact release asset over HTTPS and verify it before use."""
     request = Request(
@@ -236,7 +275,7 @@ def download_archive(contract: Compatibility, artifact: Artifact, destination: P
     written = 0
     digest = hashlib.sha256()
     try:
-        with opener.open(request, timeout=90) as response:
+        with open_when_answered(opener, request, pauses=_PAUSES_BETWEEN_ATTEMPTS) as response:
             _require_download_url(response.geturl())
             length = response.headers.get("Content-Length")
             if length is not None and int(length) > _MAX_ARCHIVE_BYTES:
