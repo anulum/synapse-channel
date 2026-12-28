@@ -144,7 +144,7 @@ Check the dependency selected by the consumer before combining releases.
 | RIGOR-FOUNDRY | Public | 1.0.0 | Pre-alpha declared; 1.0 is the compatibility contract | The CLI, stable imports and schemas have a compatibility contract; detection rules stay in probation. |
 | REMANENTIA | Public package, private repository | 0.6.0 | Alpha | Benchmarks on the realistic full setting, reported in its validation guide. |
 | REMANENTIA-PORTAL | Private | none (0.6.0 in source) | — | Provider activation and billing are not claimed. |
-| HushLine | Public | 0.1.7 | — | Four cores held to identical output by shared tests. |
+| HushLine | Public | 0.1.7 on GitHub; 0.1.5 on PyPI, crates.io and npm | — | Four cores held to identical output by shared tests. |
 
 The guarantee register's stages apply group-wide: **described** (documented),
 **implemented** (source exists), **wired** (reachable from a command),
@@ -245,7 +245,7 @@ accounts and commercial requests, and no product runtime logic.
 
 | Tool | Function | Current status |
 | --- | --- | --- |
-| [HushLine](https://github.com/anulum/HushLine) | Local command-output filter: runs a command, then limits, shapes and redacts its output before it reaches a caller. Four independent cores: Go, Rust, Python and Node. | **Released** on GitHub, PyPI, crates.io and npm; AGPL-3.0-or-later. Works on its own; it has no interface to the other projects. |
+| [HushLine](https://github.com/anulum/HushLine) | Local command-output filter: runs a command, then limits, shapes and redacts its output before it reaches a caller. Four independent cores: Go, Rust, Python and Node. | **Released** on GitHub (0.1.7) and on PyPI, crates.io and npm (0.1.5); AGPL-3.0-or-later. Works on its own; it has no interface to the other projects. |
 
 HushLine is the group's first supporting tool. Further tools and components
 are formed and tested in the group's internal workbench and appear here once
