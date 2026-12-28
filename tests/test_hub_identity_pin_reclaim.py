@@ -28,7 +28,10 @@ from synapse_channel.core.identity_pin_governance import MAX_PIN_RECLAIM_REASON_
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
-from synapse_channel.machine_identity import machine_identity_agent_kwargs
+from synapse_channel.machine_identity import (
+    ensure_machine_identity,
+    machine_identity_agent_kwargs,
+)
 from test_hub_identity_enrollment import _connected, _refused
 
 OPERATOR = "OPS/operator"
@@ -639,7 +642,7 @@ async def test_an_unpinned_operator_cannot_reclaim(
 
 
 async def test_a_name_pinned_by_its_owner_proves_no_other_connection(tmp_path: Path) -> None:
-    """The operator proves its key while a connection without a proof still holds the name."""
+    """The name is bound to its owner's key while a connection without a proof holds it."""
     store = EventStore(tmp_path / "events.db")
     hub = SynapseHub(
         hub_id="syn-pin-unproven-holder",
@@ -657,7 +660,9 @@ async def test_a_name_pinned_by_its_owner_proves_no_other_connection(tmp_path: P
         assert pin is not None
         async with _connected(OPERATOR, uri, {}) as (holder, inbox):
             assert await _refused(OPERATOR, uri, _machine(tmp_path, "operator")) == "name conflict"
-            assert hub.identity_pins.pinned(OPERATOR) is not None
+            assert hub.identity_pins.pinned(OPERATOR) is None
+            own = ensure_machine_identity(base=tmp_path / "operator")
+            hub.identity_pins.pin(OPERATOR, key_id=own.key_id, public_key=own.public_key)
             await holder.send_message(
                 MessageType.IDENTITY_PIN_RECLAIM,
                 target="System",

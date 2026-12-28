@@ -192,6 +192,9 @@ class HubIdentityGate:
         Told each name that gets its first pin, with the connection that proved the key,
         before anything else can run: a claim on the name that was admitted without a
         proof and still waits must not get it any more.
+    belongs_to_another : Callable[[str, dict[str, Any], Any], bool], default=lambda *claim: False
+        Whether the registry refuses this claim because another client has the name,
+        asked with the name, the frame and the connection. Such a claim gets no pin.
     """
 
     def __init__(
@@ -205,8 +208,10 @@ class HubIdentityGate:
         clock: Callable[[], float] = time.time,
         require_identity_proof: Callable[[], bool] = lambda: False,
         first_pinned: Callable[[str, Any], None] = lambda name, websocket: None,
+        belongs_to_another: Callable[[str, dict[str, Any], Any], bool] = lambda *claim: False,
     ) -> None:
         self._first_pinned = first_pinned
+        self._belongs_to_another = belongs_to_another
         self._require_identity_binding = require_identity_binding
         self._require_identity_proof = require_identity_proof
         self._identity_trust_bundle = identity_trust_bundle
@@ -364,6 +369,8 @@ class HubIdentityGate:
           attempt only, so that the client signs in again;
         - name unpinned, frame carries a signature AND its public key, and the
           self-contained proof verifies → pin and admit (first use);
+        - the same, but the name belongs to another client → no pin; the
+          registry refuses the claim, and a refused claim takes nothing;
         - name unpinned, a presented proof FAILS → refuse (a broken proof is
           never admitted, and never pins);
         - name unpinned, no complete proof presented → admit unchanged (the
@@ -421,7 +428,7 @@ class HubIdentityGate:
                 verification_result=result.value,
             )
             return False
-        if is_release_sidecar(sender):
+        if is_release_sidecar(sender) or self._belongs_to_another(sender, data, websocket):
             return True
         pin_store.pin(sender, key_id=key_id, public_key=presented_key, now=now)
         self._first_pinned(sender, websocket)

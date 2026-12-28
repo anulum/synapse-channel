@@ -69,6 +69,32 @@ async def _held(hub: SynapseHub) -> object:
     return hub.clients.agent_sockets[NAME]
 
 
+def _pinning_hub(tmp_path: Path) -> SynapseHub:
+    """Return a hub that binds a name to the first key that proves it."""
+    return SynapseHub(
+        hub_id="syn-test", auth_timeout=HANG_GUARD_SECONDS, identity_pin_path=tmp_path / "pins.json"
+    )
+
+
+def _proof(tmp_path: Path, **fields: object) -> dict[str, object]:
+    """Return a registration of the name that proves the key of a machine in ``tmp_path``."""
+    identity = ensure_machine_identity(base=tmp_path)
+    return sign_registration(
+        {
+            "type": "heartbeat",
+            "sender": NAME,
+            "target": "System",
+            "payload": "",
+            "identity_public_key": identity.public_key,
+            **fields,
+        },
+        private_key=load_signing_key(identity.key_path),
+        key_id=identity.key_id,
+        nonce="nonce-of-the-owner",
+        sequence=1,
+    )
+
+
 async def _verdict(websocket: ClientConnection) -> str:
     """Return ``held`` when the hub answers the name's own question, or its refusal."""
     await send_json(websocket, type="who_request", sender=NAME)
@@ -161,6 +187,43 @@ async def test_a_connection_that_has_ended_evicts_no_live_holder() -> None:
         await until(lambda: len(hub.clients.connected_clients) == 1)
         assert hub.clients.agent_sockets[NAME] is live
         assert await _verdict(holder) == "held"
+
+
+async def test_a_signed_takeover_that_has_ended_binds_no_name_to_its_key(tmp_path: Path) -> None:
+    """The hub refuses the takeover, so the holder without a key keeps the name for good."""
+    async with running_hub(_pinning_hub(tmp_path)) as (hub, uri), connect(uri) as back:
+        holder = await connect(uri)
+        await _register(holder)
+        await _held(hub)
+        async with connect(uri) as ended:
+            await send_json(ended, **_proof(tmp_path, takeover=True))
+        await until(lambda: len(hub.clients.connected_clients) == 2)
+        assert hub.identity_pins.pinned(NAME) is None
+        await holder.close()
+        await _register(back)
+        assert await _verdict(back) == "held"
+
+
+async def test_a_signed_claim_that_ends_while_an_ended_holder_leaves_binds_no_name(
+    tmp_path: Path,
+) -> None:
+    """Holder and claimant have both ended; the next client without a key gets the name."""
+    async with running_hub(_pinning_hub(tmp_path)) as (hub, uri), connect(uri) as back:
+        holder = await connect(uri)
+        await _register(holder)
+        former = await _held(hub)
+        async with slow_disk(hub) as go_on:
+            await send_json(holder, type="claim", sender=NAME, task_id="T1")
+            await holder.close()
+            await until(lambda: has_ended(former))
+            async with connect(uri) as ended:
+                await send_json(ended, **_proof(tmp_path))
+            await until(lambda: bool(hub.clients.undecided_claims(NAME)))
+            assert hub.identity_pins.pinned(NAME) is None
+            go_on()
+        await until(lambda: len(hub.clients.connected_clients) == 1)
+        await _register(back)
+        assert await _verdict(back) == "held"
 
 
 async def test_a_claim_without_a_proof_ends_when_the_name_gets_its_first_key(

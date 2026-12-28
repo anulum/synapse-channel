@@ -145,6 +145,7 @@ def build_identity_gate(
     callbacks: HubComponentCallbacks,
     *,
     first_pinned: Callable[[str, Any], None] = lambda name, websocket: None,
+    belongs_to_another: Callable[[str, dict[str, Any], Any], bool] = lambda *claim: False,
 ) -> HubIdentityGate:
     """Build the registration identity gate; the proof requirement is read live."""
     return HubIdentityGate(
@@ -157,6 +158,7 @@ def build_identity_gate(
             getattr(callbacks.owner, "require_identity_proof", False)
         ),
         first_pinned=first_pinned,
+        belongs_to_another=belongs_to_another,
     )
 
 
@@ -204,6 +206,15 @@ def _set_welcome_fields(
     connection.set_welcome_fields(welcome_fields)
 
 
+def _sessions_until_close(connection: HubConnection, tokens: Any) -> FrameSigningSessions:
+    """Return the table of signing keys; it and the token sessions lose a closed connection."""
+    if tokens is not None:
+        connection.add_close_listener(tokens.closed)
+    signing = FrameSigningSessions()
+    connection.add_close_listener(signing.forget)
+    return signing
+
+
 def build_gates(
     config: HubConfig,
     clients: HubClientComponents,
@@ -220,12 +231,13 @@ def build_gates(
     secret_watches = tuple(watch for watch in (metrics_watch, key_watch) if watch is not None)
     sessions = token_sessions_for(config.auth.authenticator, audit)
     connection = build_connection(config, clients, reactions, callbacks)
-    if sessions is not None:
-        connection.add_close_listener(sessions.closed)
-    frame_signing = FrameSigningSessions()
-    connection.add_close_listener(frame_signing.forget)
+    frame_signing = _sessions_until_close(connection, sessions)
     identity = build_identity_gate(
-        config, security, callbacks, first_pinned=clients.clients.revoke_other_claims
+        config,
+        security,
+        callbacks,
+        first_pinned=clients.clients.revoke_other_claims,
+        belongs_to_another=clients.clients.belongs_to_another,
     )
     counters = clients.counters
 

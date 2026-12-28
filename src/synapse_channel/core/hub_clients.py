@@ -272,6 +272,23 @@ class HubClientRegistry:
         others = (claim for claim in self.undecided_claims(name) if claim is not websocket)
         self._spent.update(dict.fromkeys(others, name))
 
+    def belongs_to_another(self, name: str, claim: dict[str, Any], websocket: Any) -> bool:
+        """Return whether ``claim`` on ``name`` is refused because another client has the name.
+
+        Either the name is leased and the claim does not show the token, or a live
+        connection holds it and the claim does not take it over, or does so too soon. A
+        claim whose own connection has ended gives way to every holder, and nobody else
+        gives way to a holder that has ended.
+        """
+        if self.ownership.is_leased(name):
+            return not self.ownership.matches(name, str(claim.get("owner_lease") or ""))
+        holder = self.agent_sockets.get(name)
+        if holder is None or holder is websocket:
+            return False
+        if has_ended(websocket) or has_ended(holder):
+            return has_ended(websocket)
+        return not claim.get("takeover") or self._takeover.refuses(name, self._clock())
+
     def undecided_claims(self, name: str) -> tuple[Any, ...]:
         """Return the connections whose claim on ``name`` the hub has not decided yet."""
         return tuple(claimant for claimant, claimed in self._claims.items() if claimed == name)

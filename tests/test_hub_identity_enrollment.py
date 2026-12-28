@@ -454,13 +454,15 @@ async def test_a_pinned_requester_is_proven_and_its_pin_key_is_audited(tmp_path:
 
 
 async def test_a_name_pinned_by_its_owner_proves_no_other_connection(tmp_path: Path) -> None:
-    """The owner proves its key while a connection without a proof still holds the name."""
+    """The name is bound to its owner's key while a connection without a proof holds it."""
     machines = Machines(tmp_path / "machines")
     hub = _hub(tmp_path, machines, require_binding=False)
     async with running_hub(hub) as (_hub_ref, uri):
         async with _connected(OPERATOR, uri, {}) as (holder, inbox):
             assert await _refused(OPERATOR, uri, machines.kwargs("operator")) == "name conflict"
-            assert hub.identity_pins.pinned(OPERATOR) is not None
+            assert hub.identity_pins.pinned(OPERATOR) is None
+            key_id, public_key = machines.public("operator")
+            hub.identity_pins.pin(OPERATOR, key_id=key_id, public_key=public_key)
             result = await _enrol(inbox, holder, **_seat_request(machines))
     assert hub.journal is not None
     hub.journal.close()

@@ -125,13 +125,15 @@ async def test_a_pinned_owner_is_proven_and_its_pin_key_is_recorded(tmp_path: Pa
 
 
 async def test_a_name_pinned_by_its_owner_proves_no_other_connection(tmp_path: Path) -> None:
-    """The owner proves its key while a connection without a proof still holds the name."""
+    """The name is bound to its owner's key while a connection without a proof holds it."""
     machines = Machines(tmp_path / "machines")
     hub = _hub(tmp_path, machines, bound=False)
     async with running_hub(hub) as (_hub_ref, uri):
         async with _connected(OWNER, uri, {}) as (holder, inbox):
             assert await _refused(OWNER, uri, machines.kwargs("owner")) == "name conflict"
-            assert hub.identity_pins.pinned(OWNER) is not None
+            assert hub.identity_pins.pinned(OWNER) is None
+            key_id, public_key = machines.public("owner")
+            hub.identity_pins.pin(OWNER, key_id=key_id, public_key=public_key)
             result = await _send(holder, inbox, _advert())
     hub.journal.close()
     assert result["applied"] is False

@@ -87,12 +87,9 @@ class TakeoverPolicy:
                 return "quarantine_active"
             self._quarantine_until.pop(sender, None)
             self._takeover_times.pop(sender, None)
-        last = self._last_takeover.get(sender)
-        if last is not None and now - last < self._cooldown:
+        if self._cools_down(sender, now):
             return "cooldown"
-        cutoff = now - self._window
-        recent = [stamp for stamp in self._takeover_times.get(sender, []) if stamp >= cutoff]
-        recent.append(now)
+        recent = [*self._recent(sender, now), now]
         if len(recent) >= self._threshold:
             self._quarantine_until[sender] = now + self._quarantine
             self._takeover_times.pop(sender, None)
@@ -102,6 +99,25 @@ class TakeoverPolicy:
         self._counters.takeovers += 1
         self._last_takeover[sender] = now
         return "accept"
+
+    def refuses(self, sender: str, now: float) -> bool:
+        """Return whether ``classify`` would refuse a takeover now, and record nothing."""
+        until = self._quarantine_until.get(sender)
+        if until is not None and now < until:
+            return True
+        return (
+            self._cools_down(sender, now) or len(self._recent(sender, now)) + 1 >= self._threshold
+        )
+
+    def _cools_down(self, sender: str, now: float) -> bool:
+        """Return whether the last accepted takeover is younger than the cooldown."""
+        last = self._last_takeover.get(sender)
+        return last is not None and now - last < self._cooldown
+
+    def _recent(self, sender: str, now: float) -> list[float]:
+        """Return the accepted takeovers inside the oscillation window."""
+        cutoff = now - self._window
+        return [stamp for stamp in self._takeover_times.get(sender, []) if stamp >= cutoff]
 
     def stamp_count(self, sender: str) -> int:
         """Return how many oscillation stamps ``sender`` still holds."""

@@ -97,7 +97,10 @@ The ACL model and its evaluation are implemented in
   `$XDG_DATA_HOME/synapse/identity/`, the registration is signed with it and
   carries `identity_public_key`, and the hub pins the name to the first key
   that proves it — persisted in `--identity-pins` so the pin survives hub
-  restarts. The conventional `~/synapse/hub.db` and a hub without `--db`
+  restarts. A claim that the hub refuses, because somebody else holds the name
+  or has it leased, pins nothing. A client with a key takes the name from a
+  holder without one by a takeover, which binds the name when the hub accepts
+  it. The conventional `~/synapse/hub.db` and a hub without `--db`
   retain `~/synapse/identity-pins.json`, as does SQLite `--db :memory:`.
   Any other `--db` gets its own
   `<resolved-database-path>.identity-pins.json`, including distinct databases

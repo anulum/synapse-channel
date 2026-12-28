@@ -243,6 +243,65 @@ async def test_names_that_never_sign_keep_classic_first_come_semantics(tmp_path:
         await _close(next_comer, next_task)
 
 
+@pytest.mark.parametrize(("leased", "refusal"), [(False, 4009), (True, 4016)])
+async def test_a_refused_claim_does_not_pin_the_name(
+    tmp_path: Path, leased: bool, refusal: int
+) -> None:
+    """A stranger signs for a name that a client without a key holds.
+
+    The hub refuses the claim. The holder leaves and gets its name back, still without
+    a key.
+    """
+    hub = SynapseHub(hub_id="syn-tofu", identity_pin_path=tmp_path / "pins.json")
+    async with running_hub(hub) as (_, uri):
+        unsigned: dict[str, Any] = {"uri": uri, "verbose": False, "machine_identity": False}
+        holder = SynapseAgent(NAME, None, request_lease=leased, **unsigned)
+        task = await _run_until_closed_or_ready(holder)
+        await _await_bound(hub, NAME)
+        assert hub.clients.ownership.is_leased(NAME) is leased
+        stranger = SynapseAgent(
+            NAME, None, uri=uri, verbose=False, takeover=leased, **_machine(tmp_path, "stranger")
+        )
+        stranger_task = await _run_until_closed_or_ready(stranger)
+        code, _reason = await _await_refused(stranger)
+        await _close(stranger, stranger_task)
+        assert code == refusal
+        assert hub.identity_pins.pinned(NAME) is None
+
+        await _close(holder, task)
+        await _await_unbound(hub, NAME)
+        back = SynapseAgent(NAME, None, owner_lease=holder.owner_lease, **unsigned)
+        back_task = await _run_until_closed_or_ready(back)
+        assert back.last_close_code is None
+        await _close(back, back_task)
+
+
+async def test_a_takeover_that_comes_too_soon_does_not_pin_the_name(tmp_path: Path) -> None:
+    """The holder has just taken the name over, so the hub refuses the next takeover."""
+    hub = SynapseHub(
+        hub_id="syn-tofu", identity_pin_path=tmp_path / "pins.json", takeover_cooldown=3600.0
+    )
+    async with running_hub(hub) as (_, uri):
+        unsigned: dict[str, Any] = {"uri": uri, "verbose": False, "machine_identity": False}
+        first = SynapseAgent(NAME, None, **unsigned)
+        first_task = await _run_until_closed_or_ready(first)
+        await _await_bound(hub, NAME)
+        holder = SynapseAgent(NAME, None, takeover=True, **unsigned)
+        task = await _run_until_closed_or_ready(holder)
+        await _await_refused(first)
+        await _close(first, first_task)
+        stranger = SynapseAgent(
+            NAME, None, uri=uri, verbose=False, takeover=True, **_machine(tmp_path, "stranger")
+        )
+        stranger_task = await _run_until_closed_or_ready(stranger)
+        refusal = await _await_refused(stranger)
+        await _close(stranger, stranger_task)
+        assert refusal == (4014, "takeover cooldown")
+        assert hub.identity_pins.pinned(NAME) is None
+        assert holder.last_close_code is None
+        await _close(holder, task)
+
+
 async def test_a_broken_proof_is_refused_and_never_pins(tmp_path: Path) -> None:
     """A signature that fails to verify must not be admitted or recorded.
 
