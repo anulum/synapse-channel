@@ -68,7 +68,10 @@ uv pip list --python "$python_bin" --format json >"$output/installed.json"
     tee "$output/websocket-smoke.json"
 
 # Keep pytest plugins and their dependencies behind the runtime packages.
+# The tests stop at any other package than the one named here: the installed wheel.
+runtime_site=$("$python_bin" -I -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
 env -u PYTHONPATH -u PYTEST_ADDOPTS PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 \
+    SYNAPSE_TESTED_PACKAGE="$runtime_site/synapse_channel" \
     PATH="$runtime/bin:$PATH" "$python_bin" -I -c '
 import sys
 sys.path.append(sys.argv.pop(1))
