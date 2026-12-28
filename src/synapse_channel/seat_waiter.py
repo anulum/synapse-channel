@@ -21,7 +21,8 @@ thread, and each bridge wait runs inside the process too:
 * **Nothing reaches the agent's terminal.** While the agent runs, the holder's
   own standard output and error (descriptors 1 and 2) point to a private log;
   descriptor 0 is never touched. One router per stream, installed once, sends the waiter
-  thread's printed lines to that wait's in-memory capture instead.
+  thread's printed lines to that wait's in-memory capture instead. A log that takes no
+  more lines, as on a full disk, ends neither a wait nor the waiter.
 
 If the holder dies while redirected, its last lines are in the log, not in the
 pane.
@@ -44,7 +45,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, TextIO
 
-from synapse_channel.agent_tmux_registry import record_waiter_stop
+from synapse_channel.agent_tmux_registry import (
+    log_line,
+    record_waiter_stop,
+    write_kept_entry,
+)
 from synapse_channel.agent_tmux_types import (
     DEFAULT_PANE_PROBE_INTERVAL,
     AgentTmuxConfig,
@@ -113,6 +118,17 @@ class OutputRouter(io.TextIOBase):
             yield buffer
         finally:
             self._captures.pop(ident, None)
+
+    @contextlib.contextmanager
+    def outside_capture(self) -> Iterator[None]:
+        """Send the calling thread's writes to the original stream until the block ends."""
+        ident = threading.get_ident()
+        buffer = self._captures.pop(ident, None)
+        try:
+            yield
+        finally:
+            if buffer is not None:
+                self._captures[ident] = buffer
 
 
 def install_router(stream: Literal["stdout", "stderr"] = "stdout") -> OutputRouter:
@@ -268,7 +284,7 @@ class InProcessWait:
             except Exception as exc:  # a crashed wait reads as a crashed child: exit 1
                 crashed, code = exc, 1
         if crashed is not None:  # outside the capture: the trace belongs in the holder's log
-            traceback.print_exception(crashed)
+            log_line("".join(traceback.format_exception(crashed)).rstrip())
         if refusal[0]:
             return _timeout_shaped(command), refusal[0]
         result = CompletedProcess(list(command), code, captured.getvalue(), errors.getvalue())
@@ -279,6 +295,14 @@ class InProcessWait:
         if self._errors is None:
             return contextlib.nullcontext(io.StringIO())
         return self._errors.capture()
+
+    def _pane_check(self, probe: Callable[[], int]) -> int:
+        """Probe the pane; what the probe says is the holder's line, not the wait's output."""
+        if self._errors is None:
+            with self._router.outside_capture():
+                return probe()
+        with self._router.outside_capture(), self._errors.outside_capture():
+            return probe()
 
     async def _probed(
         self,
@@ -300,7 +324,9 @@ class InProcessWait:
                     return task.result()
                 if heartbeat is not None:
                     heartbeat()
-                refusal[0] = WAITER_STOPPED_REFUSAL if self._stop.is_set() else probe()
+                refusal[0] = (
+                    WAITER_STOPPED_REFUSAL if self._stop.is_set() else self._pane_check(probe)
+                )
                 if refusal[0]:
                     task.cancel()
                     await asyncio.gather(task, return_exceptions=True)
@@ -321,7 +347,8 @@ class PaneWaiter:
     ``agent-tmux wait`` does. Every exception stops the waiter only: the seat
     runs on, unwoken, and the reason is recorded. The loop already retries
     passing faults, so a loop that returns has a lasting cause and is not
-    restarted.
+    restarted. While storage has no room for the reason, the thread stays and
+    writes it again at every probe interval, until it is written or the seat ends.
     """
 
     def __init__(
@@ -356,18 +383,15 @@ class PaneWaiter:
         if self._stop.is_set():
             return
         self.reason = reason
+        log_line(f"synapse seat-hold: the pane waiter of {self.config.identity} stopped: {reason}")
         try:
-            print(
-                f"synapse seat-hold: the pane waiter of {self.config.identity} stopped: {reason}",
-                file=sys.stderr,
-                flush=True,
-            )
             self._record(self.config, reason)
+            # Only this thread is left to write a record that storage had no room for.
+            while not write_kept_entry(self.config):
+                if self._stop.wait(max(self.config.pane_probe_interval, 0.1)):
+                    return
         except (Exception, SystemExit) as exc:  # nor does a failed record
-            with contextlib.suppress(Exception):
-                print(
-                    f"synapse seat-hold: the waiter's stop was not recorded: {exc}", file=sys.stderr
-                )
+            log_line(f"synapse seat-hold: the waiter's stop was not recorded: {exc}")
 
     def stop(self, timeout: float = WAITER_STOP_SECONDS) -> bool:
         """Stop the waiter and wait for its thread; return whether it has ended."""

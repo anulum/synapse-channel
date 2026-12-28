@@ -10,6 +10,9 @@
 Real hub, real tmux pane, real bridge. The pane shows an approval chooser until
 the test creates a ready file; then it renders an idle composer that records
 every submitted line.
+
+The same bridge and the one-shot commands also run while the operating system takes no
+byte for the registry. There the wake is held in memory, and the process says so.
 """
 
 from __future__ import annotations
@@ -21,14 +24,15 @@ import subprocess
 import sys
 import time
 import uuid
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
-from _platform_caps import requires_proc
+from _platform_caps import requires_linux, requires_proc
 from cli_e2e_helpers import (
     WAIT_FOR_THE_HUB,
     _candidate_environment,
@@ -37,9 +41,11 @@ from cli_e2e_helpers import (
     isolated_hub,
     run_cli,
 )
-from hang_guard import HANG_GUARD_SECONDS
+from full_disk import no_room_for_files
+from hang_guard import HANG_GUARD_SECONDS, read_until
+from synapse_channel import agent_tmux_registry
 from synapse_channel.agent_tmux import build_wake_prompt, inject_wake, start_session, status
-from synapse_channel.agent_tmux_types import AgentTmuxConfig
+from synapse_channel.agent_tmux_types import AgentTmuxConfig, AgentTmuxWakeResult
 from synapse_channel.agent_tmux_wait import wait_and_wake
 
 _TMUX = shutil.which("tmux")
@@ -136,10 +142,15 @@ def _bound_to(child: int, parent: int) -> bool:
     )
 
 
+def _entry(registry: Path) -> dict[str, Any]:
+    """Return the registry entry on disk."""
+    return cast(dict[str, Any], json.loads(registry.read_text(encoding="utf-8")))
+
+
 def _pending_bridge(
-    tmp_path: Path, session: str, uri: str, provider: Path, *, tmux: str
+    tmp_path: Path, session: str, uri: str, provider: Path, *, tmux: str, queued: bool = True
 ) -> tuple[subprocess.Popen[str], Path]:
-    """Start the pane with a queued wake, start its bridge, and wait for registration."""
+    """Start the pane, queue a wake unless told not to, and wait until its bridge is registered."""
     runtime = tmp_path / "runtime"
     runtime.mkdir(mode=0o700, exist_ok=True)
     env = {"XDG_RUNTIME_DIR": str(runtime)}
@@ -164,9 +175,10 @@ def _pending_bridge(
         assert time.monotonic() < deadline, "the chooser did not render"
         time.sleep(0.05)
     registry = runtime / "synapse-agent-tmux" / f"{_IDENTITY}.json"
-    payload = json.loads(registry.read_text(encoding="utf-8"))
-    payload["pending_wake"] = True
-    registry.write_text(json.dumps(payload), encoding="utf-8")
+    if queued:
+        payload = _entry(registry)
+        payload["pending_wake"] = True
+        registry.write_text(json.dumps(payload), encoding="utf-8")
     bridge = subprocess.Popen(  # candidate CLI, test-only
         [
             sys.executable,
@@ -389,3 +401,244 @@ def test_silent_tmux_consumes_one_failure_without_submitting(tmp_path: Path, pen
         assert attempted == [blocked]
         assert status(config).pending_wake is pending
         assert not submissions.exists()
+
+
+# --- storage that takes no bytes ----------------------------------------------------
+
+_BEGINS = (
+    f"agent-tmux {_IDENTITY}: the registry entry cannot be written for now "
+    "and is kept in memory: [Errno 27] File too large"
+)
+_OVER = f"agent-tmux {_IDENTITY}: the registry entry is written again"
+_ENDS_UNWRITTEN = (
+    f"agent-tmux {_IDENTITY}: this command ends before its registry entry could be written; "
+    "no wake is lost"
+)
+_ENDS_WITH_THE_WAKE = (
+    f"agent-tmux {_IDENTITY}: the queued wake ends with this command, because it could not be "
+    "recorded; wake the pane again once the registry can be written"
+)
+
+
+def _send_a_message(uri: str) -> None:
+    """Send the bridge's identity one message."""
+    sent = run_cli(
+        "send", *WAIT_FOR_THE_HUB, "wake up", "--name", "A", "--target", _IDENTITY, uri=uri
+    )
+    assert sent.ok(), sent.output
+
+
+def _send_a_wake(bridge: subprocess.Popen[str], uri: str) -> None:
+    """Send one message, and return once the bridge took it and holds a new wait."""
+    former = _wait_children(bridge.pid)
+    _send_a_message(uri)
+
+    def later_waits() -> set[int]:
+        assert bridge.poll() is None, bridge.communicate()[0]
+        return _wait_children(bridge.pid) - former
+
+    read_until(later_waits, bool)
+
+
+def _stopped(bridge: subprocess.Popen[str]) -> list[str]:
+    """Stop the bridge as a service manager does and return the lines it printed."""
+    bridge.terminate()
+    return bridge.communicate(timeout=HANG_GUARD_SECONDS)[0].splitlines()
+
+
+@requires_linux
+def test_a_wake_taken_while_the_disk_is_full_reaches_the_registry_and_the_next_bridge(
+    tmp_path: Path,
+) -> None:
+    """The bridge stays, writes the wake when there is room, and says each change once."""
+    provider, ready, submissions = _gated_provider(tmp_path)
+    assert _TMUX is not None
+    with _session() as session, isolated_hub(tmp_path) as hub:
+        bridge, registry = _pending_bridge(
+            tmp_path, session, hub.uri, provider, tmux=_TMUX, queued=False
+        )
+        try:
+            with no_room_for_files(bridge.pid):
+                _send_a_wake(bridge, hub.uri)
+                assert len(_children_over(bridge, 5 * _INTERVAL)) == 1  # several failed writes
+                assert _entry(registry)["pending_wake"] is False
+                # An attempt in progress has a file of its own; a failed one leaves none.
+                read_until(
+                    lambda: list(registry.parent.iterdir()), lambda found: found == [registry]
+                )
+            entry = read_until(lambda: _entry(registry), lambda found: found["pending_wake"])
+            assert isinstance(entry["pending_since"], float)
+            assert registry.stat().st_mode & 0o777 == 0o600
+            lines = _stopped(bridge)
+            assert [line for line in lines if "registry" in line] == [_BEGINS, _OVER], lines
+        finally:
+            _release(bridge)
+        after, _ = _pending_bridge(tmp_path, session, hub.uri, provider, tmux=_TMUX, queued=False)
+        try:
+            ready.touch()
+            output, _ = after.communicate(timeout=HANG_GUARD_SECONDS)
+            assert after.returncode == 0, output
+        finally:
+            _release(after)
+    assert submissions.read_text(encoding="utf-8").splitlines() == [build_wake_prompt(_IDENTITY)]
+    assert _entry(registry)["pending_wake"] is False
+
+
+@requires_linux
+def test_a_wake_is_typed_once_while_the_disk_stays_full(tmp_path: Path) -> None:
+    """The paste that could not be recorded on disk is remembered and never repeated."""
+    provider, ready, submissions = _gated_provider(tmp_path)
+    assert _TMUX is not None
+    with _session() as session, isolated_hub(tmp_path) as hub:
+        bridge, registry = _pending_bridge(
+            tmp_path, session, hub.uri, provider, tmux=_TMUX, queued=False
+        )
+        former = registry.read_bytes()
+        try:
+            with no_room_for_files(bridge.pid):
+                _send_a_wake(bridge, hub.uri)
+                ready.touch()
+                output, _ = bridge.communicate(timeout=HANG_GUARD_SECONDS)
+        finally:
+            _release(bridge)
+    assert bridge.returncode == 0, output
+    assert submissions.read_text(encoding="utf-8").splitlines() == [build_wake_prompt(_IDENTITY)]
+    told = [line for line in output.splitlines() if "registry" in line]
+    assert told == [_BEGINS, _ENDS_UNWRITTEN], output
+    assert registry.read_bytes() == former
+
+
+@requires_linux
+def test_a_bridge_ends_when_its_registry_is_refused_for_good(tmp_path: Path) -> None:
+    """A folder in the place of the entry is no passing fault: one line names it, exit 2."""
+    provider, _ready, submissions = _gated_provider(tmp_path)
+    assert _TMUX is not None
+    with _session() as session, isolated_hub(tmp_path) as hub:
+        bridge, registry = _pending_bridge(
+            tmp_path, session, hub.uri, provider, tmux=_TMUX, queued=False
+        )
+        try:
+            registry.unlink()  # an idle bridge writes nothing
+            registry.mkdir()
+            _send_a_message(hub.uri)
+            output, _ = bridge.communicate(timeout=HANG_GUARD_SECONDS)
+        finally:
+            _release(bridge)
+    assert bridge.returncode == 2, output
+    (line,) = output.splitlines()
+    assert line.startswith("agent-tmux: [Errno 21] Is a directory: ") and str(registry) in line
+    assert [file.name for file in registry.parent.iterdir()] == [registry.name]
+    assert not submissions.exists()
+
+
+_COMMAND_ON_A_FULL_DISK = """
+import sys
+from full_disk import no_room_for_files
+from synapse_channel.cli import main
+with no_room_for_files():
+    code = main(sys.argv[1:])
+raise SystemExit(code)
+"""
+
+
+def _on_a_full_disk(
+    tmp_path: Path, verb: str, session: str, provider: Path
+) -> subprocess.CompletedProcess[str]:
+    """Run one ``agent-tmux`` command in a process of its own that can write no file."""
+    target = ["--identity", _IDENTITY, "--session", session, "--cwd", str(tmp_path)]
+    return subprocess.run(
+        [sys.executable, "-c", _COMMAND_ON_A_FULL_DISK, "agent-tmux", verb, *target]
+        + ["--agent-command", str(provider), "--submit-delay", "0.05"],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=HANG_GUARD_SECONDS,
+        env=_candidate_environment({"XDG_RUNTIME_DIR": str(tmp_path)}),
+    )
+
+
+@requires_linux
+def test_the_one_shot_commands_say_what_a_full_disk_costs(tmp_path: Path) -> None:
+    """A started session and a typed wake are successes; a wake that only ends is none."""
+    provider, ready, submissions = _gated_provider(tmp_path)
+    registry = tmp_path / "synapse-agent-tmux" / f"{_IDENTITY}.json"
+    with _session() as first, _session() as session:
+        # The first session's server must not inherit the limit of the command under test.
+        other = AgentTmuxConfig("OTHER/seat", first, tmp_path, agent_command=(str(provider),))
+        assert start_session(replace(other, registry_dir=tmp_path / "other")).started
+
+        started = _on_a_full_disk(tmp_path, "start", session, provider)
+        assert (started.returncode, started.stdout) == (0, "started\n"), started.stderr
+        assert started.stderr.splitlines() == [_BEGINS, _ENDS_UNWRITTEN]
+        assert list(registry.parent.iterdir()) == []
+
+        read_until(lambda: _capture(session), lambda screen: "to run this command" in screen)
+        queued = _on_a_full_disk(tmp_path, "wake", session, provider)
+        assert queued.returncode == 1 and queued.stdout.startswith("wake queued: ")
+        assert queued.stderr.splitlines() == [_BEGINS, _ENDS_WITH_THE_WAKE]
+
+        config = replace(other, identity=_IDENTITY, session=session, registry_dir=registry.parent)
+        assert not inject_wake(config).injected and _entry(registry)["pending_wake"] is True
+        recorded = _on_a_full_disk(tmp_path, "wake", session, provider)
+        assert recorded.returncode == 0, recorded.stderr  # the disk already has this wake
+        assert recorded.stderr.splitlines() == [_BEGINS, _ENDS_UNWRITTEN]
+
+        _open_composer(config, ready)
+        typed = _on_a_full_disk(tmp_path, "wake", session, provider)
+        assert typed.returncode == 0 and "consumption observed" in typed.stdout, typed.stderr
+        assert typed.stderr.splitlines() == [_BEGINS, _ENDS_UNWRITTEN]
+    assert submissions.read_text(encoding="utf-8").splitlines() == [build_wake_prompt(_IDENTITY)]
+
+
+@requires_linux
+@pytest.mark.parametrize(
+    ("here", "elsewhere"),
+    [(start_session, "wake"), (inject_wake, "start")],
+    ids=["queued-elsewhere", "queued-here"],
+)
+def test_a_wake_queued_by_either_of_two_processes_outlives_the_full_disk(
+    here: Callable[[AgentTmuxConfig], AgentTmuxWakeResult], elsewhere: str, tmp_path: Path
+) -> None:
+    """The entry one process still has to write never replaces a wake that another queued."""
+    provider, _ready, submissions = _gated_provider(tmp_path)
+    with _session() as session:
+        config = AgentTmuxConfig(
+            _IDENTITY,
+            session,
+            tmp_path,
+            agent_command=(str(provider),),
+            registry_dir=tmp_path / "synapse-agent-tmux",
+        )
+        registry = tmp_path / "synapse-agent-tmux" / f"{_IDENTITY}.json"
+        assert start_session(config).started
+        read_until(lambda: _capture(session), lambda screen: "to run this command" in screen)
+        with no_room_for_files():
+            assert here(config).returncode == 0
+        assert _entry(registry)["pending_wake"] is False
+        other = run_cli(
+            *("agent-tmux", elsewhere, "--identity", _IDENTITY, "--session", session),
+            *("--cwd", str(tmp_path), "--agent-command", str(provider)),
+            env={"XDG_RUNTIME_DIR": str(tmp_path)},
+        )
+        assert other.ok(), other.output
+
+        assert agent_tmux_registry.write_kept_entry(config)
+        assert _entry(registry)["pending_wake"] is True
+        assert status(config).pending_wake is True
+    assert not submissions.exists()
+
+
+def test_a_registry_in_the_wrong_place_is_refused_in_one_line(tmp_path: Path) -> None:
+    """A file where the registry folder belongs names itself and ends the command."""
+    provider, _ready, _submissions = _gated_provider(tmp_path)
+    (tmp_path / "synapse-agent-tmux").write_text("no folder", encoding="utf-8")
+    with _session() as session:
+        refused = run_cli(
+            *("agent-tmux", "start", "--identity", _IDENTITY, "--session", session),
+            *("--cwd", str(tmp_path), "--agent-command", str(provider)),
+            env={"XDG_RUNTIME_DIR": str(tmp_path)},
+        )
+    assert (refused.returncode, refused.stdout) == (2, ""), refused.output
+    (line,) = refused.stderr.splitlines()
+    assert line.startswith("agent-tmux: agent-tmux registry directory: cannot securely open ")
+    assert "Not a directory" in line

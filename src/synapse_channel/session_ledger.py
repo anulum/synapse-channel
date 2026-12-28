@@ -539,7 +539,9 @@ def _signal_name(number: int) -> str:
 
 
 def _report(line: str) -> None:
-    print(line, file=sys.stderr, flush=True)
+    """Print one line about a failed write; a full disk that also holds the log is no fault."""
+    with contextlib.suppress(OSError, ValueError):
+        print(line, file=sys.stderr, flush=True)
 
 
 V0_SCHEMA = "ws-session-ledger.v0"

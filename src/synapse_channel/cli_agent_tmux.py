@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Protocol
 
 from synapse_channel.agent_tmux import inject_wake, start_session, status
+from synapse_channel.agent_tmux_registry import holds_unrecorded_wake, log_line, write_kept_entry
 from synapse_channel.agent_tmux_types import (
     DEFAULT_PANE_PROBE_INTERVAL,
     DEFAULT_SUBMIT_DELAY,
@@ -36,6 +37,7 @@ from synapse_channel.agent_tmux_wait import wait_and_wake
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.core import process_launch
+from synapse_channel.core.private_dir import PrivateDirError
 from synapse_channel.terminal_text import terminal_text
 
 Starter = Callable[[AgentTmuxConfig], AgentTmuxWakeResult]
@@ -114,12 +116,13 @@ def _cmd_agent_tmux(
 ) -> int:
     """Dispatch ``synapse agent-tmux`` / ``codex-tmux`` subcommands.
 
-    A tmux that does not answer in time, or a missing executable, ends any
-    subcommand with one line on standard error and exit ``2``.
+    A tmux that does not answer in time, a missing executable, or a registry that is
+    refused for good, ends any subcommand with one line on standard error and exit
+    ``2``. A registry that takes no entry for now, as on a full disk, ends none.
     """
     config = _config_from_args(args)
     try:
-        return _dispatch(
+        code = _dispatch(
             args,
             config,
             starter=starter,
@@ -127,12 +130,34 @@ def _cmd_agent_tmux(
             status_runner=status_runner,
             waiter=waiter,
         )
+        return code if write_kept_entry(config) else _report_unwritten_entry(config, code)
     except process_launch.TimeoutExpired as exc:
         print(f"agent-tmux: tmux did not answer within {exc.timeout:g} s", file=sys.stderr)
     except FileNotFoundError as exc:
         missing = terminal_text(str(exc.filename))
         print(f"agent-tmux: {exc.strerror or 'not found'}: {missing}", file=sys.stderr)
+    except (OSError, PrivateDirError) as exc:
+        print(f"agent-tmux: {terminal_text(exc)}", file=sys.stderr)
     return 2
+
+
+def _report_unwritten_entry(config: AgentTmuxConfig, code: int) -> int:
+    """Say what ends with this command because storage never took its registry entry.
+
+    A queued wake that only this process knows is lost with it, so the command then
+    fails; nothing else in the entry changes what the command did.
+    """
+    who = f"agent-tmux {terminal_text(config.identity)}"
+    if holds_unrecorded_wake(config):
+        log_line(
+            f"{who}: the queued wake ends with this command, because it could not be "
+            "recorded; wake the pane again once the registry can be written"
+        )
+        return code or 1
+    log_line(
+        f"{who}: this command ends before its registry entry could be written; no wake is lost"
+    )
+    return code
 
 
 def _dispatch(

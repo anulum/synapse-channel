@@ -110,6 +110,11 @@ not proof that a provider turn was invoked.
    merely to make the service green.
 5. If `pending wake: yes`, the routing hint is retained while the provider is
    busy, modal, starting, or otherwise unsafe for injection.
+6. If the log says `the registry entry cannot be written for now`, make room in
+   the file system of `$XDG_RUNTIME_DIR` (`df -h "$XDG_RUNTIME_DIR"`). The waiter
+   goes on meanwhile and needs no restart. A restart before the line `the
+   registry entry is written again` loses a wake that is still queued; its
+   message stays in the inbox.
 
 To terminate a malfunctioning bridge without losing the provider terminal, use
 `synapse waker stop --identity NAME --reason "…"`. The inhibit is written

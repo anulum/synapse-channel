@@ -28,6 +28,7 @@ from pathlib import Path
 
 import pytest
 
+from full_disk import no_room_for_files
 from hang_guard import HANG_GUARD_SECONDS, read_until
 from synapse_channel import wake_marks
 from synapse_channel.agent_tmux import (
@@ -248,6 +249,21 @@ def test_once_the_bridge_was_asked_and_could_not_finish_the_wake_is_uncertain(
 
     assert (outcome.state, outcome.proves) == (UNCERTAIN, "")
     assert outcome.detail.startswith("the bridge holds the wake and may deliver it: wake queued")
+    assert dialog.pending() and dialog.lines() == []
+
+
+def test_a_wake_that_the_bridge_could_not_record_is_not_called_held(dialog: Pane) -> None:
+    """On a full disk the queued wake ends with this process, and the outcome says so."""
+    adapter = PaneBridgeAdapter(lambda target: dialog.config)
+    with no_room_for_files():
+        lost = adapter.wake(TARGET, 504, build_wake_prompt(SEAT), 5.0)
+    held = adapter.wake(TARGET, 505, build_wake_prompt(SEAT), 5.0)
+
+    assert (lost.state, held.state) == (UNCERTAIN, UNCERTAIN)
+    assert lost.detail.startswith(
+        "the bridge could not record the wake, so no later start delivers it: wake queued"
+    )
+    assert held.detail.startswith("the bridge holds the wake and may deliver it: wake queued")
     assert dialog.pending() and dialog.lines() == []
 
 

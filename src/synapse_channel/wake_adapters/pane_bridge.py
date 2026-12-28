@@ -36,6 +36,7 @@ from synapse_channel.agent_tmux import (
     inject_wake,
     status,
 )
+from synapse_channel.agent_tmux_registry import holds_unrecorded_wake
 from synapse_channel.agent_tmux_types import (
     AgentTmuxConfig,
     CommandRunner,
@@ -141,6 +142,8 @@ class PaneBridgeAdapter:
             return WakeOutcome(UNCERTAIN, "", f"tmux {reason}; the wake may have been typed")
         if result.injected:
             return WakeOutcome(ACCEPTED, PROVES, result.detail)
-        return WakeOutcome(
-            UNCERTAIN, "", f"the bridge holds the wake and may deliver it: {result.detail}"
-        )
+        if holds_unrecorded_wake(config):
+            held = "the bridge could not record the wake, so no later start delivers it"
+        else:
+            held = "the bridge holds the wake and may deliver it"
+        return WakeOutcome(UNCERTAIN, "", f"{held}: {result.detail}")

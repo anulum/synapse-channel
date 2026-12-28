@@ -12,7 +12,6 @@ from __future__ import annotations
 import math
 import os
 import random
-import sys
 import time
 from abc import abstractmethod
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -23,7 +22,7 @@ from functools import partial
 from typing import Protocol
 
 from synapse_channel.agent_tmux import BINDING_REFUSAL_EXIT_CODE, inject_wake, status
-from synapse_channel.agent_tmux_registry import _pending_wake
+from synapse_channel.agent_tmux_registry import _pending_wake, log_line, write_kept_entry
 from synapse_channel.agent_tmux_types import (
     DEFAULT_WAIT_RETRY_BASE,
     DEFAULT_WAIT_RETRY_CAP,
@@ -119,11 +118,9 @@ def _first_registration(
         return config, wait_proc, refusal
     who = f"agent-tmux {terminal_text(config.identity)}"
     if wait_proc.returncode == WAIT_NAME_LIVE_EXIT_CODE:
-        print(
+        log_line(
             f"{who}: {pane_waiter_name(config.identity)} is held by a live connection; "
-            "nothing is taken over or woken",
-            file=sys.stderr,
-            flush=True,
+            "nothing is taken over or woken"
         )
         return config, wait_proc, WAIT_NAME_LIVE_EXIT_CODE
     stderr = wait_proc.stderr or ""
@@ -132,11 +129,9 @@ def _first_registration(
         and "unrecognized arguments" in stderr
         and "--no-takeover" in stderr
     ):
-        print(
+        log_line(
             f"{who}: {terminal_text(config.synapse_bin)} cannot wait without a takeover; "
-            "this waiter stops rather than take the name over",
-            file=sys.stderr,
-            flush=True,
+            "this waiter stops rather than take the name over"
         )
         return config, wait_proc, NO_TAKEOVER_UNSUPPORTED_EXIT_CODE
     if registered_line(pane_waiter_name(config.identity)) in stderr.splitlines():
@@ -390,7 +385,9 @@ def _bridge_wait(
 
     While a wake is pending, ``attempt`` runs after every passed probe of the
     long wait, so a staged wake is retried each interval without a new wait
-    process; a non-zero result stops the wait and is returned as the refusal.
+    process; a non-zero result stops the wait and is returned as the refusal. Each
+    probe of the long wait also writes a registry entry again that storage had no
+    room for.
 
     Parameters
     ----------
@@ -425,6 +422,7 @@ def _bridge_wait(
         return _probe_target(config, runner=runner)
 
     def probe() -> int:
+        write_kept_entry(config)
         refusal = target()
         return refusal if refusal or attempt is None else attempt()
 
@@ -443,12 +441,10 @@ def _bridge_wait(
         # The refusal comes from another program; controls in it are made
         # visible so they cannot alter a terminal that shows the log.
         refusal_line = terminal_text((wait_proc.stderr or "").strip().splitlines()[-1][:300])
-        print(
+        log_line(
             f"agent-tmux {terminal_text(config.identity)}: {terminal_text(config.synapse_bin)} "
             f"refused 'wait --exit-with-parent' ({refusal_line}); using the one-shot "
-            f"{config.pane_probe_interval:g} s wait from now on",
-            file=sys.stderr,
-            flush=True,
+            f"{config.pane_probe_interval:g} s wait from now on"
         )
         return _bridge_wait(config, runner=runner, heartbeat=heartbeat, attempt=attempt)
     if not refusal and wait_proc.returncode == 0:
@@ -501,11 +497,9 @@ class _WaitLoop:
         if self.max_wait_failures is not None and self.failures >= self.max_wait_failures:
             return 2
         delay = self.backoff(self.failures)
-        print(
+        log_line(
             f"agent-tmux {terminal_text(self.config.identity)}: tmux did not answer within "
-            f"{TMUX_COMMAND_TIMEOUT:g} s; retrying in {delay:.1f} s",
-            file=sys.stderr,
-            flush=True,
+            f"{TMUX_COMMAND_TIMEOUT:g} s; retrying in {delay:.1f} s"
         )
         self.sleeper(delay)
         return None
@@ -608,6 +602,10 @@ def wait_and_wake(
     relaunched it. Instead each failure is retried with capped exponential
     backoff so the waker reattaches on its own once the hub returns.
 
+    A registry entry that storage cannot take for a passing reason, such as a full
+    disk, does not end the loop either: a queued wake then stays in memory, is
+    delivered from there, and reaches the registry once storage takes writes again.
+
     Parameters
     ----------
     config : AgentTmuxConfig
@@ -662,6 +660,7 @@ def wait_and_wake(
     while max_wakes is None or loop.wakes < max_wakes:
         if heartbeat is not None:
             heartbeat()
+        write_kept_entry(config)
         exit_code = loop.pending_cycle() if loop.pending else loop.bridge_cycle()
         if exit_code is not None:
             return exit_code

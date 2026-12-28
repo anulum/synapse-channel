@@ -54,6 +54,7 @@ from synapse_channel.agent_tmux_registry import (
     _submit_retried,
     _wake_prompt_staged,
     _write_registry,
+    passing_fault,
 )
 from synapse_channel.agent_tmux_types import (
     AgentTmuxConfig,
@@ -538,6 +539,14 @@ def inject_wake(
         ``injected`` is true only when the safety probes, paste, submit, and
         observable consumption succeed. A queued wake returns zero with
         ``injected`` false.
+
+    Raises
+    ------
+    OSError
+        When a file of the registry or of the native profile is refused for good.
+        A passing fault of storage, such as a full disk, leaves the wake queued.
+    ValueError
+        When the directory of those files is refused for good.
     """
     from synapse_channel.pane_wake import PaneWakeBindings, inject_pane_wake
 
@@ -569,6 +578,15 @@ def inject_wake(
         except ComposerError:
             return AgentTmuxWakeResult(
                 False, False, 0, "wake deferred: native transaction unavailable"
+            )
+        except (OSError, ValueError) as exc:
+            # The files of the native profile lie beside the registry entry and fill up
+            # with it. The wake stays queued; what was staged is read again next time.
+            if passing_fault(exc) is None:
+                raise
+            _write_registry(config, pending_wake=True)
+            return AgentTmuxWakeResult(
+                False, False, 0, "wake deferred: the native profile cannot be written for now"
             )
     return inject_pane_wake(config, ports, runner=runner, sleeper=sleeper)
 

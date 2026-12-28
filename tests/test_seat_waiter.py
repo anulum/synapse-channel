@@ -32,7 +32,9 @@ from typing import Any
 import pytest
 from websockets.asyncio.client import ClientConnection
 
-from hang_guard import HANG_GUARD_SECONDS
+from _platform_caps import requires_linux
+from full_disk import RefusedWrites, no_room_for_files
+from hang_guard import HANG_GUARD_SECONDS, read_until
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel import agent_tmux_wait, cli_messaging_wait, seat_waiter
 from synapse_channel.agent_tmux_registry import record_waiter_stop, registry_path
@@ -92,6 +94,22 @@ def test_the_router_sends_a_waiter_threads_lines_to_its_capture_and_the_rest_on(
     assert captured.getvalue() == "from the waiter\n"
     assert target.getvalue() == "from another thread\nafter the wait\n"
     assert router.isatty() is False
+
+
+def test_a_block_outside_the_capture_writes_to_the_stream_and_the_capture_goes_on() -> None:
+    target = io.StringIO()
+    router = OutputRouter(target)
+    with router.capture() as captured:
+        router.write("before\n")
+        with router.outside_capture():
+            router.write("for the log\n")
+        router.write("after\n")
+    with router.outside_capture():
+        router.write("no capture\n")
+    router.write("the stream again\n")
+
+    assert captured.getvalue() == "before\nafter\n"
+    assert target.getvalue() == "for the log\nno capture\nthe stream again\n"
 
 
 def test_the_router_reports_its_streams_descriptor(tmp_path: Path) -> None:
@@ -571,6 +589,81 @@ def test_a_failed_record_stays_inside_the_waiter(
     waiter = _waiter(tmp_path, lambda config, *, sleeper: 1, record)
     _finish(waiter)
     assert "the waiter's stop was not recorded: registry is read-only" in capsys.readouterr().err
+
+
+@requires_linux
+def test_a_stop_that_the_disk_has_no_room_for_is_written_later_by_the_waiters_thread(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    waiter = _waiter(tmp_path, lambda config, *, sleeper: 4, record_waiter_stop)
+    path = registry_path(waiter.config)
+    said: list[str] = []
+
+    def kept() -> bool:
+        said.extend(capsys.readouterr().err.splitlines())
+        return any("is kept in memory" in line for line in said)
+
+    with no_room_for_files():
+        waiter.start()
+        read_until(kept, bool)
+        read_until(RefusedWrites(path.parent).seen, bool)  # the thread tries again meanwhile
+        assert not path.exists()
+    read_until(path.exists, bool)
+    assert waiter.stop(timeout=HANG_GUARD_SECONDS) is True
+    entry = json.loads(path.read_text(encoding="utf-8"))
+    assert entry["waiter_stopped"]["reason"] == "the wait loop ended with 4"
+    assert [file.name for file in path.parent.iterdir()] == [path.name]
+    said.extend(capsys.readouterr().err.splitlines())
+    assert said == [
+        "synapse seat-hold: the pane waiter of T/waiter stopped: the wait loop ended with 4",
+        "agent-tmux T/waiter: the registry entry cannot be written for now "
+        "and is kept in memory: [Errno 27] File too large",
+        "agent-tmux T/waiter: the registry entry is written again",
+    ]
+
+
+@requires_linux
+def test_a_seat_ends_at_once_although_the_stop_of_its_waiter_was_never_written(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    waiter = _waiter(tmp_path, lambda config, *, sleeper: 4, record_waiter_stop)
+    with no_room_for_files():
+        waiter.start()
+        read_until(lambda: "is kept in memory" in capsys.readouterr().err, bool)
+        assert waiter.stop(timeout=HANG_GUARD_SECONDS) is True
+        assert list(registry_path(waiter.config).parent.iterdir()) == []
+
+
+def test_a_stop_that_is_refused_for_good_is_told_in_the_log(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    waiter = _waiter(tmp_path, lambda config, *, sleeper: 4, record_waiter_stop)
+    registry_path(waiter.config).mkdir()
+    _finish(waiter)
+    _stopped, refused = capsys.readouterr().err.splitlines()
+    assert refused.startswith("synapse seat-hold: the waiter's stop was not recorded: [Errno 21]")
+
+
+@pytest.mark.parametrize("own_errors", [True, False], ids=["errors-captured", "errors-direct"])
+async def test_what_the_probe_says_goes_to_the_log_and_not_into_the_waits_output(
+    own_errors: bool, tmp_path: Path
+) -> None:
+    log, errors_log = io.StringIO(), io.StringIO()
+    router = OutputRouter(log)
+    errors = OutputRouter(errors_log) if own_errors else None
+    run = InProcessWait(router=router, stop=threading.Event(), errors=errors)
+
+    def probe() -> int:
+        (errors or router).write("the probe speaks\n")
+        return 7
+
+    async with running_hub() as (_hub, uri):
+        command = _wait_command(
+            _config(tmp_path, uri), timeout=HANG_GUARD_SECONDS, parent_pid=os.getpid()
+        )
+        result, refusal = await asyncio.to_thread(run, command, env={}, interval=0.2, probe=probe)
+    assert (result.returncode, result.stdout, result.stderr, refusal) == (2, "", "", 7)
+    assert (errors_log if own_errors else log).getvalue() == "the probe speaks\n"
 
 
 def test_a_stopped_waiter_ends_at_once_and_records_nothing(tmp_path: Path) -> None:

@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import errno
 import json
 import os
@@ -21,6 +22,8 @@ from typing import Any
 
 import pytest
 
+from _platform_caps import requires_linux
+from full_disk import no_room_for_files
 from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import session_ledger
 from synapse_channel.advisory_lock import locked
@@ -556,6 +559,24 @@ def test_a_failed_line_is_reported_and_no_ledger_is_silent(tmp_path: Path) -> No
     none.row = "b:1:2"
     none.ended(0)
     assert quiet == []
+
+
+@requires_linux
+def test_a_full_log_does_not_turn_a_failed_line_into_an_error(tmp_path: Path) -> None:
+    """The ledger and the log lie on one full disk; the report follows once there is room."""
+    record = session_ledger.LauncherRecord("seat-hold", directory=tmp_path / "ledger")
+    record.row = "b:1:2"
+    log = tmp_path / "holder.log"
+    with (
+        log.open("w", encoding="utf-8") as stream,
+        contextlib.redirect_stderr(stream),
+        no_room_for_files(),
+    ):
+        record.ended(0)
+        assert log.read_text(encoding="utf-8") == ""
+    assert log.read_text(encoding="utf-8") == (
+        "synapse ledger: the ledger line could not be written: [Errno 27] File too large\n"
+    )
 
 
 def test_the_default_report_goes_to_standard_error(capsys: pytest.CaptureFixture[str]) -> None:
