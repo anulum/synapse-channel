@@ -8,17 +8,17 @@ Contact: www.anulum.li | protoscience@anulum.li
 SYNAPSE CHANNEL — files below 100 % real coverage
 -->
 
-# SYNAPSE CHANNEL main at 4ca27e75: files below 100 % real coverage
+# SYNAPSE CHANNEL main at 93b0f477: files below 100 % real coverage
 
 This page lists every file of SYNAPSE CHANNEL main below 100 % real coverage, as measured by the hosted coverage report.
 
-- **Source:** `4ca27e75be825f47a415ccd627b6254e6a222103`.
-- **Measured by:** the hosted combined Linux and Windows coverage report. [CI run 51761072841](https://github.com/anulum/synapse-channel/actions/runs/51761072841)
-- **Report SHA-256:** `2eaa926f4b60ad971cb53ee98e308a53dafbcb3c54ee782762c93da4f54c5481` for `coverage.json`.
-- **Totals:** 99.95160 % covered.
-  - Statements: 123121, of which 56 are missing.
-  - Branches: 33914, of which 20 are missing and 6 are partial.
-- **Files below 100 %:** 8.
+- **Source:** `93b0f477c4a0f8e9aecf2ecf5ae1c5c15f70eb05`.
+- **Measured by:** the hosted combined Linux and Windows coverage report. [CI run 52246232028](https://github.com/anulum/synapse-channel/actions/runs/52246232028)
+- **Report SHA-256:** `abc95ccdbbcb7d7568eb631829f6ec9d4799c49757abe3ccb78b3110e2ad3d17` for `coverage.json`.
+- **Totals:** 99.94956 % covered.
+  - Statements: 124448, of which 58 are missing.
+  - Branches: 34158, of which 22 are missing and 8 are partial.
+- **Files below 100 %:** 10.
 
 Each publication updates this list from the complete hosted report. The
 coverage floor rises through tests that exercise real behavior.
@@ -29,7 +29,9 @@ coverage floor rises through tests that exercise real behavior.
 | 17 | 84.68 | `src/synapse_channel/core/protected_write_operator_socket.py` | 13 | 4 | 0 |
 | 16 | 73.77 | `src/synapse_channel/core/protected_write_authority.py` | 15 | 1 | 1 |
 | 13 | 80.00 | `src/synapse_channel/core/protected_write_listener.py` | 6 | 7 | 3 |
+| 2 | 95.34 | `src/synapse_channel/core/peer_keepalive.py` | 1 | 1 | 1 |
 | 2 | 97.97 | `src/synapse_channel/mcp/http_views.py` | 2 | 0 | 0 |
+| 2 | 96.82 | `src/synapse_channel/waker_supervisor.py` | 1 | 1 | 1 |
 | 1 | 99.55 | `src/synapse_channel/cli_a2a_serve.py` | 0 | 1 | 1 |
 | 1 | 98.61 | `src/synapse_channel/cli_ledger_note.py` | 0 | 1 | 1 |
 | 1 | 98.64 | `src/synapse_channel/core/private_database.py` | 1 | 0 | 0 |
