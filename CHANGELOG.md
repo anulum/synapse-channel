@@ -539,6 +539,7 @@ gigabyte or more.
   log once, hashes each event one time and keeps the text of disclosed events
   alone. The bundle is the same as before. `synapse merkle prove` and the receipt
   of a release share the new tree and keep no event texts either.
+- **`synapse git-release` prints `release requested` only when the hub has read the releases.** When the hub ended the connection just before or after they were sent, the command printed the line and exited 0 although the claims stayed held. It now asks the hub one more question behind the releases. Without an answer it says that the claims may stay held and exits 69. The answer does not say that the hub granted each release.
 - **`synapse git-release` says when the hub did not list the claims.** When the hub ended the connection after the sign-in, or did not answer within two seconds, the command took the missing list for one without claims: it printed nothing and exited 0, and the claims stayed held. It now prints `The hub at … did not say which claims are held.` with the `synapse release` command, and exits 69 as for a hub that it cannot reach. The installed hook still does not fail the commit.
 - **`synapse identity keygen --hybrid --dry-run` says what is missing when OpenSSL offers
   no Ed25519 or ML-DSA.** With an OpenSSL configuration that allows approved algorithms
