@@ -20,6 +20,7 @@ from pathlib import Path
 
 import pytest
 
+from _platform_caps import requires_script_launch
 from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli
 from synapse_channel.integration_catalog import HOSTS, host_capability
@@ -147,6 +148,18 @@ def test_agy_catalog_inspect_reports_unsupported_and_reads_observed_version(
     assert isinstance(present["observed_version"], str)
     assert present["observed_version"].startswith("synapse-channel ")
     assert present["version_accepted"] is False
+
+
+@requires_script_launch
+def test_a_host_that_starts_slowly_still_names_its_version(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A busy machine needs many seconds to start a program, and the catalogue waits for it."""
+    host = tmp_path / "slow-host"
+    host.write_text("#!/bin/sh\nsleep 11\necho 9.9.9\n", encoding="utf-8")
+    host.chmod(0o700)
+    assert cli.main(["integrations", "inspect", "agy", "--host-bin", str(host)]) == 0
+    assert json.loads(capsys.readouterr().out)["observed_version"] == "9.9.9"
 
 
 def test_missing_and_unknown_host_return_clear_error(capsys: pytest.CaptureFixture[str]) -> None:

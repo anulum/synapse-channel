@@ -811,6 +811,45 @@ async def test_an_attempt_that_the_hub_accepted_too_late_starts_the_series_again
                 await holder.release()
 
 
+async def test_the_refusals_from_before_the_name_was_held_again_do_not_count(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Another holder came, went and came again; each time the seat has its full patience.
+
+    The hub answers every attempt here, so nothing but the held name parts the two series.
+    """
+    caplog.set_level(logging.INFO, logger="synapse.hub")
+    many = 10
+    hours = itertools.count(0.0, 3600.0)
+    stop = asyncio.Event()
+    timing = dataclasses.replace(FAST, ghost_refusals=many, ready_timeout=HANG_GUARD_SECONDS)
+
+    def refusals() -> int:
+        return caplog.text.count("name conflict sender=T/seat-seat ")
+
+    async with running_hub(SynapseHub(hub_id="syn-test", takeover_cooldown=0.0)) as (_, uri):
+        holder = SeatHolder("T/seat", uri=uri, token=None, factory=_factory())
+        assert await holder.acquire(timeout=timing.ready_timeout) == "held"
+        child = await spawn_agent(["sleep", "600"], os.getpid(), report_timeout=HANG_GUARD_SECONDS)
+        other = await connect_agent("T/seat-seat", uri, takeover=True, wait_presence=False)
+        run = asyncio.create_task(
+            supervise(holder, child, stop=stop, timing=timing, clock=lambda: next(hours))
+        )
+        try:
+            await _until(lambda: run.done() or refusals() >= many * 6 // 10)
+            await close_agents(other)
+            await _until(lambda: run.done() or not holder.lost)
+            assert not run.done()
+            seen = refusals()
+            other = await connect_agent("T/seat-seat", uri, takeover=True, wait_presence=False)
+            assert await run == SEAT_LIVE_EXIT_CODE
+            assert refusals() - seen == many
+            await close_agents(other)
+        finally:
+            stop.set()
+            await asyncio.gather(run, return_exceptions=True)
+
+
 @pytest.mark.parametrize(
     ("seconds_apart", "refusals"), [(59.0, 12), (100.0, 10)], ids=["ten minutes", "ten refusals"]
 )

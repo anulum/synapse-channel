@@ -49,6 +49,7 @@ class Terminal:
             "-f",
             "/dev/null",
         )
+        self.bound = ("-e", "SYN_PROJECT=E2E", "-e", f"SYN_IDENTITY={_IDENTITY}")
         self.agent = install_posix_script(root / "sample-agent", _WAITS)[0]
         self.other = install_posix_script(root / "other-job", _WAITS)[0]
         client = install_posix_script(root / "tmux", f'exec {shlex.join(self.base)} "$@"\n')[0]
@@ -69,8 +70,7 @@ class Terminal:
     def pane(self, script: str, *, ready: Path, session: str = "pane") -> None:
         """Start a session whose shell runs ``script`` and wait until ``ready`` has started."""
         launcher = install_posix_script(self.root / f"launch-{session}", script)[0]
-        bound = ("-e", "SYN_PROJECT=E2E", "-e", f"SYN_IDENTITY={_IDENTITY}")
-        self.run("new-session", "-d", "-s", session, *bound, str(launcher))
+        self.run("new-session", "-d", "-s", session, *self.bound, str(launcher))
         read_until(ready.with_name(ready.name + ".ready").exists, bool)
 
     def confirmed(self, **limits: float) -> bool:
@@ -97,6 +97,17 @@ def test_an_agent_that_a_shell_waits_for_is_active(terminal: Terminal) -> None:
     assert snapshot.pane_command != "sample-agent"
     assert "sample-agent" not in str(snapshot.pane_start_command)
     assert terminal.confirmed()
+
+
+def test_a_pane_started_from_several_words_shows_all_of_them(terminal: Terminal) -> None:
+    """tmux quotes each word it was given; an option among them decides about the launch."""
+    program = install_posix_script(terminal.root / "codex", _WAITS)[0]
+    words = (str(program), "--config", "check_for_update_on_startup=false")
+    terminal.run("new-session", "-d", "-s", "pane", *terminal.bound, *words)
+    read_until(program.with_name("codex.ready").exists, bool)
+    snapshot = status(replace(terminal.config, agent_command=words))
+    assert snapshot.agent_active
+    assert snapshot.compatibility_detail == "provider pane readiness is unknown"
 
 
 def test_a_program_without_a_name_hides_no_agent_below_it(terminal: Terminal) -> None:

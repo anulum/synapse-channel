@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from _platform_caps import requires_script_launch
 from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli
 from synapse_channel.codex_mcp_package import (
@@ -87,6 +88,16 @@ def test_real_host_launch_failure_does_not_create_a_profile(tmp_path: Path) -> N
     with pytest.raises(CodexPackageError, match="host command failed"):
         inspect_codex_package(profile, host)
     assert not profile.exists()
+
+
+@requires_script_launch
+def test_a_host_that_starts_slowly_is_waited_for(tmp_path: Path) -> None:
+    """A busy machine needs many seconds to start a program."""
+    host = tmp_path / "slow-host"
+    host.write_text("#!/bin/sh\nsleep 11\necho codex-cli 0.156.0\n", encoding="utf-8")
+    host.chmod(0o700)
+    found = inspect_codex_package(tmp_path / "codex", host)
+    assert (found.state, found.host_version) == ("absent", "0.156.0")
 
 
 def _exact_host() -> Path | None:

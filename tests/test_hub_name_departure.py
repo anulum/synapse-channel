@@ -43,6 +43,7 @@ from synapse_channel.core.release_sidecar import release_connection_name
 from synapse_channel.machine_identity import ensure_machine_identity
 
 NAME = "PROJ/builder"
+OTHER = "PROJ/tester"
 
 
 def _hub(lease_offline_ttl: float = DEFAULT_LEASE_OFFLINE_TTL) -> SynapseHub:
@@ -97,9 +98,9 @@ def _proof(tmp_path: Path, **fields: object) -> dict[str, object]:
     )
 
 
-async def _verdict(websocket: ClientConnection) -> str:
+async def _verdict(websocket: ClientConnection, name: str = NAME) -> str:
     """Return ``held`` when the hub answers the name's own question, or its refusal."""
-    await send_json(websocket, type="who_request", sender=NAME)
+    await send_json(websocket, type="who_request", sender=name)
     async with asyncio.timeout(HANG_GUARD_SECONDS):
         while True:
             kind = str(json.loads(await websocket.recv())["type"])
@@ -107,6 +108,19 @@ async def _verdict(websocket: ClientConnection) -> str:
                 return kind
             if kind == "who_snapshot":
                 return "held"
+
+
+async def _told(observer: ClientConnection) -> list[str]:
+    """Return what the hub has told ``OBSERVER`` about the name so far."""
+    await send_json(observer, type="who_request", sender="OBSERVER")
+    told: list[str] = []
+    async with asyncio.timeout(HANG_GUARD_SECONDS):
+        while True:
+            frame = json.loads(await observer.recv())
+            if frame["type"] == "who_snapshot":
+                return told
+            if frame["type"] == "presence_update" and frame["agent"] == NAME:
+                told.append(str(frame["event"]))
 
 
 async def test_a_client_that_comes_back_waits_for_its_own_last_frames() -> None:
@@ -170,14 +184,23 @@ async def test_an_attempt_that_gave_up_gets_neither_the_name_nor_a_lease(
 
 
 async def test_a_registration_that_ends_at_once_locks_its_name_for_nobody() -> None:
-    """The registration and the close arrive together, so nobody receives the token."""
-    async with running_hub(_hub()) as (hub, uri), connect(uri) as next_one:
+    """The registration and the close arrive together, so nobody receives the token.
+
+    The name was free, so the claim did not have to wait. It is registered, leaves with
+    its own end, and others hear both.
+    """
+    hub = _hub()
+    async with running_hub(hub) as (_, uri), connect(uri) as observer, connect(uri) as next_one:
+        await _register(observer, sender="OBSERVER")
         async with connect(uri) as ended:
             await send_json(ended, type="heartbeat", sender=NAME, takeover=True, lease=True)
-        await until(lambda: len(hub.clients.connected_clients) == 1)
+        await until(lambda: len(hub.clients.connected_clients) == 2)
+        assert NAME not in hub.clients.agent_sockets
+        assert NAME not in hub.clients.socket_agent.values()
         assert not hub.clients.ownership.is_leased(NAME)
         await _register(next_one, lease=True)
         assert await _verdict(next_one) == "held"
+        assert await _told(observer) == ["joined", "left", "joined"]
 
 
 async def test_a_connection_that_has_ended_evicts_no_live_holder() -> None:
@@ -371,6 +394,27 @@ async def test_a_name_claimed_anew_after_its_revocation_is_not_taken_by_the_old_
             assert await _verdict(new) == "held"
 
 
+async def test_a_revocation_leaves_the_waiting_claim_on_another_name_alone() -> None:
+    async with running_hub(_hub()) as (hub, uri), connect(uri) as back, connect(uri) as other:
+        first, second = await connect(uri), await connect(uri)
+        await _register(first)
+        await _register(second, sender=OTHER)
+        holders = [await _held(hub), await _held(hub, OTHER)]
+        async with slow_disk(hub) as go_on:
+            for ended, name in ((first, NAME), (second, OTHER)):
+                await send_json(ended, type="claim", sender=name, task_id=name)
+                await ended.close()
+            await until(lambda: all(has_ended(holder) for holder in holders))
+            await _claim(hub, back)
+            await _claim(hub, other, sender=OTHER)
+            hub.clients.revoke_name(NAME)
+            await read_until_type(back, "name_conflict")
+            go_on()
+            assert await _verdict(other, OTHER) == "held"
+        assert hub.state.claims[OTHER].owner == OTHER
+        assert NAME not in hub.clients.agent_sockets
+
+
 async def test_a_leased_name_stays_behind_its_token_when_its_holder_has_ended() -> None:
     async with running_hub(_hub()) as (hub, uri), connect(uri) as stranger, connect(uri) as back:
         first = await connect(uri)
@@ -487,8 +531,8 @@ async def test_a_takeover_during_a_registration_announces_the_name_once() -> Non
         assert await _presence(observer, up_to="left") == ["joined", "left"]
 
 
-async def test_a_connection_that_ends_during_its_registration_was_never_there() -> None:
-    """Nobody hears of it, and its lease begins to run out like that of any other."""
+async def test_a_connection_that_ends_during_its_registration_leaves_like_any_other() -> None:
+    """Others hear that the name came and went, and its lease begins to run out."""
     hub = _hub(lease_offline_ttl=0.0)
     async with running_hub(hub) as (_, uri), connect(uri) as observer, connect(uri) as next_one:
         await _register(observer, sender="OBSERVER")
@@ -501,8 +545,7 @@ async def test_a_connection_that_ends_during_its_registration_was_never_there() 
         await until(lambda: NAME not in hub.clients.agent_sockets)
         await _register(next_one)
         assert await _verdict(next_one) == "held"
-        await next_one.close()
-        assert await _presence(observer, up_to="left") == ["joined", "left"]
+        assert await _told(observer) == ["joined", "left", "joined"]
 
 
 async def test_a_live_holder_is_refused_at_once() -> None:
@@ -546,7 +589,9 @@ async def test_a_wait_ends_after_its_steps_and_settling_nobody_is_harmless() -> 
     assert await ended_holder_left(departures, ended_holder, step=0.001, steps=3) is True
     assert len(asked) == 3
     settle_departure(departures, holder)
+    assert departures == {}
     settle_departure(departures, holder)
+    assert departures == {}
 
 
 async def test_ended_holders_in_turn_share_the_steps_of_one_wait() -> None:
