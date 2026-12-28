@@ -399,10 +399,10 @@ async def test_a_hub_without_a_journal_admits_nothing_and_reports_nothing(
     store: EventStore,
 ) -> None:
     """A hub that keeps no rows says so to the writer and to the reader."""
-    async with running_hub(SynapseHub()) as (_hub, uri):
+    async with running_hub(SynapseHub()) as (hub, uri):
         admitter = await connect_agent(settle.ADMITTER, uri)
         try:
-            run = settle.Bench(store, {settle.ADMITTER: admitter}, uri, attempt="a" * 32)
+            run = settle.Bench(store, {settle.ADMITTER: admitter}, uri, hub, attempt="a" * 32)
             written = await run.ask(
                 settle.ADMITTER, MessageType.OPERATION_ADMISSION, "admit", **run.admission(1)
             )

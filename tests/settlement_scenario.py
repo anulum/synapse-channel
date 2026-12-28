@@ -105,6 +105,7 @@ class Bench:
     store: EventStore
     seats: dict[str, AgentHandle]
     uri: str
+    hub: SynapseHub
     epoch: int = 0
     digest: str = ""
     attempt: str = ""
@@ -243,7 +244,7 @@ async def bench(
             key = None if keys is None else (keys / f"{number}.pem", name)
             seats[name] = await connect_agent(name, uri, token=token, identity_key=key)
             stack.push_async_callback(close_agents, seats[name])
-        yield Bench(store, seats, uri)
+        yield Bench(store, seats, uri, hub)
 
 
 @asynccontextmanager

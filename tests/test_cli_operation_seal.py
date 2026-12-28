@@ -361,63 +361,6 @@ async def test_the_seal_record_refused_after_the_seal_says_where_the_seal_is(
     assert sent["seal"]["marker_object"] == marker.objects("sha1").sealed
 
 
-@pytest.mark.parametrize(
-    ("answer", "code", "line"),
-    [
-        (
-            {
-                "type": MessageType.OPERATION_RECORD_RESULT,
-                "status": "refused",
-                "reason": "invalid_request",
-                "payload": "readback stop_seq must be a journal sequence",
-            },
-            command.EXIT_REFUSED,
-            "applied marker record refused (invalid_request): "
-            "readback stop_seq must be a journal sequence",
-        ),
-        (
-            None,
-            command.EXIT_NO_VERDICT,
-            "applied marker record unconfirmed: the hub returned no answer",
-        ),
-    ],
-    ids=["an-older-hub", "a-silent-hub"],
-)
-async def test_a_marker_that_the_hub_did_not_record_stays_where_it_is(
-    tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
-    answer: dict[str, Any] | None,
-    code: int,
-    line: str,
-) -> None:
-    """The refusal or the silence decides the exit code, and the effect is told either way."""
-    work, base, x = _repository(tmp_path)
-    marker = AttemptMarker(scene.OPERATION, "a" * 32, "d" * 64)
-    git = git_executable()
-    apply_effect(Target(work, "main", base), marker, candidate=x, git=git)
-    replies = {MessageType.OPERATION_STATE: _state_reply(), MessageType.OPERATION_RECORD: answer}
-    fakes: list[_Fake] = []
-    assert await _fake_run("seal", replies, tmp_path, fakes=fakes, made=(work, base)) == code
-    assert capsys.readouterr().out.splitlines() == [
-        f"the effect of attempt {'a' * 32} landed first; nothing sealed",
-        line,
-    ]
-    sent = fakes[0].sent[-1]
-    assert (sent["record"], sent["readback"]) == (
-        "stop_readback",
-        {
-            "attempt_id": "a" * 32,
-            "result": "applied",
-            "marker_ref": marker.ref,
-            "object_format": "sha1",
-            "marker_object": marker.objects("sha1").applied,
-        },
-    )
-    assert run_git(git, work, ["rev-parse", marker.ref]).stdout.strip() == (
-        marker.objects("sha1").applied
-    )
-
-
 async def test_git_answers_other_than_a_landed_seal_send_no_record(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

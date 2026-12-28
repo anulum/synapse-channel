@@ -26,9 +26,10 @@ import pytest
 
 import operation_attempt_scenario as scene
 import settlement_scenario as settle
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, HUB_ANSWER_SECONDS
+from slow_link_helpers import slow_link
 from synapse_channel.cli import build_parser
-from synapse_channel.core.acl import OPERATION_SEAL, OPERATION_STOP, AclRule
+from synapse_channel.core.acl import OPERATION_READ, OPERATION_SEAL, OPERATION_STOP, AclRule
 from synapse_channel.core.attempt_markers import LANDED, AttemptMarker
 from synapse_channel.core.event_description import describe_event
 from synapse_channel.core.execution_outcome import OutcomeState
@@ -42,8 +43,10 @@ from synapse_channel.result_verification import verify_git_publication
 from synapse_channel.result_verification_attempt import AttemptCheck
 
 CUSTODIAN = "CUST/desk"
+BYSTANDER = "X/desk"
 _RECOVERY = AclRule(OPERATION_SEAL, "claim", "T*", "CUST", "the keeper ends lost attempts")
 _STOPPING = AclRule(OPERATION_STOP, "project", "P", "CUST", "the keeper stops the project")
+_READING = AclRule(OPERATION_READ, "claim", "T*", "X", "a bystander reads and ends nothing")
 
 
 @pytest.fixture
@@ -102,10 +105,10 @@ class _Lost:
         assert kept["status"] == "accepted", kept
         return int(kept["seq"])
 
-    async def command(self, action: str, *more: str) -> int:
-        """Run ``synapse operation seal`` or ``unmark`` as the custodian; return its exit code."""
-        words = ["--task", scene.TASK, "--name", CUSTODIAN, "--uri", self.run.uri]
-        words += ["--token", settle.credential(CUSTODIAN), "--operation-id", scene.OPERATION]
+    async def command(self, action: str, *more: str, name: str = CUSTODIAN, uri: str = "") -> int:
+        """Run ``synapse operation seal`` or ``unmark`` as ``name``; return its exit code."""
+        words = ["--task", scene.TASK, "--name", name, "--uri", uri or self.run.uri]
+        words += ["--token", settle.credential(name), "--operation-id", scene.OPERATION]
         words += ["--attempt-id", self.run.attempt, "--intent-sha256", self.run.digest]
         words += ["--repository", str(self.work), "--timeout", str(HANG_GUARD_SECONDS)]
         words += ["--ready-timeout", str(HANG_GUARD_SECONDS)]
@@ -137,7 +140,8 @@ async def _lost(store: EventStore, tmp_path: Path) -> AsyncIterator[_Lost]:
     candidate = _git(work, "commit-tree", tree, "-p", base, "-m", "x")
     _git(work, "update-ref", "refs/heads/main", base)
     target = {"repository": "origin", "branch": "main", "revision": candidate}
-    async with settle.bench(store, grants=settle.policy(_RECOVERY, _STOPPING)) as run:
+    grants = settle.policy(_RECOVERY, _STOPPING, _READING)
+    async with settle.bench(store, grants=grants) as run:
         await run.open(
             {"effect": "git_publication", "effect_target": target},
             pre_state=base,
@@ -206,6 +210,33 @@ async def test_the_marker_that_landed_ends_the_attempt_and_stays_until_then(
         replayed = await later.status()
     read = ("eligible", "reason", "attempt_state", "observation_seq", "admission_sha256")
     assert [replayed[name] for name in read] == [status[name] for name in read]
+
+
+async def test_a_marker_that_the_hub_does_not_record_stays_where_it_is(
+    store: EventStore, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A reader may not record it; a hub whose answer is lost may have, and nobody is told so."""
+    async with _lost(store, tmp_path) as lost:
+        applied = lost.marker.objects("sha1").applied
+        landed = f"the effect of attempt {lost.run.attempt} landed first; nothing sealed"
+        lost.land()
+        assert await lost.command("seal", name=BYSTANDER) == 1
+        first, second = capsys.readouterr().out.splitlines()
+        assert first == landed
+        assert second.startswith("applied marker record refused (not_authorised): ")
+        assert (lost.held(), _ends(store)) == (applied, [])
+
+        port = int(lost.run.uri.rsplit(":", 1)[1])
+        async with slow_link(port, b"operation_record_result") as (link, relay):
+            link.open.clear()
+            wait = ["--timeout", str(HUB_ANSWER_SECONDS)]
+            silent = await lost.command("seal", *wait, uri=f"ws://127.0.0.1:{relay}")
+            assert (silent, link.reached.is_set()) == (2, True)
+        assert capsys.readouterr().out.splitlines() == [
+            landed,
+            "applied marker record unconfirmed: the hub returned no answer",
+        ]
+        assert (lost.held(), len(_ends(store))) == (applied, 1)
 
 
 async def test_a_read_back_that_finds_a_seal_ends_the_eligibility(

@@ -14,14 +14,18 @@ evidence bundle and on the statement, are not the hub's: it opens neither docume
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable, Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
+from websockets.asyncio.client import connect
 
 import operation_attempt_scenario as scene
 import settlement_scenario as settle
+from hang_guard import HANG_GUARD_SECONDS
+from hub_e2e_helpers import read_until_type, send_json
 from synapse_channel.core.approvals import APPROVAL_NOTE_KIND, format_approval_note
 from synapse_channel.core.execution_outcome import OutcomeState
 from synapse_channel.core.persistence import EventStore
@@ -327,6 +331,30 @@ async def test_a_caller_that_is_not_authenticated_settles_nothing(store: EventSt
         assert (await admit(run, seen))["answer"] == "unauthenticated"
         assert (await retain(run, "7" * 64))["answer"] == "unauthenticated"
         assert await eligibility(run) == (False, "not_admitted")
+
+
+async def test_a_connection_that_lost_its_name_settles_under_no_other(
+    store: EventStore, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Its first token proved the first name, and a shared token proves no other one."""
+    caplog.set_level("INFO", logger="synapse.hub")
+    async with settle.bench(store) as run:
+        seen = await verified(run)
+        async with connect(run.uri) as lost:
+            first = {"sender": "X/desk", "token": settle.credential("X/desk")}
+            await send_json(lost, **first, type="heartbeat")
+            await read_until_type(lost, "welcome")
+            await send_json(lost, **first, type="who_request")
+            await read_until_type(lost, "who_snapshot")
+            assert run.hub.clients.revoke_name("X/desk") is not None
+
+            second = {"sender": "ADM/desk", "token": settle.SHARED, "idem_key": "second"}
+            await send_json(lost, **second, type=ADMIT, **run.admission(seen))
+            async with asyncio.timeout(HANG_GUARD_SECONDS):
+                while not (run.rows() or "frame dropped sender=ADM/desk " in caplog.text):
+                    await asyncio.sleep(0.01)
+        assert run.rows() == []
+        assert (await admit(run, seen))["answer"] == "recorded"
 
 
 async def test_everything_in_order_is_eligible_also_after_a_cold_start(store: EventStore) -> None:
