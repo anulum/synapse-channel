@@ -170,6 +170,62 @@ def counts_up(look, clock):
     assert sorted(found) == [("loop", 3.0), ("loop", 5.0), ("loop", 8.0), ("loop", 10.0)]
 
 
+def test_an_assertion_that_something_was_quick_is_counted(tmp_path: Path) -> None:
+    """The names of the measured time, both spellings of the comparison and a chain of them."""
+    source = """
+import asyncio, time
+QUICK = 0.35
+
+def direct(work):
+    started = time.monotonic()
+    work()
+    assert time.monotonic() - started < 5.0
+    assert time.perf_counter() - started <= QUICK
+
+def named(work):
+    began = time.perf_counter()
+    work()
+    ended = time.perf_counter()
+    elapsed = ended - began
+    assert 0.1 <= elapsed < 2, "too slow"
+    assert ended - began < 3
+
+async def in_a_loop(work):
+    loop = asyncio.get_running_loop()
+    began = loop.time()
+    assert work() and loop.time() - began < 4
+"""
+    found = [(limit.kind, limit.seconds) for limit in limits_in(_written(tmp_path, source))]
+    assert sorted(found) == [("elapsed", seconds) for seconds in (0.35, 2.0, 3.0, 4.0, 5.0)]
+
+
+def test_a_measured_time_with_another_meaning_is_left_out(tmp_path: Path) -> None:
+    """The guard, a lower bound, processor time, the wall clock and other numbers."""
+    source = """
+import time
+from hang_guard import HANG_GUARD_SECONDS
+
+def left_out(work, count, sizes):
+    started = time.monotonic()
+    work()
+    spent = time.monotonic() - started
+    assert spent < HANG_GUARD_SECONDS
+    assert spent < 60
+    assert spent > 5.0
+    assert spent >= 0.2
+    used = time.thread_time() - count
+    assert used < 5
+    assert time.process_time() - count < 5
+    assert time.time() - count < 5
+    assert count < 5
+    assert count - sizes < 5
+    assert started + 1 < 5
+    if spent < 5:
+        work()
+"""
+    assert list(limits_in(_written(tmp_path, source))) == []
+
+
 def test_a_loop_that_counts_its_pauses_is_counted_however_short_it_is(tmp_path: Path) -> None:
     text = """
 PAUSE = 0.5
@@ -452,7 +508,7 @@ def test_the_ceiling_must_equal_the_count_in_both_directions() -> None:
         ("[other]\n", "no [ceilings] table"),
         (
             "[ceilings]\nsleep = 1\n",
-            "'sleep' is not one of process, wait, loop, pauses, helper, keyword, client",
+            "'sleep' is not one of process, wait, loop, elapsed, pauses, helper, keyword, client",
         ),
         ("[ceilings]\nwait = 0\n", "wait must have a positive integer ceiling"),
         ("[ceilings]\nwait = true\n", "wait must have a positive integer ceiling"),

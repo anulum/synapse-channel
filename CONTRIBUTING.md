@@ -620,10 +620,12 @@ installed authority, migration exclusion or recovery custody.
   loop with its own `deadline = time.monotonic() + …` or `clock() - started < …`
   too, for a loop over `range(…)` that pauses between two looks (use `until` or
   `read_until`), for a number that a waiting function of the tests has as its
-  default or gets from a test, and for one that any other call takes as
-  `timeout=` or `…_timeout_seconds=`. Add `--list process`, `--list wait`,
-  `--list loop`, `--list pauses`, `--list helper` or `--list keyword` to see
-  them. The tests of all clients take `HANG_GUARD_MS` or `onThisHost(…)` from
+  default or gets from a test, for one that any other call takes as
+  `timeout=` or `…_timeout_seconds=`, and for an assertion that a measured time
+  stayed below a number. Load only adds time: where a test has to show that
+  something is quick, measure again until one attempt was. Add
+  `--list process`, `--list wait`, `--list loop`, `--list elapsed`,
+  `--list pauses`, `--list helper` or `--list keyword` to see them. The tests of all clients take `HANG_GUARD_MS` or `onThisHost(…)` from
   `clients/cockpit/test/hostTime.ts` for the same reason; `--list client` names
   the exceptions. The editor's integration tests are compiled on their own and
   have a copy of the rule in `clients/vscode/test/integration/hostTime.cts`.

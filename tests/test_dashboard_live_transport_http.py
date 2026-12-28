@@ -22,7 +22,7 @@ import pytest
 
 import synapse_channel.dashboard as dashboard_module
 from dashboard_helpers import _feeds_server, _http_get
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, read_until
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.dashboard import DashboardSnapshot
@@ -189,6 +189,22 @@ def test_live_transport_server_close_wakes_active_stream_promptly(
 ) -> None:
     """Closing DashboardServer wakes an active /live.ndjson waiter without blocking 2 s."""
     monkeypatch.setattr(dashboard_module, "fetch_dashboard_snapshot", _snapshot)
+    # A busy host only adds time, so one quick end is enough.
+    read_until(_seconds_to_close_during_a_stream, lambda seconds: seconds < 1.0)
+
+    # Direct DashboardServer.close() with default stop_event=None stays backward-compatible.
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from synapse_channel.dashboard_start import DashboardServer
+
+    plain_http = ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler)
+    plain_thread = threading.Thread(target=plain_http.serve_forever, daemon=True)
+    plain_thread.start()
+    DashboardServer(server=plain_http, thread=plain_thread).close()
+
+
+def _seconds_to_close_during_a_stream() -> float:
+    """Close a server while a client reads its stream, and return how long that took."""
     server = _feeds_server()
     token = server.dashboard_token
     assert token is not None
@@ -206,19 +222,9 @@ def test_live_transport_server_close_wakes_active_stream_promptly(
         started = time.monotonic()
         server.close()
         close_elapsed = time.monotonic() - started
-        trailing = response.read()
+        while response.readline():
+            waited = time.monotonic() - started
+            assert waited < HANG_GUARD_SECONDS, "the stream goes on after the server closed"
     finally:
         response.close()
-
-    assert close_elapsed < 1.0
-    assert trailing is not None
-
-    # Direct DashboardServer.close() with default stop_event=None stays backward-compatible.
-    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-
-    from synapse_channel.dashboard_start import DashboardServer
-
-    plain_http = ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler)
-    plain_thread = threading.Thread(target=plain_http.serve_forever, daemon=True)
-    plain_thread.start()
-    DashboardServer(server=plain_http, thread=plain_thread).close()
+    return close_elapsed

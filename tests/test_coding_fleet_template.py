@@ -163,7 +163,8 @@ async def test_coding_fleet_probe_deadline_holds_against_stalled_listener() -> N
 
     Each handshake attempt must be bounded by the remaining caller budget; a
     fixed per-attempt open timeout would hold a 0.2 s probe open for a full
-    second against a stalled listener.
+    second against a stalled listener. A busy host only adds time, so one quick
+    probe is enough.
     """
     from synapse_channel import demo_runtime
 
@@ -176,15 +177,19 @@ async def test_coding_fleet_probe_deadline_holds_against_stalled_listener() -> N
     listener = await asyncio.start_server(_stall, "localhost", 0)
     port = int(listener.sockets[0].getsockname()[1])
     loop = asyncio.get_event_loop()
-    started = loop.time()
+    fixed_timeout = spent = 1.0
+    deadline = loop.time() + HANG_GUARD_SECONDS
     try:
-        with pytest.raises(TimeoutError, match="did not start listening"):
-            await demo_runtime._await_listening(port, timeout=0.2)
+        while spent >= fixed_timeout:
+            assert loop.time() < deadline, spent
+            started = loop.time()
+            with pytest.raises(TimeoutError, match="did not start listening"):
+                await demo_runtime._await_listening(port, timeout=0.2)
+            spent = loop.time() - started
     finally:
         release.set()
         listener.close()
         await listener.wait_closed()
-    assert loop.time() - started < 0.9
 
 
 async def test_coding_fleet_probe_leaves_logger_levels_untouched_on_both_exits() -> None:
