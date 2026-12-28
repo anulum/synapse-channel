@@ -26,8 +26,8 @@ import hashlib
 import hmac
 import json
 import re
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
 from typing import TypeGuard
 
 from synapse_channel.core.acl import EVIDENCE, WOULD_ALLOW, AclPolicy, Target, evaluate_access
@@ -38,8 +38,7 @@ from synapse_channel.core.journal import EventKind
 from synapse_channel.core.merkle import (
     LEAF_PREFIX,
     InclusionProof,
-    build_proof,
-    build_root,
+    ProofTree,
     verify_inclusion,
 )
 from synapse_channel.core.persistence import EventStore, StoredEvent
@@ -232,11 +231,6 @@ def bundle_digest(document: Mapping[str, object]) -> str:
     return hashlib.sha256(bundle_canonical_preimage(document)).hexdigest()
 
 
-def _load_all_through(store: EventStore, through_seq: int | None) -> list[StoredEvent]:
-    """Read every stored event in sequence order up to ``through_seq``."""
-    return list(store.iter_events(through_seq=through_seq, apply_row_quarantine=False))
-
-
 def _check_full_access(
     *,
     operator: str | None,
@@ -267,18 +261,77 @@ def _check_full_access(
     return operator
 
 
-def _build_entry(
-    event: StoredEvent,
-    *,
-    disclose: bool,
-    proof: InclusionProof,
-) -> dict[str, object]:
-    """Encode one disclosed event or withheld stub with its RFC 6962 inclusion proof."""
-    entry: dict[str, object] = {
-        "seq": event.seq,
-        "ts_ms": round(event.ts * 1000),
-        "kind": event.kind,
-        "stub": not disclose,
+@dataclass
+class _RangeReading:
+    """The entries of one range, collected while the whole log passes into the tree.
+
+    Attributes
+    ----------
+    from_seq : int | None
+        First sequence of the range; ``None`` starts with the log.
+    level : str
+        Disclosure level of the bundle.
+    entries : list[dict[str, object]], default=field(default_factory=list)
+        Disclosed events and withheld stubs in log order, still without their proofs.
+    holds_secret : bool, default=False
+        Whether an event to disclose carries secret key material.
+    """
+
+    from_seq: int | None
+    level: str
+    entries: list[dict[str, object]] = field(default_factory=list)
+    holds_secret: bool = False
+
+    def passing(self, events: Iterable[StoredEvent]) -> Iterator[StoredEvent]:
+        """Yield every event, and keep what the bundle carries of those in the range."""
+        for event in events:
+            if self.from_seq is None or event.seq >= self.from_seq:
+                self._keep(event)
+            yield event
+
+    def _keep(self, event: StoredEvent) -> None:
+        """Add the entry of one event; the text of a withheld event is not kept."""
+        disclose = self.level == LEVEL_FULL or event.kind in AUTHORITATIVE_KINDS
+        entry: dict[str, object] = {
+            "seq": event.seq,
+            "ts_ms": round(event.ts * 1000),
+            "kind": event.kind,
+            "stub": not disclose,
+        }
+        if disclose and _contains_secret_key(event.payload):
+            self.holds_secret = True
+        elif disclose:
+            entry["event_json"] = _canonical_event_json(event)
+        self.entries.append(entry)
+
+
+def _check_requested_range(from_seq: int | None, to_seq: int | None) -> None:
+    """Refuse a range that no log can hold, before the log is read."""
+    given = [seq for seq in (from_seq, to_seq) if seq is not None]
+    if any(not _is_exact_int(seq) or seq < 1 for seq in given) or given != sorted(given):
+        raise ForensicBundleError("invalid sequence range", reason="invalid_range")
+
+
+def _committed_range(
+    tree: ProofTree, from_seq: int | None, to_seq: int | None, count: int
+) -> tuple[int, int]:
+    """Return the first and last sequence of the bundle, whose ``count`` events leave no gap."""
+    if not tree.tree_size:
+        raise ForensicBundleError("no events available to export", reason="empty_range")
+    first, last = tree.bounds
+    start = first if from_seq is None else from_seq
+    end = last if to_seq is None else to_seq
+    if end < start:
+        raise ForensicBundleError("invalid sequence range", reason="invalid_range")
+    if count != end - start + 1:
+        raise ForensicBundleError("event range contains sequence gaps", reason="range_gap")
+    return start, end
+
+
+def _prove_entry(entry: dict[str, object], proof: InclusionProof) -> dict[str, object]:
+    """Return ``entry`` with its leaf hash and its RFC 6962 audit path."""
+    return {
+        **entry,
         "leaf_hash": proof.leaf,
         "proof": {
             "index": proof.index,
@@ -286,44 +339,29 @@ def _build_entry(
             "path": list(proof.path),
         },
     }
-    if disclose:
-        if _contains_secret_key(event.payload):
-            raise ForensicBundleError(
-                "refusing to export secret key material in forensic bundle",
-                reason="secret_material_present",
-            )
-        entry["event_json"] = _canonical_event_json(event)
-    return entry
 
 
-def _select_contiguous_window(
-    all_events: list[StoredEvent], from_seq: int | None, to_seq: int | None
-) -> tuple[int, int, list[StoredEvent]]:
-    """Validate and return a gap-free ``[from_seq, to_seq]`` window of events."""
-    if not all_events:
-        raise ForensicBundleError("no events available to export", reason="empty_range")
-    start = all_events[0].seq if from_seq is None else from_seq
-    end = all_events[-1].seq if to_seq is None else to_seq
-    if not _is_exact_int(start) or not _is_exact_int(end) or start < 1 or end < start:
-        raise ForensicBundleError("invalid sequence range", reason="invalid_range")
-    window = [event for event in all_events if start <= event.seq <= end]
-    if [event.seq for event in window] != list(range(start, end + 1)):
-        raise ForensicBundleError("event range contains sequence gaps", reason="range_gap")
-    return start, end, window
-
-
-def _build_entries(
-    all_events: list[StoredEvent], window: list[StoredEvent], *, end: int, level: str
-) -> list[dict[str, object]]:
-    """Build disclosed and stub entries with RFC 6962 proofs for ``window``."""
-    entries: list[dict[str, object]] = []
-    for event in window:
-        proof = build_proof(all_events, event.seq, through_seq=end)
-        if proof is None:
-            raise ForensicBundleError("failed to build inclusion proof", reason="proof_error")
-        disclose = level == LEVEL_FULL or event.kind in AUTHORITATIVE_KINDS
-        entries.append(_build_entry(event, disclose=disclose, proof=proof))
-    return entries
+def _read_range(
+    store: EventStore, *, from_seq: int | None, to_seq: int | None, level: str
+) -> tuple[ProofTree, int, int, list[dict[str, object]]]:
+    """Read the log once; return its tree, both ends of the range and the proven entries."""
+    _check_requested_range(from_seq, to_seq)
+    reading = _RangeReading(from_seq=from_seq, level=level)
+    events = store.iter_events(through_seq=to_seq, apply_row_quarantine=False)
+    tree = ProofTree(reading.passing(events))
+    start, end = _committed_range(tree, from_seq, to_seq, len(reading.entries))
+    if reading.holds_secret:
+        raise ForensicBundleError(
+            "refusing to export secret key material in forensic bundle",
+            reason="secret_material_present",
+        )
+    # The range ends where the tree ends, so its entries belong to the last leaves.
+    offset = tree.tree_size - len(reading.entries)
+    proven = [
+        _prove_entry(entry, tree.proof_at(offset + place))
+        for place, entry in enumerate(reading.entries)
+    ]
+    return tree, start, end, proven
 
 
 def export_forensic_bundle(
@@ -352,10 +390,7 @@ def export_forensic_bundle(
         authorized_operator = _check_full_access(
             operator=operator, acl_policy=acl_policy, authenticated=authenticated
         )
-    all_events = _load_all_through(store, to_seq)
-    start, end, window = _select_contiguous_window(all_events, from_seq, to_seq)
-    root = build_root(all_events, through_seq=end)
-    entries = _build_entries(all_events, window, end=end, level=level)
+    tree, start, end, entries = _read_range(store, from_seq=from_seq, to_seq=to_seq, level=level)
     document: dict[str, object] = {
         "contract": CONTRACT_ID,
         "profile": PROFILE_FORENSIC,
@@ -364,8 +399,8 @@ def export_forensic_bundle(
         "cell_id": cell_id,
         "from_seq": start,
         "to_seq": end,
-        "tree_size": root.tree_size,
-        "merkle_root": root.root,
+        "tree_size": tree.tree_size,
+        "merkle_root": tree.root,
         "entries": entries,
     }
     preimage = bundle_canonical_preimage(document)

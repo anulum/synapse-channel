@@ -424,7 +424,6 @@ def test_bundle_cli_reports_trust_document_depth(
 def test_export_errors_secret_refusal_range_gaps_and_cli_roundtrip(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     key = SuiteKey(SUITE_ED25519, _SEED)
     with pytest.raises(ForensicBundleError) as e_nonobj:
@@ -528,11 +527,3 @@ def test_export_errors_secret_refusal_range_gaps_and_cli_roundtrip(
     bad_bundle = tmp_path / "bad.json"
     bad_bundle.write_text("{}", encoding="utf-8")
     assert cli.main(["bundle", "verify", str(bad_bundle), "--trust-file", str(trust_path)]) == 1
-
-    # Defensive proof-builder failure raises ForensicBundleError("proof_error").
-    monkeypatch.setattr("synapse_channel.core.forensic_bundle.build_proof", lambda *_a, **_k: None)
-    proof_store = _seed_store(tmp_path / "proof_fail.db")
-    with pytest.raises(ForensicBundleError) as e_pf:
-        export_forensic_bundle(proof_store, scope="s", level=LEVEL_AUTHORITATIVE, signing_key=key)
-    assert e_pf.value.reason == "proof_error"
-    proof_store.close()

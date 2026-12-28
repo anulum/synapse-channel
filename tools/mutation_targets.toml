@@ -38,7 +38,11 @@ timeout = 300
 [[target]]
 name = "merkle"
 module = "src/synapse_channel/core/merkle.py"
-tests = ["tests/test_merkle.py", "tests/test_merkle_viewed_root.py"]
+tests = [
+  "tests/test_merkle.py",
+  "tests/test_merkle_viewed_root.py",
+  "tests/test_proof_tree.py",
+]
 floor = "105/108"
 timeout = 300
 

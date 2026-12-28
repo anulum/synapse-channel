@@ -28,9 +28,10 @@ and inclusion — not the semantic correctness of the coordination it records.
 
 Committing a root is bounded-memory: :func:`run_root` streams events off the
 store cursor into a :class:`RunningRoot`, which holds only the ``O(log n)``
-subtree peaks, so a multi-year log commits without loading into RAM. Building an
-*inclusion proof* (:func:`run_proof`) still materialises the committed leaves —
-an audit path needs subtree hashes across the whole tree.
+subtree peaks, so a multi-year log commits without loading into RAM. An
+*inclusion proof* needs subtree hashes from the whole tree, so a
+:class:`ProofTree` keeps them: about 72 bytes for each event, never the event
+itself. It is built once and then answers any number of proofs.
 """
 
 from __future__ import annotations
@@ -39,7 +40,9 @@ import hashlib
 import hmac
 import json
 import re
-from collections.abc import Callable, Sequence
+from array import array
+from bisect import bisect_left
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -51,6 +54,9 @@ LEAF_PREFIX = b"\x00"
 
 NODE_PREFIX = b"\x01"
 """RFC 6962 domain-separation prefix for an interior-node hash."""
+
+HASH_BYTES = hashlib.sha256().digest_size
+"""Length of one node hash in bytes."""
 
 EMPTY_ROOT = hashlib.sha256(b"").hexdigest()
 """Root of an empty log: the SHA-256 of the empty string, per RFC 6962."""
@@ -154,11 +160,7 @@ class RunningRoot:
             sequence — the commitment is defined over the log in log order.
         """
         if self._size and event.seq <= self._last_seq:
-            msg = (
-                f"events must stream in ascending sequence order: "
-                f"got seq {event.seq} after {self._last_seq}"
-            )
-            raise ValueError(msg)
+            raise ValueError(_out_of_order(event.seq, self._last_seq))
         if not self._size:
             self._first_seq = event.seq
         self._last_seq = event.seq
@@ -198,6 +200,115 @@ class RunningRoot:
             first_seq=self._first_seq,
             last_seq=self._last_seq,
             through_seq=through_seq or 0,
+        )
+
+
+class ProofTree:
+    """Every node hash of an RFC 6962 tree, so that many proofs cost one reading.
+
+    A :class:`RunningRoot` can state the root and no more. This tree also keeps
+    the hashes that audit paths are made of. The events are read once, in log
+    order, and none of them is kept, so the memory does not depend on the size
+    of their payloads. Each proof is then ``O(log n)`` look-ups.
+
+    The levels are built upwards from the leaves, and a last node without a
+    partner moves up unchanged. That gives the same tree as the recursive split
+    at the largest power of two below the size.
+
+    Parameters
+    ----------
+    events : Iterable[StoredEvent]
+        The events to commit, in ascending sequence order.
+
+    Raises
+    ------
+    ValueError
+        If the sequences do not strictly ascend.
+    """
+
+    __slots__ = ("_levels", "_root", "_seqs")
+
+    def __init__(self, events: Iterable[StoredEvent]) -> None:
+        self._seqs = array("q")
+        leaves = bytearray()
+        for event in events:
+            if self._seqs and event.seq <= self._seqs[-1]:
+                raise ValueError(_out_of_order(event.seq, self._seqs[-1]))
+            self._seqs.append(event.seq)
+            leaves += leaf_hash(event)
+        self._levels = [leaves]
+        while len(self._levels[-1]) > HASH_BYTES:
+            self._levels.append(_parent_level(self._levels[-1]))
+        self._root = self._levels[-1].hex() or EMPTY_ROOT
+
+    @property
+    def tree_size(self) -> int:
+        """Number of events in the tree."""
+        return len(self._seqs)
+
+    @property
+    def root(self) -> str:
+        """The RFC 6962 root as hex."""
+        return self._root
+
+    @property
+    def bounds(self) -> tuple[int, int]:
+        """First and last committed sequence, or ``(0, 0)`` for an empty tree."""
+        return (self._seqs[0], self._seqs[-1]) if self._seqs else (0, 0)
+
+    def proof(self, seq: int) -> InclusionProof | None:
+        """Return the inclusion proof of the event at ``seq``.
+
+        Parameters
+        ----------
+        seq : int
+            Sequence of the event to prove.
+
+        Returns
+        -------
+        InclusionProof | None
+            The audit path, or ``None`` when no event of the tree has that sequence.
+        """
+        index = bisect_left(self._seqs, seq)
+        if index == self.tree_size or self._seqs[index] != seq:
+            return None
+        return self.proof_at(index)
+
+    def proof_at(self, index: int) -> InclusionProof:
+        """Return the inclusion proof of the event at one place of the committed order.
+
+        Parameters
+        ----------
+        index : int
+            Zero-based leaf index, below :attr:`tree_size`.
+
+        Returns
+        -------
+        InclusionProof
+            The audit path of that event.
+
+        Raises
+        ------
+        IndexError
+            If the tree has no leaf at ``index``.
+        """
+        if not 0 <= index < self.tree_size:
+            msg = f"no leaf at index {index} in a tree of {self.tree_size}"
+            raise IndexError(msg)
+        path: list[str] = []
+        place = index
+        for level in self._levels[:-1]:
+            sibling = _node_at(level, place ^ 1)
+            if sibling:
+                path.append(sibling.hex())
+            place >>= 1
+        return InclusionProof(
+            seq=self._seqs[index],
+            index=index,
+            tree_size=self.tree_size,
+            leaf=_node_at(self._levels[0], index).hex(),
+            path=tuple(path),
+            root=self._root,
         )
 
 
@@ -245,20 +356,7 @@ def build_proof(
     InclusionProof | None
         The audit path, or ``None`` when no committed event has that sequence.
     """
-    selected = _selected_events(events, through_seq)
-    index = next((i for i, event in enumerate(selected) if event.seq == seq), None)
-    if index is None:
-        return None
-    leaves = [leaf_hash(event) for event in selected]
-    path = _audit_path(index, leaves)
-    return InclusionProof(
-        seq=seq,
-        index=index,
-        tree_size=len(leaves),
-        leaf=leaves[index].hex(),
-        path=tuple(node.hex() for node in path),
-        root=_merkle_tree_hash(leaves).hex(),
-    )
+    return ProofTree(_selected_events(events, through_seq)).proof(seq)
 
 
 def _decode_proof_hash(value: object) -> bytes | None:
@@ -396,7 +494,15 @@ def run_proof(
     ValueError
         If the event store does not exist.
     """
-    return build_proof(_load_events(db_path, key_file=key_file), seq, through_seq=through_seq)
+    path = Path(db_path)
+    if not path.exists():
+        msg = f"missing event store: {path}"
+        raise ValueError(msg)
+    store = EventLogReader(path, key_file=key_file)
+    try:
+        return ProofTree(store.iter_events(through_seq=through_seq)).proof(seq)
+    finally:
+        store.close()
 
 
 def root_to_json(root: MerkleRoot) -> dict[str, object]:
@@ -519,6 +625,25 @@ def _selected_events(
     return [event for event in ordered if event.seq <= through_seq]
 
 
+def _out_of_order(seq: int, last_seq: int) -> str:
+    """Return the refusal of an event that does not follow the last one in log order."""
+    return f"events must stream in ascending sequence order: got seq {seq} after {last_seq}"
+
+
+def _node_at(level: bytearray, place: int) -> bytearray:
+    """Return the hash at ``place`` of one tree level, empty behind its last node."""
+    return level[place * HASH_BYTES : (place + 1) * HASH_BYTES]
+
+
+def _parent_level(level: bytearray) -> bytearray:
+    """Return the level above ``level``; a last node without a partner moves up unchanged."""
+    parents = bytearray()
+    for at in range(0, len(level), 2 * HASH_BYTES):
+        left, right = level[at : at + HASH_BYTES], level[at + HASH_BYTES : at + 2 * HASH_BYTES]
+        parents += _node_hash(left, right) if right else left
+    return parents
+
+
 def _canonical_event_bytes(event: StoredEvent) -> bytes:
     """Return the stable canonical encoding of one event.
 
@@ -531,7 +656,7 @@ def _canonical_event_bytes(event: StoredEvent) -> bytes:
     )
 
 
-def _node_hash(left: bytes, right: bytes) -> bytes:
+def _node_hash(left: bytes | bytearray, right: bytes | bytearray) -> bytes:
     """Return the RFC 6962 interior-node hash of two child hashes."""
     return hashlib.sha256(NODE_PREFIX + left + right).digest()
 
@@ -556,17 +681,6 @@ merkle_tree_hash = _merkle_tree_hash
 """Public name of the RFC 6962 Merkle Tree Hash, shared with AEF tree heads."""
 
 
-def _audit_path(index: int, leaves: Sequence[bytes]) -> list[bytes]:
-    """Return the RFC 6962 audit path for ``index`` within ``leaves``."""
-    size = len(leaves)
-    if size <= 1:
-        return []
-    split = _largest_power_of_two_below(size)
-    if index < split:
-        return [*_audit_path(index, leaves[:split]), _merkle_tree_hash(leaves[split:])]
-    return [*_audit_path(index - split, leaves[split:]), _merkle_tree_hash(leaves[:split])]
-
-
 def _audit_path_length(index: int, size: int) -> int:
     """Return the expected audit-path length for ``index`` in a tree of ``size``."""
     if size <= 1:
@@ -585,18 +699,3 @@ def _root_from_path(index: int, size: int, leaf: bytes, path: Sequence[bytes]) -
     if index < split:
         return _node_hash(_root_from_path(index, split, leaf, path[:-1]), path[-1])
     return _node_hash(path[-1], _root_from_path(index - split, size - split, leaf, path[:-1]))
-
-
-def _load_events(
-    db_path: str | Path, *, key_file: str | Path | None = None
-) -> tuple[StoredEvent, ...]:
-    """Load all events from an event store, raising if it is missing."""
-    path = Path(db_path)
-    if not path.exists():
-        msg = f"missing event store: {path}"
-        raise ValueError(msg)
-    store = EventLogReader(path, key_file=key_file)
-    try:
-        return tuple(store.read_all())
-    finally:
-        store.close()

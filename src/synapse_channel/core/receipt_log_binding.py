@@ -45,8 +45,8 @@ from synapse_channel.core.journal import EventKind, record_release_receipt_bindi
 from synapse_channel.core.merkle import (
     InclusionProof,
     MerkleRoot,
+    ProofTree,
     RunningRoot,
-    build_proof,
     leaf_hash,
     proof_from_json,
     proof_to_json,
@@ -222,8 +222,7 @@ def build_proof_from_log(
     log: ReadableEventLog, seq: int, *, through_seq: int
 ) -> InclusionProof | None:
     """Build an RFC 6962 inclusion proof for ``seq`` within ``log`` through ``through_seq``."""
-    events = tuple(log.iter_events(through_seq=through_seq))
-    return build_proof(events, seq, through_seq=through_seq)
+    return ProofTree(log.iter_events(through_seq=through_seq)).proof(seq)
 
 
 def parse_release_receipt_record_request(
