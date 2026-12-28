@@ -8,8 +8,9 @@
 """``synapse operation seal``, ``unmark`` and ``state``.
 
 ``state`` asks the hub which attempts an operation has and what state each is
-in; the hub answers only an identity holding ``operation-evidence`` or
-``operation-seal`` on the task.
+in; the hub answers only an identity holding ``operation-read``,
+``operation-evidence`` or ``operation-seal`` on the task. With ``--json`` it also
+prints the latest approval note about the operation's intent.
 
 ``seal`` ends an attempt whose executor fell silent, for certain. On one
 connection it asks the hub for the attempt's state and refuses unless it is
@@ -271,11 +272,12 @@ async def _show_state(link: _HubLink, args: argparse.Namespace) -> int:
         [item for item in listed if isinstance(item, dict)] if isinstance(listed, list) else []
     )
     if args.json:
-        rendered = {"closed": answer.get("closed") is True, "attempts": attempts}
+        closed, approval = answer.get("closed") is True, answer.get("approval")
+        rendered = {"closed": closed, "attempts": attempts, "approval": approval}
         print(json.dumps(rendered, indent=2, sort_keys=True))
         return EXIT_DONE
-    closed = " (closed)" if answer.get("closed") is True else ""
-    print(f"operation {args.operation_id}{closed}: {len(attempts)} attempt(s)")
+    ending = " (closed)" if answer.get("closed") is True else ""
+    print(f"operation {args.operation_id}{ending}: {len(attempts)} attempt(s)")
     for item in attempts:
         print(f"  {item.get('attempt_id')} {item.get('state')} by {item.get('executor')}")
     return EXIT_DONE

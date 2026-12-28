@@ -185,7 +185,7 @@ def test_a_seal_ends_the_open_attempt_and_only_another_identity_reconciles_it() 
     attempts.note_verification(OPERATION, "Q/checker", effect="absent", result="verified")
     assert attempts.summary(OPERATION) == (
         True,
-        (AttemptSummary(ATTEMPT, "P/worker", STATE_CLOSED),),
+        (AttemptSummary(ATTEMPT, "P/worker", STATE_CLOSED, 7),),
     )
 
 
@@ -198,7 +198,7 @@ def test_a_seal_of_an_ended_or_unknown_attempt_changes_nothing() -> None:
     assert attempts.summary("op:unknown") is None
     assert attempts.summary(OPERATION) == (
         False,
-        (AttemptSummary(ATTEMPT, "P/worker", STATE_ENDED),),
+        (AttemptSummary(ATTEMPT, "P/worker", STATE_ENDED, 7),),
     )
 
 

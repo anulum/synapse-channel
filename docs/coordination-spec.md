@@ -1589,23 +1589,31 @@ answer with the attempt state `sealed`.
 **Pinned by.** `tests/test_operation_seals.py`,
 `tests/test_hub_operation_seals.py`.
 
-### INV-OA-7 — an operation's attempts are read only by holders on the task
+### INV-OA-7 — an operation is read only by holders on the task
 
 **Normative.** An `operation_state` request MUST be answered only to an
-identity that holds `operation-evidence` or `operation-seal` on the named task,
-which the handler enforces also on a hub without an ACL policy. Any other
-identity MUST receive `not_authorised` and no attempt, state or closure. An
+identity that holds `operation-read`, `operation-evidence` or `operation-seal` on
+the named task, which the handler enforces also on a hub without an ACL policy.
+`operation-read` MUST grant no writing request. Any other identity MUST receive
+`not_authorised` and no attempt, state, closure, approval or intent. An
 operation not declared on the named task MUST be answered `unknown_operation`.
 The answer MUST list each attempt's id, executor and state (from the closed set
 `open`, `applied`, `sealed`, `ended`, `reconciled` or `closed`, with `none`
-when no attempt exists in `live.attempt_state`) and whether the
-operation is closed, and MUST journal nothing.
+when no attempt exists in `live.attempt_state`), the `approval_seq` it consumed,
+whether the operation is closed, and the latest approval note about its intent
+with its author and reason, and MUST journal nothing. When the request asks for it,
+the answer MUST carry the canonical text of the declared intent if and only if the
+SHA-256 of that text is the declared `intent_sha256`; otherwise it MUST carry an
+empty text and one of `no_intent`, `row_unreadable` and `digest_mismatch`.
 
 **Implementation.** `core/handlers/operation_state.py`,
+`core/acl.py:may_read_operations`,
+`core/operation_intent_text.py:read_declared_intent`,
 `core/operation_attempt_ledger.py:AttemptLedger.summary`,
 `core/operation_attempt_ledger.py:ATTEMPT_STATES`.
 
 **Pinned by.** `tests/test_hub_operation_seals.py`,
+`tests/test_hub_operation_read.py`,
 `tests/test_operation_attempt_ledger.py`
 (`test_attempt_states_pin_the_wire_set_and_applied_precedence_survives_restore`).
 

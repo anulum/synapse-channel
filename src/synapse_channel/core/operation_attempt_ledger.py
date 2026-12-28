@@ -229,11 +229,24 @@ class _Operation:
 
 @dataclass(frozen=True)
 class AttemptSummary:
-    """One attempt as ``operation_state`` reports it."""
+    """One attempt as ``operation_state`` reports it.
+
+    Attributes
+    ----------
+    attempt_id : str
+        Name of the attempt.
+    executor : str
+        Who opened it.
+    state : str
+        Its state, one of the ``STATE_`` words of this module.
+    approval_seq : int, default=0
+        Place in the journal of the approval that it consumed.
+    """
 
     attempt_id: str
     executor: str
     state: str
+    approval_seq: int = 0
 
 
 @dataclass(frozen=True)
@@ -1229,7 +1242,10 @@ class AttemptLedger:
             return None
         attempts = tuple(
             AttemptSummary(
-                item.attempt_id, item.executor, self.attempt_state(operation_id, item.attempt_id)
+                item.attempt_id,
+                item.executor,
+                self.attempt_state(operation_id, item.attempt_id),
+                item.approval_seq,
             )
             for item in entry.attempts
         )

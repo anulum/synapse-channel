@@ -67,6 +67,11 @@ async def _opened(seats: _Seats) -> tuple[int, str, str]:
     return epoch, digest, str(opened["attempt_id"])
 
 
+MALFORMED = (
+    "an operation_state request names a task and an operation id; with_intent is true or false"
+)
+
+
 def _seal(attempt: str, digest: str, **changes: Any) -> dict[str, Any]:
     """Return a seal record's fields naming this attempt's ``sealed`` blob, read back."""
     marker = AttemptMarker(scene.OPERATION, attempt, digest)
@@ -228,13 +233,14 @@ async def test_operation_state_answers_holders_only_and_journals_nothing(tmp_pat
                 malformed = await _state(seats.recovery, operation_id="op 9")
                 no_task = await _state(seats.recovery, task_id="")
                 control = await _state(seats.recovery, task_id="T\x01")
+                unclear = await _state(seats.recovery, with_intent="yes")
                 unchanged = store.max_seq()
     finally:
         store.close()
     assert (stranger["status"], stranger["reason"], stranger["payload"]) == (
         "refused",
         "not_authorised",
-        f"{STRANGER} holds neither operation-evidence nor operation-seal for {scene.TASK}",
+        f"{STRANGER} holds no grant that reads the operations of {scene.TASK}",
     )
     assert "attempts" not in stranger and "closed" not in stranger
     # An operation that does not exist reads the same to a stranger: no existence oracle.
@@ -253,12 +259,12 @@ async def test_operation_state_answers_holders_only_and_journals_nothing(tmp_pat
     )
     assert (malformed["reason"], malformed["payload"]) == (
         "invalid_request",
-        "an operation_state request names a task and an operation id",
+        MALFORMED,
     )
-    for refused in (no_task, control):
+    for refused in (no_task, control, unclear):
         assert (refused["reason"], refused["payload"]) == (
             "invalid_request",
-            "an operation_state request names a task and an operation id",
+            MALFORMED,
         )
     assert unchanged == written
 

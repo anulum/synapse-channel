@@ -635,7 +635,8 @@ does not add agent grades to protocol envelopes.
   approval follows a trigger is not enforced; an actor's own step down is
   available either way.
 - **Operation state:** `operation_state` names `task_id` and `operation_id` and
-  reads that operation's attempts. It is answered only to an identity holding
+  reads that operation's attempts; with `with_intent: true` also the text of its
+  intent. It is answered only to an identity holding `operation-read`,
   `operation-evidence` or `operation-seal` on the task, which the handler
   enforces also on a hub without an ACL policy; anyone else is refused
   `not_authorised` and learns nothing. An operation not declared on the named
@@ -1043,12 +1044,19 @@ Clients and dashboards retain the prior task until an accepted write arrives.
   `operation_id` and `request_id`; when accepted, `closed`, the declared
   `effect`, its `effect_target` and the `intent_sha256` the hub holds (empty
   without an intent), `attempts`, one
-  object per attempt with `attempt_id`, `executor` and `state` (`open`,
-  `applied`, `sealed`, `ended`, `reconciled` or `closed`), and `stopped_by`: the
+  object per attempt with `attempt_id`, `executor`, `state` (`open`,
+  `applied`, `sealed`, `ended`, `reconciled` or `closed`) and the `approval_seq`
+  it consumed; `approval`: the latest approval note about the intent with `seq`,
+  `state` (`requested`, `approved` or `rejected`), `author` and `reason` (`null`
+  when the journal does not give the note back), or `null` without a note;
+  and `stopped_by`: the
   narrowest stopped scope that contains the operation as `scope` and `seq`,
   with that stop's computed `state`, `profile`, `profile_says`, `blocking` and
   `counts`, or `null`; and `level`: the operation's `level` with the
-  `line_scope` and `line_seq` of its latest level record, or `null` for both.
+  `line_scope` and `line_seq` of its latest level record, or `null` for both. An
+  answer to `with_intent` also carries `intent_json`, the RFC 8785 text of the
+  intent whose SHA-256 is `intent_sha256`, and `intent_refusal`, empty when the
+  text is given, else `no_intent`, `row_unreadable` or `digest_mismatch`.
   `operation_level_result` answers an `operation_level` with `answer`, the
   sentence in `payload`, `scope`, `level`, `from`, `epoch`, the journal `seq`
   of the answer's row, `hub_time` and `request_key`, with `live.replayed`.

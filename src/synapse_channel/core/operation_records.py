@@ -86,6 +86,11 @@ from synapse_channel.core.operation_attempt_ledger import (
     STATE_OPEN,
     AttemptLedger,
 )
+from synapse_channel.core.operation_intent_text import (
+    INTENT_UNREADABLE,
+    DeclaredIntent,
+    read_declared_intent,
+)
 from synapse_channel.core.operation_seals import (
     REFUSED_ATTEMPT_ENDED,
     REFUSED_ATTEMPT_UNKNOWN,
@@ -477,6 +482,7 @@ class _Entry:
     seal_records: int = 0
     closing_readback_records: int = 0
     reconciliation_records: int = 0
+    declared_seq: int = 0
 
 
 def is_reconciliation_verification(
@@ -583,7 +589,8 @@ class OperationLedger:
                 raw_sender = event.payload.get("sender")
                 declarer = raw_sender if isinstance(raw_sender, str) else None
                 self._entries.setdefault(
-                    operation_id, _Entry(task_id, effect, target, declarer=declarer)
+                    operation_id,
+                    _Entry(task_id, effect, target, declarer=declarer, declared_seq=event.seq),
                 )
             return
         if event.kind not in (
@@ -675,6 +682,13 @@ class OperationLedger:
         entry = self._entries.get(operation_id)
         return {} if entry is None else dict(entry.target)
 
+    def intent_of(self, operation_id: str) -> DeclaredIntent:
+        """Return the text of the declared intent from the journal, or why there is none."""
+        entry, fact = self._entries.get(operation_id), self._attempts.operation(operation_id)
+        if self._store is None or entry is None or fact is None:
+            return DeclaredIntent("", INTENT_UNREADABLE)
+        return read_declared_intent(self._store, entry.declared_seq, fact.intent_sha256)
+
     def records_of(self, operation_id: str) -> int:
         """Return the number of general rows kept for ``operation_id``."""
         entry = self._entries.get(operation_id)
@@ -719,9 +733,16 @@ class OperationLedger:
         target: Mapping[str, str] | None = None,
         *,
         declarer: str | None = None,
+        declared_seq: int = 0,
     ) -> None:
-        """Remember one journalled declaration, its target and optionally its declarer."""
-        self._entries[operation_id] = _Entry(task_id, effect, dict(target or {}), declarer=declarer)
+        """Remember one journalled declaration: its target, its declarer and its place."""
+        self._entries[operation_id] = _Entry(
+            task_id,
+            effect,
+            dict(target or {}),
+            declarer=declarer,
+            declared_seq=declared_seq,
+        )
 
     def add_record(self, operation_id: str) -> None:
         """Count one general outcome, verification or unread read-back row."""

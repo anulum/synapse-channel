@@ -54,6 +54,7 @@ OPERATION_LEVEL = "operation-level"
 OPERATION_JUDGE = "operation-judge"
 OPERATION_ADMIT = "operation-admit"
 OPERATION_CUSTODY = "operation-custody"
+OPERATION_READ = "operation-read"
 IDENTITY_ENROLL = "identity-enroll"
 ENTITLEMENT_ADVERTISE = "entitlement-advertise"
 EVIDENCE = "evidence"
@@ -90,6 +91,7 @@ PERMISSIONS = frozenset(
         OPERATION_JUDGE,
         OPERATION_ADMIT,
         OPERATION_CUSTODY,
+        OPERATION_READ,
         IDENTITY_ENROLL,
         ENTITLEMENT_ADVERTISE,
         EVIDENCE,
@@ -174,7 +176,8 @@ can never land. Target kind is ``claim``; the pattern matches the task id. No
 identity holds it by default; grant it to a recovery or custody role, not to
 every worker. The handler enforces it even when ``--require-acl`` is off.
 ``operation_state``, which lists an operation's attempts, is answered to holders
-of ``OPERATION_EVIDENCE`` or ``OPERATION_SEAL`` on the task, by its handler.
+of ``OPERATION_READ``, ``OPERATION_EVIDENCE`` or ``OPERATION_SEAL`` on the task, by
+its handler.
 
 ``OPERATION_STOP`` grants an identity the right to stop a scope of operations
 (``operation_stop``): no new attempt opens and no approval is admitted in it
@@ -217,6 +220,12 @@ cannot admit or invalidate attempts.
 right to record or withdraw custody bound to an exact admitted row digest for an
 operation attempt. Target kind is ``claim``; the pattern matches the task id.
 Always enforced, even on an open hub.
+
+``OPERATION_READ`` grants an identity the right to read an operation declared on a
+task: its attempts and its intent (``operation_state``) and the settlement of an
+attempt (``operation_settlement``). It writes nothing, so an approver, a judge or a
+custodian can read without the right to add evidence. Target kind is ``claim``; the
+pattern matches the task id. Always enforced, even on an open hub.
 
 ``EVIDENCE`` grants an authenticated recorder the right to append a bounded
 enforcement record. The shipped guard-denial target is
@@ -422,6 +431,18 @@ def task_grant(policy: AclPolicy | None, subject: str, task_id: str, permission:
         policy=policy,
     )
     return decision.decision == WOULD_ALLOW
+
+
+OPERATION_READERS = (OPERATION_READ, OPERATION_EVIDENCE, OPERATION_SEAL)
+"""The grants on a task that each let their holder read its operations."""
+
+
+def may_read_operations(policy: AclPolicy | None, subject: str, task_id: str) -> bool:
+    """Return whether ``subject`` may read the operations declared on ``task_id``.
+
+    Any grant of :data:`OPERATION_READERS` is enough; no policy grants nothing.
+    """
+    return any(task_grant(policy, subject, task_id, permission) for permission in OPERATION_READERS)
 
 
 def scope_grant(

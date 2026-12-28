@@ -38,10 +38,8 @@ from typing import TYPE_CHECKING, Any
 from synapse_channel.core.acl import (
     OPERATION_ADMIT,
     OPERATION_CUSTODY,
-    OPERATION_EVIDENCE,
-    OPERATION_SEAL,
     Target,
-    task_grant,
+    may_read_operations,
 )
 from synapse_channel.core.atomic_operations import OperationDraft
 from synapse_channel.core.coordination_settlement import (
@@ -254,10 +252,6 @@ async def handle_operation_custody_withdrawal(
     )
 
 
-_READERS = (OPERATION_EVIDENCE, OPERATION_SEAL)
-"""The grants that let a caller read: the same ones as for ``operation_state``."""
-
-
 def _status_fields(status: SettlementStatus, state: str) -> dict[str, object]:
     return {
         "attempt_state": state,
@@ -279,7 +273,7 @@ def _status(hub: OperationSettlementContext, sender: str, query: SettlementQuery
     if ledger is None:
         return _Answer(REFUSED_NO_JOURNAL, "this hub keeps no journal")
     task = hub.operation_records.task_of(query.operation_id) or ""
-    if not any(task_grant(hub.acl_policy, sender, task, permission) for permission in _READERS):
+    if not may_read_operations(hub.acl_policy, sender, task):
         return _Answer("not_authorised", f"{sender} may not read the settlement of this operation")
     ledger.catch_up()
     try:

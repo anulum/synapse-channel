@@ -22,6 +22,7 @@ import pytest
 
 import operation_attempt_scenario as scene
 import settlement_scenario as settle
+from synapse_channel.core.approvals import APPROVAL_NOTE_KIND, format_approval_note
 from synapse_channel.core.execution_outcome import OutcomeState
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
@@ -117,6 +118,25 @@ async def actor_settles_its_own_work(run: settle.Bench) -> None:
     assert own["answer"] == "actor_forbidden"
 
 
+async def another_seat_takes_the_declared_task_over(run: settle.Bench) -> None:
+    """Only the declarer opens an attempt, so no hub has an executor beside a declarer."""
+    worker = run.seats[scene.WORKER]
+    digest = await scene.declare(worker, await scene.claim(worker), intent=scene.statement())
+    await scene.review(run.seats[scene.REVIEWER], digest)
+    await scene.approve(run.seats[scene.APPROVER], digest)
+    await scene.answer(
+        worker,
+        lambda: worker.agent.release(scene.TASK),
+        lambda frame: (
+            frame.get("type") == MessageType.RELEASE_GRANTED and frame.get("task_id") == scene.TASK
+        ),
+    )
+    heir = run.seats[scene.CHECKER]
+    opened = await scene.attempt(heir, await scene.claim(heir), digest, "k1")
+    assert (opened["answer"], opened.get("attempt_id") or "") == ("not_claim_holder", "")
+    assert run.rows() == []
+
+
 async def caller_without_the_grant(run: settle.Bench) -> None:
     """The one that may keep cannot admit, and the one that may admit cannot keep."""
     seen = await verified(run)
@@ -189,6 +209,31 @@ async def correction_after_custody(run: settle.Bench) -> None:
     assert (await run.ask(settle.CUSTODIAN, WITHDRAW, "w", **named))["answer"] == "recorded"
 
 
+async def approval_withdrawn_before_the_opening(run: settle.Bench) -> None:
+    """The latest note decides, so no attempt opens and there is nothing to settle."""
+    worker, approver = run.seats[scene.WORKER], run.seats[scene.APPROVER]
+    epoch = await scene.claim(worker)
+    digest = await scene.declare(worker, epoch, intent=scene.statement())
+    await scene.review(run.seats[scene.REVIEWER], digest)
+    await scene.approve(approver, digest)
+    text = format_approval_note(subject=f"sha256:{digest}", state="rejected", reason="early")
+    await scene.note(approver, APPROVAL_NOTE_KIND, text)
+    opened = await scene.attempt(worker, epoch, digest, "k1")
+    assert (opened["answer"], opened.get("attempt_id") or "") == ("not_approved", "")
+    assert run.rows() == []
+
+
+async def approval_withdrawn_after_the_opening(run: settle.Bench) -> None:
+    """The attempt was opened on the approval, so its result is judged as any other."""
+    await run.open()
+    text = format_approval_note(subject=f"sha256:{run.digest}", state="rejected", reason="late")
+    await scene.note(run.seats[scene.APPROVER], APPROVAL_NOTE_KIND, text)
+    await run.end()
+    digest = (await admit(run, await run.observe()))["admission_sha256"]
+    assert (await retain(run, digest))["answer"] == "recorded"
+    assert await eligibility(run) == (True, "eligible")
+
+
 async def generation_and_rules_disagree(run: settle.Bench) -> None:
     """The intent names compiled rules, and this hub reads no generation of them."""
     seen = await verified(run, rule_generation="sha256:" + "a" * 64)
@@ -238,6 +283,7 @@ CASES: dict[str, Callable[[settle.Bench], Awaitable[None]]] = {
     "custody-of-another-admission": custody_of_another_admission,
     "the-observer-is-the-executor": observer_is_the_executor,
     "an-actor-settles-its-own-work": actor_settles_its_own_work,
+    "another-seat-takes-the-declared-task-over": another_seat_takes_the_declared_task_over,
     "a-caller-without-the-grant": caller_without_the_grant,
     "an-observation-without-an-effect": observation_without_an_effect,
     "a-contradiction-after-custody": contradiction_after_custody,
@@ -247,6 +293,8 @@ CASES: dict[str, Callable[[settle.Bench], Awaitable[None]]] = {
         second_judgement_after_a_repaired_contradiction
     ),
     "a-correction-to-refused-after-custody": correction_after_custody,
+    "an-approval-withdrawn-before-the-opening": approval_withdrawn_before_the_opening,
+    "an-approval-withdrawn-after-the-opening": approval_withdrawn_after_the_opening,
     "generation-and-rules-disagree": generation_and_rules_disagree,
     "a-field-that-the-request-does-not-know": field_that_the_request_does_not_know,
     "an-observation-older-than-the-end": observation_older_than_the_end,

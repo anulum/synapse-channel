@@ -25,7 +25,7 @@ journal and decide; the hub alone writes.
 | `operation_admission` | `operation-admit` | `operation_admission` | `synapse operation admit` |
 | `operation_custody` | `operation-custody` | `operation_custody`, `retained` | `synapse operation retain` |
 | `operation_custody_withdrawal` | `operation-custody` | `operation_custody`, `withdrawn` | `synapse operation withdraw` |
-| `operation_settlement` | `operation-evidence` or `operation-seal` | none | `synapse operation settlement` |
+| `operation_settlement` | `operation-read`, `operation-evidence` or `operation-seal` | none | `synapse operation settlement` |
 
 The hub answers all four with `operation_settlement_result`. The
 [protocol page](protocol.md) lists the fields of the requests and of the answer.

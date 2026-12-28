@@ -442,7 +442,12 @@ def _declare(
         store, request, sender=sender, snapshot_epoch=claim.epoch, now=now, intent=intent
     )
     ledger.declare(
-        request.operation_id, request.task_id, effect, declared_target(request), declarer=sender
+        request.operation_id,
+        request.task_id,
+        effect,
+        declared_target(request),
+        declarer=sender,
+        declared_seq=seq,
     )
     ledger.attempts.note_declaration(
         request.operation_id,

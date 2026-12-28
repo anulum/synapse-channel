@@ -343,10 +343,10 @@ _LATE = "c" * 32
 _HELD = "e" * 32
 _PIN: dict[str, Any] = {
     "summaries": {
-        "op-seal": (False, (AttemptSummary(_SEAL, WORKER, "sealed"),)),
-        "op-applied": (False, (AttemptSummary(_APPLIED, WORKER, "applied"),)),
-        "op-late": (False, (AttemptSummary(_LATE, WORKER, "ended"),)),
-        "op-held": (False, (AttemptSummary(_HELD, WORKER, "open"),)),
+        "op-seal": (False, (AttemptSummary(_SEAL, WORKER, "sealed", 7),)),
+        "op-applied": (False, (AttemptSummary(_APPLIED, WORKER, "applied", 8),)),
+        "op-late": (False, (AttemptSummary(_LATE, WORKER, "ended", 9),)),
+        "op-held": (False, (AttemptSummary(_HELD, WORKER, "open", 10),)),
     },
     "views": {
         "op-seal": AttemptView(False, False, True, True, False),

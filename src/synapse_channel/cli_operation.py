@@ -22,7 +22,9 @@ Both evidence commands need the ``operation-evidence`` grant on the hub.
 (:mod:`synapse_channel.cli_operation_attempt`, with its own exit codes).
 ``state``, ``seal`` and ``unmark`` read an operation's attempts, seal an open
 one and remove an applied marker (:mod:`synapse_channel.cli_operation_seal`,
-with their own exit codes). ``stop`` and ``resume`` stop and resume a scope of
+with their own exit codes). ``intent`` writes the exact text of the declared intent
+to a file, for the approver (:mod:`synapse_channel.cli_operation_intent`, with its own
+exit codes). ``stop`` and ``resume`` stop and resume a scope of
 operations (:mod:`synapse_channel.cli_operation_stop`, with its own exit codes).
 ``level`` sets a scope's autonomy level by hand
 (:mod:`synapse_channel.cli_operation_level`, with its own exit codes).
@@ -50,6 +52,7 @@ from typing import Any
 from synapse_channel.cli_hub_request import ask_hub
 from synapse_channel.cli_messaging_types import AgentFactory
 from synapse_channel.cli_operation_attempt import add_attempt_parser
+from synapse_channel.cli_operation_intent import add_intent_parser
 from synapse_channel.cli_operation_level import add_level_parser
 from synapse_channel.cli_operation_report import add_report_parser
 from synapse_channel.cli_operation_seal import add_seal_parsers
@@ -391,8 +394,8 @@ def add_parsers(subparsers: _SubParsers) -> None:
     """Register every ``synapse operation`` subcommand.
 
     The subcommands are ``declare``, ``outcome``, ``verification``, ``attempt``, ``state``,
-    ``seal``, ``unmark``, ``report``, ``stop``, ``resume``, ``level``, ``admit``,
-    ``retain``, ``withdraw`` and ``settlement``.
+    ``seal``, ``unmark``, ``intent``, ``report``, ``stop``, ``resume``, ``level``,
+    ``admit``, ``retain``, ``withdraw`` and ``settlement``.
 
     Parameters
     ----------
@@ -409,6 +412,7 @@ def add_parsers(subparsers: _SubParsers) -> None:
     _add_evidence_parsers(actions)
     add_attempt_parser(actions, _add_common)
     add_seal_parsers(actions, _add_common)
+    add_intent_parser(actions, _add_common)
     add_report_parser(actions)
     add_stop_parsers(actions, _add_connection)
     add_level_parser(actions, _add_connection)

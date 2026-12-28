@@ -181,6 +181,26 @@ class DecisionNotes:
         rows = self._now().subjects.get(digest, SubjectRows())
         return SubjectRows(*(list(one) for one in vars(rows).values()))
 
+    def reason_of(self, note: SubjectRow) -> str | None:
+        """Return the reason that an approval note gives, read from its journal row.
+
+        Parameters
+        ----------
+        note : SubjectRow
+            One of the ``decisions`` that :meth:`about` returned.
+
+        Returns
+        -------
+        str | None
+            The reason, empty when the note has none; ``None`` when the journal does not
+            give the note back.
+        """
+        journal, seq = self._journal, note.seq
+        kinds = (EventKind.LEDGER_PROGRESS,)
+        rows = [] if journal is None else journal.read_window(min_seq=seq, max_seq=seq, kinds=kinds)
+        parsed = parse_approval_note(str(rows[0].payload.get("text") or "")) if rows else None
+        return None if parsed is None else parsed["reason"]
+
     def _now(self) -> _Reading:
         """Return what the journal holds now; keep it when every row of it is committed."""
         journal = self._journal
