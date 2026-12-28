@@ -14,7 +14,7 @@ import logging
 import socket
 import ssl
 from abc import abstractmethod
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from contextlib import AbstractAsyncContextManager, AsyncExitStack
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
@@ -24,6 +24,7 @@ from websockets.asyncio.server import Server, serve
 from synapse_channel.core.hub_connection import shared_port_sockets
 from synapse_channel.core.hub_defaults import DEFAULT_HOST, DEFAULT_PORT
 from synapse_channel.core.hub_service_lifetime import HubServiceLifetime
+from synapse_channel.core.peer_keepalive import watched_peer
 from synapse_channel.core.systemd_notify import (
     WatchdogTelemetry,
     make_journal_head_probe,
@@ -262,16 +263,19 @@ class HubServer:
         A cancellation that arrives while the listener opens still closes its
         socket. ``listening`` is one already bound socket that shares its port
         with the hub's other addresses.
+
+        The library's own ping is off: its time limit also runs while the hub
+        stands still. The hub watches the peers itself.
         """
+        watched = self._watched(handler)
         if listening is None:
             return serve(
-                handler,
+                watched,
                 host,
                 port,
                 max_size=max_size,
                 max_queue=self._max_queue,
-                ping_interval=self._ping_interval,
-                ping_timeout=self._ping_timeout,
+                ping_interval=None,
                 close_timeout=close_timeout,
                 process_request=process_request,
                 ssl=ssl_context,
@@ -279,18 +283,29 @@ class HubServer:
                 start_serving=False,
             )
         return serve(
-            handler,
+            watched,
             sock=listening,
             max_size=max_size,
             max_queue=self._max_queue,
-            ping_interval=self._ping_interval,
-            ping_timeout=self._ping_timeout,
+            ping_interval=None,
             close_timeout=close_timeout,
             process_request=process_request,
             ssl=ssl_context,
             logger=ws_server_logger,
             start_serving=False,
         )
+
+    def _watched(self, handler: Callable[..., Any]) -> Callable[[Any], Awaitable[None]]:
+        """Return ``handler`` with the keepalive of its connection around it."""
+
+        async def serve_peer(websocket: Any) -> None:
+            """Serve one connection and close it when its peer falls silent."""
+            async with watched_peer(
+                websocket, interval=self._ping_interval, timeout=self._ping_timeout
+            ):
+                await handler(websocket)
+
+        return serve_peer
 
     def _record_bound(self, sockets: Sequence[_BoundSocket], host: str) -> None:
         """Record the listening sockets before publishing successful readiness."""

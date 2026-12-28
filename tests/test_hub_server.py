@@ -112,11 +112,10 @@ async def test_open_uses_the_owned_limits_for_both_listeners(
             assert adopted_open.sockets[0].getsockname() == adopted.getsockname()
     finally:
         adopted.close()
-    assert seen[0]["args"][:3] == (handler, "127.0.0.1", 0)
+    assert seen[0]["args"][1:3] == ("127.0.0.1", 0)
     assert seen[0]["kwargs"]["max_size"] == 11
     assert seen[0]["kwargs"]["max_queue"] == 2
-    assert seen[0]["kwargs"]["ping_interval"] == 3.0
-    assert seen[0]["kwargs"]["ping_timeout"] == 4.0
+    assert seen[0]["kwargs"]["ping_interval"] is None
     assert seen[0]["kwargs"]["close_timeout"] == 6.0
     assert seen[0]["kwargs"]["process_request"] is handler
     assert seen[0]["kwargs"]["ssl"] is None
