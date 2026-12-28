@@ -22,7 +22,7 @@ from typing import Any
 
 import pytest
 from websockets.asyncio.client import connect
-from websockets.asyncio.server import ServerConnection
+from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosedError
 
 from hang_guard import HANG_GUARD_SECONDS
@@ -31,6 +31,7 @@ from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.hub_server import HubServer
 from synapse_channel.core.hub_service_lifetime import HubServiceHooks, HubServiceLifetime
 from synapse_channel.core.name_departure import has_ended
+from synapse_channel.core.peer_keepalive import watched_peer
 
 PING_INTERVAL = 0.01
 PING_TIMEOUT = 0.3
@@ -139,3 +140,21 @@ async def test_a_client_that_leaves_a_ping_unanswered_is_closed() -> None:
         )
         await connections[0].wait_closed()
         assert handled == []
+
+
+async def test_a_handler_may_outlast_the_connection_that_is_watched() -> None:
+    """The watch has ended with the connection by then; leaving it raises nothing."""
+    left: list[ServerConnection] = []
+
+    async def linger(websocket: ServerConnection) -> None:
+        async with watched_peer(websocket, interval=PING_INTERVAL, timeout=PING_TIMEOUT):
+            await websocket.wait_closed()
+            await asyncio.sleep(2 * PING_INTERVAL)
+        left.append(websocket)
+
+    async with serve(linger, "127.0.0.1", 0, ping_interval=None) as server:
+        port = server.sockets[0].getsockname()[1]
+        async with connect(f"ws://127.0.0.1:{port}", ping_interval=None):
+            pass
+        await until(lambda: bool(left))
+    assert has_ended(left[0])

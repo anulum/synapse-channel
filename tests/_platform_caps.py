@@ -84,6 +84,12 @@ requires_linux = pytest.mark.skipif(
 )
 """Skip marker for tests of Linux-only platform features such as systemd units."""
 
+requires_unread_reset = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="Windows reports the reset of a connection that nobody reads from at once",
+)
+"""Skip marker for tests that need a reset the hub has not seen, as it is still behind."""
+
 requires_linux_tmux = pytest.mark.skipif(
     not sys.platform.startswith("linux") or shutil.which("tmux") is None,
     reason="runs programs in a real tmux and finds what is left of them through Linux procfs",

@@ -272,8 +272,12 @@ def test_live_pending_controller_allows_startup_before_success_receipt(tmp_path:
 def test_a_unit_with_a_shorter_watchdog_gets_the_time_of_a_slow_wake(
     tmp_path: Path, watched: str | None, asks: bool
 ) -> None:
-    """The real command reports to a socket, as below systemd; no watchdog, no request."""
-    save_waker_config(_config(tmp_path, session="no-such-session"), home=tmp_path)
+    """The real command reports to a socket, as below systemd; no watchdog, no request.
+
+    It ends by itself once its configuration has changed.
+    """
+    config = _config(tmp_path, session="no-such-session")
+    save_waker_config(config, home=tmp_path)
     environment = {
         name: value for name, value in os.environ.items() if not name.startswith(("XDG_", "WATCH"))
     }
@@ -292,6 +296,8 @@ def test_a_unit_with_a_shorter_watchdog_gets_the_time_of_a_slow_wake(
         )
         try:
             fields = receiver.recv(256).decode().splitlines()
+            save_waker_config(replace(config, generation=2), home=tmp_path)
+            assert waker.wait(HANG_GUARD_SECONDS) == RELOAD_EXIT_CODE
         finally:
             waker.kill()
             waker.wait(HANG_GUARD_SECONDS)

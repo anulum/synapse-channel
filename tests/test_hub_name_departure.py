@@ -25,6 +25,7 @@ from pathlib import Path
 import pytest
 from websockets.asyncio.client import ClientConnection, connect
 
+from _platform_caps import requires_unread_reset
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_until_type, running_hub, send_json, slow_disk, until
 from synapse_channel.cli_messaging_parsers import add_parsers
@@ -452,6 +453,7 @@ async def test_the_lease_runs_out_after_a_departure_that_was_waited_for() -> Non
             assert await _verdict(other) == "held"
 
 
+@requires_unread_reset
 async def test_an_end_the_hub_has_not_seen_is_a_conflict_until_the_queue_is_empty() -> None:
     async with running_hub(_hub()) as (hub, uri), connect(uri) as early:
         first = await connect(uri)
