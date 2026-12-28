@@ -824,6 +824,13 @@ receiving-hub ownership and rollback requirements.
 The `--relay-log` feed is derived state and bounded by `--relay-max-lines`; it is
 not a replacement for the journal and its keys.
 
+The hub trims the feed into a new file beside it. A hub that is killed at that
+moment leaves the unfinished file behind. With the first line it writes, a hub
+removes such files from the folder of the feed: `.private-` with sixteen
+hexadecimal digits and `.tmp`, and from releases up to 0.99.81 the name of the feed
+with eight characters and `.tmp`. It takes only regular files that belong to the
+owner of the feed and that nobody wrote to for a day, and names each one in its log.
+
 ### Store format and the way back
 
 The event log records a store format in the SQLite header (`user_version`) and in

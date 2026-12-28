@@ -12,18 +12,27 @@ key or a token. They share one rule: the file is created new and for this accoun
 alone before its first byte is written, the content is flushed and synced, and a
 write that fails part-way leaves no file behind. An existing file is never replaced,
 except by :func:`replace_owner_only_text` and :func:`replace_owner_only`, for a file that
-is written again.
+is written again. A process that is killed while it replaces a file leaves the unfinished
+one behind; :func:`remove_unfinished_beside` takes such files away later.
 """
 
 from __future__ import annotations
 
+import contextlib
 import os
+import re
 import secrets
+import stat
 from collections.abc import Iterable
 from pathlib import Path
 
 from synapse_channel.core.private_file import open_private_file
 from synapse_channel.core.secure_path import open_new_owner_only_file
+
+UNFINISHED_AFTER_SECONDS = 86_400.0
+"""Age from which an unfinished file has no writer any more: one day."""
+
+_STAGED_NAME = re.compile(r"\.private-[0-9a-f]{16}\.tmp")
 
 
 def write_new_owner_only_text(path: str | Path, text: str, *, secret: bool = False) -> None:
@@ -95,6 +104,44 @@ def replace_owner_only(path: str | Path, parts: Iterable[bytes]) -> None:
     except BaseException:
         staged.unlink(missing_ok=True)
         raise
+
+
+def remove_unfinished_beside(target: Path, *, now: float) -> list[Path]:
+    """Remove the files that a killed writer of ``target`` left in its folder.
+
+    A file goes when its name is one that this module gives, or the one that releases up
+    to 0.99.81 gave beside ``target`` (its name, eight characters and ``.tmp``), it is a
+    regular file of the account that owns ``target``, and nobody wrote to it for
+    :data:`UNFINISHED_AFTER_SECONDS`. Such a file was never finished, so nothing refers
+    to it. What the system does not show or let go stays, the search goes on with the
+    next one, and no error leaves this function.
+
+    Parameters
+    ----------
+    target : Path
+        File whose folder is searched, without its subfolders.
+    now : float
+        Present time in seconds since the epoch.
+
+    Returns
+    -------
+    list[Path]
+        The removed files in the order of their names.
+    """
+    former = re.compile(re.escape(target.name) + r"\.[a-z0-9_]{8}\.tmp")
+    removed: list[Path] = []
+    with contextlib.suppress(OSError):
+        owner = target.stat().st_uid
+        for file in sorted(target.parent.iterdir()):
+            if not (_STAGED_NAME.fullmatch(file.name) or former.fullmatch(file.name)):
+                continue
+            with contextlib.suppress(OSError):
+                found = file.lstat()
+                idle = now - found.st_mtime >= UNFINISHED_AFTER_SECONDS
+                if idle and stat.S_ISREG(found.st_mode) and found.st_uid == owner:
+                    file.unlink()
+                    removed.append(file)
+    return removed
 
 
 def write_new_secret(path: Path, secret: str | bytes) -> None:

@@ -15,17 +15,24 @@ hub keeps only a one-line call. The log is written in the versioned compact lite
 envelope (:func:`~synapse_channel.core.relay.encode_lite`), including structured
 payloads and non-core message fields, and trimmed back to ``max_lines`` once that
 many lines have accrued since the last trim, bounding it to roughly twice that.
+With its first line a mirror also removes what a hub that was killed during a trim left
+beside the log.
 """
 
 from __future__ import annotations
 
 import asyncio
+import logging
+import time
 from pathlib import Path
 from typing import Any
 
 from synapse_channel.core.dead_letters import is_directed_target
+from synapse_channel.core.owner_only_output import remove_unfinished_beside
 from synapse_channel.core.relay import append_jsonl, trim_jsonl_tail
 from synapse_channel.core.relay_codec import encode_lite
+
+logger = logging.getLogger("synapse.hub")
 
 _PUBLIC = "public"
 _DIRECTED_PRIVATE = "directed_private"
@@ -51,6 +58,7 @@ class RelayMirror:
         self._log_path = log_path
         self._max_lines = max_lines
         self._appends = 0
+        self._leftovers_removed = False
         self._lock = asyncio.Lock()
 
     @property
@@ -73,6 +81,9 @@ class RelayMirror:
         if self._log_path is None:
             return
         append_jsonl(self._log_path, encode_lite(_with_confidentiality(data)))
+        if not self._leftovers_removed:
+            self._leftovers_removed = True
+            _remove_leftovers(self._log_path)
         self._appends += 1
         if self._appends >= self._max_lines:
             trim_jsonl_tail(self._log_path, self._max_lines)
@@ -126,3 +137,9 @@ def _with_confidentiality(data: dict[str, Any]) -> dict[str, Any]:
     marked = dict(data)
     marked["confidentiality"] = confidentiality_of(data)
     return marked
+
+
+def _remove_leftovers(log_path: Path) -> None:
+    """Remove the unfinished files beside the log and name each one in the hub's own log."""
+    for file in remove_unfinished_beside(log_path, now=time.time()):
+        logger.info("Removed %s, which a stopped writer had left unfinished.", file)
