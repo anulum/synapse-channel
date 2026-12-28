@@ -48,7 +48,8 @@ def _role_key(args: argparse.Namespace) -> None:
         folder, args.role, args.epoch, scope=args.scope, days=args.days, trial=args.trial
     )
     print(f"made {stem}")
-    print(f"take {terminal_text(folder / 'request.json')} to the ceremony; the keys stay here")
+    print(f"take a copy of {terminal_text(folder / 'request.json')} to the ceremony")
+    print("the keys stay here; bundle.json is public, for whoever checks a signature")
 
 
 def _plan_more(
@@ -134,8 +135,19 @@ def _moment(text: str) -> datetime:
     return datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
 
 
-def _run(args: argparse.Namespace) -> int:
-    """Run the chosen command and turn every refusal into one line and status 2."""
+def run_key_command(args: argparse.Namespace) -> int:
+    """Run the chosen command and turn every refusal into one line and status 2.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        The parsed command line; its ``action`` does the work.
+
+    Returns
+    -------
+    int
+        ``0``, or ``2`` when the action refused.
+    """
     action: Callable[[argparse.Namespace], None] = args.action
     try:
         action(args)
@@ -163,7 +175,7 @@ def add_root_key_parsers(nested: _SubParsers) -> None:
     role.add_argument("--days", type=int, help="Days to ask for (default: the most of the role).")
     role.add_argument("--out", required=True, metavar="DIR", help="New folder for the key.")
     role.add_argument("--trial", action="store_true", help="Make a key for a rehearsal.")
-    role.set_defaults(func=_run, action=_role_key)
+    role.set_defaults(func=run_key_command, action=_role_key)
 
     group = nested.add_parser("root", help="Make and use the owner's root key, offline.")
     commands = group.add_subparsers(dest="root_command", required=True)
@@ -187,7 +199,7 @@ def add_root_key_parsers(nested: _SubParsers) -> None:
     planned.add_argument("--start", type=_moment, help="UTC, as 2027-01-31T12:00:00Z (now).")
     planned.add_argument("--trial", action="store_true", help="Plan a rehearsal.")
     planned.add_argument("--out", required=True, metavar="FILE", help="New file for the plan.")
-    planned.set_defaults(func=_run, action=_plan)
+    planned.set_defaults(func=run_key_command, action=_plan)
 
     for name, action, share, help_text in (
         ("create", _create, "DIR", "Make the root key of an approved plan."),
@@ -198,8 +210,8 @@ def add_root_key_parsers(nested: _SubParsers) -> None:
         command.add_argument("--approve", required=True, metavar="DIGEST")
         command.add_argument("--public", required=True, metavar="DIR", help="For the public files.")
         command.add_argument("--share", required=True, action="append", metavar=share)
-        command.set_defaults(func=_run, action=action)
+        command.set_defaults(func=run_key_command, action=action)
 
     check = commands.add_parser("check", help="Say which root key two shares give.")
     check.add_argument("--share", required=True, action="append", metavar="FILE")
-    check.set_defaults(func=_run, action=_check)
+    check.set_defaults(func=run_key_command, action=_check)

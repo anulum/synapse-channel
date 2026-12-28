@@ -4630,6 +4630,8 @@ synapse identity git-key revoke --registry ./git-keys.json --key-id alice-git-1 
 synapse identity git-key list --registry ./git-keys.json --json
 synapse identity role-key --role rigor_gate --scope 'GROUP/*' --out ./gate-e1       # a hybrid role key and its request
 synapse identity root plan --request gate-e1/request.json --out plan.json        # prints the digest to approve
+synapse identity role-sign --key ./gate-e1 --in doc.json --payload-type TYPE --out signed.json   # both halves sign
+synapse identity role-verify --bundle bundle.json --in signed.json --payload-type TYPE           # who signed what
 synapse identity root create --plan plan.json --approve DIGEST --public DIR --share DIR --share DIR --share DIR
 synapse identity root check --share root-share-1.json --share root-share-2.json  # which root key two shares give
 synapse acl shadow --policy ./acl.json --requests ./requests.json   # non-blocking deny-by-default evaluation

@@ -19,6 +19,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from synapse_channel.core.frame_canonical import frame_canonical_json
 from synapse_channel.core.hybrid_keys import (
     ROLE_DAYS,
     HybridKey,
@@ -32,6 +33,7 @@ from synapse_channel.core.owner_only_output import write_new_owner_only_text
 
 REQUEST_TYPE = "application/vnd.gotm.role-request.v1+json"
 REQUEST_FILE = "request.json"
+BUNDLE_FILE = "bundle.json"
 _SCOPE = re.compile(r"\*|[A-Z][A-Z0-9_-]{1,80}/(\*|[a-zA-Z0-9_.-]+)")
 
 
@@ -110,6 +112,10 @@ def create_role_key(
         )
         write_new_owner_only_text(folder / f"{name}.key.pem", pem.decode("ascii"), secret=True)
     write_new_owner_only_text(folder / REQUEST_FILE, json.dumps(envelope, indent=2) + "\n")
+    # The canonical text without a line end is what `synapse identity bundle-digest` reads.
+    write_new_owner_only_text(
+        folder / BUNDLE_FILE, frame_canonical_json(key.bundle).decode("ascii")
+    )
     return key.stem
 
 

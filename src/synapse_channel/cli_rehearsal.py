@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 
 from synapse_channel.cli_parser_types import SubParsers
+from synapse_channel.cli_role_documents import add_role_document_parsers
 from synapse_channel.cli_root_keys import add_root_key_parsers
 from synapse_channel.core.rehearsal_bundle import ROLES, identity
 from synapse_channel.core.rehearsal_store import create, destroy
@@ -74,3 +75,4 @@ def add_rehearsal(nested: SubParsers, keygen: argparse.ArgumentParser) -> None:
     remove.add_argument("directory")
     remove.set_defaults(func=run_rehearsal)
     add_root_key_parsers(nested)
+    add_role_document_parsers(nested)

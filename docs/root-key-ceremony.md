@@ -31,9 +31,10 @@ document of a rehearsal.
 synapse identity role-key --role rigor_gate --scope 'GROUP/*' --out ./gate-e1
 ```
 
-The folder holds the two private keys and `request.json`. The keys stay on this
-machine, readable by the account alone. The request goes to the ceremony. The
-new key signs its own request, so nobody can ask for a key that they do not hold.
+The folder holds the two private keys, `request.json` and `bundle.json`. The keys stay
+on this machine, readable by the account alone. A copy of the request goes to the
+ceremony. The new key signs its own request, so nobody can ask for a key that they do
+not hold. `bundle.json` is the public half, for whoever checks a signature of this key.
 
 | Role | Longest certificate |
 | --- | --- |
@@ -95,6 +96,25 @@ the key trusted; the files alone prove only that they belong together.
 `revocations.v1.json` is the list of revoked keys, signed by the root. It is empty
 now, and it is needed: without a signed list a verifier cannot know whether a key
 was revoked, so it refuses the certificate.
+
+## Sign a document with a role key
+
+```bash
+synapse identity role-sign --key ./approver-e1 --in decision.json --out signed.json \
+  --payload-type application/vnd.gotm.class-decision.v1+json
+synapse identity role-verify --bundle bundle.json --in signed.json \
+  --payload-type application/vnd.gotm.class-decision.v1+json
+```
+
+`role-sign` signs the RFC 8785 form of a JSON object and prints its SHA-256. The layout
+of the file does not matter; a document already in that form is signed byte for byte.
+A key made with `--trial` signs a rehearsal, and `role-verify` accepts it only with
+`--trial`. The documents of the ceremony itself are refused.
+
+`role-verify` needs no root key and prints the name of the signer. Compare that name
+with a record that you trust: a bundle that came with the document proves nothing. The
+command does not check the certificate or the list of revoked keys, and says so. Both
+commands exit 0 when done and 2 when they refuse.
 
 ## Later certificates
 
