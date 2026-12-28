@@ -1725,6 +1725,14 @@ an unrelated receiver cannot inject into a differently bound pane. One session
 may explicitly hold multiple project roles, but routing still needs its verified
 identity/role binding.
 
+The status calls the agent pane active when tmux names a known agent as the
+current program of the pane, when the start command of the pane names the
+configured agent, or when the agent runs below a shell. For the last case the
+command reads the process table of the pane's terminal. The agent's program must
+belong to the foreground and descend from the first process of the pane. Linux
+keeps fifteen characters of a process name, so an agent with a longer name is
+recognised only in the first two ways.
+
 ```bash
 # Generic form — choose the agent with --agent-command (defaults to codex):
 synapse agent-tmux start  --identity api-dev/kimi --session api-dev-kimi --agent-command kimi --cwd "$PWD"

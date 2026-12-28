@@ -38,6 +38,7 @@ from synapse_channel.agent_pane_state import (
     bound_staged_wake_was_consumed,
     provider_compatibility,
 )
+from synapse_channel.agent_tmux_foreground import agent_in_foreground
 from synapse_channel.agent_tmux_provider import (
     _has_codex_update_override,
     _managed_agent_command,
@@ -656,7 +657,8 @@ def status(
     -------
     AgentTmuxStatus
         ``agent_active`` is true when the pane's current command is a known agent
-        runtime or its start command launched this config's agent binary.
+        runtime, its start command launched this config's agent binary, or that binary
+        runs in the foreground below the shell of the pane.
     """
     if not _has_session(config, runner=runner):
         return AgentTmuxStatus(
@@ -678,7 +680,11 @@ def status(
     started_with_agent = bool(binary) and any(
         part == binary or part.endswith(f"/{binary}") for part in start_parts
     )
-    agent_active = binding_valid and (pane_command in config.pane_commands or started_with_agent)
+    agent_active = binding_valid and (
+        pane_command in config.pane_commands
+        or started_with_agent
+        or agent_in_foreground(config, runner=runner)
+    )
     provider = _provider_family(config)
     screen, _capture_detail = _capture_pane(config, runner=runner)
     pane_state = (
