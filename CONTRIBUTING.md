@@ -317,6 +317,11 @@ shards (`tools/python_next.py`, with outcomes from `tools/pytest_outcomes.py`):
   it, by name, and every test that passed on 3.15 but skipped itself on the
   prerelease. The lane adds no skip markers of its own.
 
+The lane replaces one locked package. CPython 3.16.0a3 has no
+`asyncio.get_event_loop_policy`, which `pytest-asyncio` 1.5.0 calls before every
+test, so the lane installs 2.0.0a1 from `requirements-python-next.txt`. A test asks
+for the removal of that file as soon as the development lock holds a newer release.
+
 This scope is the `python-next` row of `.github/ci-exception-ledger.json`. The row
 expires at the prerelease's first release candidate: from then on the census step
 fails until the row is renewed by a new decision or the lane moves into `ci`. A red

@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from packaging.version import Version
 from tools import python_next as lane
 
 from hang_guard import HANG_GUARD_SECONDS
@@ -31,6 +32,7 @@ from https_site_support import Answer, PublicSites
 ROOT = Path(__file__).resolve().parents[1]
 LEDGER = ROOT / ".github" / "ci-exception-ledger.json"
 WORKFLOW = ROOT / ".github" / "workflows" / "python-next.yml"
+REQUIREMENTS = ROOT / ".github" / "requirements"
 SOURCE = "a" * 40
 
 LOCK = """\
@@ -125,6 +127,18 @@ def test_the_workflow_runs_weekly_or_by_hand_and_never_blocks_a_push() -> None:
     assert "push:" not in text and "pull_request" not in text
     assert "continue-on-error" not in text
     assert "--expected-shards 8" in text and "shard: [0, 1, 2, 3, 4, 5, 6, 7]" in text
+
+
+def test_the_lane_replaces_the_test_plugin_only_while_the_lock_holds_an_older_one() -> None:
+    """The lane's own pin comes after the lock's, and it goes with the first newer lock."""
+    own = REQUIREMENTS / "requirements-python-next.txt"
+    (pin,) = lane.parse_lock(own.read_text(encoding="utf-8"))
+    lock = lane.parse_lock((REQUIREMENTS / "requirements-dev.txt").read_text(encoding="utf-8"))
+    (locked,) = [entry for entry in lock if entry.name == pin.name]
+    assert Version(locked.version) < Version(pin.version), f"remove {own.name} and its step"
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert text.count(own.name) == 1
+    assert text.index("-r census/installable.txt") < text.index(own.name)
 
 
 def test_the_lane_collects_exactly_the_files_ci_collects() -> None:

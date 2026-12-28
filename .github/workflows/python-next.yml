@@ -155,6 +155,11 @@ jobs:
           path: census
       - name: Install every pin that has a 3.16 wheel, from the hash lock
         run: python -m pip install --require-hashes --no-deps -r census/installable.txt
+      # The locked pytest-asyncio stops every test on this prerelease (CONTRIBUTING.md).
+      - name: Replace the test plugin that the prerelease broke
+        run: >-
+          python -m pip install --require-hashes --no-deps --only-binary=:all:
+          -r .github/requirements/requirements-python-next.txt
       - name: Prepare and verify the native Linux test session
         uses: ./.github/actions/native-user-session
       - run: python -m pip install -e . --no-deps

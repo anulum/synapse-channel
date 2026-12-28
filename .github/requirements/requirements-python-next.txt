@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SYNAPSE CHANNEL — test plugin for the lane of the next CPython
+# CPython 3.16.0a3 has no asyncio.get_event_loop_policy, which 1.5.0 calls before
+# every test. The file goes once the development lock holds a release that does not.
+pytest-asyncio==2.0.0a1 \
+    --hash=sha256:a6a27f1ebaa7e47e46a7d1a7ff96896ffa9a80d622ea87f5686686050ac6c499 \
+    --hash=sha256:ff414952c8659b6752e8688b7533a68ed28bf1de11221b8bcb4081b279440b08
