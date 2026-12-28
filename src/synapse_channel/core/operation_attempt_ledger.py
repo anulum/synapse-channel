@@ -139,6 +139,12 @@ ATTEMPT_STATES = (
 )
 """Every attempt state reported over the wire."""
 
+ATTEMPT_NONE_OPEN = "none_open"
+ATTEMPT_SEVERAL_OPEN = "several_open"
+ATTEMPT_NOT_NAMED = "not_named"
+"""What a journal row says in ``attempt`` when it names no attempt: its sender had none
+open, had more than one open, or named none although the operation has attempts."""
+
 RESTORED_KINDS = (
     EventKind.OPERATION_DECLARED,
     EventKind.OPERATION_OUTCOME,
@@ -1067,6 +1073,26 @@ class AttemptLedger:
         for attempt in entry.attempts:
             if not attempt.ended and attempt.executor == sender:
                 _mark_ended(attempt)
+
+    def outcome_scope(self, operation_id: str, sender: str) -> dict[str, str]:
+        """Return the journal fields that name the attempt an outcome of ``sender`` is about.
+
+        The hub reads them here before it keeps the row, never from the request: the
+        ``attempt_id`` of the sender's one open attempt, or the reason in ``attempt``
+        when the sender has none or more than one open.
+        """
+        entry = self._operations.get(operation_id)
+        attempts = () if entry is None else entry.attempts
+        held = [item.attempt_id for item in attempts if item.executor == sender and not item.ended]
+        if len(held) == 1:
+            return {"attempt_id": held[0]}
+        return {"attempt": ATTEMPT_SEVERAL_OPEN if held else ATTEMPT_NONE_OPEN}
+
+    def verification_scope(self, operation_id: str, attempt_id: str | None) -> dict[str, str]:
+        """Return the mark of a verification that names no attempt of an operation with attempts."""
+        if attempt_id is not None or not self.attempt_count(operation_id):
+            return {}
+        return {"attempt": ATTEMPT_NOT_NAMED}
 
     def operation_actors(self, operation_id: str) -> frozenset[str]:
         """Return the declarer and executors of attempts currently opened for ``operation_id``."""

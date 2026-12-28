@@ -207,6 +207,56 @@ async def test_only_the_executor_ends_and_only_another_sender_reconciles(tmp_pat
     assert fresh["attempt_id"] != first["attempt_id"]
 
 
+async def test_the_hub_itself_names_the_attempt_in_the_rows_of_its_evidence(tmp_path: Path) -> None:
+    store = EventStore(tmp_path / "hub.db")
+    invented = "f" * 32
+    try:
+        async with running_hub(SynapseHub(journal=store, acl_policy=scene.policy())) as (_h, uri):
+            async with _seats(uri) as seats:
+                epoch, digest = await _prepared(seats)
+                look = scene.verification("absent", "not_verified")
+                outcomes = (OutcomeState.UNKNOWN, OutcomeState.CONFIRMED_DONE)
+                frames = [
+                    (seats.worker, {**scene.outcome(OutcomeState.UNKNOWN), "attempt_id": invented}),
+                    (seats.checker, look),
+                ]
+                answers = [await scene.record(seat, **frame) for seat, frame in frames]
+                opened = await scene.attempt(seats.worker, epoch, digest, "k1")
+                frames = [
+                    (seats.checker, scene.outcome(OutcomeState.CONFIRMED_DONE)),
+                    *(
+                        (seats.worker, {**scene.outcome(state), "attempt_id": invented})
+                        for state in outcomes
+                    ),
+                    (seats.worker, scene.outcome(OutcomeState.CONFIRMED_DONE)),
+                    (seats.checker, look),
+                ]
+                answers += [await scene.record(seat, **frame) for seat, frame in frames]
+        kinds = (EventKind.OPERATION_OUTCOME, EventKind.OPERATION_VERIFIED)
+        rows = [
+            (
+                row.kind,
+                row.payload["sender"],
+                row.payload.get("attempt_id"),
+                row.payload.get("attempt"),
+            )
+            for row in store.read_since(0, kinds=kinds)
+        ]
+    finally:
+        store.close()
+    assert [answer["status"] for answer in answers] == ["accepted"] * len(answers)
+    own = opened["attempt_id"]
+    assert rows == [
+        (EventKind.OPERATION_OUTCOME, scene.WORKER, None, "none_open"),
+        (EventKind.OPERATION_VERIFIED, scene.CHECKER, None, None),
+        (EventKind.OPERATION_OUTCOME, scene.CHECKER, None, "none_open"),
+        (EventKind.OPERATION_OUTCOME, scene.WORKER, own, None),
+        (EventKind.OPERATION_OUTCOME, scene.WORKER, own, None),
+        (EventKind.OPERATION_OUTCOME, scene.WORKER, None, "none_open"),
+        (EventKind.OPERATION_VERIFIED, scene.CHECKER, None, "not_named"),
+    ]
+
+
 async def test_an_independently_verified_operation_is_closed(tmp_path: Path) -> None:
     store = EventStore(tmp_path / "hub.db")
     try:

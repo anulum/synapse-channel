@@ -18,6 +18,9 @@ import pytest
 from synapse_channel.core.attempt_markers import AttemptMarker
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.operation_attempt_ledger import (
+    ATTEMPT_NONE_OPEN,
+    ATTEMPT_NOT_NAMED,
+    ATTEMPT_SEVERAL_OPEN,
     ATTEMPT_STATES,
     STATE_APPLIED,
     STATE_CLOSED,
@@ -76,6 +79,37 @@ def test_only_the_executors_terminal_outcome_ends_its_attempt() -> None:
     ledger.note_outcome("op-1", WORKER, "not_started")
     assert ledger.attempt_state("op-1", "a1") == STATE_ENDED
     assert ledger.view("op-1", 7) == AttemptView(False, False, True, True)
+
+
+def test_an_outcome_names_its_senders_one_open_attempt_or_says_why_not() -> None:
+    ledger = AttemptLedger(None)
+    none_open = {"attempt": ATTEMPT_NONE_OPEN}
+    assert ledger.outcome_scope("op-1", WORKER) == none_open
+    ledger.note_declaration("op-1", FACT)
+    assert ledger.outcome_scope("op-1", WORKER) == none_open
+    ledger.open_attempt("op-1", "a1", executor=WORKER, approval_seq=7)
+    assert ledger.outcome_scope("op-1", WORKER) == {"attempt_id": "a1"}
+    assert ledger.outcome_scope("op-1", CHECKER) == none_open
+    ledger.note_outcome("op-1", WORKER, "unknown")
+    assert ledger.outcome_scope("op-1", WORKER) == {"attempt_id": "a1"}
+    ledger.open_attempt("op-1", "a2", executor=WORKER, approval_seq=8)
+    assert ledger.outcome_scope("op-1", WORKER) == {"attempt": ATTEMPT_SEVERAL_OPEN}
+    ledger.note_seal("op-1", "a1", seq=9)
+    assert ledger.outcome_scope("op-1", WORKER) == {"attempt_id": "a2"}
+    ledger.note_outcome("op-1", WORKER, "confirmed_done")
+    assert ledger.outcome_scope("op-1", WORKER) == none_open
+
+
+def test_a_verification_is_marked_only_when_it_leaves_an_opened_attempt_unnamed() -> None:
+    ledger = AttemptLedger(None)
+    assert ledger.verification_scope("op-1", None) == {}
+    ledger.note_declaration("op-1", FACT)
+    assert ledger.verification_scope("op-1", None) == {}
+    ledger.open_attempt("op-1", "a1", executor=WORKER, approval_seq=7)
+    assert ledger.verification_scope("op-1", None) == {"attempt": ATTEMPT_NOT_NAMED}
+    assert ledger.verification_scope("op-1", "a1") == {}
+    ledger.note_outcome("op-1", WORKER, "confirmed_done")
+    assert ledger.verification_scope("op-1", None) == {"attempt": ATTEMPT_NOT_NAMED}
 
 
 def test_the_declarers_own_verification_counts_for_nothing() -> None:

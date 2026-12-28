@@ -269,10 +269,17 @@ does not add agent grades to protocol envelopes.
   `operation_verified` (adding `schema: "synapse.result-verification.v2"` and
   `attempt_id` on `v2` rows; on replay, rows with neither key are read as `v1`,
   rows with `v2` and a valid 32-hex `attempt_id` as `v2`, and any malformed
-  partial or unknown-schema row is skipped and counts for nothing); verification
-  evidence keeps only digest-shaped values: 40 or 64 lower-case hex, and a
-  32-hex `attempt_id`. A 32-hex value under any other key is dropped, as is free
-  text. Independence is evaluated in journal order at the row: a verification
+  partial or unknown-schema row is skipped and counts for nothing). An
+  `operation_outcome` row names the attempt it is about: the hub writes the
+  `attempt_id` of the sender's one open attempt from its own ledger, and no field
+  of the request can set it. A sender without exactly one open attempt gets no
+  `attempt_id`; `attempt` then says `none_open` or `several_open`. A `v1`
+  verification of an operation that has attempts is kept with
+  `attempt: "not_named"`. Rows of earlier releases carry neither field and stay
+  readable. Verification evidence keeps only digest-shaped values: 40 or 64
+  lower-case hex, and a 32-hex `attempt_id`. A 32-hex value under any other key
+  is dropped, as is free text.
+  Independence is evaluated in journal order at the row: a verification
   from the declarer or from the executor of any attempt already opened when the
   row is applied counts for nothing (no closure, no contradiction, no
   reconciliation), while an identity that reconciled an earlier attempt and only

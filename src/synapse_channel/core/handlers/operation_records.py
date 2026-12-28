@@ -259,7 +259,7 @@ def _evidence(
         return _refused(
             refusal, _limit_detail(f"the {request.record} record cannot be kept", refusal, bucket)
         )
-    seq = record_operation(store, request, sender=sender)
+    seq = record_operation(store, request, sender=sender, attempts=ledger.attempts)
     if bucket == BUCKET_RECONCILIATION:
         ledger.add_reconciliation_record(request.operation_id)
     else:

@@ -908,6 +908,17 @@ def verification_digests(evidence: Mapping[str, str]) -> dict[str, str]:
     return kept
 
 
+def _attempt_scope(
+    attempts: AttemptLedger | None, request: OperationRecordRequest, sender: str
+) -> dict[str, str]:
+    """Return what the hub's ledger says about the attempt of an outcome or a verification."""
+    if attempts is None:
+        return {}
+    if request.verification is None:
+        return attempts.outcome_scope(request.operation_id, sender)
+    return attempts.verification_scope(request.operation_id, request.verification.attempt_id)
+
+
 def record_operation(
     store: EventStore,
     request: OperationRecordRequest,
@@ -916,6 +927,7 @@ def record_operation(
     snapshot_epoch: int | None = None,
     now: float | None = None,
     intent: AuthorisationIntent | None = None,
+    attempts: AttemptLedger | None = None,
 ) -> int:
     """Durably journal one accepted record and return its sequence.
 
@@ -933,6 +945,10 @@ def record_operation(
         Record time; defaults to the wall clock.
     intent : AuthorisationIntent | None, default=None
         For a declaration, the composed intent; the row keeps it and its digest.
+    attempts : AttemptLedger | None, default=None
+        For an outcome or a verification, the hub's ledger of attempts as it stands
+        before this record. The row then names the attempt it is about, or says why
+        it names none; without the ledger it does neither.
 
     Returns
     -------
@@ -977,6 +993,7 @@ def record_operation(
             "state": outcome.state.value,
             "observation": outcome.observation,
             "external_effect": outcome.external_effect.value,
+            **_attempt_scope(attempts, request, sender),
         }
         return store.append(EventKind.OPERATION_OUTCOME, payload, durable=True)
     verification = request.verification
@@ -994,4 +1011,5 @@ def record_operation(
     if verification.attempt_id is not None:
         payload["schema"] = SCHEMA_V2
         payload["attempt_id"] = verification.attempt_id
+    payload.update(_attempt_scope(attempts, request, sender))
     return store.append(EventKind.OPERATION_VERIFIED, payload, durable=True)
