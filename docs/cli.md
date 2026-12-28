@@ -2356,7 +2356,9 @@ waive the provisioned-identity gate described above. Details:
 [Automatic flood limits](secure-mode.md#auto-flood-enable-without-secure). Native `wss://` uses `--tls-certfile` plus `--tls-keyfile`; it protects
 the transport but does not replace `--token` for off-loopback binds. Supply the
 token with `--token-file` or the `SYNAPSE_TOKEN`
-environment variable rather than `--token`, which is visible in `ps`. The hub
+environment variable rather than `--token`, which is visible in `ps`. Every
+command that takes `--token` takes `--token-file`, nested ones such as `synapse
+operation declare` included. The hub
 drains on `SIGTERM`/`SIGINT`, so a container stop shuts it down cleanly. `synapse
 health` is a liveness probe — exit `0` when the hub answers, `1` otherwise —
 wired as the Docker `HEALTHCHECK`. `--shutdown-close-timeout` bounds the
@@ -4952,8 +4954,9 @@ dead-letter draining, lease release, federation exchange, SQLCipher restart,
 redeploy, scaffolding, and claim commands apply the same shell and option
 boundaries before they are shown for copying.
 
-For a secured hub, pass `--token SECRET` to `worker`, `send`, `listen`, `board`,
-`manifest`, `release`, `a2a-card`, `a2a-serve`, and `task`.
+For a secured hub, pass `--token-file FILE` to the commands that connect to it. The
+form `--token SECRET` works as well and shows the token to everybody who lists the
+processes.
 
 Run any command with `--help` for its full set of options.
 

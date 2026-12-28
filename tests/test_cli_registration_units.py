@@ -24,6 +24,7 @@ from synapse_channel.cli import (
     _unit_owning,
     build_parser,
 )
+from synapse_channel.cli_argparse_introspection import nested_parsers, parser_option_strings
 
 
 def _subparsers_action(
@@ -103,6 +104,18 @@ def test_token_file_companion_survives_the_lazy_path() -> None:
         option for action in lazy.choices["send"]._actions for option in action.option_strings
     }
     assert {"--token", "--token-file"} <= options
+
+
+def test_every_command_that_takes_a_token_reads_it_from_a_file_as_well() -> None:
+    # A token on the command line is visible to everybody who lists the processes, so
+    # no command may leave that as the only option, nested ones included.
+    takers = [
+        parser_option_strings(parser)
+        for parser in nested_parsers(build_parser())
+        if "--token" in parser_option_strings(parser)
+    ]
+    assert len(takers) > 100
+    assert all("--token-file" in options for options in takers)
 
 
 def test_dispatch_imports_only_the_owning_unit() -> None:

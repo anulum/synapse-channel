@@ -208,11 +208,11 @@ latest observation: positive at journal seq 412
 admission rows: 0, latest none
 custody: none
 
-$ synapse operation admit --task T --name ADM/reviewer --token "$TOKEN" \
+$ synapse operation admit --task T --name ADM/reviewer --token-file judge.token \
     --operation-id op-1 --attempt-id "$ATTEMPT" --observation-seq 412 \
     --verdict admitted --evidence-bundle-sha256 "$BUNDLE" --statement-sha256 "$STATEMENT"
 
-$ synapse operation retain --task T --name CUST/keeper --token "$TOKEN" \
+$ synapse operation retain --task T --name CUST/keeper --token-file keeper.token \
     --operation-id op-1 --attempt-id "$ATTEMPT" --admission-sha256 "$ADMISSION" \
     --candidate-id "commit:$COMMIT" --custody-id "$CUSTODY" \
     --manifest-sha256 "$MANIFEST" --request-sha256 "$REQUEST"

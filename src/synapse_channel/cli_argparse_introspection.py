@@ -20,6 +20,7 @@ command without a handler behind.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
@@ -27,6 +28,7 @@ from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 __all__ = [
     "SubparserEntry",
     "SubparserSnapshot",
+    "nested_parsers",
     "parser_long_options",
     "parser_option_strings",
     "parser_subparsers",
@@ -106,6 +108,27 @@ def restore_subparsers(action: _SubParsers, snapshot: SubparserSnapshot) -> None
     for name in set(action.choices) - snapshot.names:
         del action.choices[name]
     del action._choices_actions[snapshot.help_entries :]
+
+
+def nested_parsers(parser: argparse.ArgumentParser) -> Iterator[argparse.ArgumentParser]:
+    """Yield the parser of every subcommand below ``parser``, at any depth.
+
+    A command comes before its own subcommands. One that is registered under several
+    names comes once for each name.
+
+    Parameters
+    ----------
+    parser : argparse.ArgumentParser
+        The parser to start from; it is not yielded itself.
+
+    Yields
+    ------
+    argparse.ArgumentParser
+        One parser for each registered name.
+    """
+    for entry in parser_subparsers(parser):
+        yield entry.parser
+        yield from nested_parsers(entry.parser)
 
 
 def parser_option_strings(parser: argparse.ArgumentParser) -> frozenset[str]:

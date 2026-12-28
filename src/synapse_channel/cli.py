@@ -108,6 +108,7 @@ from typing import TYPE_CHECKING, Any
 
 from synapse_channel.build_identity import identity_text
 from synapse_channel.cli_argparse_introspection import (
+    nested_parsers,
     parser_option_strings,
     restore_subparsers,
     snapshot_subparsers,
@@ -516,9 +517,10 @@ def build_parser(*, command: str | None = None) -> argparse.ArgumentParser:
 
     # Give every command that takes --token a --token-file companion, so the secret
     # can come from a file instead of argv (which is visible to anyone running `ps`).
-    # A subparser that already declares its own --token-file keeps it, so the loop
-    # stays idempotent and never conflicts with a command-specific declaration.
-    for subparser in sub.choices.values():
+    # That holds for a nested command such as `operation declare` as well. A subparser
+    # that already declares its own --token-file keeps it, so the loop stays
+    # idempotent and never conflicts with a command-specific declaration.
+    for subparser in nested_parsers(parser):
         option_strings = parser_option_strings(subparser)
         if "--token" in option_strings and "--token-file" not in option_strings:
             subparser.add_argument(

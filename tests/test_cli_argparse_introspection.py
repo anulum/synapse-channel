@@ -16,6 +16,7 @@ import pytest
 from synapse_channel.cli_argparse_introspection import (
     SubparserEntry,
     SubparserSnapshot,
+    nested_parsers,
     parser_long_options,
     parser_option_strings,
     parser_subparsers,
@@ -54,6 +55,15 @@ def test_parser_subparsers_returns_entries_with_help_summaries_and_blank_fallbac
         SubparserEntry(name="alpha", summary="Run alpha.", parser=first),
         SubparserEntry(name="beta", summary="", parser=second),
     )
+
+
+def test_nested_parsers_reach_every_depth_and_repeat_a_parser_for_each_name() -> None:
+    parser = argparse.ArgumentParser(prog="tool")
+    assert list(nested_parsers(parser)) == []
+    outer = parser.add_subparsers(dest="cmd").add_parser("outer", aliases=["o"])
+    middle = outer.add_subparsers(dest="sub").add_parser("middle")
+    inner = middle.add_subparsers(dest="leaf").add_parser("inner")
+    assert list(nested_parsers(parser)) == [outer, middle, inner] * 2
 
 
 def test_restore_withdraws_only_what_was_added_after_the_snapshot() -> None:
