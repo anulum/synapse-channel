@@ -10,12 +10,13 @@
 import os
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 
 import pytest
 
-from hang_guard import HANG_GUARD_SECONDS, read_until
+from hang_guard import HANG_GUARD_SECONDS, OUTLASTS_THE_GUARD_SECONDS, read_until
 from synapse_channel.host_sessions_tmux import PaneMetadata, observe_tmux
 
 
@@ -61,22 +62,35 @@ def test_no_socket_reads_the_default_server(
     assert argv.read_text(encoding="utf-8").splitlines()[0] == "list-panes"
 
 
-def test_a_silent_tmux_is_stopped_at_the_deadline(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _tmux_on_path(tmp_path, monkeypatch, "exec sleep 30")
-    started = time.monotonic()
-    assert observe_tmux() == ((), "partial")
-    assert time.monotonic() - started < 5
+def _observed_beside_a_tmux_that_stays(tmp_path: Path, body: str) -> str:
+    """Observe in a process whose ``tmux`` outlasts the guard, and return what it saw."""
+    directory = tmp_path / "bin"
+    directory.mkdir()
+    program = directory / "tmux"
+    program.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+    program.chmod(0o755)
+    return subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from synapse_channel.host_sessions_tmux import observe_tmux; print(observe_tmux())",
+        ],
+        env={**os.environ, "PATH": f"{directory}{os.pathsep}{os.environ['PATH']}"},
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=HANG_GUARD_SECONDS,
+    ).stdout.strip()
 
 
-def test_a_tmux_that_closes_its_output_but_keeps_running_is_stopped(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _tmux_on_path(tmp_path, monkeypatch, "exec >&-\nexec sleep 30")
-    started = time.monotonic()
-    assert observe_tmux() == ((), "partial")
-    assert time.monotonic() - started < 5
+def test_a_silent_tmux_is_stopped_at_the_deadline(tmp_path: Path) -> None:
+    body = f"exec sleep {OUTLASTS_THE_GUARD_SECONDS}"
+    assert _observed_beside_a_tmux_that_stays(tmp_path, body) == "((), 'partial')"
+
+
+def test_a_tmux_that_closes_its_output_but_keeps_running_is_stopped(tmp_path: Path) -> None:
+    body = f"exec >&-\nexec sleep {OUTLASTS_THE_GUARD_SECONDS}"
+    assert _observed_beside_a_tmux_that_stays(tmp_path, body) == "((), 'partial')"
 
 
 @pytest.mark.skipif(shutil.which("tmux") is None, reason="tmux is not installed")

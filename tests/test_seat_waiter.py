@@ -389,16 +389,15 @@ async def test_a_stop_cancels_the_wait_in_flight_at_once(
     stop = threading.Event()
     run = InProcessWait(router=router, stop=stop)
     async with running_hub() as (hub, uri):
-        command = _wait_command(_config(tmp_path, uri), timeout=60, parent_pid=os.getpid())
+        command = _wait_command(_config(tmp_path, uri), timeout=3600, parent_pid=os.getpid())
         waiting = asyncio.create_task(
-            asyncio.to_thread(run, command, env={}, interval=30, probe=lambda: 0)
+            asyncio.to_thread(run, command, env={}, interval=3600, probe=lambda: 0)
         )
         await _registered(hub, pane_waiter_name(IDENTITY))
-        started = time.monotonic()
         stop.set()
         run.cancel()
+        # Neither the wait's own hour nor the next probe can end it before the guard does.
         result, refusal = await asyncio.wait_for(waiting, timeout=HANG_GUARD_SECONDS)
-        assert time.monotonic() - started < 5
         await _registered(hub, pane_waiter_name(IDENTITY), present=False)
     assert (result.returncode, refusal) == (2, WAITER_STOPPED_REFUSAL)
     # Once stopped, a further wait never connects.
@@ -463,10 +462,11 @@ def test_a_crashed_in_process_wait_reads_as_a_crashed_child(
 async def test_a_stalled_wait_never_delays_the_holders_loop_or_its_seat(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The wait runs on its own loop in its own thread: the holder's loop keeps time."""
+    """The wait runs on its own loop in its own thread: the holder's loop goes on beside it."""
+    let_go = threading.Event()
 
     async def stall(*_args: Any, **_kwargs: Any) -> int:
-        time.sleep(2.0)  # a blocking call inside the wait
+        let_go.wait(HANG_GUARD_SECONDS)  # a blocking call inside the wait
         return 2
 
     monkeypatch.setattr(cli_messaging_wait, "_run_wait_with_reconnect", stall)
@@ -483,20 +483,15 @@ async def test_a_stalled_wait_never_delays_the_holders_loop_or_its_seat(
             waiting = asyncio.create_task(
                 asyncio.to_thread(run, command, env={}, interval=5, probe=lambda: 0)
             )
-            gaps: list[float] = []
-            last = time.monotonic()
-            while not waiting.done():
-                await asyncio.sleep(0.05)
-                now = time.monotonic()
-                gaps.append(now - last)
-                last = now
-            result, _refusal = await waiting
-            assert result.returncode == 2 and len(gaps) > 10
-            assert max(gaps) < 0.5  # the holder's loop never stalled
             second = SeatHolder(IDENTITY, uri=uri, token=None, factory=SynapseAgent)
             assert await second.acquire(timeout=HANG_GUARD_SECONDS) == "live"
+            assert not waiting.done()  # the holder's loop did all this while the wait stood still
+            let_go.set()
+            result, _refusal = await waiting
+            assert result.returncode == 2
             assert not holder.lost
         finally:
+            let_go.set()
             await holder.release()
 
 

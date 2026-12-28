@@ -12,7 +12,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
-import time
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -46,12 +45,6 @@ from synapse_channel.core.token_set import status_digest
 
 _BASE = 1_800_000_000.0
 """A fixed instant on the validity clock."""
-
-_SLOW = 1.0
-"""How long a slowed read or write takes, in seconds."""
-
-_PROMPT = 0.2
-"""The longest a verification or the loop may wait while a slowed step runs."""
 
 
 class _Clock:
@@ -103,20 +96,22 @@ def store(tmp_path: Path) -> Any:
 
 
 class _Slowed:
-    """Wraps a callable: each call records when it began in its thread, then sleeps.
+    """Wraps a callable: a call stands still until the test lets it go.
 
-    Each test calls it once, from the worker thread whose hold on the loop it measures.
+    Each test calls it once, from a worker thread. What the test does before it lets the call
+    go happened while the call ran. The order proves it, so no clock is read.
     """
 
     def __init__(self, inner: Any) -> None:
         self.inner = inner
         self.began = threading.Event()
-        self.began_at = 0.0
+        self.let_go = threading.Event()
+        self.went_on = threading.Event()
 
     def __call__(self, *args: Any, **kwargs: Any) -> Any:
-        self.began_at = time.monotonic()
         self.began.set()
-        time.sleep(_SLOW)
+        self.let_go.wait(HANG_GUARD_SECONDS)
+        self.went_on.set()
         return self.inner(*args, **kwargs)
 
 
@@ -153,11 +148,10 @@ async def test_a_slow_read_never_holds_a_verification_or_the_loop(
     cache = _cache()
     tick = asyncio.create_task(watch.tick())
     await asyncio.to_thread(slowed.began.wait, HANG_GUARD_SECONDS)
-    assert time.monotonic() - slowed.began_at < _PROMPT  # the loop was free during the read
-    started = time.monotonic()
     old = _signed("a", "secret-a", "P/a", "during")
     assert _verify(keys, old, cache) is VerificationResult.OK
-    assert time.monotonic() - started < _PROMPT
+    assert not slowed.went_on.is_set()  # the loop was free during the read
+    slowed.let_go.set()
     await tick
     fresh = _signed("a", "fresh-secret", "P/a", "after")
     assert _verify(keys, fresh, cache) is VerificationResult.OK
@@ -178,16 +172,14 @@ async def test_a_slow_journal_never_holds_a_verification_or_the_loop(
     slowed = _Slowed(store.append)
     monkeypatch.setattr(store, "append", slowed)
     cache = _cache()
-    started = time.monotonic()
     expired = _signed("old", "secret-old", "P/a", "expired")
     assert _verify(keys, expired, cache) is VerificationResult.EXPIRED
-    assert time.monotonic() - started < _PROMPT and not slowed.began.is_set()
+    assert not slowed.began.is_set()  # the verification wrote no row
     tick = asyncio.create_task(watch.tick())
     await asyncio.to_thread(slowed.began.wait, HANG_GUARD_SECONDS)
-    assert time.monotonic() - slowed.began_at < _PROMPT  # the loop was free during the write
-    started = time.monotonic()
     assert _verify(keys, _signed("a", "secret-a", "P/a", "during"), cache) is VerificationResult.OK
-    assert time.monotonic() - started < _PROMPT
+    assert not slowed.went_on.is_set()  # the loop was free during the write
+    slowed.let_go.set()
     await tick
     assert _rows(store, MESSAGE_KEY_EXPIRED_KIND) == [
         {"key_id": "old", "not_after": _BASE - 1, "observed": "verification"}

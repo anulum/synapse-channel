@@ -71,7 +71,7 @@ def test_live_aef_worker_reports_contention_and_retains_pending_evidence(tmp_pat
         blocker.execute("BEGIN IMMEDIATE")
         task = asyncio.create_task(server)
         try:
-            await hubs[0].wait_until_serving()
+            await hubs[0].wait_until_serving(HANG_GUARD_SECONDS)
             assert await asyncio.to_thread(observed.wait, HANG_GUARD_SECONDS)
             assert journal.aef_delivery(sequence) is None
             assert messages and "locked" in messages[0].lower()

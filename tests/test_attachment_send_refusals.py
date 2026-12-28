@@ -13,6 +13,7 @@ import asyncio
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.protocol import MessageType
@@ -37,7 +38,7 @@ async def test_connected_agent_without_a_message_key_cannot_send_attachments() -
         agent = SynapseAgent("P/sender", uri=uri, machine_identity=False)
         task = asyncio.create_task(agent.connect())
         try:
-            assert await agent.wait_until_ready()
+            assert await agent.wait_until_ready(HANG_GUARD_SECONDS)
             assert (agent.hub_protocol_version or 0) >= 4
             with pytest.raises(ValueError, match="^attachment requests require a per-message key$"):
                 await agent.send_attachment(MessageType.ATTACHMENT_BEGIN, scope="proj")

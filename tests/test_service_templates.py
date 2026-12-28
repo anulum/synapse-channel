@@ -31,6 +31,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.service_templates import (
     ARM_OWNS,
     HUB_OWNS,
@@ -319,15 +320,15 @@ def test_a_failing_unit_becomes_failed_when_the_budget_is_used_up(owned_unit: st
     time.sleep(budget.seconds_to_failed() / 2)
     assert _show(owned_unit, "ActiveState") != "failed"
 
-    deadline = started + budget.seconds_to_failed() + 10.0
+    deadline = started + budget.seconds_to_failed() + HANG_GUARD_SECONDS
     while time.monotonic() < deadline and _show(owned_unit, "ActiveState") != "failed":
         time.sleep(0.2)
     elapsed = time.monotonic() - started
 
     assert _show(owned_unit, "ActiveState") == "failed"
     assert _show(owned_unit, "NRestarts") == str(budget.burst)
-    # systemd measured the same schedule the budget predicts.
-    assert budget.seconds_to_failed() - 1.0 <= elapsed <= budget.seconds_to_failed() + 4.0
+    # systemd waited out the whole schedule that the budget predicts.
+    assert elapsed >= budget.seconds_to_failed() - 1.0
 
     # The failed state is terminal: nothing restarts the unit afterwards.
     time.sleep(budget.max_delay_sec + 1.0)

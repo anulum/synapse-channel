@@ -105,7 +105,7 @@ async def _journey(
         receiver_task = asyncio.create_task(receiver.connect())
         try:
             await asyncio.wait_for(receiver.delivery_ready_event.wait(), HANG_GUARD_SECONDS)
-            assert await sender.wait_until_ready()
+            assert await sender.wait_until_ready(HANG_GUARD_SECONDS)
             await sender.request_who()
             roster = await _until(sender_frames, MessageType.WHO_SNAPSHOT)
             incarnation = roster["delivery_sessions"][participant.identity]["incarnation"]
@@ -500,7 +500,7 @@ async def test_cancelled_queued_offer_never_invokes_provider(tmp_path: Path) -> 
         receiver_task = asyncio.create_task(receiver.connect())
         try:
             await asyncio.wait_for(receiver.delivery_ready_event.wait(), HANG_GUARD_SECONDS)
-            assert await sender.wait_until_ready()
+            assert await sender.wait_until_ready(HANG_GUARD_SECONDS)
             first = await sender.request_delivery(
                 target=participant.identity,
                 target_incarnation=receiver.delivery_incarnation,
@@ -594,7 +594,7 @@ async def test_bridge_refuses_malformed_or_replayed_offer_before_provider_turn(
         receiver_task = asyncio.create_task(receiver.connect())
         try:
             await asyncio.wait_for(receiver.delivery_ready_event.wait(), HANG_GUARD_SECONDS)
-            assert await sender.wait_until_ready()
+            assert await sender.wait_until_ready(HANG_GUARD_SECONDS)
             key = await sender.request_delivery(
                 target=participant.identity,
                 target_incarnation=receiver.delivery_incarnation,
@@ -741,7 +741,7 @@ async def test_expired_offer_never_starts_provider_turn(tmp_path: Path) -> None:
         receiver_task = asyncio.create_task(receiver.connect())
         try:
             await asyncio.wait_for(receiver.delivery_ready_event.wait(), HANG_GUARD_SECONDS)
-            assert await sender.wait_until_ready()
+            assert await sender.wait_until_ready(HANG_GUARD_SECONDS)
             await sender.request_delivery(
                 target="P/receiver",
                 target_incarnation=receiver.delivery_incarnation,

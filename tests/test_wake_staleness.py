@@ -42,9 +42,10 @@ class TestMessageAge:
         assert message_age_seconds({"timestamp": 0}, now=1000.0) is None
 
     def test_default_clock_is_the_wall_clock(self) -> None:
-        age = message_age_seconds({"timestamp": time.time() - 5.0})
+        before = time.time()
+        age = message_age_seconds({"timestamp": before - 5.0})
         assert age is not None
-        assert 0.0 <= age < 60.0
+        assert 5.0 <= age <= 5.0 + (time.time() - before)
 
 
 class TestFormatAge:

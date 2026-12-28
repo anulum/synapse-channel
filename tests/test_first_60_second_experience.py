@@ -168,7 +168,7 @@ async def test_demo_probe_deadline_holds_against_stalled_listener() -> None:
         release.set()
         listener.close()
         await listener.wait_closed()
-    assert loop.time() - started < 0.9
+    assert loop.time() - started < 1.0  # the fixed timeout this rules out
 
 
 async def test_demo_probe_leaves_logger_levels_untouched_on_both_exits() -> None:

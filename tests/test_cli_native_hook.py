@@ -524,31 +524,34 @@ async def test_a_flush_beside_a_running_flush_does_nothing_and_says_so(
 async def test_the_waits_given_on_the_command_line_bound_a_hook_call(
     welcomes: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    waited: list[float] = []
+
     async def quiet(websocket: Any) -> None:
         if welcomes:
             await websocket.send(
                 json.dumps({"sender": "SynapseHub", "type": "welcome", "protocol_version": 7})
             )
+        started = time.monotonic()
         await websocket.wait_closed()
+        waited.append(time.monotonic() - started)
 
     _register(tmp_path)
     monkeypatch.setattr(sys, "stdin", _Stdin(_hook()))
-    async with serve(quiet, "localhost", 0) as server:
+    # One address: Windows tries the IPv6 form of "localhost" first and takes longer than the waits.
+    async with serve(quiet, "127.0.0.1", 0) as server:
         port = server.sockets[0].getsockname()[1]
         waits = ["--ready-timeout", "0.5", "--reply-timeout", "0.5"]
-        started = time.monotonic()
         code = await _run(
             [
-                *("native-hook", "claude", "--uri", f"ws://localhost:{port}"),
+                *("native-hook", "claude", "--uri", f"ws://127.0.0.1:{port}"),
                 *waits,
                 *_dirs(tmp_path),
             ]
         )
-        elapsed = time.monotonic() - started
 
-    # The defaults are 3 s and 5 s; a wait that ignored the options would show here.
     assert (code, _state(tmp_path)) == (0, {"pending": 1})
-    assert elapsed < 2.5
+    # The hub's side saw the call wait less than the default, which ignored options would give.
+    assert waited and waited[0] < (5.0 if welcomes else 3.0)
 
 
 def _record() -> dict[str, Any]:

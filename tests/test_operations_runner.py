@@ -94,7 +94,7 @@ elif words[:1] == ["noise"]:
     sys.stdout.buffer.write(b"x" * (2 << 20))
     sys.stderr.buffer.write(b"e" * (2 << 20))
 elif words[:1] == ["orphan"]:
-    child = subprocess.Popen(["sleep", "30"])
+    child = subprocess.Popen(["sleep", "300"])
     with open(os.environ["VENDOR_ORPHAN_PID"], "w", encoding="utf-8") as handle:
         handle.write(str(child.pid))
     print("parent")
@@ -912,12 +912,11 @@ def test_output_held_open_by_a_left_behind_process_leaves_nothing_of_the_run_beh
     threads, descriptors = threading.active_count(), len(os.listdir("/dev/fd"))
     reports = []
     for number in range(3):
-        started = time.monotonic()
         try:
             reports.append(world.run("turn.list", operation_id=f"orphan-{number}"))
         finally:
+            # Raises when that process has ended: the run did not wait for its five minutes.
             os.kill(int(pid_file.read_text(encoding="utf-8")), signal.SIGKILL)
-        assert time.monotonic() - started < 10
 
     assert [(r.state, r.output, r.output_complete) for r in reports] == [
         ("confirmed_done", "parent\n", False)

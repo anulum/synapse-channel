@@ -31,7 +31,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, OUTLASTS_THE_GUARD_SECONDS
 
 if TYPE_CHECKING:
     from tools import opencode_compatibility_install as install_module
@@ -392,9 +392,9 @@ def _silent_acp_binary(root: Path, version: str, holder_pid: Path) -> Path:
         "if sys.argv[1:] == ['--version']:\n"
         f"    print({version!r})\n"
         "    raise SystemExit(0)\n"
-        "holder = subprocess.Popen(['/bin/sleep', '30'], start_new_session=True)\n"
+        "holder = subprocess.Popen(['/bin/sleep', '300'], start_new_session=True)\n"
         f"open({str(holder_pid)!r}, 'w').write(str(holder.pid))\n"
-        "time.sleep(60)\n",
+        "time.sleep(300)\n",
         encoding="utf-8",
     )
     fake.chmod(0o700)
@@ -412,7 +412,7 @@ def test_a_silent_acp_face_fails_fast_even_while_a_child_holds_its_output(
     try:
         with pytest.raises(SmokeError, match="initialize response timed out"):
             smoke_binary(fake, contract, timeout=1.0)
-        assert time.monotonic() - started < 15
+        assert time.monotonic() - started < OUTLASTS_THE_GUARD_SECONDS
     finally:
         if holder_pid.exists():
             with contextlib.suppress(ProcessLookupError):

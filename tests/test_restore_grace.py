@@ -26,7 +26,7 @@ from typing import Any
 import pytest
 
 from cli_e2e_helpers import _CLI, _await_listening, free_port
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, HUB_ANSWER_SECONDS
 from http_server_helpers import LocalHttpResponder
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.client.agent import SynapseAgent
@@ -102,16 +102,16 @@ async def _timed(grace: HubGrace) -> float:
 
 async def test_the_first_start_waits_out_the_grace_on_its_own_connection() -> None:
     hub = FakeHub()
-    grace = _grace(hub)
+    grace = _grace(hub, grace=HUB_ANSWER_SECONDS, limit=HANG_GUARD_SECONDS)
     try:
-        assert await _timed(grace) >= GRACE
+        assert await _timed(grace) >= HUB_ANSWER_SECONDS
         (agent,) = hub.agents
         assert agent.name == "ws-restore-planner"
         assert agent.options["takeover"] is False and agent.options["token"] == "t"
         assert grace.hub_id == "hub-a"
         # Later starts need only the hub's answer on the same connection.
         asked = agent.asked
-        assert await _timed(grace) < GRACE
+        assert await _timed(grace) < HUB_ANSWER_SECONDS
         assert agent.asked == asked + 1 and len(hub.agents) == 1
     finally:
         await grace.close()
@@ -246,12 +246,12 @@ async def test_health_is_not_read_again_after_a_drop() -> None:
         reads.append(uri)
         return ("hub-a", 100.0)
 
-    grace = _grace(hub, health=health)
+    grace = _grace(hub, health=health, grace=HUB_ANSWER_SECONDS, limit=HANG_GUARD_SECONDS)
     try:
-        assert await _timed(grace) < GRACE
+        assert await _timed(grace) < HUB_ANSWER_SECONDS
         hub.agents[0].ended.set()
         await asyncio.sleep(0)
-        assert await _timed(grace) >= GRACE and reads == ["ws://127.0.0.1:1"]
+        assert await _timed(grace) >= HUB_ANSWER_SECONDS and reads == ["ws://127.0.0.1:1"]
     finally:
         await grace.close()
 
@@ -352,12 +352,12 @@ def _grace_on(uri: str, **options: Any) -> HubGrace:
 
 async def test_a_real_hub_holds_the_planners_name_and_answers_before_each_start() -> None:
     async with running_hub() as (hub, uri):
-        grace = _grace_on(uri)
+        grace = _grace_on(uri, grace=HUB_ANSWER_SECONDS, limit=HANG_GUARD_SECONDS)
         try:
-            assert await _timed(grace) >= GRACE
+            assert await _timed(grace) >= HUB_ANSWER_SECONDS
             assert "ws-restore-planner" in hub.online_agents()
             assert grace.hub_id == "syn-test"
-            assert await _timed(grace) < GRACE
+            assert await _timed(grace) < HUB_ANSWER_SECONDS
         finally:
             await grace.close()
 
@@ -412,13 +412,9 @@ async def test_a_stopped_hub_is_a_drop_at_the_next_start(tmp_path: Path) -> None
             await grace.ready()
             # The socket stays open while the hub's process is stopped: only an answer tells.
             os.kill(proc.pid, signal.SIGSTOP)
-            began = time.monotonic()
             with pytest.raises(HubGraceError, match="the hub cannot be reached") as stop:
-                await grace.ready()
+                await asyncio.wait_for(grace.ready(), HANG_GUARD_SECONDS)
             assert stop.value.exit_code == 69
-            # The missing answer is seen within 1 s; closing a socket the stopped hub cannot
-            # close back takes the client's close timeout (10 s), and the reconnect 1 s more.
-            assert time.monotonic() - began < 30.0
         finally:
             os.kill(proc.pid, signal.SIGCONT)
             await grace.close()

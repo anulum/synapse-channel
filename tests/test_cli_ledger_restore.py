@@ -23,7 +23,7 @@ from typing import Any
 
 import pytest
 
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, OUTLASTS_THE_GUARD_SECONDS
 from synapse_channel import cli_ledger_restore
 from synapse_channel.cli import main as cli_main
 from synapse_channel.core.protocol import MAX_DOCUMENT_DEPTH
@@ -665,12 +665,12 @@ def test_a_tmux_server_that_does_not_answer_holds_the_name(
 ) -> None:
     """A hung probe is stopped at its deadline, and nothing starts into that name."""
     hung = tmp_path / "tmux-hung"
-    hung.write_text("#!/bin/sh\nexec sleep 30\n", encoding="utf-8")
+    hung.write_text("#!/bin/sh\nexec sleep 300\n", encoding="utf-8")
     hung.chmod(0o755)
     monkeypatch.setattr(cli_ledger_restore, "TMUX_PROBE_TIMEOUT_SECONDS", 0.2)
     started = time.monotonic()
     assert cli_ledger_restore.tmux_taken(str(hung), "s")
-    assert time.monotonic() - started < 10
+    assert time.monotonic() - started < OUTLASTS_THE_GUARD_SECONDS
 
 
 # --- placement -----------------------------------------------------------------------------
@@ -691,7 +691,7 @@ def test_a_session_is_shown_only_when_tmux_lists_a_client(
     assert not cli_ledger_restore.tmux_attached(_tmux(tmp_path), "s")  # tmux refuses
     assert not cli_ledger_restore.tmux_attached(str(tmp_path / "no-tmux"), "s")
     hung = tmp_path / "tmux-hung"
-    hung.write_text("#!/bin/sh\nexec sleep 30\n", encoding="utf-8")
+    hung.write_text("#!/bin/sh\nexec sleep 300\n", encoding="utf-8")
     hung.chmod(0o755)
     monkeypatch.setattr(cli_ledger_restore, "TMUX_PROBE_TIMEOUT_SECONDS", 0.2)
     assert cli_ledger_restore.tmux_attached(str(hung), "s")  # may have a client: none opened

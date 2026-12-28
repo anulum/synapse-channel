@@ -436,4 +436,4 @@ async def test_a_closed_connection_ends_the_quiet_window_at_once(
     out = capsys.readouterr().out
     assert code == 0
     assert "before-close-one" in out and "before-close-two" in out
-    assert elapsed < 5
+    assert elapsed < cli_messaging_wait.BURST_LIMIT_SECONDS

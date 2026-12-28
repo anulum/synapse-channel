@@ -40,7 +40,7 @@ async def test_https_principals_recover_without_replaying_offline_mutations(tmp_
     hub = SynapseHub(journal=store, identity_trust_bundle=trust, require_identity_binding=True)
     task = asyncio.create_task(hub.serve("127.0.0.1", 0))
     try:
-        host, port = await hub.wait_until_serving()
+        host, port = await hub.wait_until_serving(HANG_GUARD_SECONDS)
         app = build_http_mcp_app(
             auth_file=grants,
             project="ALPHA",
@@ -92,7 +92,7 @@ async def test_https_principals_recover_without_replaying_offline_mutations(tmp_
                                 require_identity_binding=True,
                             )
                             task = asyncio.create_task(hub.serve(host, port))
-                            await hub.wait_until_serving()
+                            await hub.wait_until_serving(HANG_GUARD_SECONDS)
                             await wait_for_identity(
                                 session, hub, "ALPHA/alice", also=("ALPHA/bob",)
                             )

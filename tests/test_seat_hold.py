@@ -37,7 +37,7 @@ from typing import Any
 
 import pytest
 
-from hang_guard import HANG_GUARD_SECONDS, HUB_ANSWER_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, HUB_ANSWER_SECONDS, OUTLASTS_THE_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
 from slow_link_helpers import SlowLink
 from synapse_channel import cli_seat_hold, seat_fence, seat_hold, seat_waiter, session_ledger
@@ -97,7 +97,7 @@ async def _hub_on(port: int) -> AsyncIterator[str]:
     hub = SynapseHub(hub_id="syn-test")
     task = asyncio.create_task(hub.serve("127.0.0.1", port))
     try:
-        host, bound = await hub.wait_until_serving()
+        host, bound = await hub.wait_until_serving(HANG_GUARD_SECONDS)
         yield f"ws://{host}:{bound}"
     finally:
         task.cancel()
@@ -360,13 +360,13 @@ async def test_a_fence_that_reports_garbage_and_stays_is_killed_after_the_grace(
     stuck.write_text(
         "import os, pathlib, sys, time\n"
         f"pathlib.Path({str(pid_file)!r}).write_text(str(os.getpid()))\n"
-        "fd = int(sys.argv[2])\nos.write(fd, b'?')\nos.close(fd)\ntime.sleep(30)\n",
+        "fd = int(sys.argv[2])\nos.write(fd, b'?')\nos.close(fd)\ntime.sleep(300)\n",
         encoding="utf-8",
     )
     started = time.monotonic()
     with pytest.raises(ChildSetupError, match="without a report"):
         await spawn_agent(["true"], os.getpid(), fence_path=str(stuck), exit_grace=0.3)
-    assert time.monotonic() - started < 10.0
+    assert time.monotonic() - started < OUTLASTS_THE_GUARD_SECONDS
     assert _gone(int(pid_file.read_text()))
 
 
@@ -394,7 +394,7 @@ async def test_a_holder_cancelled_during_the_exit_grace_kills_and_reaps_the_fenc
     stuck.write_text(
         "import os, pathlib, sys, time\n"
         f"pathlib.Path({str(pid_file)!r}).write_text(str(os.getpid()))\n"
-        "fd = int(sys.argv[2])\nos.write(fd, b'?')\nos.close(fd)\ntime.sleep(30)\n",
+        "fd = int(sys.argv[2])\nos.write(fd, b'?')\nos.close(fd)\ntime.sleep(300)\n",
         encoding="utf-8",
     )
     spawn = asyncio.ensure_future(
@@ -426,11 +426,11 @@ async def test_a_report_pipe_the_loop_refuses_is_closed_and_the_fence_killed(
 
 async def test_a_fence_that_never_reports_is_killed_and_is_a_failed_start(tmp_path: Path) -> None:
     silent = tmp_path / "silent_fence.py"
-    silent.write_text("import time\ntime.sleep(30)\n", encoding="utf-8")
+    silent.write_text("import time\ntime.sleep(300)\n", encoding="utf-8")
     started = time.monotonic()
     with pytest.raises(ChildSetupError, match="did not report in time"):
         await spawn_agent(["true"], os.getpid(), fence_path=str(silent), report_timeout=0.5)
-    assert time.monotonic() - started < 10.0
+    assert time.monotonic() - started < OUTLASTS_THE_GUARD_SECONDS
 
 
 async def test_an_interpreter_that_cannot_start_leaks_no_descriptor(tmp_path: Path) -> None:
@@ -1138,15 +1138,13 @@ class _HangingAgent:
 async def test_a_stop_during_a_reconnect_does_not_wait_for_the_registration() -> None:
     _HangingAgent.closed.clear()
     holder = SeatHolder("T/seat", uri="ws://unused", token=None, factory=_HangingAgent)
-    child = await spawn_agent(["sleep", "30"], os.getpid())
+    child = await spawn_agent(["sleep", str(OUTLASTS_THE_GUARD_SECONDS)], os.getpid())
     stop = asyncio.Event()
-    slow = dataclasses.replace(FAST, ready_timeout=60.0)
+    slow = dataclasses.replace(FAST, ready_timeout=OUTLASTS_THE_GUARD_SECONDS)
     asyncio.get_running_loop().call_later(0.3, stop.set)
-    started = time.monotonic()
     status = await asyncio.wait_for(
         supervise(holder, child, stop=stop, timing=slow), timeout=HANG_GUARD_SECONDS
     )
-    assert time.monotonic() - started < 10.0
     assert status == 128 + signal.SIGTERM
     assert _HangingAgent.closed == ["T/seat-seat"]
 

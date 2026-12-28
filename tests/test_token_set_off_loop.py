@@ -46,12 +46,6 @@ from synapse_channel.core.token_sessions import check_token_set
 from synapse_channel.core.token_set import TokenSetAuthenticator, connect_token_digest
 from synapse_channel.token_set_hub_status import publish_hub_state
 
-_SLOW = 1.0
-"""How long a slowed read or write takes, in seconds."""
-
-_PROMPT = 0.3
-"""The longest an authentication, a connection or the loop may wait while a slowed step runs."""
-
 _BASE = 1_800_000_000.0
 """A fixed instant on the validity clock."""
 
@@ -83,21 +77,26 @@ def store(tmp_path: Path) -> Any:
 
 
 class _SlowOnce:
-    """Wraps a callable: once armed, its next call records when and where it began, then sleeps."""
+    """Wraps a callable: once armed, its next call stands still until the test lets it go.
+
+    What the test does in between happened while the call ran. The order proves it, so no
+    clock is read.
+    """
 
     def __init__(self, inner: Any) -> None:
         self.inner = inner
         self.armed = threading.Event()
         self.began = threading.Event()
-        self.began_at = 0.0
+        self.let_go = threading.Event()
+        self.went_on = threading.Event()
         self.thread = 0
 
     def __call__(self, *args: Any, **kwargs: Any) -> Any:
         if self.armed.is_set() and not self.began.is_set():
-            self.began_at = time.monotonic()
             self.thread = threading.get_ident()
             self.began.set()
-            time.sleep(_SLOW)
+            self.let_go.wait(HANG_GUARD_SECONDS)
+            self.went_on.set()
         return self.inner(*args, **kwargs)
 
 
@@ -136,13 +135,12 @@ async def test_a_connection_during_a_slow_token_file_read_is_answered_at_once(
             _write(path, ("a", "secret-a"), ("b", "secret-b"))
             read.armed.set()
             await asyncio.to_thread(read.began.wait, HANG_GUARD_SECONDS)
-            assert time.monotonic() - read.began_at < _PROMPT  # the loop was free during the read
             assert read.thread != threading.get_ident()
-            started = time.monotonic()
             async with connect(uri) as websocket:
                 await send_json(websocket, sender="A", type="heartbeat", token="secret-a")
                 await read_until_type(websocket, "welcome")
-            assert time.monotonic() - started < _PROMPT
+            assert not read.went_on.is_set()  # admitted while the read still ran
+            read.let_go.set()
             deadline = time.monotonic() + HANG_GUARD_SECONDS
             while ["a", "b"] not in [row["token_ids"] for row in _rows(journal, SET_APPLIED_KIND)]:
                 assert time.monotonic() < deadline, "the replaced file was never applied"
@@ -167,11 +165,10 @@ async def test_a_slow_journal_never_holds_an_authentication_or_the_loop(
     slowed.armed.set()
     check = asyncio.create_task(check_token_set(authenticator))
     await asyncio.to_thread(slowed.began.wait, HANG_GUARD_SECONDS)
-    assert time.monotonic() - slowed.began_at < _PROMPT  # the loop was free during the write
     assert slowed.thread != threading.get_ident()
-    started = time.monotonic()
     assert authenticator.authenticate_outcome("secret-b", "A").ok  # in force before its row
-    assert time.monotonic() - started < _PROMPT
+    assert not slowed.went_on.is_set()  # the loop was free during the write
+    slowed.let_go.set()
     await check
     assert [row["token_ids"] for row in _rows(store, SET_APPLIED_KIND)] == [["a"], ["a", "b"]]
 
@@ -193,7 +190,8 @@ async def test_the_hub_state_file_is_written_off_the_loop(tmp_path: Path) -> Non
             check = asyncio.create_task(check_token_set(authenticator))
             await asyncio.to_thread(writes.began.wait, HANG_GUARD_SECONDS)
             assert writes.thread != threading.get_ident()
-            assert time.monotonic() - writes.began_at < _PROMPT
+            assert not writes.went_on.is_set()  # the loop was free during the write
+            writes.let_go.set()
             await check
         later = json.loads(writer.path.read_text(encoding="utf-8"))
     finally:
@@ -310,10 +308,12 @@ async def test_the_metrics_check_reads_and_writes_off_the_loop(
     tick = asyncio.create_task(watch.tick())
     await asyncio.to_thread(read.began.wait, HANG_GUARD_SECONDS)
     assert read.thread != threading.get_ident()
-    assert time.monotonic() - read.began_at < _PROMPT
+    assert not read.went_on.is_set()  # the loop was free during the read
+    read.let_go.set()
     await asyncio.to_thread(written.began.wait, HANG_GUARD_SECONDS)
     assert written.thread != threading.get_ident()
-    assert time.monotonic() - written.began_at < _PROMPT
+    assert not written.went_on.is_set()  # and during the write
+    written.let_go.set()
     await tick
     rows = _rows(store, METRICS_EXPIRED_KIND)
     assert [(row["token_id"], row["observed"]) for row in rows] == [("old", "watcher")]

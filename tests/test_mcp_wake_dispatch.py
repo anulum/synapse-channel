@@ -53,8 +53,8 @@ class _Receiver:
         self.effects: dict[str, bytes] = {}
         self.signatures: list[str] = []
         self.seen = threading.Event()
-        self.seen_at: float | None = None
         self.release = threading.Event()
+        self.stall_ended = threading.Event()
         owner = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -76,10 +76,10 @@ class _Receiver:
                 owner.methods.append(self.command)
                 owner.paths.append(self.path)
                 owner.signatures.append(signature)
-                owner.seen_at = time.monotonic()
                 owner.seen.set()
                 if owner.stall:
                     owner.release.wait(HANG_GUARD_SECONDS)
+                    owner.stall_ended.set()
                     self.close_connection = True
                     return
                 status = owner.status if valid else 401
@@ -328,10 +328,8 @@ async def test_attempt_deadline_reaps_worker_while_receiver_is_stalled(tmp_path:
         receiver.stall = True
         result = await deliver_pointer(endpoint, attempt, timeout=0.8)
         assert result == WakeHttpResult("retry", 0)
-        assert receiver.seen_at is not None
-        # The stall starts when the receiver accepts the attempt. Reaping is
-        # measured from that event, not from time spent spawning the worker.
-        assert time.monotonic() - receiver.seen_at < 2
+        # The receiver took the attempt and still stands: the deadline ended the worker.
+        assert receiver.seen.is_set() and not receiver.stall_ended.is_set()
 
 
 @pytest.mark.asyncio

@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.hub_config import HubConfig
 from synapse_channel.core.hub_factory import build_hub
 from synapse_channel.core.persistence import EventStore
@@ -54,7 +55,7 @@ async def test_a_real_revoked_listener_never_publishes_ready(tmp_path: Path) -> 
             assert not server.sockets
             assert hub.bound_address is None
             with pytest.raises(RuntimeError, match="readiness without a bound address"):
-                await hub.wait_until_serving()
+                await hub.wait_until_serving(HANG_GUARD_SECONDS)
             latest = checkpoint.latest()
             assert latest is not None and latest.seq == journal.max_seq() == 0
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as replacement:

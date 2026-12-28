@@ -21,6 +21,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import OUTLASTS_THE_GUARD_SECONDS
 from synapse_channel.wake_adapters import ACCEPTED, REFUSED, UNCERTAIN, WakeTarget
 from synapse_channel.wake_adapters.codex_queue import PROVES, CodexQueueAdapter
 
@@ -143,17 +144,17 @@ _LIVE = """\
 import subprocess, sys, time
 from pathlib import Path
 root = Path(__file__).resolve().parent
-child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(300)"])
 (root / "child.pid").write_text(str(child.pid), encoding="ascii")
 (root / "parent.pid").write_text(str(__import__("os").getpid()), encoding="ascii")
-time.sleep(60)
+time.sleep(300)
 """
 
 _EXITED = """\
 import subprocess, sys
 from pathlib import Path
 root = Path(__file__).resolve().parent
-child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(300)"])
 (root / "child.pid").write_text(str(child.pid), encoding="ascii")
 raise SystemExit(0)
 """
@@ -163,7 +164,7 @@ import subprocess, sys
 from pathlib import Path
 root = Path(__file__).resolve().parent
 child = subprocess.Popen(
-    [sys.executable, "-c", "import time; time.sleep(60)"],
+    [sys.executable, "-c", "import time; time.sleep(300)"],
     stdin=subprocess.DEVNULL,
     stdout=subprocess.DEVNULL,
     stderr=subprocess.DEVNULL,
@@ -189,7 +190,7 @@ def test_a_live_parent_and_its_descendant_end_with_the_deadline(tmp_path: Path) 
             UNCERTAIN,
             "no answer within the time limit; it may be queued",
         )
-        assert elapsed < 8.0
+        assert elapsed < OUTLASTS_THE_GUARD_SECONDS
         assert not _alive(parent) and not _alive(child)
     finally:
         _stop(parent)
@@ -211,7 +212,7 @@ def test_an_exited_parent_cannot_leave_its_pipe_descendant_past_the_deadline(
             UNCERTAIN,
             "no answer within the time limit; it may be queued",
         )
-        assert elapsed < 8.0
+        assert elapsed < OUTLASTS_THE_GUARD_SECONDS
         assert not _alive(child)
     finally:
         _stop(child)

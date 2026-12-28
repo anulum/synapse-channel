@@ -170,7 +170,7 @@ async def test_full_local_queue_rejects_a_real_offer_at_the_hub(tmp_path: Path) 
         receiver_task = asyncio.create_task(receiver.connect())
         try:
             await asyncio.wait_for(receiver.delivery_ready_event.wait(), HANG_GUARD_SECONDS)
-            assert await sender.wait_until_ready()
+            assert await sender.wait_until_ready(HANG_GUARD_SECONDS)
             # The executor is not started, so 128 accepted offers fill the queue.
             for index in range(128):
                 await bridge.on_message(_offer(receiver, f"{index:064x}"))

@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import build_parser
 from synapse_channel.cli_processes_hub import _cmd_hub
 from synapse_channel.core.hub import SynapseHub
@@ -219,7 +220,7 @@ async def test_hub_close_refuses_an_active_server_then_allows_repeated_release()
     hub = SynapseHub()
     task = asyncio.create_task(hub.serve("127.0.0.1", 0))
     try:
-        address = await hub.wait_until_serving()
+        address = await hub.wait_until_serving(HANG_GUARD_SECONDS)
         assert address[1] > 0
         with pytest.raises(RuntimeError, match="stop and await"):
             hub.close()

@@ -12,8 +12,10 @@ costs time only when something really hangs. A short one fails sound code on a
 busy host: a loaded disk alone has kept an interpreter from starting for more
 than eight seconds.
 
-A test that proves how fast something is, or that something does *not* happen,
-states its own limit and does not use this guard.
+A test that proves that something does *not* happen states its own limit and does not use
+this guard. A test that proves that the program does not wait for something lets that thing
+last :data:`OUTLASTS_THE_GUARD_SECONDS` and compares with it: a loaded host cannot turn such
+a test red, and a program that waits is still found.
 """
 
 from __future__ import annotations
@@ -60,6 +62,8 @@ def _load() -> float:
 
 HANG_GUARD_SECONDS = hang_guard_seconds(_load(), os.cpu_count() or 1)
 """The guard for this host at the start of the test run."""
+OUTLASTS_THE_GUARD_SECONDS = 300
+"""How long a process lives, or a period lasts, that the program under test must not wait out."""
 HUB_ANSWER_SECONDS = HANG_GUARD_SECONDS / 30
 """The time in which a live hub answers one request on this host.
 

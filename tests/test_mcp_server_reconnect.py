@@ -33,7 +33,7 @@ async def test_stdio_recovers_twice_without_replaying_offline_sends(tmp_path: Pa
     hub = SynapseHub(hub_id="syn-reconnect-fixture")
     task = asyncio.create_task(hub.serve("127.0.0.1", 0))
     try:
-        host, port = await hub.wait_until_serving()
+        host, port = await hub.wait_until_serving(HANG_GUARD_SECONDS)
         home = tmp_path / "home"
         home.mkdir()
         environment = {
@@ -83,7 +83,7 @@ async def test_stdio_recovers_twice_without_replaying_offline_sends(tmp_path: Pa
                         await asyncio.sleep(0.7)
                         hub = SynapseHub(hub_id="syn-reconnect-fixture")
                         task = asyncio.create_task(hub.serve(host, port))
-                        await hub.wait_until_serving()
+                        await hub.wait_until_serving(HANG_GUARD_SECONDS)
                         sink = await connect_agent("MCP-RECONNECT/receiver", f"ws://{host}:{port}")
                         try:
                             await wait_for_identity(session, hub, identity)

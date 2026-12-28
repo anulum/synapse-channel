@@ -17,6 +17,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
+from hang_guard import HANG_GUARD_SECONDS
 from mcp_http_helpers import access_token, https_server, operation_meta, provision
 from mcp_reconnect_helpers import stop_hub, wait_for_identity
 from slow_link_helpers import slow_link
@@ -38,7 +39,7 @@ async def test_an_operation_outlasts_a_reply_that_comes_late(tmp_path: Path) -> 
     hub = SynapseHub(journal=store, identity_trust_bundle=trust, require_identity_binding=True)
     task = asyncio.create_task(hub.serve("127.0.0.1", 0))
     try:
-        _, port = await hub.wait_until_serving()
+        _, port = await hub.wait_until_serving(HANG_GUARD_SECONDS)
         async with slow_link(port) as (link, relay_port):
             app = build_http_mcp_app(
                 auth_file=grants,

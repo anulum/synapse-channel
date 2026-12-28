@@ -28,6 +28,7 @@ from typing import Any, cast
 import pytest
 from typeguard import TypeCheckError
 
+from hang_guard import OUTLASTS_THE_GUARD_SECONDS
 from synapse_channel.git import semantic_diff
 from synapse_channel.git.semantic_tree_sitter import Declaration, default_parser, language_for_path
 
@@ -738,7 +739,7 @@ def test_a_git_whose_child_keeps_the_pipes_open_still_fails_fast(
         # A detached holder in its own session keeps git's stdout and stderr open.
         # The interpreter, not setsid(1) or a fixed sleep path, keeps it portable.
         f"'{sys.executable}' -c 'import os, pathlib, time; os.setsid(); "
-        f'pathlib.Path("{holder_pid}").write_text(str(os.getpid())); time.sleep(15)\' &\n'
+        f'pathlib.Path("{holder_pid}").write_text(str(os.getpid())); time.sleep(300)\' &\n'
         "exit 0\n",
         encoding="utf-8",
     )
@@ -748,7 +749,7 @@ def test_a_git_whose_child_keeps_the_pipes_open_still_fails_fast(
     try:
         with pytest.raises(ValueError, match="output streams did not close"):
             semantic_diff._git(tmp_path, ("status",))
-        assert time.monotonic() - started < 5
+        assert time.monotonic() - started < OUTLASTS_THE_GUARD_SECONDS
     finally:
         for _ in range(100):
             if holder_pid.exists() and holder_pid.read_text().strip():

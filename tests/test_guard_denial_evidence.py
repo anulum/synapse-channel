@@ -18,6 +18,7 @@ import pytest
 from typeguard import TypeCheckError
 from websockets.asyncio.client import connect
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_until_type, running_hub, send_json
 from synapse_channel import SynapseAgent
 from synapse_channel.core.auth import TokenAuthenticator
@@ -27,7 +28,11 @@ from synapse_channel.core.handlers.guard_evidence import handle_guard_denial
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import EventStore
-from synapse_channel.guard_evidence import guard_denial_digests, submit_guard_denial
+from synapse_channel.guard_evidence import (
+    MAX_GUARD_EVIDENCE_TIMEOUT,
+    guard_denial_digests,
+    submit_guard_denial,
+)
 
 TOKEN = "guard-token"
 ACTOR = "secret-provider-actor"
@@ -380,11 +385,13 @@ async def test_reporter_reports_false_when_the_hub_refuses_the_credential_or_the
 
 
 async def test_reporter_reports_false_when_no_hub_listens(unused_tcp_port: int) -> None:
-    """An unreachable hub ends the attempt at once instead of waiting for the timeout."""
+    """An unreachable hub ends the attempt instead of waiting out the longest timeout."""
     loop = asyncio.get_running_loop()
     started = loop.time()
-    assert not await submit_guard_denial(**_report(f"ws://127.0.0.1:{unused_tcp_port}"))
-    assert loop.time() - started < 1.5
+    assert not await submit_guard_denial(
+        **_report(f"ws://127.0.0.1:{unused_tcp_port}", timeout=MAX_GUARD_EVIDENCE_TIMEOUT)
+    )
+    assert loop.time() - started < MAX_GUARD_EVIDENCE_TIMEOUT
 
 
 async def test_reporter_reports_false_for_a_malformed_hub_address() -> None:
@@ -404,15 +411,13 @@ async def test_reporter_gives_up_when_the_hub_never_completes_the_handshake() ->
 
     listener = await asyncio.start_server(_stall, "127.0.0.1", 0)
     port = int(listener.sockets[0].getsockname()[1])
-    loop = asyncio.get_running_loop()
-    started = loop.time()
+    attempt = submit_guard_denial(**_report(f"ws://127.0.0.1:{port}", timeout=0.3))
     try:
-        assert not await submit_guard_denial(**_report(f"ws://127.0.0.1:{port}", timeout=0.3))
+        assert not await asyncio.wait_for(attempt, HANG_GUARD_SECONDS)
     finally:
         release.set()
         listener.close()
         await listener.wait_closed()
-    assert loop.time() - started < 2.0
 
 
 async def test_reporter_contains_a_misconfigured_agent_factory() -> None:

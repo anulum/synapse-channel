@@ -138,10 +138,12 @@ def test_encryption_refuses_an_invalid_identity_and_draws_a_fresh_one() -> None:
         encrypt_payload("x", KEY, key_id="k1", recipients=[], context=CONTEXT, message_id="A" * 32)
     with pytest.raises(PayloadCryptoError, match="created_at_ms"):
         encrypt_payload("x", KEY, key_id="k1", recipients=[], context=CONTEXT, created_at_ms=-5)
+    before = int(time.time() * 1000)
     first = encrypt_payload("x", KEY, key_id="k1", recipients=[], context=CONTEXT)
+    after = int(time.time() * 1000)
     second = encrypt_payload("x", KEY, key_id="k1", recipients=[], context=CONTEXT)
     assert first["message_id"] != second["message_id"]
-    assert abs(first["created_at_ms"] / 1000 - time.time()) < 60
+    assert before <= first["created_at_ms"] <= after
     fixed = encrypt_payload(
         "x", KEY, key_id="k1", recipients=[], context=CONTEXT, message_id="a" * 32
     )

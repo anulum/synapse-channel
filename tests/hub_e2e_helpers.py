@@ -135,13 +135,18 @@ async def running_hub(
     Raises
     ------
     TimeoutError
-        If the hub does not signal bind readiness within its normal deadline.
+        If the hub neither listens nor ends within the hang guard.
     """
     actual = hub if hub is not None else SynapseHub(hub_id="syn-test")
     task = asyncio.create_task(actual.serve("127.0.0.1", 0, ssl_context=ssl_context))
     scheme = "wss" if ssl_context is not None else "ws"
     try:
-        host, port = await actual.wait_until_serving()
+        serving = asyncio.create_task(actual.wait_until_serving(HANG_GUARD_SECONDS))
+        await asyncio.wait({task, serving}, return_when=asyncio.FIRST_COMPLETED)
+        if not serving.done():
+            serving.cancel()
+            await task  # a hub that ended before it listened says why
+        host, port = await serving
         yield actual, f"{scheme}://{host}:{port}"
     finally:
         task.cancel()

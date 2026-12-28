@@ -44,7 +44,7 @@ async def _connected(journal: Path, hub_id: str) -> AsyncIterator[SynapseAgent]:
         agent = SynapseAgent("P/sender", uri=uri, machine_identity=False)
         task = asyncio.create_task(agent.connect())
         try:
-            assert await agent.wait_until_ready()
+            assert await agent.wait_until_ready(HANG_GUARD_SECONDS)
             yield agent
         finally:
             task.cancel()

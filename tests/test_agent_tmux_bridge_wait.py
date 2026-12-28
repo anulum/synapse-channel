@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from cli_e2e_helpers import _candidate_environment, isolated_hub, run_cli
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, OUTLASTS_THE_GUARD_SECONDS
 from synapse_channel import agent_tmux_wait
 from synapse_channel.agent_tmux_types import AgentTmuxConfig, run_tmux_command
 from synapse_channel.agent_tmux_wait import (
@@ -125,7 +125,6 @@ def test_the_logged_refusal_shows_controls_instead_of_sending_them(
 
 def test_a_wait_bound_to_a_process_that_is_not_its_parent_never_connects() -> None:
     """The CLI refuses at once, before contacting the hub, when its parent is not the bridge."""
-    started = time.monotonic()
     result = subprocess.run(
         [
             sys.executable,
@@ -137,7 +136,7 @@ def test_a_wait_bound_to_a_process_that_is_not_its_parent_never_connects() -> No
             "--for",
             "BOUND/seat",
             "--timeout",
-            "30",
+            str(OUTLASTS_THE_GUARD_SECONDS),
             "--uri",
             "ws://127.0.0.1:9",
             "--exit-with-parent",
@@ -145,13 +144,12 @@ def test_a_wait_bound_to_a_process_that_is_not_its_parent_never_connects() -> No
         ],
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,  # shorter than the wait that was asked for
         env=_candidate_environment(None),
         check=False,
     )
     assert result.returncode == 2, result.stdout + result.stderr
     assert result.stdout == ""
-    assert time.monotonic() - started < 20
 
 
 def test_a_parent_bound_wait_leaves_the_hub_when_its_parent_exits(tmp_path: Path) -> None:

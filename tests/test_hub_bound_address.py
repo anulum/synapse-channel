@@ -16,6 +16,7 @@ import socket
 import pytest
 from websockets.asyncio.client import connect
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import SynapseHub
 from synapse_channel.core import hub_connection
 
@@ -26,7 +27,7 @@ async def test_port_zero_exposes_the_kernel_assigned_address() -> None:
     assert hub.bound_address is None
 
     task = asyncio.create_task(hub.serve("127.0.0.1", 0))
-    host, port = await hub.wait_until_serving()
+    host, port = await hub.wait_until_serving(HANG_GUARD_SECONDS)
     try:
         assert host == "127.0.0.1"
         assert port > 0
@@ -97,7 +98,7 @@ async def test_port_zero_serves_every_resolved_address_on_one_port(
     hub = SynapseHub(hub_id="shared-port")
     task = asyncio.create_task(hub.serve("localhost", 0))
     try:
-        _host, port = await hub.wait_until_serving()
+        _host, port = await hub.wait_until_serving(HANG_GUARD_SECONDS)
         assert port > 0
         ipv4 = await connect(f"ws://127.0.0.1:{port}")
         await ipv4.close()
@@ -205,7 +206,7 @@ async def test_failed_bind_unblocks_readiness_without_a_false_address() -> None:
     task = asyncio.create_task(hub.serve("127.0.0.1", port))
     try:
         with pytest.raises(RuntimeError, match="without a bound address"):
-            await hub.wait_until_serving()
+            await hub.wait_until_serving(HANG_GUARD_SECONDS)
         with pytest.raises(OSError):
             await task
         assert hub.bound_address is None

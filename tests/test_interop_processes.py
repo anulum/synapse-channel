@@ -54,7 +54,9 @@ def _mode(path: Path) -> int:
 
 @requires_posix_mode_bits
 def test_provisioning_writes_owner_only_operator_material(tmp_path: Path) -> None:
+    before = datetime.now(UTC).replace(microsecond=0)  # a certificate counts whole seconds
     provisioned = provision(tmp_path / "p")
+    after = datetime.now(UTC)
     for path in (
         provisioned.hub_token_file,
         provisioned.identity_trust,
@@ -69,14 +71,9 @@ def test_provisioning_writes_owner_only_operator_material(tmp_path: Path) -> Non
     assert grants["subjects"]["bob"]["projects"]["INTEROP"]["seat"] == "INTEROP/bob"
     assert provisioned.hub_token_file.read_text("utf-8").strip() == provisioned.hub_token
     certificate = x509.load_pem_x509_certificate(provisioned.certificate.read_bytes())
-    moment = datetime.now(UTC)
-    assert certificate.not_valid_before_utc <= moment <= certificate.not_valid_after_utc
-    assert abs((moment - certificate.not_valid_before_utc) - timedelta(minutes=1)) < timedelta(
-        seconds=30
-    )
-    assert abs((certificate.not_valid_after_utc - moment) - timedelta(hours=2)) < timedelta(
-        seconds=30
-    )
+    # Valid from a minute before it was made until two hours after.
+    assert before <= certificate.not_valid_before_utc + timedelta(minutes=1) <= after
+    assert before <= certificate.not_valid_after_utc - timedelta(hours=2) <= after
 
 
 def test_access_tokens_are_real_and_counted_as_secrets(tmp_path: Path) -> None:

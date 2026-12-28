@@ -30,7 +30,7 @@ from typing import Any
 import pytest
 
 from fixtures.tmux_reap import pane_sessions, processes_in_sessions, stop_private_tmux_server
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, OUTLASTS_THE_GUARD_SECONDS
 from synapse_channel.agent_tmux_types import AgentTmuxConfig
 from synapse_channel.opencode_composer import LAUNCH_ENV
 from synapse_channel.opencode_composer_startup import (
@@ -45,7 +45,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 HUP_PROOF = "trap '' HUP; exec sleep 600"
-STUBBORN = "trap '' HUP TERM; while :; do sleep 1; done"
+STAYS = "while :; do sleep 1; done"
 NONCE = "0123456789abcdef0123456789abcdef"
 
 
@@ -62,6 +62,17 @@ def _detached_group(program: str) -> int:
         check=True,
     )
     return int(started.stdout)
+
+
+def _trapped_group(directory: Path, trap: str, program: str) -> int:
+    """Start a detached group and return its pid once its shell has installed ``trap``."""
+    ready = directory / "ready"
+    group = _detached_group(f"{trap}; : > {shlex.quote(str(ready))}; {program}")
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
+    while not ready.exists():
+        assert time.monotonic() < deadline, "the shell never installed its trap"
+        time.sleep(0.01)
+    return group
 
 
 def _gone(pid: int, timeout: float = HANG_GUARD_SECONDS) -> bool:
@@ -85,24 +96,24 @@ def groups() -> Iterator[list[int]]:
             os.killpg(group, signal.SIGKILL)
 
 
-def test_a_group_that_ignores_sighup_ends_on_sigterm(groups: list[int]) -> None:
-    """The ordinary case: SIGTERM ends the client well inside the grace period."""
-    groups.append(client := _detached_group(HUP_PROOF))
-    time.sleep(0.2)  # let the shell install its trap before the signal
+def test_a_group_that_ignores_sighup_ends_on_sigterm(groups: list[int], tmp_path: Path) -> None:
+    """The ordinary case: SIGTERM ends the client, and nobody waits out the grace period."""
+    groups.append(client := _trapped_group(tmp_path, "trap '' HUP", "exec sleep 600"))
     started = time.monotonic()
-    end_process_groups([client], grace=2.0)
+    end_process_groups([client], grace=OUTLASTS_THE_GUARD_SECONDS)
     assert _gone(client)
-    assert time.monotonic() - started < 1.5
+    assert time.monotonic() - started < OUTLASTS_THE_GUARD_SECONDS
 
 
-def test_a_group_that_ignores_sigterm_too_is_killed_after_the_grace(groups: list[int]) -> None:
+def test_a_group_that_ignores_sigterm_too_is_killed_after_the_grace(
+    groups: list[int], tmp_path: Path
+) -> None:
     """A client that ignores SIGTERM is killed once the grace period is over."""
-    groups.append(client := _detached_group(STUBBORN))
-    time.sleep(0.2)  # let the shell install its traps before the signal
+    groups.append(client := _trapped_group(tmp_path, "trap '' HUP TERM", STAYS))
     started = time.monotonic()
     end_process_groups([client], grace=0.3)
+    assert time.monotonic() - started >= 0.3
     assert _gone(client)
-    assert 0.3 <= time.monotonic() - started < 2.0
 
 
 def test_a_group_that_is_already_gone_is_skipped(groups: list[int]) -> None:
@@ -110,8 +121,8 @@ def test_a_group_that_is_already_gone_is_skipped(groups: list[int]) -> None:
     groups.append(finished := _detached_group("exit 0"))
     assert _gone(finished)
     started = time.monotonic()
-    end_process_groups([finished])
-    assert time.monotonic() - started < 0.2
+    end_process_groups([finished], grace=OUTLASTS_THE_GUARD_SECONDS)
+    assert time.monotonic() - started < OUTLASTS_THE_GUARD_SECONDS
 
 
 def test_the_callers_own_group_and_init_are_never_signalled() -> None:
@@ -121,11 +132,10 @@ def test_the_callers_own_group_and_init_are_never_signalled() -> None:
     only that child and fails here instead of stopping the whole test run.
     """
     probe = (
-        "import os, time\n"
+        "import os\n"
         "from synapse_channel.opencode_composer_startup import end_process_groups\n"
-        "started = time.monotonic()\n"
-        "end_process_groups([0, 1, os.getpgrp()])\n"
-        "print(f'alive {time.monotonic() - started:.3f}')\n"
+        f"end_process_groups([0, 1, os.getpgrp()], grace={OUTLASTS_THE_GUARD_SECONDS})\n"
+        "print('alive')\n"
     )
     child = subprocess.run(
         [sys.executable, "-c", probe],
@@ -136,8 +146,7 @@ def test_the_callers_own_group_and_init_are_never_signalled() -> None:
         env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
     )
     assert child.returncode == 0, (child.returncode, child.stderr)
-    label, elapsed = child.stdout.split()
-    assert label == "alive" and float(elapsed) < 0.2
+    assert child.stdout == "alive\n"  # inside the guard, so the longer grace was not waited out
 
 
 def _foreign_group_leader() -> int | None:
@@ -177,8 +186,8 @@ def test_a_group_of_another_user_is_left_alone_without_an_error() -> None:
     """
     assert FOREIGN_GROUP is not None
     started = time.monotonic()
-    end_process_groups([FOREIGN_GROUP])
-    assert time.monotonic() - started < 0.2
+    end_process_groups([FOREIGN_GROUP], grace=OUTLASTS_THE_GUARD_SECONDS)
+    assert time.monotonic() - started < OUTLASTS_THE_GUARD_SECONDS
     assert Path(f"/proc/{FOREIGN_GROUP}").exists()
 
 

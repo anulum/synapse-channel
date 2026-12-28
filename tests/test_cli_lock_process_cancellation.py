@@ -17,13 +17,13 @@ from pathlib import Path
 
 import pytest
 
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, OUTLASTS_THE_GUARD_SECONDS
 from synapse_channel.cli_lock_process import run_locked_subprocess
 
 _RECORD_PID_AND_WAIT = (
     "import os, pathlib, sys, time\n"
     "pathlib.Path(sys.argv[1]).write_text(str(os.getpid()), encoding='utf-8')\n"
-    "time.sleep(60)\n"
+    "time.sleep(300)\n"
 )
 
 
@@ -81,5 +81,5 @@ def test_a_cancelled_cleanup_still_terminates_and_reaps_the_command(tmp_path: Pa
     pid_file = tmp_path / "pid"
     started = time.monotonic()
     asyncio.run(_cancel_the_command_and_its_cleanup(pid_file))
-    assert time.monotonic() - started < 10
+    assert time.monotonic() - started < OUTLASTS_THE_GUARD_SECONDS
     _assert_reaped(int(pid_file.read_text(encoding="utf-8")))

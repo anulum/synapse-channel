@@ -9,7 +9,6 @@
 from __future__ import annotations
 
 import asyncio
-import time
 from collections.abc import AsyncIterator, Iterator
 from contextlib import AsyncExitStack
 from pathlib import Path
@@ -17,6 +16,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.core.activity_streams import stream_activity
 from synapse_channel.core.hub import SynapseHub
@@ -86,7 +86,8 @@ async def test_stream_lifetime_expires_aborts_upstream_and_keeps_release_custody
     tmp_path: Path,
 ) -> None:
     """Expired streams interrupt stalled async sources, emit abort, and never release tasks."""
-    bounds = StreamBounds(ttl_seconds=0.04, cancel_join_seconds=0.5)
+    bounds = StreamBounds(ttl_seconds=HANG_GUARD_SECONDS, cancel_join_seconds=HANG_GUARD_SECONDS)
+    now = [0.0]
     outcomes: list[StreamOutcome] = []
     cancel_called = False
     finally_ran = False
@@ -99,8 +100,9 @@ async def test_stream_lifetime_expires_aborts_upstream_and_keeps_release_custody
     async def stalled_chunks() -> AsyncIterator[str]:
         nonlocal finally_ran, after_pulled
         try:
+            now[0] = HANG_GUARD_SECONDS - 0.04  # so much of the lifetime is left for the stall
             yield "before "
-            await asyncio.sleep(0.5)
+            await asyncio.sleep(2 * HANG_GUARD_SECONDS)
             after_pulled = True
             yield "after"
         finally:
@@ -115,7 +117,6 @@ async def test_stream_lifetime_expires_aborts_upstream_and_keeps_release_custody
             receiver = await connect_agent("RX", uri)
             sender = await connect_agent("TX", uri)
             try:
-                started = time.monotonic()
                 with pytest.raises(StreamError, match="ttl_seconds") as exc_info:
                     await sender.agent.stream_reply(
                         stalled_chunks(),
@@ -124,8 +125,8 @@ async def test_stream_lifetime_expires_aborts_upstream_and_keeps_release_custody
                         bounds=bounds,
                         cancel=cancel_upstream,
                         on_outcome=outcomes.append,
+                        clock=lambda: now[0],
                     )
-                elapsed = time.monotonic() - started
                 await receiver.recorder.wait_for(
                     lambda message: (
                         message.get("stream_id") == "ttl-live-stream"
@@ -133,10 +134,9 @@ async def test_stream_lifetime_expires_aborts_upstream_and_keeps_release_custody
                     )
                 )
 
-                assert elapsed < 0.35
                 assert cancel_called is True
                 assert finally_ran is True
-                assert after_pulled is False
+                assert after_pulled is False  # the stall was cut, not waited for
                 outcome = exc_info.value.outcome
                 assert outcome == outcomes[0]
                 assert outcome == StreamOutcome(
@@ -281,6 +281,7 @@ async def test_stream_reply_sync_generator_close_failure_reports_unknown_stop() 
 
 async def test_stream_reply_bounded_join_timeout_and_cancel_hooks() -> None:
     gate = asyncio.Event()
+    now = [0.0]
     async_cancel_ran = False
 
     async def async_cancel() -> None:
@@ -298,6 +299,7 @@ async def test_stream_reply_bounded_join_timeout_and_cancel_hooks() -> None:
         async def __anext__(self) -> str:
             if not self._emitted:
                 self._emitted = True
+                now[0] = HANG_GUARD_SECONDS - 0.02  # so much of the lifetime is left
                 return "first"
             await gate.wait()
             return "never"
@@ -312,20 +314,19 @@ async def test_stream_reply_bounded_join_timeout_and_cancel_hooks() -> None:
         receiver = await connect_agent("RX", uri)
         sender = await connect_agent("TX", uri)
         try:
-            started = time.monotonic()
             with pytest.raises(StreamError, match="cancel_join_seconds") as timeout_err:
                 await sender.agent.stream_reply(
                     HangingAsyncSource(),
                     target="RX",
                     stream_id="join-timeout",
-                    bounds=StreamBounds(ttl_seconds=0.02, cancel_join_seconds=0.02),
+                    bounds=StreamBounds(ttl_seconds=HANG_GUARD_SECONDS, cancel_join_seconds=0.5),
                     cancel=async_cancel,
+                    clock=lambda: now[0],
                 )
-            elapsed = time.monotonic() - started
+            assert not gate.is_set()  # the source still hangs in its close
             await receiver.recorder.wait_for(
                 lambda m: m.get("stream_id") == "join-timeout" and m.get("frame_type") == "abort"
             )
-            assert elapsed < 0.35
             assert async_cancel_ran is True
             assert timeout_err.value.outcome == StreamOutcome(
                 stream_id="join-timeout",

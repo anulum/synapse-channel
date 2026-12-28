@@ -42,7 +42,6 @@ from synapse_channel.core.token_audit import (
     METRICS_SET_APPLIED_KIND,
     SET_APPLIED_KIND,
 )
-from synapse_channel.core.token_sessions import WATCH_INTERVAL_SECONDS
 from synapse_channel.core.token_set import TokenEntry, TokenSetAuthenticator, connect_token_digest
 from synapse_channel.core.universal_receipts import NON_RECEIPT_EVENT_KINDS
 
@@ -449,6 +448,14 @@ def test_the_new_kinds_are_registered_like_the_other_metrics_kinds() -> None:
     } <= NON_RECEIPT_EVENT_KINDS
 
 
+def _applied(store: EventStore) -> set[tuple[str, tuple[str, ...]]]:
+    """Return the token sets the journal says are in force, by kind and entry names."""
+    return {
+        (event.kind, tuple(event.payload["token_ids"]))
+        for event in store.iter_events(kinds=(SET_APPLIED_KIND, METRICS_SET_APPLIED_KIND))
+    }
+
+
 async def test_a_live_hub_checks_both_token_sets_without_a_request(tmp_path: Path) -> None:
     """A hub with a connect and a metrics token set applies both files with no traffic."""
     connect = tmp_path / "connect-tokens.json"
@@ -465,18 +472,16 @@ async def test_a_live_hub_checks_both_token_sets_without_a_request(tmp_path: Pat
     )
     try:
         async with running_hub(hub) as (_, uri):
-            replaced = time.time()
             _write(connect, _entry("agent-2", "agent-secret-two"))
             _write(metrics, _entry("scraper-2", "second-secret-longer"))
-            await asyncio.sleep(2 * WATCH_INTERVAL_SECONDS + 0.5)
-            asked = time.time()
+            # Nobody asks the hub for anything until it has applied both files.
+            async with asyncio.timeout(HANG_GUARD_SECONDS):
+                while not {
+                    (SET_APPLIED_KIND, ("agent-2",)),
+                    (METRICS_SET_APPLIED_KIND, ("scraper-2",)),
+                } <= _applied(store):
+                    await asyncio.sleep(0.05)
             status, _, _ = await http_get(uri, "/metrics", authorization="Bearer first-secret")
             assert status == 401
-        applied = {
-            (event.kind, tuple(event.payload["token_ids"])): event.ts
-            for event in store.iter_events(kinds=(SET_APPLIED_KIND, METRICS_SET_APPLIED_KIND))
-        }
     finally:
         store.close()
-    for key in ((SET_APPLIED_KIND, ("agent-2",)), (METRICS_SET_APPLIED_KIND, ("scraper-2",))):
-        assert replaced <= applied[key] <= replaced + 2 * WATCH_INTERVAL_SECONDS < asked, key

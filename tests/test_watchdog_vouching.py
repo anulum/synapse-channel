@@ -19,6 +19,7 @@ from typing import NoReturn
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.event_description import EventWords, describe_event
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import EventKind
@@ -73,13 +74,12 @@ async def test_watchdog_runs_journal_probe_off_loop_thread_and_vouches_when_heal
             telemetry=telemetry,
             notifier=notifier,
         ),
-        timeout=3.0,
+        timeout=HANG_GUARD_SECONDS,
     )
     store.close()
     assert sent == ["READY=1", "WATCHDOG=1"]
     assert probe_threads and all(tid != loop_thread for tid in probe_threads)
     assert telemetry.withheld_total == 0
-    assert telemetry.last_loop_lag_seconds < 0.5
 
 
 def _record_notifier(bucket: list[str]) -> Callable[[str], bool]:

@@ -86,7 +86,7 @@ async def test_lease_deadline_overrides_a_long_owner_readiness_timeout(tmp_path:
                     if b"stopping the owned command" in line:
                         return line
 
-            status = await asyncio.wait_for(observe_stop(), 30)
+            status = await asyncio.wait_for(observe_stop(), HANG_GUARD_SECONDS)
             assert (
                 b"lease unknown for 'deadline' (no renewal answer before the lease deadline)"
                 in status

@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from cli_e2e_helpers import http_get, isolated_hub
+from hang_guard import read_until
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.token_audit import (
     METRICS_EXPIRED_KIND,
@@ -23,10 +24,7 @@ from synapse_channel.core.token_audit import (
     METRICS_SET_APPLIED_KIND,
     METRICS_SET_REJECTED_KIND,
 )
-from synapse_channel.core.token_sessions import WATCH_INTERVAL_SECONDS
 from synapse_channel.core.token_set import connect_token_digest
-
-_TWO_INTERVALS = 2 * WATCH_INTERVAL_SECONDS
 
 
 def _entry(token_id: str, secret: str, **extra: Any) -> dict[str, Any]:
@@ -53,7 +51,7 @@ def _status(url: str, secret: str) -> int:
 
 
 def _rows(db_path: Path, *kinds: str) -> list[tuple[str, float, dict[str, Any]]]:
-    """Read the rows of ``kinds`` that a stopped hub left in its journal."""
+    """Read the rows of ``kinds`` that a hub wrote to its journal."""
     store = EventStore(db_path)
     try:
         return [
@@ -63,9 +61,7 @@ def _rows(db_path: Path, *kinds: str) -> list[tuple[str, float, dict[str, Any]]]
         store.close()
 
 
-def test_an_idle_hub_applies_and_rejects_a_replaced_file_within_two_intervals(
-    tmp_path: Path,
-) -> None:
+def test_an_idle_hub_applies_and_rejects_a_replaced_file_by_itself(tmp_path: Path) -> None:
     """No metrics request: a new file is applied and a broken one rejected by the watcher."""
     tokens = tmp_path / "metrics-tokens.json"
     _write(tokens, _entry("scraper-1", "first-secret"))
@@ -73,31 +69,49 @@ def test_an_idle_hub_applies_and_rejects_a_replaced_file_within_two_intervals(
         tmp_path, extra_args=["--metrics", "--metrics-token-set", str(tokens)]
     ) as hub:
         url = f"http://127.0.0.1:{hub.port}/metrics"
-        replaced = time.time()
+        kinds = (METRICS_SET_APPLIED_KIND, METRICS_SET_REJECTED_KIND)
+        # Only the hub's own check can write these rows: the first request comes after them.
         _write(tokens, _entry("scraper-2", "second-secret-longer"))
-        time.sleep(_TWO_INTERVALS + 0.5)
-        broken = time.time()
+        read_until(lambda: _rows(hub.db_path, *kinds), lambda rows: len(rows) == 2)
         _write(tokens, raw="{not json")
-        time.sleep(_TWO_INTERVALS + 0.5)
-        asked = time.time()
+        read_until(lambda: _rows(hub.db_path, *kinds), lambda rows: len(rows) == 3)
         assert _status(url, "second-secret-longer") == 200
         assert _status(url, "first-secret") == 401
         db_path = hub.db_path
-    rows = _rows(db_path, METRICS_SET_APPLIED_KIND, METRICS_SET_REJECTED_KIND)
+    rows = _rows(db_path, *kinds)
     assert [(kind, payload.get("token_ids")) for kind, _, payload in rows] == [
         (METRICS_SET_APPLIED_KIND, ["scraper-1"]),
         (METRICS_SET_APPLIED_KIND, ["scraper-2"]),
         (METRICS_SET_REJECTED_KIND, None),
     ]
-    assert replaced <= rows[1][1] <= replaced + _TWO_INTERVALS
-    assert broken <= rows[2][1] <= broken + _TWO_INTERVALS < asked
+
+
+def _expired(db_path: Path, name: str) -> list[tuple[str, float, dict[str, Any]]]:
+    """Return the expiry rows of the entry ``name``."""
+    return [row for row in _rows(db_path, METRICS_EXPIRED_KIND) if row[2]["token_id"] == name]
+
+
+def _short_entry_in_force(tokens: Path, url: str) -> tuple[str, float]:
+    """Give the hub an entry that ends soon, and return its name and end once it is valid.
+
+    A host that is too slow to apply it before its end gets another one that lasts longer.
+    """
+    for window in (4, 16, 64, 256):
+        name = f"short-{window}"
+        end = float(int(time.time()) + window)
+        _write(tokens, _entry(name, f"{name}-secret", not_after=_instant(end)))
+        while time.time() < end:
+            if _status(url, f"{name}-secret") == 200:
+                return name, end
+            time.sleep(0.05)
+    raise AssertionError("the hub never put the short entry in force")
 
 
 def test_an_entry_that_expires_while_the_hub_serves_is_one_row(tmp_path: Path) -> None:
     """``not_after`` a few seconds ahead: valid first, then 401, and one expiry row.
 
     The short entry is written only once the hub listens, so a slow start cannot use up
-    its window; the hub's next check applies it, and the test waits for that.
+    its window. No request comes between its end and the row that the hub's check writes.
     """
     tokens = tmp_path / "metrics-tokens.json"
     _write(tokens, _entry("starter", "starter-secret"))
@@ -105,21 +119,19 @@ def test_an_entry_that_expires_while_the_hub_serves_is_one_row(tmp_path: Path) -
         tmp_path, extra_args=["--metrics", "--metrics-token-set", str(tokens)]
     ) as hub:
         url = f"http://127.0.0.1:{hub.port}/metrics"
-        end = float(int(time.time()) + 4)
-        _write(tokens, _entry("short", "short-secret", not_after=_instant(end)))
-        while _status(url, "short-secret") != 200:
-            assert time.time() < end - 0.5, "the hub never put the short entry in force"
-            time.sleep(0.05)
-        time.sleep(max(0.0, end + _TWO_INTERVALS + 0.5 - time.time()))
-        assert _status(url, "short-secret") == 401
-        assert _status(url, "short-secret") == 401
+        name, end = _short_entry_in_force(tokens, url)
+        time.sleep(max(0.0, end - time.time()))
+        read_until(
+            lambda: _expired(hub.db_path, name),
+            lambda rows: bool(rows),
+        )
+        assert _status(url, f"{name}-secret") == 401
+        assert _status(url, f"{name}-secret") == 401
         db_path = hub.db_path
-    rows = _rows(db_path, METRICS_EXPIRED_KIND)
-    assert [payload for _, _, payload in rows] == [
-        {"token_id": "short", "not_after": end, "observed": "watcher"}
-    ]
-    assert end <= rows[0][1] <= end + _TWO_INTERVALS
-    assert "short-secret" not in json.dumps(rows)
+    ((_, written, payload),) = _expired(db_path, name)
+    assert payload == {"token_id": name, "not_after": end, "observed": "watcher"}
+    assert written >= end
+    assert "secret" not in json.dumps(payload)
 
 
 def test_requests_with_the_older_of_two_valid_tokens_are_journaled_once_per_hour(

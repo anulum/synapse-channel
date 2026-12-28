@@ -434,6 +434,7 @@ async def test_the_forward_backlog_is_visible_in_metrics_and_health() -> None:
 
     hub = SynapseHub(hub_id="workstation", message_peers={"laptop": _unreachable()})
     assert health_snapshot(hub)["message_forward"] == {}
+    before = time.time()
     async with _served(hub) as uri:
         alice = await _agent(uri, "PROJ/alice")
         try:
@@ -443,11 +444,12 @@ async def test_the_forward_backlog_is_visible_in_metrics_and_health() -> None:
             await alice.close()
     by_name = {metric.name: metric.value for metric in collect_hub_metrics(hub)}
     assert by_name["synapse_message_forward_pending"] == 1
-    assert 0.0 <= by_name["synapse_message_forward_oldest_pending_seconds"] < 60.0
+    waited = by_name["synapse_message_forward_oldest_pending_seconds"]
+    assert 0.0 <= waited <= time.time() - before
     backlog = health_snapshot(hub)["message_forward"]
     assert list(backlog) == ["laptop"]
     assert backlog["laptop"]["pending"] == 1
-    assert 0.0 <= backlog["laptop"]["oldest_pending_seconds"] < 60.0
+    assert waited <= backlog["laptop"]["oldest_pending_seconds"] <= time.time() - before
 
 
 @pytest.mark.parametrize("kind", ["chat", "who", "delivery"])

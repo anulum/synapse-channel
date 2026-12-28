@@ -41,7 +41,7 @@ def test_resolved_cli_host_cap_controls_actual_second_connection(raw_cap: int | 
         """Hold a registered connection while observing second-client admission."""
         task = asyncio.create_task(server)
         try:
-            host, port = await hubs[0].wait_until_serving()
+            host, port = await hubs[0].wait_until_serving(HANG_GUARD_SECONDS)
             uri = f"ws://{host}:{port}"
             async with connect(uri) as first:
                 await first.recv()

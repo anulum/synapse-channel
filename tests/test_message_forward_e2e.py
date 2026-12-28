@@ -185,7 +185,7 @@ async def _serve(hub: SynapseHub, material: _Material, port: int) -> asyncio.Tas
     )
     task = asyncio.create_task(hub.serve("localhost", port, ssl_context=context))
     try:
-        await hub.wait_until_serving()
+        await hub.wait_until_serving(HANG_GUARD_SECONDS)
     except RuntimeError:
         # serve() signals readiness without an address before it re-raises a failed bind.
         await asyncio.wait({task}, timeout=HANG_GUARD_SECONDS)

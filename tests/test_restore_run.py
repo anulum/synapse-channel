@@ -23,7 +23,7 @@ from typing import Any
 
 import pytest
 
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, HUB_ANSWER_SECONDS, OUTLASTS_THE_GUARD_SECONDS
 from synapse_channel.restore_grace import HubGraceError
 from synapse_channel.restore_pacing import GIB, Limits, Reading
 from synapse_channel.restore_plan import START, Entry
@@ -203,10 +203,10 @@ async def test_a_child_that_gives_no_answer_has_its_whole_group_ended(tmp_path: 
     script = (
         "import os, signal, subprocess, sys, time\n"
         "grand = subprocess.Popen([sys.executable, '-c', "
-        "'import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(120)', "
+        "'import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(300)', "
         f"{marker!r}])\n"
         f"open({str(pids)!r}, 'w').write(f'{{os.getpid()}} {{grand.pid}}')\n"
-        "time.sleep(120)\n"
+        "time.sleep(300)\n"
     )
 
     def ours(pid: int) -> bool:
@@ -228,16 +228,16 @@ async def test_a_child_that_gives_no_answer_has_its_whole_group_ended(tmp_path: 
             [sys.executable, "-c", script, marker],
             env=dict(os.environ),
             cwd=str(tmp_path),
-            timeout=2.0,
+            timeout=HUB_ANSWER_SECONDS,  # a loaded host needs its time to start two interpreters
         )
         assert code is None and "its process group was ended" in detail
         child, grand = (int(part) for part in pids.read_text(encoding="utf-8").split())
         # A SIGKILL takes effect once the process is scheduled; a loaded host needs a moment.
-        deadline = time.monotonic() + 10.0
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while not (ended(child) and ended(grand)):
             assert time.monotonic() < deadline, "the group was not ended"
             await asyncio.sleep(0.05)
-        assert time.monotonic() - began < 30.0
+        assert time.monotonic() - began < OUTLASTS_THE_GUARD_SECONDS
     finally:
         # Whatever the verdict, nothing this test started outlives it.
         if pids.exists():
@@ -712,10 +712,10 @@ async def test_a_second_signal_ends_the_seats_whole_group_and_records_interrupte
     script = (
         "import os, subprocess, sys, time\n"
         "grand = subprocess.Popen([sys.executable, '-c', "
-        "'import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(120)', "
+        "'import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(300)', "
         f"{marker!r}])\n"
         f"open({str(pids)!r}, 'w').write(f'{{os.getpid()}} {{grand.pid}}')\n"
-        "time.sleep(120)\n"
+        "time.sleep(300)\n"
     )
     run, _lines, _spawn, _clock, _grace = _run(tmp_path / "ledger", {"P/a": 0})
     run.directory.mkdir()
@@ -748,7 +748,7 @@ async def test_a_second_signal_ends_the_seats_whole_group_and_records_interrupte
         recorded = [e["restore"]["state"] for e in read_events(run.directory) if "restore" in e]
         assert recorded == ["interrupted"]
         group = [int(part) for part in pids.read_text(encoding="utf-8").split()]
-        deadline = time.monotonic() + 10.0
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while any(alive(pid) for pid in group):
             assert time.monotonic() < deadline, "the group was not ended"
             await asyncio.sleep(0.05)

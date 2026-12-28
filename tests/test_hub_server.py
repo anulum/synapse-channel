@@ -22,6 +22,7 @@ from websockets.asyncio.client import connect
 from websockets.asyncio.server import Server, serve
 from websockets.exceptions import InvalidStatus
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.core import hub_server as hub_server_module
 from synapse_channel.core.hub import SynapseHub
@@ -311,7 +312,7 @@ async def test_a_bind_all_listener_records_its_host_and_refuses_localhost() -> N
     hub = SynapseHub(hub_id="bind-all", insecure_off_loopback=True)
     task = asyncio.create_task(hub.serve("0.0.0.0", 0))
     try:
-        _host, port = await hub.wait_until_serving()
+        _host, port = await hub.wait_until_serving(HANG_GUARD_SECONDS)
         assert hub._server.bind_host == "0.0.0.0"
         with pytest.raises(InvalidStatus) as refusal:
             await connect(f"ws://localhost:{port}")

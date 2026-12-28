@@ -19,8 +19,6 @@ from synapse_channel.a2a_runtime import build_a2a_runtime
 from synapse_channel.a2a_server import A2ABridge
 from synapse_channel.a2a_store import A2ATaskStore
 
-_HOLD_SECONDS = 0.4
-
 
 class _GatedAgent(RecordingAgent):
     """Hold one named target so another target can pass it."""
@@ -40,7 +38,7 @@ class _GatedAgent(RecordingAgent):
         """Block the held target, then record the hand-off."""
         if target == "HELD":
             self.entered.set()
-            await asyncio.to_thread(self.release.wait, _HOLD_SECONDS)
+            await asyncio.to_thread(self.release.wait, HANG_GUARD_SECONDS)
         await super().chat(payload, target=target, metadata=metadata)
 
 
@@ -114,14 +112,13 @@ def test_two_targets_do_not_share_a_hand_off_lock() -> None:
         kwargs={"target": "HELD"},
     )
     worker.start()
-    assert agent.entered.wait(_HOLD_SECONDS)
+    assert agent.entered.wait(HANG_GUARD_SECONDS)
     try:
-        started = time.monotonic()
         bridge.create_working_task(_message("other"), target="OTHER")
-        assert time.monotonic() - started < _HOLD_SECONDS / 2
+        assert worker.is_alive()  # forwarded while the other hand-off was still held
     finally:
         agent.release.set()
-        worker.join(_HOLD_SECONDS + 1)
+        worker.join(HANG_GUARD_SECONDS)
     assert {target for target, _payload in agent.messages} == {"HELD", "OTHER"}
 
 
@@ -135,7 +132,7 @@ def test_one_target_serialises_forwards() -> None:
         kwargs={"target": "HELD"},
     )
     first.start()
-    assert agent.entered.wait(_HOLD_SECONDS)
+    assert agent.entered.wait(HANG_GUARD_SECONDS)
     entered_second = threading.Event()
 
     def second() -> None:
@@ -148,8 +145,8 @@ def test_one_target_serialises_forwards() -> None:
         assert entered_second.wait(0.1) is False
     finally:
         agent.release.set()
-        first.join(_HOLD_SECONDS + 1)
-        follower.join(_HOLD_SECONDS + 1)
+        first.join(HANG_GUARD_SECONDS)
+        follower.join(HANG_GUARD_SECONDS)
     assert entered_second.is_set()
     assert [payload for _target, payload in agent.messages] == ["work", "work"]
 

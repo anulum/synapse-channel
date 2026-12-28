@@ -8,7 +8,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import fnmatch
 import json
 import logging
@@ -73,6 +72,7 @@ _TARGETS = (
 )
 _SENDERS = ("P/ann", "P/bob", "Q/dee", "PEER", "role:P/reviewer")
 _LOOP_BOUND_SECONDS = 0.25
+"""Processor time, so that other work on the host does not count."""
 
 
 def _chat(store: EventStore, *, sender: str = "PEER", target: str = "PROJ/BOB") -> int:
@@ -422,34 +422,20 @@ def test_the_walk_logs_and_finishes_before_the_hub_listens(
         store.close()
 
 
-async def test_a_cold_count_and_a_warm_canary_block_under_a_quarter_second(tmp_path: Path) -> None:
+def test_a_cold_count_and_a_warm_canary_work_under_a_quarter_second(tmp_path: Path) -> None:
     store = EventStore(tmp_path / "hub.db")
     try:
         payload = {"sender": "PEER", "target": "P", "type": "chat", "payload": "x"}
         store.append_batch([("chat", payload) for _ in range(1000)])
         tracker = MailboxPendingTracker(store)
         assert tracker.pending_count("P") == 1000
-        gaps: list[float] = []
-        done = asyncio.Event()
-
-        async def tick() -> None:
-            previous = time.perf_counter()
-            while not done.is_set():
-                await asyncio.sleep(0)
-                now = time.perf_counter()
-                gaps.append(now - previous)
-                previous = now
-
-        running = asyncio.create_task(tick())
-        await asyncio.sleep(0)
+        started = time.thread_time()
         counts = tracker.snapshot(("P", "P/ann"), lambda _name: ())
-        done.set()
-        await running
+        worked = time.thread_time() - started
     finally:
         store.close()
     assert counts == {"P": 1000, "P/ann": 1000}
-    assert gaps
-    assert max(gaps) < _LOOP_BOUND_SECONDS
+    assert worked < _LOOP_BOUND_SECONDS
 
 
 def test_a_plain_name_loaded_after_its_role_stays_out_of_the_projection(tmp_path: Path) -> None:

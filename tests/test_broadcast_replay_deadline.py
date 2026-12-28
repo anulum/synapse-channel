@@ -12,12 +12,11 @@ from __future__ import annotations
 import asyncio
 import gc
 import json
-import time
 from collections import deque
 
 import pytest
 
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, HUB_ANSWER_SECONDS
 from synapse_channel.core.hub_broadcast import HubBroadcaster
 from synapse_channel.core.hub_clients import HubClientRegistry
 from synapse_channel.core.hub_relay import RelayMirror
@@ -25,6 +24,8 @@ from synapse_channel.core.outbound_send import OutboundSender
 from synapse_channel.core.protocol import system_message
 
 _HELD_CAP = 1000
+_WRITE_SECONDS = HUB_ANSWER_SECONDS / 2
+"""How long one write may take; a slow reader takes a tenth of it for each frame."""
 
 
 class _PacedSocket:
@@ -99,20 +100,18 @@ async def test_a_broadcast_does_not_wait_out_a_slow_replay() -> None:
         takeover_cooldown=0.0,
         clock=lambda: 0.0,
     )
-    slow = _PacedSocket(0.15)
+    slow = _PacedSocket(_WRITE_SECONDS / 10)
     fast = _FastSocket()
     clients.connected_clients.update({slow, fast})
     broadcaster = _broadcaster(clients)
-    broadcaster._sender = OutboundSender(send_timeout=0.2, close_timeout=0.05)
+    # The whole replay takes four times as long as one write may take.
+    broadcaster._sender = OutboundSender(send_timeout=_WRITE_SECONDS, close_timeout=0.05)
     backlog = asyncio.create_task(
-        broadcaster._sender.send_backlog(slow, [f"r{index}" for index in range(6)])
+        broadcaster._sender.send_backlog(slow, [f"r{index}" for index in range(40)])
     )
     await slow.started.wait()
-    started = time.monotonic()
     try:
         await broadcaster.broadcast({"type": "chat", "sender": "A", "payload": "now"})
-        elapsed = time.monotonic() - started
-        assert elapsed < 0.45
         assert not backlog.done()
         assert json.dumps({"type": "chat", "sender": "A", "payload": "now"}) in fast.sent
     finally:
@@ -228,17 +227,15 @@ async def test_a_broadcast_behind_a_healthy_replay_is_written_after_it() -> None
         takeover_cooldown=0.0,
         clock=lambda: 0.0,
     )
-    slow = _PacedSocket(0.15)
+    slow = _PacedSocket(_WRITE_SECONDS / 10)
     clients.connected_clients.update({slow})
     broadcaster = _broadcaster(clients)
-    broadcaster._sender = OutboundSender(send_timeout=0.2, close_timeout=0.05)
-    replay = [f"m{index}" for index in range(5)]
+    broadcaster._sender = OutboundSender(send_timeout=_WRITE_SECONDS, close_timeout=0.05)
+    replay = [f"m{index}" for index in range(30)]
     backlog = asyncio.create_task(broadcaster._sender.send_backlog(slow, replay))
     await slow.started.wait()
     live = {"type": "chat", "sender": "A", "payload": "live-event"}
-    started = time.monotonic()
     await broadcaster.broadcast(live)
-    assert time.monotonic() - started < 0.45
     assert not backlog.done()
     await backlog
     assert slow.sent == [*replay, json.dumps(live)]
@@ -247,7 +244,7 @@ async def test_a_broadcast_behind_a_healthy_replay_is_written_after_it() -> None
 
 async def test_a_fanout_frame_written_within_the_deadline_is_delivered() -> None:
     """A short replay writes the fan-out frame in time, so the send reports delivery."""
-    sender = OutboundSender(send_timeout=0.5, close_timeout=0.05)
+    sender = OutboundSender(send_timeout=HANG_GUARD_SECONDS, close_timeout=0.05)
     socket = _PacedSocket(0.02)
     backlog = asyncio.create_task(sender.send_backlog(socket, ["b0", "b1"]))
     await socket.started.wait()

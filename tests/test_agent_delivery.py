@@ -62,7 +62,7 @@ async def test_public_agent_delivery_methods_use_negotiated_session(tmp_path: Pa
         receiver_task = asyncio.create_task(receiver.connect())
         try:
             await asyncio.wait_for(receiver.delivery_ready_event.wait(), HANG_GUARD_SECONDS)
-            assert await sender.wait_until_ready()
+            assert await sender.wait_until_ready(HANG_GUARD_SECONDS)
             await sender.request_who()
             roster = await _next_type(sender_frames, MessageType.WHO_SNAPSHOT)
             session = roster["delivery_sessions"]["P/receiver"]
@@ -152,7 +152,7 @@ async def test_v3_client_sends_no_delivery_verb_to_v2_hub() -> None:
         agent = SynapseAgent("P/author", uri=uri, machine_identity=False)
         task = asyncio.create_task(agent.connect())
         try:
-            assert await agent.wait_until_ready()
+            assert await agent.wait_until_ready(HANG_GUARD_SECONDS)
             with pytest.raises(DeliveryRefusal) as failure:
                 await agent.request_delivery_status("a" * 64)
             assert failure.value.code == "unsupported_protocol"

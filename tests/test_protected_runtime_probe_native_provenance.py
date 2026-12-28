@@ -199,12 +199,14 @@ def test_actual_dpkg_accepts_a_labelled_copy_of_real_package_metadata(
     assert copied_package_tree is not None
     case = copied_package_tree
     raw = case.source.read_bytes()
+    before = datetime.now(UTC)
     result = verify_dpkg_native_file(case.source, raw, tree=case.tree)
+    after = datetime.now(UTC)
     verified_at = result["verified_at"]
     assert isinstance(verified_at, str)
     stamp = datetime.fromisoformat(verified_at)
     assert stamp.tzinfo is UTC
-    assert abs((datetime.now(UTC) - stamp).total_seconds()) < 30
+    assert before <= stamp <= after
     assert result["package"] == case.package and result["dpkg_md5_verified"] is True
     assert result["package_record_path"] == case.recorded_path
     assert result["source_context"] == "explicit-tree"

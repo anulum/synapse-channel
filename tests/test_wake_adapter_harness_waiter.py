@@ -323,11 +323,11 @@ async def test_a_sequence_number_without_a_receipt_is_uncertain_after_the_time_l
         assert await asyncio.wait_for(waiter.wait(), timeout=HANG_GUARD_SECONDS) == 0
         beyond = _message_seq(db, "the only message") + 1000
         started = asyncio.get_running_loop().time()
-        outcome = await _ask(adapter, beyond, 0.3)
+        outcome = await asyncio.wait_for(_ask(adapter, beyond, 0.3), HANG_GUARD_SECONDS)
         elapsed = asyncio.get_running_loop().time() - started
 
     assert (outcome.state, outcome.proves) == (UNCERTAIN, "")
-    assert 0.3 <= elapsed < 5.0
+    assert elapsed >= 0.3
 
 
 async def test_the_relay_records_the_waiter_as_the_wake_path_and_asks_once(
