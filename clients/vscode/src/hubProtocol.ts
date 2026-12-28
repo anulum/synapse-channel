@@ -128,7 +128,7 @@ function finiteNumber(value: unknown): number | null {
 }
 
 function protocolVersion(value: unknown): number | null {
-  return typeof value === "number" && Number.isInteger(value) ? value : null;
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 ? value : null;
 }
 
 function taskProjection(value: unknown): HubTask | undefined {

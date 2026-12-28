@@ -38,8 +38,8 @@ signal rather than a release counter. The hub advertises it in the `welcome`
 handshake as `protocol_version` and in `/health`; a client reads the peer's
 version on connect as `hub_protocol_version`. Version mismatches are accepted
 with warning and negotiate down to the lowest common wire version. A peer that
-omits the field is treated as legacy wire version `1`; a peer that advertises a
-future version is served at the local version until this build learns the newer
+omits the field, or sends a number below one there, is treated as legacy wire
+version `1`; a peer that advertises a future version is served at the local version until this build learns the newer
 capabilities.
 
 ## The stable surfaces and how they are guarded

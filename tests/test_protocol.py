@@ -524,10 +524,10 @@ def test_read_protocol_version_accepts_a_plain_integer() -> None:
     assert read_protocol_version(7) == 7
 
 
-@pytest.mark.parametrize("value", [None, True, False, 1.0, "1", "", [1], {"v": 1}])
+@pytest.mark.parametrize("value", [None, True, False, 1.0, "1", "", [1], {"v": 1}, 0, -1])
 def test_read_protocol_version_rejects_non_integer_or_boolean(value: object) -> None:
-    # An absent field (None), a bool (an int subclass but not a version), or any
-    # non-int degrades to None rather than a spurious version a check might act on.
+    # An absent field (None), a bool (an int subclass but not a version), any non-int
+    # or a number below one degrades to None rather than a version a check might act on.
     assert read_protocol_version(value) is None
 
 
@@ -563,3 +563,8 @@ def test_protocol_negotiation_treats_absent_version_as_legacy() -> None:
     assert negotiation.effective_version == 1
     assert negotiation.warning is not None
     assert "did not advertise" in negotiation.warning
+
+
+@pytest.mark.parametrize("advertised", [0, -1])
+def test_protocol_negotiation_takes_no_version_below_one(advertised: int) -> None:
+    assert negotiate_protocol_version(advertised) == negotiate_protocol_version(None)

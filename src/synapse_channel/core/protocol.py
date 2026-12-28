@@ -112,7 +112,8 @@ def read_protocol_version(value: object) -> int | None:
     """Return a wire protocol version read from a frame, or ``None`` if absent or malformed.
 
     A hub that predates the advertised version omits the field, and a boolean is
-    not a version even though ``bool`` is an ``int`` subclass, so both degrade to
+    not a version even though ``bool`` is an ``int`` subclass. Versions count from
+    one, so zero and a negative number name none either. All of these degrade to
     ``None`` rather than a spurious version a compatibility check might act on.
 
     Parameters
@@ -123,9 +124,9 @@ def read_protocol_version(value: object) -> int | None:
     Returns
     -------
     int | None
-        The version when ``value`` is a non-boolean integer, else ``None``.
+        The version when ``value`` is a positive, non-boolean integer, else ``None``.
     """
-    if isinstance(value, bool) or not isinstance(value, int):
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         return None
     return value
 
@@ -142,7 +143,8 @@ def negotiate_protocol_version(
     ----------
     peer_version : int | None
         Peer wire version read from the handshake. ``None`` means the peer did not
-        advertise a usable version, as older hubs did.
+        advertise a usable version, as older hubs did. A number below one is no
+        version and counts as ``None``.
     local_version : int, default=WIRE_PROTOCOL_VERSION
         Local wire version. Defaults to :data:`WIRE_PROTOCOL_VERSION`.
     fallback_version : int, default=1
@@ -155,7 +157,7 @@ def negotiate_protocol_version(
         Lowest-common effective version plus a warning when the peer is skewed.
     """
     warning: str | None
-    if peer_version is None:
+    if peer_version is None or peer_version < 1:
         warning = (
             "peer did not advertise a wire protocol version; "
             f"using compatibility version {fallback_version}"

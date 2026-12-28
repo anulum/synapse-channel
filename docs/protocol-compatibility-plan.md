@@ -37,10 +37,10 @@ its delivery frames do not change their `protocol_version` to seven.
 
 The hub advertises `protocol_version` in its `welcome` frame. Version skew by
 itself is not a connection refusal. The public `read_protocol_version` helper
-accepts a non-boolean integer; absent, boolean and non-integer values return
-`None`. `negotiate_protocol_version` chooses the lower advertised/local version,
-or compatibility version one when the peer version is absent, and returns an
-operator warning for skew or an absent advertisement.
+accepts an integer of one or more. An absent value, a boolean, any other type and
+a number below one return `None`. `negotiate_protocol_version` chooses the lower
+advertised/local version, or compatibility version one when the peer has no such
+version, and returns an operator warning for skew or a missing version.
 
 Do not assume every client applies that helper identically. The Python agent
 records the advertised hub version and gates each optional outbound API by its
