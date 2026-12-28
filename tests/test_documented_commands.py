@@ -81,10 +81,13 @@ def _command(parser: argparse.ArgumentParser) -> Command:
 
 @cache
 def _programs() -> dict[str, Command]:
-    """Return the two programs, with a bare entry for what parses its own words."""
+    """Return the two programs, with a bare entry for what parses its own words.
+
+    A command of an extension is bare whether or not the extension is installed: its own
+    package describes its options, and the result does not depend on the environment.
+    """
     synapse = _command(build_parser())
-    for name in allowlisted_plugin_commands():
-        synapse.subcommands.setdefault(name, Command())
+    synapse.subcommands.update({name: Command() for name in allowlisted_plugin_commands()})
     syn = _command(build_short_parser())
     syn.subcommands.update({verb: Command() for verb in VERBS})
     return {"synapse": synapse, "syn": syn}
