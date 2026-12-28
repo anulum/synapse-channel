@@ -119,10 +119,10 @@ jobs:
       - name: Check tracked container build recipes with Hadolint
         shell: bash
         env:
-          HADOLINT_SHA256: f6b18723466c74b16396a3d9a7018a7822592978a7246ddb6f4e2de1357706b3
-          HADOLINT_URL: https://github.com/hadolint/hadolint/releases/download/v2.17.0/hadolint-linux-x86_64
+          HADOLINT_SHA256: 5b4c1223c8490760ac79cc6993233a265c6f939ebd76c6abe86b4780b4753c68
+          HADOLINT_URL: https://github.com/hadolint/hadolint/releases/download/v2.18.0/hadolint-linux-x86_64
         run: |
-          tool="$RUNNER_TEMP/hadolint-2.17.0"
+          tool="$RUNNER_TEMP/hadolint-2.18.0"
           curl --fail --location --proto '=https' --proto-redir '=https' \
             --tlsv1.2 --retry 3 --connect-timeout 15 --max-time 120 \
             --output "$tool" "$HADOLINT_URL"
