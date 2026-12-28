@@ -131,7 +131,6 @@ max_complexity = 10
 "src/synapse_channel/git/claim_coverage.py::decide_claim_coverage" = 14
 "src/synapse_channel/git/claim_transport.py::claim_outcome" = 11
 "src/synapse_channel/git/gitconflict.py::_refine_with_semantic" = 15
-"src/synapse_channel/git/githook.py::run_git_release" = 13
 "src/synapse_channel/guard_evidence.py::submit_guard_denial" = 11
 "src/synapse_channel/guardrail_regex.py::_reject_nested_repeats" = 11
 "src/synapse_channel/host_sessions.py::HostSessionMonitor._collect" = 18

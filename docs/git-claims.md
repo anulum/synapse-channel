@@ -398,7 +398,7 @@ ownership-lease file, a token file, a replay ledger, or a pid under that name.
 The hub never parses Git or source: it receives only an ordinary release. The
 hook never blocks a commit. When the hub cannot be reached, including a name
 conflict that lasts for the whole registration budget, or when it ends the
-connection or gives no answer before it has listed the claims, `git-release` exits 69
+connection or gives no answer before it has read the releases, `git-release` exits 69
 and writes a warning to standard error. 69 is the usual service-unavailable
 status; 75 is already the waker's reload code. Claim task ids are not stored in
 the repository, so the warning says that claims of this name may stay held,
@@ -480,9 +480,9 @@ identity, the hook skips the release, prints
 `synapse release --name <seat> --uri <hub> -- <task>`, and does not contact
 the hub. The name baked when the hook was installed is not used, and
 `--auto-release-on manual` remains available whenever explicit release is preferred.
-The non-blocking `git-release` hook prints `release requested on ...` after its
-send attempt; exit `0` is not a confirmed hub release. For an operator-confirmed
-closeout, use the [manual release and exact read-only recovery](cli.md) workflow.
+The non-blocking `git-release` hook prints `release requested on ...` when the hub has
+read the releases: it answered a question that was sent after them. Exit `0` does not say
+that the hub granted each one. For an operator-confirmed closeout, use the [manual release and exact read-only recovery](cli.md) workflow.
 
 This repository dogfoods the gate through the pre-commit framework:
 

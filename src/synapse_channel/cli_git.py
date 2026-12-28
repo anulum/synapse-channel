@@ -441,7 +441,7 @@ def _add_git_release_parser(
             "before the hub is contacted, and "
             f"{RELEASE_UNREACHABLE_EXIT_CODE} when the hub cannot be reached, "
             "including a name conflict that outlasts the registration budget, or "
-            "does not list the claims. "
+            "does not answer. "
             "That result warns on stderr which claims may stay held and prints "
             "`synapse release <task> --name <you>`. The installed hook keeps "
             "`|| true`, so the commit is not blocked."

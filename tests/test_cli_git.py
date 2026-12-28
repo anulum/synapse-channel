@@ -675,7 +675,7 @@ def test_parser_git_release(capsys: pytest.CaptureFixture[str]) -> None:
     # The parser breaks the lines where the width of the terminal asks for it.
     help_text = " ".join(capsys.readouterr().out.split())
     assert f"{RELEASE_UNREACHABLE_EXIT_CODE} when the hub cannot be reached" in help_text
-    assert "or does not list the claims" in help_text
+    assert "or does not answer" in help_text
     assert "synapse release <task> --name <you>" in help_text
     assert "|| true" in help_text
 

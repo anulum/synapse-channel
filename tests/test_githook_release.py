@@ -512,13 +512,16 @@ async def test_run_git_release_keeps_same_owner_claim_in_other_worktree(tmp_path
         assert "AWAY" in hub.state.claims
 
 
-@pytest.mark.parametrize("fault", ["ended", "lost", "invalid-identity", "non-mapping-snapshot"])
+@pytest.mark.parametrize(
+    "fault", ["state_request", "release", "lost", "invalid-identity", "non-mapping-snapshot"]
+)
 async def test_run_git_release_retains_claim_when_snapshot_cannot_authorize_it(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], fault: str
 ) -> None:
     """Actual hook reads never release on missing or malformed scope evidence.
 
-    A hub that gave no list of the claims is reported like one that was not reached.
+    A hub that gave no list of the claims is reported like one that was not reached, and
+    so is one that ended the connection at the question or at the release.
     """
     repo = git_repo(tmp_path / "repo")
     (repo / "README.md").write_text("changed\n", encoding="utf-8")
@@ -550,18 +553,19 @@ async def test_run_git_release_retains_claim_when_snapshot_cannot_authorize_it(
                 drop_grants=False,
                 drop_snapshots=fault == "lost",
                 transform=damage if fault in {"invalid-identity", "non-mapping-snapshot"} else None,
-                ends_at_question=(4013, "identity proof required") if fault == "ended" else None,
+                ends_at=fault,
             )
             async with claim_proxy(proxy) as uri:
                 capsys.readouterr()
                 listed = fault == "invalid-identity"
                 code = await run_git_release(uri=uri, name="me", trigger="commit")
                 assert code == (0 if listed else RELEASE_UNREACHABLE_EXIT_CODE)
-                told = capsys.readouterr().err
+                out, told = capsys.readouterr()
+                assert "release requested" not in out
                 silent = f"[me] The hub at {uri} did not say which claims are held."
                 assert (silent in told, "Claims of me may stay held." in told) == (not listed,) * 2
             assert hub.state.claims["T"].as_persisted_dict() == original
-            assert proxy.requests.count("release") == 0
+            assert proxy.requests.count("release") == (fault == "release")
             assert await run_git_release(uri=upstream, name="me", trigger="commit") == 0
             await _wait_until(lambda: "T" not in hub.state.claims)
 

@@ -25,9 +25,13 @@ import shlex
 import shutil
 import stat
 import sys
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
+from contextlib import suppress
+from functools import partial
 from pathlib import Path
 from typing import Any
+
+from websockets.exceptions import ConnectionClosed
 
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.client.owner_registration import close_owner, register_owner
@@ -483,16 +487,49 @@ async def _bind_release_agent(
     return agent, conn_task, snapshots
 
 
+def _commit_touches_claim(
+    claim: Mapping[str, Any],
+    claim_paths: list[str],
+    root: str,
+    changed: list[str],
+    changed_identity: ClaimScopeIdentity,
+    semantic_changed: tuple[str, ...],
+) -> bool:
+    """Return whether a claim covers what was committed, in this worktree and no other.
+
+    Physical changed paths carry filesystem identity; projected semantic sources keep
+    literal overlap for symbol scopes.
+    """
+    try:
+        claim_identity = parse_optional_claim_scope_identity(claim)
+    except PathIdentityError:
+        return False
+    claim_worktree = str(claim.get("worktree") or "")
+    if claim_identity is not None and (
+        not claim_identity.validates_display_scope(claim_worktree, claim_paths)
+        or claim_identity.case_sensitive != changed_identity.case_sensitive
+    ):
+        return False
+    if not claim_worktrees_match(claim_worktree, claim_identity, root, changed_identity):
+        return False
+    return _paths_overlap(claim_paths, changed, claim_identity, changed_identity) or (
+        bool(semantic_changed) and _paths_overlap(claim_paths, list(semantic_changed))
+    )
+
+
 async def _listed_claims(agent: Any, snapshots: list[dict[str, Any]]) -> list[Any] | None:
     """Ask the hub which claims are held; ``None`` when it did not say it.
 
-    No answer is not the answer that nothing is held.
+    No answer is not the answer that nothing is held. The hub works through the frames of
+    a connection in turn, so an answer also says that it has read those before it.
     """
     if agent is None:
         return None
-    await agent.request_state()
+    known = len(snapshots)
+    with suppress(ConnectionClosed):
+        await agent.request_state()
     for _ in range(40):
-        if snapshots:
+        if len(snapshots) > known:
             return snapshots[-1].get("active_claims") or []
         await asyncio.sleep(0.05)
     return None
@@ -522,9 +559,9 @@ async def run_git_release(
     A hook must never block a commit, so the installed hook keeps ``|| true``.
     An unreachable hub, including a name conflict that outlasts the registration
     budget, is still not a successful release, and neither is a hub that ends the
-    connection or does not answer before it has listed the claims: this function warns
-    on stderr and returns :data:`RELEASE_UNREACHABLE_EXIT_CODE`. Only a git failure before the
-    hub is contacted returns ``1``.
+    connection or does not answer before it has listed the claims or read the releases:
+    this function warns on stderr and returns :data:`RELEASE_UNREACHABLE_EXIT_CODE`.
+    Only a git failure before the hub is contacted returns ``1``.
 
     Parameters
     ----------
@@ -553,9 +590,9 @@ async def run_git_release(
     Returns
     -------
     int
-        ``0`` when the release ran, including when no claim matched;
+        ``0`` when the hub has read the release, including when no claim matched;
         :data:`RELEASE_UNREACHABLE_EXIT_CODE` when the hub could not be reached or
-        did not list the claims;
+        did not answer;
         ``1`` when git fails before the hub is contacted.
     """
     try:
@@ -588,12 +625,10 @@ async def run_git_release(
         ready_timeout=ready_timeout,
     )
     try:
+        unreached = partial(_report_unreached_release, name=name, uri=uri, changed=changed)
         claims = await _listed_claims(agent, snapshots)
         if claims is None:
-            return _report_unreached_release(
-                name=name, uri=uri, changed=changed, reached=agent is not None
-            )
-        released: list[str] = []
+            return unreached(reached=agent is not None)
         candidates = release_candidates(
             claims,
             name=name,
@@ -617,46 +652,18 @@ async def run_git_release(
                 )
             except (OSError, RuntimeError, ValueError) as exc:
                 print(f"[{name}] semantic auto-release retained symbol claims: {exc}")
-        # Physical changed paths carry filesystem identity; projected semantic
-        # sources keep literal overlap for symbol scopes.
-        physical_changed = list(changed)
-        for claim, paths in candidates:
-            claim_paths = list(paths)
-            try:
-                claim_identity = parse_optional_claim_scope_identity(claim)
-            except PathIdentityError:
-                continue
-            claim_worktree = str(claim.get("worktree") or "")
-            if claim_identity is not None and not claim_identity.validates_display_scope(
-                claim_worktree, claim_paths
-            ):
-                continue
-            if not claim_worktrees_match(
-                claim_worktree,
-                claim_identity,
-                root.as_posix(),
-                changed_identity,
-            ):
-                continue
-            if (
-                claim_identity is not None
-                and claim_identity.case_sensitive != changed_identity.case_sensitive
-            ):
-                continue
-            physical_hit = _paths_overlap(
-                claim_paths,
-                physical_changed,
-                claim_identity,
-                changed_identity,
+        released = [
+            str(claim.get("task_id"))
+            for claim, paths in candidates
+            if _commit_touches_claim(
+                claim, list(paths), root.as_posix(), changed, changed_identity, semantic_changed
             )
-            semantic_hit = bool(semantic_changed) and _paths_overlap(
-                claim_paths,
-                list(semantic_changed),
-            )
-            if physical_hit or semantic_hit:
-                task_id = str(claim.get("task_id"))
+        ]
+        for task_id in released:
+            with suppress(ConnectionClosed):
                 await agent.release(task_id, trigger=trigger)
-                released.append(task_id)
+        if released and await _listed_claims(agent, snapshots) is None:
+            return unreached(reached=True)
         if released:
             print(f"release requested on {trigger}: {', '.join(released)}")
         return 0

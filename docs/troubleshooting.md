@@ -23,10 +23,11 @@ In order of likelihood:
 ## `[NAME] The hub at … did not say which claims are held.`
 
 `synapse git-release` signed in, but the hub ended the connection or did not answer within
-two seconds. Nothing was released. The command exits 69, says that claims of that name may
-stay held and prints the `synapse release` command. The hub ends the connection for example
-when the seat proves its first key at the same moment; the hook of the next commit then
-works again. When it happens at every commit, look at the load of the hub's machine and at
+two seconds. That was before it listed the claims, so nothing was released, or after the
+releases were sent, so nobody knows whether it read them. The command exits 69, says that
+claims of that name may stay held and prints the `synapse release` command. The hub ends the
+connection for example when the seat proves its first key at the same moment; the hook of the
+next commit then works again. When it happens at every commit, look at the load of the hub's machine and at
 the hub's log.
 
 ## `[NAME] The hub at … did not answer the opening of the connection within …`
