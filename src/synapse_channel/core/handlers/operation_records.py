@@ -271,6 +271,9 @@ def _evidence(
             request.outcome.state.value,
             external_effect=request.outcome.external_effect.value,
             seq=seq,
+            attempt_id=ledger.attempts.outcome_scope(request.operation_id, sender).get(
+                "attempt_id"
+            ),
         )
     else:
         verification = request.verification

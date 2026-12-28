@@ -481,13 +481,7 @@ class AttemptLedger:
         if kind == EventKind.OPERATION_DECLARED:
             self._restore_declaration(operation_id, sender, payload)
         elif kind == EventKind.OPERATION_OUTCOME:
-            self.note_outcome(
-                operation_id,
-                sender,
-                str(payload.get("state") or ""),
-                external_effect=str(payload.get("external_effect") or ""),
-                seq=seq,
-            )
+            self._restore_outcome(seq, operation_id, sender, payload)
         elif kind == EventKind.OPERATION_VERIFIED:
             valid, attempt_id = parse_journal_verification_scope(payload)
             if not valid:
@@ -512,6 +506,19 @@ class AttemptLedger:
                 self.open_attempt(operation_id, attempt, executor=sender, approval_seq=approval)
         elif kind == EventKind.OPERATION_SEALED:
             self.note_seal(operation_id, str(payload.get("attempt_id") or ""), seq=seq)
+
+    def _restore_outcome(
+        self, seq: int, operation_id: str, sender: str, payload: Mapping[str, Any]
+    ) -> None:
+        named = payload.get("attempt_id")
+        self.note_outcome(
+            operation_id,
+            sender,
+            str(payload.get("state") or ""),
+            external_effect=str(payload.get("external_effect") or ""),
+            seq=seq,
+            attempt_id=named if isinstance(named, str) else None,
+        )
 
     def _restore_declaration(
         self, operation_id: str, sender: str, payload: Mapping[str, Any]
@@ -1048,6 +1055,7 @@ class AttemptLedger:
         *,
         external_effect: str = "",
         seq: int = 0,
+        attempt_id: str | None = None,
     ) -> None:
         """End the open attempt when its own executor reports a terminal state.
 
@@ -1055,23 +1063,27 @@ class AttemptLedger:
         sequence is kept, as the level criteria count unknown outcomes. An
         executor claiming ``confirmed_done`` on a sealed attempt, or
         ``not_started`` on an applied attempt, records a contradiction.
+
+        A row that names its attempt is about that one alone and counts for
+        nothing when the attempt is not the sender's. A row that names none, as
+        rows of earlier releases do, is about every attempt of the sender.
         """
         entry = self._operations.get(operation_id)
-        if entry is None:
+        attempts = () if entry is None else entry.attempts
+        own = [
+            attempt
+            for attempt in attempts
+            if attempt.executor == sender and attempt_id in (None, attempt.attempt_id)
+        ]
+        if entry is None or not own:
             return
-        executors = {attempt.executor for attempt in entry.attempts}
-        if state == "unknown" and sender in executors:
+        if state == "unknown":
             entry.unknown_seqs.append(seq)
-        last = next(
-            (attempt for attempt in reversed(entry.attempts) if attempt.executor == sender),
-            None,
-        )
-        if last is not None:
-            _note_outcome_claims(entry, last, state, external_effect, seq)
+        _note_outcome_claims(entry, own[-1], state, external_effect, seq)
         if state not in TERMINAL_OUTCOME_STATES:
             return
-        for attempt in entry.attempts:
-            if not attempt.ended and attempt.executor == sender:
+        for attempt in own:
+            if not attempt.ended:
                 _mark_ended(attempt)
 
     def outcome_scope(self, operation_id: str, sender: str) -> dict[str, str]:
@@ -1105,12 +1117,24 @@ class AttemptLedger:
         """Return whether ``identity`` is the declarer or executor of any opened attempt."""
         return identity in self.operation_actors(operation_id)
 
+    def _attempt(self, operation_id: str, attempt_id: str) -> _Attempt | None:
+        entry = self._operations.get(operation_id)
+        attempts = () if entry is None else entry.attempts
+        return next((item for item in attempts if item.attempt_id == attempt_id), None)
+
     def has_attempt(self, operation_id: str, attempt_id: str) -> bool:
         """Return whether ``attempt_id`` is an opened attempt of ``operation_id``."""
-        entry = self._operations.get(operation_id)
-        return entry is not None and any(
-            attempt.attempt_id == attempt_id for attempt in entry.attempts
-        )
+        return self._attempt(operation_id, attempt_id) is not None
+
+    def attempt_ended(self, operation_id: str, attempt_id: str) -> bool:
+        """Return whether the attempt has ended, also when its operation is closed since."""
+        attempt = self._attempt(operation_id, attempt_id)
+        return attempt is not None and attempt.ended
+
+    def executor_of(self, operation_id: str, attempt_id: str) -> str | None:
+        """Return who executes the attempt, or ``None`` for an unknown one."""
+        attempt = self._attempt(operation_id, attempt_id)
+        return None if attempt is None else attempt.executor
 
     def note_verification(
         self,

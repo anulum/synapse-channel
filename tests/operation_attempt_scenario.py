@@ -196,10 +196,18 @@ def outcome(state: OutcomeState, operation_id: str = OPERATION) -> dict[str, Any
     return {"record": "outcome", "task_id": TASK, "operation_id": operation_id, "report": report}
 
 
-def verification(effect: str, result: str, operation_id: str = OPERATION) -> dict[str, Any]:
-    """Return the fields of a file verification record with ``effect`` and ``result``."""
+def verification(
+    effect: str, result: str, operation_id: str = OPERATION, *, attempt_id: str | None = None
+) -> dict[str, Any]:
+    """Return the fields of a file verification record, about ``attempt_id`` when it is given."""
     body = ResultVerification(
-        operation_id, "file_change", "confirmed_done", effect, result, "attempt test"
+        operation_id,
+        "file_change",
+        "confirmed_done",
+        effect,
+        result,
+        "attempt test",
+        attempt_id=attempt_id,
     ).to_json()
     return {
         "record": "verification",

@@ -45,6 +45,7 @@ from synapse_channel.core.coordination_settlement import (
 from synapse_channel.core.event_description import EventWords, describe_event
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import EventStore
+from synapse_channel.core.result_verification_record import SCHEMA_V2
 from synapse_channel.dashboard_store_feeds import build_receipts_feed
 
 ATT1 = "a" * 32
@@ -86,8 +87,14 @@ def _setup_admitted_retained(
     ledger = CoordinationSettlementLedger(store)
     policy = _policy()
     ledger.declare_operation(operation_id=OP, task_id=TASK, declarer=DECLARER)
-    ledger.open_attempt(operation_id=OP, attempt_id=ATT1, executor=EXECUTOR)
-    ledger.record_outcome(operation_id=OP, attempt_id=ATT1, sender=EXECUTOR, state="confirmed_done")
+    ledger.open_attempt(operation_id=OP, attempt_id=ATT1, executor=EXECUTOR, approval_seq=1)
+    ledger.record_outcome(
+        operation_id=OP,
+        attempt_id=ATT1,
+        sender=EXECUTOR,
+        state="confirmed_done",
+        authenticated=True,
+    )
     obs = ledger.record_observation(
         operation_id=OP,
         attempt_id=ATT1,
@@ -95,6 +102,7 @@ def _setup_admitted_retained(
         effect="observed",
         result="verified",
         acl_policy=policy,
+        authenticated=True,
     )
     adm = ledger.record_admission(
         operation_id=OP,
@@ -106,6 +114,7 @@ def _setup_admitted_retained(
         expected_admission_head=0,
         current_parent_generation=parent_generation,
         acl_policy=policy,
+        authenticated=True,
     )
     cust, created = ledger.record_custody(
         operation_id=OP,
@@ -114,6 +123,7 @@ def _setup_admitted_retained(
         admission_sha256=adm.admission_sha256,
         candidate_id=CANDIDATE,
         acl_policy=policy,
+        authenticated=True,
     )
     assert created is True
     assert cust.submission_id == f"{OP}:{ATT1}"
@@ -172,24 +182,33 @@ def test_capacity_bound_72_shared_flood_does_not_starve_reserved_slots(tmp_path:
     policy = _policy()
     ledger.declare_operation(operation_id=OP, task_id=TASK, declarer=DECLARER)
     for aid in (ATT1, ATT2, ATT3, ATT4):
-        ledger.open_attempt(operation_id=OP, attempt_id=aid, executor=EXECUTOR)
+        ledger.open_attempt(operation_id=OP, attempt_id=aid, executor=EXECUTOR, approval_seq=1)
 
     with pytest.raises(SettlementError) as exc5:
-        ledger.open_attempt(operation_id=OP, attempt_id=ATT5, executor=EXECUTOR)
+        ledger.open_attempt(operation_id=OP, attempt_id=ATT5, executor=EXECUTOR, approval_seq=1)
     assert exc5.value.reason == "capacity_exhausted"
 
     # Flood all 32 shared rows with unknown outcomes; 33rd is refused.
     for _ in range(SHARED_POOL_LIMIT):
-        ledger.record_outcome(operation_id=OP, attempt_id=ATT1, sender=EXECUTOR, state="unknown")
+        ledger.record_outcome(
+            operation_id=OP, attempt_id=ATT1, sender=EXECUTOR, state="unknown", authenticated=True
+        )
     with pytest.raises(SettlementError) as exc_flood:
-        ledger.record_outcome(operation_id=OP, attempt_id=ATT1, sender=EXECUTOR, state="unknown")
+        ledger.record_outcome(
+            operation_id=OP, attempt_id=ATT1, sender=EXECUTOR, state="unknown", authenticated=True
+        )
     assert exc_flood.value.reason == "capacity_exhausted"
 
     # Unread readback and suspension observation are refused when shared pool is full,
     # without writing a fail-closed marker.
     with pytest.raises(SettlementError) as exc_unread:
         ledger.record_stop_readback(
-            operation_id=OP, attempt_id=ATT1, sender="SEAL/s", result="unread", acl_policy=policy
+            operation_id=OP,
+            attempt_id=ATT1,
+            sender="SEAL/s",
+            result="unread",
+            acl_policy=policy,
+            authenticated=True,
         )
     assert exc_unread.value.reason == "capacity_exhausted"
     with pytest.raises(SettlementError) as exc_susp:
@@ -200,14 +219,28 @@ def test_capacity_bound_72_shared_flood_does_not_starve_reserved_slots(tmp_path:
             effect="unknown",
             result="not_checked",
             acl_policy=policy,
+            authenticated=True,
         )
     assert exc_susp.value.reason == "capacity_exhausted"
 
     # Every one of the 10 reserved rows for ATT1 still succeeds under full shared flood!
-    ledger.record_outcome(operation_id=OP, attempt_id=ATT1, sender=EXECUTOR, state="confirmed_done")
-    ledger.record_seal(operation_id=OP, attempt_id=ATT1, sender="SEAL/s", acl_policy=policy)
+    ledger.record_outcome(
+        operation_id=OP,
+        attempt_id=ATT1,
+        sender=EXECUTOR,
+        state="confirmed_done",
+        authenticated=True,
+    )
+    ledger.record_seal(
+        operation_id=OP, attempt_id=ATT1, sender="SEAL/s", acl_policy=policy, authenticated=True
+    )
     ledger.record_stop_readback(
-        operation_id=OP, attempt_id=ATT1, sender="SEAL/s", result="sealed", acl_policy=policy
+        operation_id=OP,
+        attempt_id=ATT1,
+        sender="SEAL/s",
+        result="sealed",
+        acl_policy=policy,
+        authenticated=True,
     )
     obs_ok = ledger.record_observation(
         operation_id=OP,
@@ -216,6 +249,7 @@ def test_capacity_bound_72_shared_flood_does_not_starve_reserved_slots(tmp_path:
         effect="observed",
         result="verified",
         acl_policy=policy,
+        authenticated=True,
     )
     assert obs_ok.bucket == "reserved_closing_observation"
     adm1 = ledger.record_admission(
@@ -228,6 +262,7 @@ def test_capacity_bound_72_shared_flood_does_not_starve_reserved_slots(tmp_path:
         expected_admission_head=0,
         current_parent_generation=1,
         acl_policy=policy,
+        authenticated=True,
     )
     ledger.record_custody(
         operation_id=OP,
@@ -236,6 +271,7 @@ def test_capacity_bound_72_shared_flood_does_not_starve_reserved_slots(tmp_path:
         admission_sha256=adm1.admission_sha256,
         candidate_id=CANDIDATE,
         acl_policy=policy,
+        authenticated=True,
     )
     assert ledger.settlement_status(OP, ATT1).eligible is True
 
@@ -247,6 +283,7 @@ def test_capacity_bound_72_shared_flood_does_not_starve_reserved_slots(tmp_path:
         effect="absent",
         result="not_checked",
         acl_policy=policy,
+        authenticated=True,
     )
     assert obs_bad.bucket == "reserved_first_contradiction"
     assert ledger.settlement_status(OP, ATT1).eligible is False
@@ -262,6 +299,7 @@ def test_capacity_bound_72_shared_flood_does_not_starve_reserved_slots(tmp_path:
         expected_admission_head=1,
         current_parent_generation=1,
         acl_policy=policy,
+        authenticated=True,
     )
     ledger.withdraw_custody(
         operation_id=OP,
@@ -270,6 +308,7 @@ def test_capacity_bound_72_shared_flood_does_not_starve_reserved_slots(tmp_path:
         admission_sha256=adm1.admission_sha256,
         reason="retracted",
         acl_policy=policy,
+        authenticated=True,
     )
 
     # Second contradiction hits full shared pool -> refused AND writes reserved fail-closed row.
@@ -281,6 +320,7 @@ def test_capacity_bound_72_shared_flood_does_not_starve_reserved_slots(tmp_path:
             effect="observed",
             result="not_verified",
             acl_policy=policy,
+            authenticated=True,
         )
     assert exc_c2.value.reason == "capacity_exhausted"
 
@@ -303,7 +343,9 @@ def test_an_identifier_that_ends_with_a_line_break_is_refused_and_never_replayed
 ) -> None:
     store, ledger, policy, digest = _setup_admitted_retained(tmp_path / "line-break.db")
     with pytest.raises(SettlementError, match="32 lowercase hex") as attempt:
-        ledger.open_attempt(operation_id=OP, attempt_id=f"{ATT2}\n", executor=EXECUTOR)
+        ledger.open_attempt(
+            operation_id=OP, attempt_id=f"{ATT2}\n", executor=EXECUTOR, approval_seq=1
+        )
     with pytest.raises(SettlementError, match="64 lowercase hex") as custody:
         ledger.record_custody(
             operation_id=OP,
@@ -312,6 +354,7 @@ def test_an_identifier_that_ends_with_a_line_break_is_refused_and_never_replayed
             admission_sha256=f"{digest}\n",
             candidate_id=CANDIDATE,
             acl_policy=policy,
+            authenticated=True,
         )
     assert attempt.value.reason == custody.value.reason == "invalid_request"
 
@@ -323,6 +366,7 @@ def test_an_identifier_that_ends_with_a_line_break_is_refused_and_never_replayed
             "operation_id": OP,
             "attempt_id": f"{ATT2}\n",
             "answer": "approved_fresh",
+            "approval_seq": 1,
             "sender": EXECUTOR,
         },
         durable=True,
@@ -353,7 +397,7 @@ def test_compare_and_append_auth_actor_and_correction_limits(tmp_path: Path) -> 
     ledger = CoordinationSettlementLedger(store)
     policy = _policy()
     ledger.declare_operation(operation_id=OP, task_id=TASK, declarer=DECLARER)
-    ledger.open_attempt(operation_id=OP, attempt_id=ATT1, executor=EXECUTOR)
+    ledger.open_attempt(operation_id=OP, attempt_id=ATT1, executor=EXECUTOR, approval_seq=1)
 
     # Cannot admit before attempt ends.
     with pytest.raises(SettlementError) as exc_open:
@@ -367,10 +411,17 @@ def test_compare_and_append_auth_actor_and_correction_limits(tmp_path: Path) -> 
             expected_admission_head=0,
             current_parent_generation=1,
             acl_policy=policy,
+            authenticated=True,
         )
     assert exc_open.value.reason == "attempt_not_ended"
 
-    ledger.record_outcome(operation_id=OP, attempt_id=ATT1, sender=EXECUTOR, state="confirmed_done")
+    ledger.record_outcome(
+        operation_id=OP,
+        attempt_id=ATT1,
+        sender=EXECUTOR,
+        state="confirmed_done",
+        authenticated=True,
+    )
 
     # No observation yet.
     with pytest.raises(SettlementError) as exc_no_obs:
@@ -384,6 +435,7 @@ def test_compare_and_append_auth_actor_and_correction_limits(tmp_path: Path) -> 
             expected_admission_head=0,
             current_parent_generation=1,
             acl_policy=policy,
+            authenticated=True,
         )
     assert exc_no_obs.value.reason == "stale_state"
 
@@ -396,6 +448,7 @@ def test_compare_and_append_auth_actor_and_correction_limits(tmp_path: Path) -> 
             effect="observed",
             result="verified",
             acl_policy=policy,
+            authenticated=True,
         )
     assert exc_actor_obs.value.reason == "actor_forbidden"
 
@@ -419,6 +472,7 @@ def test_compare_and_append_auth_actor_and_correction_limits(tmp_path: Path) -> 
             effect="observed",
             result="verified",
             acl_policy=policy,
+            authenticated=True,
         )
     assert exc_no_acl.value.reason == "not_authorised"
 
@@ -430,6 +484,7 @@ def test_compare_and_append_auth_actor_and_correction_limits(tmp_path: Path) -> 
         effect="observed",
         result="not_checked",
         acl_policy=policy,
+        authenticated=True,
     )
     with pytest.raises(SettlementError) as exc_susp_adm:
         ledger.record_admission(
@@ -442,6 +497,7 @@ def test_compare_and_append_auth_actor_and_correction_limits(tmp_path: Path) -> 
             expected_admission_head=0,
             current_parent_generation=1,
             acl_policy=policy,
+            authenticated=True,
         )
     assert exc_susp_adm.value.reason == "observation_not_decisive"
 
@@ -453,6 +509,7 @@ def test_compare_and_append_auth_actor_and_correction_limits(tmp_path: Path) -> 
         effect="absent",
         result="not_verified",
         acl_policy=policy,
+        authenticated=True,
     )
     for bad_obs, bad_pg, bad_head in (
         (obs_susp.seq, 1, 0),
@@ -470,6 +527,7 @@ def test_compare_and_append_auth_actor_and_correction_limits(tmp_path: Path) -> 
                 expected_admission_head=bad_head,
                 current_parent_generation=1,
                 acl_policy=policy,
+                authenticated=True,
             )
         assert exc_stale.value.reason == "stale_state"
 
@@ -485,6 +543,7 @@ def test_compare_and_append_auth_actor_and_correction_limits(tmp_path: Path) -> 
             expected_admission_head=0,
             current_parent_generation=1,
             acl_policy=policy,
+            authenticated=True,
         )
     assert exc_actor_adm.value.reason == "actor_forbidden"
 
@@ -499,6 +558,7 @@ def test_compare_and_append_auth_actor_and_correction_limits(tmp_path: Path) -> 
         expected_admission_head=0,
         current_parent_generation=1,
         acl_policy=policy,
+        authenticated=True,
     )
     assert adm_ref.verdict == VERDICT_REFUSED
     with pytest.raises(SettlementError) as exc_inv_ref:
@@ -509,6 +569,7 @@ def test_compare_and_append_auth_actor_and_correction_limits(tmp_path: Path) -> 
             admission_sha256=adm_ref.admission_sha256,
             governing_generation=2,
             acl_policy=policy,
+            authenticated=True,
         )
     assert exc_inv_ref.value.reason == "no_admitted_row"
     with pytest.raises(SettlementError) as exc_cust_ref:
@@ -519,6 +580,7 @@ def test_compare_and_append_auth_actor_and_correction_limits(tmp_path: Path) -> 
             admission_sha256=adm_ref.admission_sha256,
             candidate_id=CANDIDATE,
             acl_policy=policy,
+            authenticated=True,
         )
     assert exc_cust_ref.value.reason == "no_admitted_row"
 
@@ -530,6 +592,7 @@ def test_compare_and_append_auth_actor_and_correction_limits(tmp_path: Path) -> 
         effect="observed",
         result="verified",
         acl_policy=policy,
+        authenticated=True,
     )
     adm_ok = ledger.record_admission(
         operation_id=OP,
@@ -541,6 +604,7 @@ def test_compare_and_append_auth_actor_and_correction_limits(tmp_path: Path) -> 
         expected_admission_head=1,
         current_parent_generation=1,
         acl_policy=policy,
+        authenticated=True,
     )
     assert adm_ok.admission_index == 1
 
@@ -552,6 +616,7 @@ def test_compare_and_append_auth_actor_and_correction_limits(tmp_path: Path) -> 
         effect="observed",
         result="not_verified",
         acl_policy=policy,
+        authenticated=True,
     )
     with pytest.raises(SettlementError) as exc_corr2:
         ledger.record_admission(
@@ -564,6 +629,7 @@ def test_compare_and_append_auth_actor_and_correction_limits(tmp_path: Path) -> 
             expected_admission_head=2,
             current_parent_generation=1,
             acl_policy=policy,
+            authenticated=True,
         )
     assert exc_corr2.value.reason == "correction_limit_reached"
     store.close()
@@ -584,6 +650,7 @@ def test_suspension_lifts_but_contradiction_disqualifies_durably_through_restore
         effect="unknown",
         result="not_verified",
         acl_policy=policy,
+        authenticated=True,
     )
     status_susp = ledger.settlement_status(OP, ATT1)
     assert status_susp.eligible is False
@@ -597,6 +664,7 @@ def test_suspension_lifts_but_contradiction_disqualifies_durably_through_restore
         effect="observed",
         result="verified",
         acl_policy=policy,
+        authenticated=True,
     )
     assert ledger.settlement_status(OP, ATT1).eligible is True
     with pytest.raises(SettlementError) as exc_dup:
@@ -610,6 +678,7 @@ def test_suspension_lifts_but_contradiction_disqualifies_durably_through_restore
             expected_admission_head=1,
             current_parent_generation=1,
             acl_policy=policy,
+            authenticated=True,
         )
     assert exc_dup.value.reason == "redundant_verdict"
 
@@ -621,6 +690,7 @@ def test_suspension_lifts_but_contradiction_disqualifies_durably_through_restore
         effect="observed",
         result="not_verified",
         acl_policy=policy,
+        authenticated=True,
     )
     assert ledger.settlement_status(OP, ATT1).reason == "contradiction_disqualified"
 
@@ -631,6 +701,7 @@ def test_suspension_lifts_but_contradiction_disqualifies_durably_through_restore
         effect="observed",
         result="verified",
         acl_policy=policy,
+        authenticated=True,
     )
     live_status = ledger.settlement_status(OP, ATT1)
     assert live_status.eligible is False
@@ -657,9 +728,13 @@ def test_review_577_preconditions_policy_invalidation_and_both_fail_closed_order
     ledger1 = CoordinationSettlementLedger(store1)
     policy = _policy()
     ledger1.declare_operation(operation_id=OP, task_id=TASK, declarer=DECLARER)
-    ledger1.open_attempt(operation_id=OP, attempt_id=ATT1, executor=EXECUTOR)
+    ledger1.open_attempt(operation_id=OP, attempt_id=ATT1, executor=EXECUTOR, approval_seq=1)
     ledger1.record_outcome(
-        operation_id=OP, attempt_id=ATT1, sender=EXECUTOR, state="confirmed_done"
+        operation_id=OP,
+        attempt_id=ATT1,
+        sender=EXECUTOR,
+        state="confirmed_done",
+        authenticated=True,
     )
 
     obs1 = ledger1.record_observation(
@@ -669,6 +744,7 @@ def test_review_577_preconditions_policy_invalidation_and_both_fail_closed_order
         effect="absent",
         result="not_checked",
         acl_policy=policy,
+        authenticated=True,
     )
     ledger1.record_admission(
         operation_id=OP,
@@ -680,6 +756,7 @@ def test_review_577_preconditions_policy_invalidation_and_both_fail_closed_order
         expected_admission_head=0,
         current_parent_generation=2,
         acl_policy=policy,
+        authenticated=True,
     )
     obs2 = ledger1.record_observation(
         operation_id=OP,
@@ -688,6 +765,7 @@ def test_review_577_preconditions_policy_invalidation_and_both_fail_closed_order
         effect="observed",
         result="verified",
         acl_policy=policy,
+        authenticated=True,
     )
     adm_ok = ledger1.record_admission(
         operation_id=OP,
@@ -699,6 +777,7 @@ def test_review_577_preconditions_policy_invalidation_and_both_fail_closed_order
         expected_admission_head=1,
         current_parent_generation=2,
         acl_policy=policy,
+        authenticated=True,
     )
     # Custody wrong digest refused; exact digest + exact retry idempotent.
     with pytest.raises(SettlementError) as exc_bad_cd:
@@ -709,6 +788,7 @@ def test_review_577_preconditions_policy_invalidation_and_both_fail_closed_order
             admission_sha256="f" * 64,
             candidate_id=CANDIDATE,
             acl_policy=policy,
+            authenticated=True,
         )
     assert exc_bad_cd.value.reason == "admission_digest_mismatch"
 
@@ -719,6 +799,7 @@ def test_review_577_preconditions_policy_invalidation_and_both_fail_closed_order
         admission_sha256=adm_ok.admission_sha256,
         candidate_id=CANDIDATE,
         acl_policy=policy,
+        authenticated=True,
     )
     cust1_retry, c1_retry_new = ledger1.record_custody(
         operation_id=OP,
@@ -727,6 +808,7 @@ def test_review_577_preconditions_policy_invalidation_and_both_fail_closed_order
         admission_sha256=adm_ok.admission_sha256,
         candidate_id=CANDIDATE,
         acl_policy=policy,
+        authenticated=True,
     )
     assert c1_new is True and c1_retry_new is False and cust1_retry == cust1
 
@@ -744,6 +826,7 @@ def test_review_577_preconditions_policy_invalidation_and_both_fail_closed_order
                 admission_sha256=adm_ok.admission_sha256,
                 governing_generation=bad_gen,
                 acl_policy=policy,
+                authenticated=True,
             )
         assert exc_gen.value.reason == "generation_not_later"
 
@@ -756,6 +839,7 @@ def test_review_577_preconditions_policy_invalidation_and_both_fail_closed_order
             admission_sha256="0" * 64,
             governing_generation=3,
             acl_policy=policy,
+            authenticated=True,
         )
     assert exc_dig.value.reason == "admission_digest_mismatch"
 
@@ -767,6 +851,7 @@ def test_review_577_preconditions_policy_invalidation_and_both_fail_closed_order
             admission_sha256=adm_ok.admission_sha256,
             governing_generation=3,
             acl_policy=policy,
+            authenticated=True,
         )
     assert exc_unauth.value.reason == "not_authorised"
 
@@ -778,6 +863,7 @@ def test_review_577_preconditions_policy_invalidation_and_both_fail_closed_order
             admission_sha256=adm_ok.admission_sha256,
             governing_generation=3,
             acl_policy=policy,
+            authenticated=True,
         )
     assert exc_actor.value.reason == "actor_forbidden"
     assert ledger1.settlement_status(OP, ATT1).eligible is True
@@ -790,6 +876,7 @@ def test_review_577_preconditions_policy_invalidation_and_both_fail_closed_order
         admission_sha256=adm_ok.admission_sha256,
         governing_generation=3,
         acl_policy=policy,
+        authenticated=True,
     )
     assert inv_created is True
     assert inv.reason == REASON_POLICY_INVALIDATED
@@ -805,6 +892,7 @@ def test_review_577_preconditions_policy_invalidation_and_both_fail_closed_order
         admission_sha256=adm_ok.admission_sha256,
         governing_generation=3,
         acl_policy=policy,
+        authenticated=True,
     )
     cap_after, cap_after_new = ledger1.record_capacity_refusal(
         operation_id=OP, attempt_id=ATT1, refused_update_kind="withdrawal"
@@ -841,6 +929,7 @@ def test_review_577_preconditions_policy_invalidation_and_both_fail_closed_order
             admission_sha256=digest2,
             governing_generation=2,
             acl_policy=policy2,
+            authenticated=True,
         )
     assert exc_still_bad.value.reason == "generation_not_later"
 
@@ -852,6 +941,7 @@ def test_review_577_preconditions_policy_invalidation_and_both_fail_closed_order
         admission_sha256=digest2,
         governing_generation=3,
         acl_policy=policy2,
+        authenticated=True,
     )
     assert pol_after_new is False
     assert pol_after == cap_first
@@ -879,6 +969,7 @@ def test_custody_withdrawal_validation_edge_cases_and_malformed_replay(tmp_path:
             admission_sha256=digest,
             candidate_id="commit:" + "2" * 40,
             acl_policy=policy,
+            authenticated=True,
         )
     assert exc_conf.value.reason == "custody_already_recorded"
 
@@ -891,6 +982,7 @@ def test_custody_withdrawal_validation_edge_cases_and_malformed_replay(tmp_path:
             admission_sha256="9" * 64,
             reason="bad",
             acl_policy=policy,
+            authenticated=True,
         )
     assert exc_wd_dig.value.reason == "admission_digest_mismatch"
 
@@ -901,6 +993,7 @@ def test_custody_withdrawal_validation_edge_cases_and_malformed_replay(tmp_path:
         admission_sha256=digest,
         reason="revoked",
         acl_policy=policy,
+        authenticated=True,
     )
     wd2, wd2_new = ledger.withdraw_custody(
         operation_id=OP,
@@ -909,6 +1002,7 @@ def test_custody_withdrawal_validation_edge_cases_and_malformed_replay(tmp_path:
         admission_sha256=digest,
         reason="revoked",
         acl_policy=policy,
+        authenticated=True,
     )
     assert wd_new is True and wd2_new is False and wd2 == wd
     assert wd.disposition == CUSTODY_WITHDRAWN
@@ -922,19 +1016,27 @@ def test_custody_withdrawal_validation_edge_cases_and_malformed_replay(tmp_path:
     with pytest.raises(SettlementError):
         ledger.declare_operation(operation_id="", task_id=TASK, declarer=DECLARER)
     with pytest.raises(SettlementError):
-        ledger.open_attempt(operation_id="missing", attempt_id=ATT1, executor=EXECUTOR)
+        ledger.open_attempt(
+            operation_id="missing", attempt_id=ATT1, executor=EXECUTOR, approval_seq=1
+        )
     with pytest.raises(SettlementError):
-        ledger.open_attempt(operation_id=OP, attempt_id="bad-hex", executor=EXECUTOR)
+        ledger.open_attempt(
+            operation_id=OP, attempt_id="bad-hex", executor=EXECUTOR, approval_seq=1
+        )
     with pytest.raises(SettlementError):
-        ledger.open_attempt(operation_id=OP, attempt_id=ATT1, executor=EXECUTOR)
+        ledger.open_attempt(operation_id=OP, attempt_id=ATT1, executor=EXECUTOR, approval_seq=1)
     with pytest.raises(SettlementError):
         ledger.record_outcome(
             operation_id=OP, attempt_id=ATT1, sender=EXECUTOR, state="unknown", authenticated=False
         )
     with pytest.raises(SettlementError):
-        ledger.record_outcome(operation_id=OP, attempt_id=ATT1, sender="OTHER/x", state="unknown")
+        ledger.record_outcome(
+            operation_id=OP, attempt_id=ATT1, sender="OTHER/x", state="unknown", authenticated=True
+        )
     with pytest.raises(SettlementError):
-        ledger.record_outcome(operation_id=OP, attempt_id=ATT2, sender=EXECUTOR, state="unknown")
+        ledger.record_outcome(
+            operation_id=OP, attempt_id=ATT2, sender=EXECUTOR, state="unknown", authenticated=True
+        )
     with pytest.raises(SettlementError):
         ledger.record_admission(
             operation_id=OP,
@@ -946,6 +1048,7 @@ def test_custody_withdrawal_validation_edge_cases_and_malformed_replay(tmp_path:
             expected_admission_head=0,
             current_parent_generation=1,
             acl_policy=policy,
+            authenticated=True,
         )
     with pytest.raises(SettlementError):
         ledger.record_admission(
@@ -958,6 +1061,7 @@ def test_custody_withdrawal_validation_edge_cases_and_malformed_replay(tmp_path:
             expected_admission_head=0,
             current_parent_generation=1,
             acl_policy=policy,
+            authenticated=True,
         )
     with pytest.raises(SettlementError):
         ledger.record_admission(
@@ -970,6 +1074,7 @@ def test_custody_withdrawal_validation_edge_cases_and_malformed_replay(tmp_path:
             expected_admission_head=-1,
             current_parent_generation=1,
             acl_policy=policy,
+            authenticated=True,
         )
     with pytest.raises(SettlementError):
         ledger.record_custody(
@@ -979,16 +1084,26 @@ def test_custody_withdrawal_validation_edge_cases_and_malformed_replay(tmp_path:
             admission_sha256="not-hex",
             candidate_id=CANDIDATE,
             acl_policy=policy,
+            authenticated=True,
         )
 
     # Open ATT2 to cover seal duplicate, unread shared readback, no_retained_custody,
     # no_admitted_row on invalidation, no_matching_custody, and stale_observation correction.
-    ledger.open_attempt(operation_id=OP, attempt_id=ATT2, executor=EXECUTOR)
-    ledger.record_seal(operation_id=OP, attempt_id=ATT2, sender="SEAL/s", acl_policy=policy)
+    ledger.open_attempt(operation_id=OP, attempt_id=ATT2, executor=EXECUTOR, approval_seq=1)
+    ledger.record_seal(
+        operation_id=OP, attempt_id=ATT2, sender="SEAL/s", acl_policy=policy, authenticated=True
+    )
     with pytest.raises(SettlementError):
-        ledger.record_seal(operation_id=OP, attempt_id=ATT2, sender="SEAL/s", acl_policy=policy)
+        ledger.record_seal(
+            operation_id=OP, attempt_id=ATT2, sender="SEAL/s", acl_policy=policy, authenticated=True
+        )
     ledger.record_stop_readback(
-        operation_id=OP, attempt_id=ATT2, sender="SEAL/s", result="unread", acl_policy=policy
+        operation_id=OP,
+        attempt_id=ATT2,
+        sender="SEAL/s",
+        result="unread",
+        acl_policy=policy,
+        authenticated=True,
     )
     with pytest.raises(SettlementError) as exc_no_cust:
         ledger.withdraw_custody(
@@ -998,6 +1113,7 @@ def test_custody_withdrawal_validation_edge_cases_and_malformed_replay(tmp_path:
             admission_sha256=digest,
             reason="none",
             acl_policy=policy,
+            authenticated=True,
         )
     assert exc_no_cust.value.reason == "no_retained_custody"
     with pytest.raises(SettlementError) as exc_no_adm_inv:
@@ -1008,6 +1124,7 @@ def test_custody_withdrawal_validation_edge_cases_and_malformed_replay(tmp_path:
             admission_sha256=digest,
             governing_generation=2,
             acl_policy=policy,
+            authenticated=True,
         )
     assert exc_no_adm_inv.value.reason == "no_admitted_row"
     obs_a2 = ledger.record_observation(
@@ -1017,6 +1134,7 @@ def test_custody_withdrawal_validation_edge_cases_and_malformed_replay(tmp_path:
         effect="observed",
         result="verified",
         acl_policy=policy,
+        authenticated=True,
     )
     ledger.record_admission(
         operation_id=OP,
@@ -1028,6 +1146,7 @@ def test_custody_withdrawal_validation_edge_cases_and_malformed_replay(tmp_path:
         expected_admission_head=0,
         current_parent_generation=1,
         acl_policy=policy,
+        authenticated=True,
     )
     assert ledger.settlement_status(OP, ATT2).reason == "no_matching_custody"
 
@@ -1056,7 +1175,18 @@ def test_custody_withdrawal_validation_edge_cases_and_malformed_replay(tmp_path:
     )
     store.append(
         EventKind.OPERATION_ATTEMPT_ANSWERED,
-        {"operation_id": OP, "attempt_id": "short", "answer": "approved_fresh", "sender": EXECUTOR},
+        {
+            "operation_id": OP,
+            "attempt_id": "short",
+            "answer": "approved_fresh",
+            "approval_seq": 1,
+            "sender": EXECUTOR,
+        },
+        durable=True,
+    )
+    store.append(
+        EventKind.OPERATION_TRIGGER,
+        {"operation_id": OP, "attempt_id": ATT1, "cause": "incorrect_acceptance", "sender": ""},
         durable=True,
     )
     store.append(
@@ -1077,6 +1207,7 @@ def test_custody_withdrawal_validation_edge_cases_and_malformed_replay(tmp_path:
     store.append(
         EventKind.OPERATION_VERIFIED,
         {
+            "schema": SCHEMA_V2,
             "operation_id": OP,
             "attempt_id": ATT1,
             "sender": DECLARER,
@@ -1088,10 +1219,22 @@ def test_custody_withdrawal_validation_edge_cases_and_malformed_replay(tmp_path:
     store.append(
         EventKind.OPERATION_VERIFIED,
         {
+            "schema": SCHEMA_V2,
             "operation_id": OP,
             "attempt_id": ATT1,
             "sender": "OBS/v",
             "effect": "absent",
+            "result": "verified",
+        },
+        durable=True,
+    )
+    store.append(
+        EventKind.OPERATION_VERIFIED,
+        {
+            "operation_id": OP,
+            "attempt_id": ATT1,
+            "sender": "OBS/v",
+            "effect": "observed",
             "result": "verified",
         },
         durable=True,
@@ -1136,7 +1279,12 @@ def test_custody_withdrawal_validation_edge_cases_and_malformed_replay(tmp_path:
         durable=True,
     )
     # Trigger stale_observation check with a synthetic same-seq admission mismatch on ATT3.
+    held = ledger.settlement_status(OP, ATT1)
     ledger.reload()
+    assert ledger.settlement_status(OP, ATT1) == held
+    with pytest.raises(SettlementError) as exc_short:
+        ledger.settlement_status(OP, "short")
+    assert exc_short.value.reason == "unknown_attempt"
     assert ledger.settlement_status(OP, ATT2).fail_closed_reason == REASON_CAPACITY_REFUSAL
     assert compute_admission_digest(
         operation_id=OP,
@@ -1171,6 +1319,7 @@ def test_fail_closed_receipt_exposes_only_operation_digest(tmp_path: Path, reaso
                 admission_sha256=digest,
                 governing_generation=3,
                 acl_policy=policy,
+                authenticated=True,
             )
         assert created
     finally:

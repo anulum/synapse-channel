@@ -36,6 +36,11 @@ This module implements the append-only coordination settlement contract over
   valid callers receive the kept record without appending a second row.
 * **Replay-derived eligibility**: settlement eligibility is derived purely from
   durable journal order so live state and cold replay after restart agree.
+* **One account of the attempts**: which operations and attempts exist, who their
+  actors are and whether an attempt has ended is read from the hub's own
+  :class:`~synapse_channel.core.operation_attempt_ledger.AttemptLedger`, fed with
+  the same rows. An attempt can be admitted only when the row that ended it names
+  it; the end that a row of an earlier release left unnamed admits nothing.
 """
 
 from __future__ import annotations
@@ -44,7 +49,8 @@ import hashlib
 import json
 import re
 import threading
-from collections.abc import Mapping
+import time
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
 from synapse_channel.core.acl import (
@@ -57,8 +63,15 @@ from synapse_channel.core.acl import (
 )
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.journal import EventKind
+from synapse_channel.core.operation_attempt_ledger import RESTORED_KINDS, AttemptLedger
+from synapse_channel.core.operation_attempts import APPROVED_FRESH
 from synapse_channel.core.persistence import EventStore, StoredEvent
-from synapse_channel.core.result_verification_record import EFFECTS, RESULTS
+from synapse_channel.core.result_verification_record import (
+    EFFECTS,
+    RESULTS,
+    SCHEMA_V2,
+    parse_journal_verification_scope,
+)
 
 SHARED_POOL_LIMIT = 32
 """Default per-operation shared pool for non-reserved rows."""
@@ -99,12 +112,7 @@ _HEX32 = re.compile(r"[0-9a-f]{32}")
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 
 _REPLAY_KINDS = (
-    EventKind.OPERATION_DECLARED,
-    EventKind.OPERATION_ATTEMPT_ANSWERED,
-    EventKind.OPERATION_OUTCOME,
-    EventKind.OPERATION_SEALED,
-    EventKind.OPERATION_STOP_READBACK,
-    EventKind.OPERATION_VERIFIED,
+    *RESTORED_KINDS,
     EventKind.OPERATION_ADMISSION,
     EventKind.OPERATION_CUSTODY,
     EventKind.OPERATION_FAIL_CLOSED,
@@ -212,10 +220,12 @@ class CapacitySnapshot:
 
 @dataclass
 class _AttemptState:
+    """What settlement keeps about one attempt; its state stays in the attempt ledger."""
+
     attempt_id: str
     executor: str
-    ended: bool = False
-    sealed: bool = False
+    end_named: bool = False
+    """The row that ended the attempt names it."""
     used_seal: bool = False
     used_closing_readback: bool = False
     used_terminal_outcome: bool = False
@@ -243,14 +253,8 @@ class _AttemptState:
 class _OperationState:
     operation_id: str
     task_id: str
-    declarer: str
     shared_used: int = 0
-    attempt_order: list[str] = field(default_factory=list)
     attempts: dict[str, _AttemptState] = field(default_factory=dict)
-
-    def actors(self) -> frozenset[str]:
-        """Return every actor identity (declarer plus attempt executors)."""
-        return frozenset({self.declarer, *(a.executor for a in self.attempts.values())})
 
 
 def classify_observation(effect: str, result: str) -> str:
@@ -347,7 +351,7 @@ def _require_writer(
     permission: str,
     acl_policy: AclPolicy | None,
     authenticated: bool,
-    forbid_actors: bool = True,
+    actors: frozenset[str] = frozenset(),
 ) -> None:
     """Enforce authentication, deny-by-default ACL grant, and non-actor separation."""
     _require_non_empty(sender, "sender")
@@ -355,7 +359,7 @@ def _require_writer(
         raise SettlementError("writer must be authenticated", reason="unauthenticated")
     if not task_grant(acl_policy, sender, op.task_id, permission):
         raise SettlementError(f"sender lacks {permission} grant", reason="not_authorised")
-    if forbid_actors and sender in op.actors():
+    if sender in actors:
         raise SettlementError(
             "operation actors cannot write settlement rows", reason="actor_forbidden"
         )
@@ -448,12 +452,23 @@ class CoordinationSettlementLedger:
         self._shared_limit = shared_limit
         self._max_attempts = max_attempts
         self._lock = threading.RLock()
+        self._attempts = AttemptLedger(None)
         self._operations: dict[str, _OperationState] = {}
+        self._folds: dict[str, Callable[[_OperationState, _AttemptState, StoredEvent], None]] = {
+            EventKind.OPERATION_OUTCOME: self._apply_outcome,
+            EventKind.OPERATION_SEALED: self._apply_seal,
+            EventKind.OPERATION_STOP_READBACK: self._apply_readback,
+            EventKind.OPERATION_VERIFIED: self._apply_observation,
+            EventKind.OPERATION_ADMISSION: self._apply_admission,
+            EventKind.OPERATION_CUSTODY: self._apply_custody,
+            EventKind.OPERATION_FAIL_CLOSED: self._apply_fail_closed,
+        }
         self.reload()
 
     def reload(self) -> None:
         """Rebuild all settlement state strictly from durable journal rows."""
         with self._lock:
+            self._attempts = AttemptLedger(None)
             self._operations = {}
             after = 0
             while True:
@@ -495,19 +510,27 @@ class CoordinationSettlementLedger:
                 raise SettlementError("operation already declared", reason="invalid_request")
             event = self._append_and_apply(
                 EventKind.OPERATION_DECLARED,
-                {"operation_id": operation_id, "task_id": task_id, "sender": declarer},
+                {
+                    "operation_id": operation_id,
+                    "task_id": task_id,
+                    "sender": declarer,
+                    "recorded_at": time.time(),
+                },
             )
             return event.seq
 
-    def open_attempt(self, *, operation_id: str, attempt_id: str, executor: str) -> int:
-        """Open one attempt after charging its ten-row capacity reservation."""
+    def open_attempt(
+        self, *, operation_id: str, attempt_id: str, executor: str, approval_seq: int
+    ) -> int:
+        """Open one attempt that consumes ``approval_seq``; it charges ten reserved rows."""
         _require_attempt_id(attempt_id)
         _require_non_empty(executor, "executor")
+        _require_positive_int(approval_seq, "approval_seq")
         with self._lock:
             op = self._get_operation(operation_id)
             if attempt_id in op.attempts:
                 raise SettlementError("attempt already opened", reason="invalid_request")
-            if len(op.attempts) >= self._max_attempts:
+            if self._attempts.attempt_count(operation_id) >= self._max_attempts:
                 raise SettlementError(
                     "operation attempt capacity exhausted", reason="capacity_exhausted"
                 )
@@ -518,7 +541,8 @@ class CoordinationSettlementLedger:
                     "task_id": op.task_id,
                     "attempt_id": attempt_id,
                     "sender": executor,
-                    "answer": "approved_fresh",
+                    "answer": APPROVED_FRESH,
+                    "approval_seq": approval_seq,
                 },
             )
             return event.seq
@@ -530,7 +554,7 @@ class CoordinationSettlementLedger:
         attempt_id: str,
         sender: str,
         state: str,
-        authenticated: bool = True,
+        authenticated: bool,
     ) -> int:
         """Record an executor outcome; terminal outcomes use the reserved slot."""
         _require_non_empty(sender, "sender")
@@ -572,7 +596,7 @@ class CoordinationSettlementLedger:
         attempt_id: str,
         sender: str,
         acl_policy: AclPolicy | None,
-        authenticated: bool = True,
+        authenticated: bool,
     ) -> int:
         """Record a stop seal using the attempt's reserved seal slot."""
         with self._lock:
@@ -583,7 +607,6 @@ class CoordinationSettlementLedger:
                 permission=OPERATION_SEAL,
                 acl_policy=acl_policy,
                 authenticated=authenticated,
-                forbid_actors=False,
             )
             if attempt.used_seal:
                 raise SettlementError("attempt already sealed", reason="invalid_request")
@@ -606,7 +629,7 @@ class CoordinationSettlementLedger:
         sender: str,
         result: str,
         acl_policy: AclPolicy | None,
-        authenticated: bool = True,
+        authenticated: bool,
     ) -> int:
         """Record a stop read-back: closing results use the reserved slot, unread uses shared."""
         _require_non_empty(result, "result")
@@ -618,7 +641,6 @@ class CoordinationSettlementLedger:
                 permission=OPERATION_SEAL,
                 acl_policy=acl_policy,
                 authenticated=authenticated,
-                forbid_actors=False,
             )
             if result in CLOSING_READBACK_RESULTS and not attempt.used_closing_readback:
                 bucket = "reserved_closing_readback"
@@ -648,7 +670,7 @@ class CoordinationSettlementLedger:
         effect: str,
         result: str,
         acl_policy: AclPolicy | None,
-        authenticated: bool = True,
+        authenticated: bool,
     ) -> ObservationRecord:
         """Record an independent non-actor observation using the 7-pair disposition rule."""
         disposition = classify_observation(effect, result)
@@ -660,11 +682,13 @@ class CoordinationSettlementLedger:
                 permission=OPERATION_EVIDENCE,
                 acl_policy=acl_policy,
                 authenticated=authenticated,
+                actors=self._attempts.operation_actors(operation_id),
             )
             bucket = self._select_observation_bucket(op, attempt, disposition)
             self._append_and_apply(
                 EventKind.OPERATION_VERIFIED,
                 {
+                    "schema": SCHEMA_V2,
                     "operation_id": operation_id,
                     "task_id": op.task_id,
                     "attempt_id": attempt_id,
@@ -705,7 +729,7 @@ class CoordinationSettlementLedger:
         expected_admission_head: int,
         current_parent_generation: int,
         acl_policy: AclPolicy | None,
-        authenticated: bool = True,
+        authenticated: bool,
     ) -> AdmissionRecord:
         """Atomically compare-and-append an admission verdict or single correction."""
         if verdict not in ADMISSION_VERDICTS:
@@ -725,9 +749,11 @@ class CoordinationSettlementLedger:
                 permission=OPERATION_ADMIT,
                 acl_policy=acl_policy,
                 authenticated=authenticated,
+                actors=self._attempts.operation_actors(operation_id),
             )
             self._validate_admission_preconditions(
                 attempt=attempt,
+                ended=self._attempts.attempt_ended(operation_id, attempt_id),
                 verdict=verdict,
                 observation_seq=observation_seq,
                 parent_generation=parent_generation,
@@ -764,15 +790,20 @@ class CoordinationSettlementLedger:
         self,
         *,
         attempt: _AttemptState,
+        ended: bool,
         verdict: str,
         observation_seq: int,
         parent_generation: int,
         expected_admission_head: int,
         current_parent_generation: int,
     ) -> None:
-        """Enforce ended state, compare-and-append, verdict alignment, and 1-correction cap."""
-        if not attempt.ended:
+        """Enforce a named end, compare-and-append, verdict alignment, and 1-correction cap."""
+        if not ended:
             raise SettlementError("attempt must end before admission", reason="attempt_not_ended")
+        if not attempt.end_named:
+            raise SettlementError(
+                "the row that ended the attempt does not name it", reason="attempt_end_unnamed"
+            )
         if not attempt.observations:
             raise SettlementError("no observation recorded for attempt", reason="stale_state")
         latest_obs = attempt.observations[-1]
@@ -811,7 +842,7 @@ class CoordinationSettlementLedger:
         admission_sha256: str,
         candidate_id: str,
         acl_policy: AclPolicy | None,
-        authenticated: bool = True,
+        authenticated: bool,
     ) -> tuple[CustodyRecord, bool]:
         """Record retained custody bound to the exact current admitted row digest."""
         _require_hex64(admission_sha256, "admission_sha256")
@@ -825,6 +856,7 @@ class CoordinationSettlementLedger:
                 permission=OPERATION_CUSTODY,
                 acl_policy=acl_policy,
                 authenticated=authenticated,
+                actors=self._attempts.operation_actors(operation_id),
             )
             if attempt.custody_rows:
                 first = attempt.custody_rows[0]
@@ -870,7 +902,7 @@ class CoordinationSettlementLedger:
         admission_sha256: str,
         reason: str,
         acl_policy: AclPolicy | None,
-        authenticated: bool = True,
+        authenticated: bool,
     ) -> tuple[CustodyRecord, bool]:
         """Withdraw retained custody for an attempt using its reserved withdrawal slot."""
         _require_hex64(admission_sha256, "admission_sha256")
@@ -883,6 +915,7 @@ class CoordinationSettlementLedger:
                 permission=OPERATION_CUSTODY,
                 acl_policy=acl_policy,
                 authenticated=authenticated,
+                actors=self._attempts.operation_actors(operation_id),
             )
             if not attempt.custody_rows:
                 raise SettlementError(
@@ -920,7 +953,7 @@ class CoordinationSettlementLedger:
         admission_sha256: str,
         governing_generation: int,
         acl_policy: AclPolicy | None,
-        authenticated: bool = True,
+        authenticated: bool,
     ) -> tuple[FailClosedRecord, bool]:
         """Retroactively invalidate an admitted row under a strictly later generation."""
         _require_hex64(admission_sha256, "admission_sha256")
@@ -933,6 +966,7 @@ class CoordinationSettlementLedger:
                 permission=OPERATION_ADMIT,
                 acl_policy=acl_policy,
                 authenticated=authenticated,
+                actors=self._attempts.operation_actors(operation_id),
             )
             admitted = _find_admitted_row(attempt)
             if admitted is None:
@@ -1035,9 +1069,27 @@ class CoordinationSettlementLedger:
         with self._lock:
             op = self._get_operation(operation_id)
             return any(
-                _evaluate_attempt_status(operation_id, op.attempts[aid]).eligible
-                for aid in op.attempt_order
+                _evaluate_attempt_status(operation_id, attempt).eligible
+                for attempt in op.attempts.values()
             )
+
+    def attempt_state(self, operation_id: str, attempt_id: str) -> str:
+        """Return the attempt's state as the attempt ledger of the hub derives it.
+
+        Parameters
+        ----------
+        operation_id : str
+            Declared operation.
+        attempt_id : str
+            Attempt of it.
+
+        Returns
+        -------
+        str
+            One of :data:`~synapse_channel.core.operation_attempt_ledger.ATTEMPT_STATES`.
+        """
+        with self._lock:
+            return self._attempts.attempt_state(operation_id, attempt_id)
 
     def capacity_snapshot(self, operation_id: str) -> CapacitySnapshot:
         """Return exact shared, reserved, and total durable row counts for ``operation_id``."""
@@ -1049,7 +1101,7 @@ class CoordinationSettlementLedger:
                 operation_id=operation_id,
                 shared_used=op.shared_used,
                 shared_limit=self._shared_limit,
-                attempts_opened=len(op.attempts),
+                attempts_opened=self._attempts.attempt_count(operation_id),
                 max_attempts=self._max_attempts,
                 reserved_used=reserved,
                 total_rows=op.shared_used + reserved,
@@ -1057,72 +1109,47 @@ class CoordinationSettlementLedger:
             )
 
     def _apply_event(self, event: StoredEvent) -> None:
-        """Fold one durable event into settlement state."""
-        payload = event.payload
-        op_id = _str_field(payload, "operation_id")
-        if not op_id:
+        """Fold one durable event, first into the attempt ledger, then into settlement state."""
+        op_id = _str_field(event.payload, "operation_id")
+        attempt_id = _str_field(event.payload, "attempt_id")
+        was_ended = self._attempts.attempt_ended(op_id, attempt_id)
+        self._attempts.apply_event(event)
+        op, attempt = self._tracked(op_id, attempt_id)
+        if op is None or attempt is None:
             return
-        if event.kind == EventKind.OPERATION_DECLARED:
-            self._apply_declared(op_id, payload)
-            return
-        op = self._operations.get(op_id)
-        if op is None:
-            return
-        attempt_id = _str_field(payload, "attempt_id")
-        if event.kind == EventKind.OPERATION_ATTEMPT_ANSWERED:
-            self._apply_attempt_opened(op, attempt_id, payload)
-            return
-        attempt = op.attempts.get(attempt_id)
-        if attempt is None:
-            return
-        handlers = {
-            EventKind.OPERATION_OUTCOME: self._apply_outcome,
-            EventKind.OPERATION_SEALED: self._apply_seal,
-            EventKind.OPERATION_STOP_READBACK: self._apply_readback,
-            EventKind.OPERATION_VERIFIED: self._apply_observation,
-            EventKind.OPERATION_ADMISSION: self._apply_admission,
-            EventKind.OPERATION_CUSTODY: self._apply_custody,
-            EventKind.OPERATION_FAIL_CLOSED: self._apply_fail_closed,
-        }
-        handlers[event.kind](op, attempt, event)
+        if not was_ended and self._attempts.attempt_ended(op_id, attempt_id):
+            attempt.end_named = True
+        fold = self._folds.get(event.kind)
+        if fold is not None:
+            fold(op, attempt, event)
 
-    def _apply_declared(self, op_id: str, payload: Mapping[str, object]) -> None:
-        if op_id in self._operations:
-            return
-        task_id = _str_field(payload, "task_id")
-        declarer = _str_field(payload, "sender")
-        if task_id and declarer:
-            self._operations[op_id] = _OperationState(op_id, task_id, declarer)
-
-    def _apply_attempt_opened(
-        self, op: _OperationState, attempt_id: str, payload: Mapping[str, object]
-    ) -> None:
-        if _str_field(payload, "answer") != "approved_fresh":
-            return
-        executor = _str_field(payload, "sender")
-        if _HEX32.fullmatch(attempt_id) and executor and attempt_id not in op.attempts:
-            op.attempt_order.append(attempt_id)
-            op.attempts[attempt_id] = _AttemptState(attempt_id=attempt_id, executor=executor)
+    def _tracked(
+        self, op_id: str, attempt_id: str
+    ) -> tuple[_OperationState | None, _AttemptState | None]:
+        """Return what settlement keeps about an operation and an attempt the hub has."""
+        fact = self._attempts.operation(op_id)
+        if fact is None:
+            return None, None
+        op = self._operations.setdefault(op_id, _OperationState(op_id, fact.task_id))
+        executor = self._attempts.executor_of(op_id, attempt_id)
+        if executor is None or _HEX32.fullmatch(attempt_id) is None:
+            return op, None
+        return op, op.attempts.setdefault(attempt_id, _AttemptState(attempt_id, executor))
 
     def _apply_outcome(
         self, op: _OperationState, attempt: _AttemptState, event: StoredEvent
     ) -> None:
-        state = _str_field(event.payload, "state")
-        sender = _str_field(event.payload, "sender")
-        if sender != attempt.executor:
+        if _str_field(event.payload, "sender") != attempt.executor:
             return
-        if state in TERMINAL_OUTCOME_STATES:
-            attempt.ended = True
-            if not attempt.used_terminal_outcome:
-                attempt.used_terminal_outcome = True
-                return
+        terminal = _str_field(event.payload, "state") in TERMINAL_OUTCOME_STATES
+        if terminal and not attempt.used_terminal_outcome:
+            attempt.used_terminal_outcome = True
+            return
         op.shared_used += 1
 
     def _apply_seal(
         self, _op: _OperationState, attempt: _AttemptState, _event: StoredEvent
     ) -> None:
-        attempt.sealed = True
-        attempt.ended = True
         attempt.used_seal = True
 
     def _apply_readback(
@@ -1140,7 +1167,8 @@ class CoordinationSettlementLedger:
         effect = _str_field(event.payload, "effect")
         result = _str_field(event.payload, "result")
         sender = _str_field(event.payload, "sender")
-        if not sender or sender in op.actors():
+        scoped, _named = parse_journal_verification_scope(event.payload)
+        if not scoped or not sender or self._attempts.is_actor(op.operation_id, sender):
             return
         try:
             disposition = classify_observation(effect, result)
@@ -1178,7 +1206,8 @@ class CoordinationSettlementLedger:
         adm_idx = _int_field(event.payload, "admission_index")
         stored_digest = _str_field(event.payload, "admission_sha256")
         if (
-            verdict not in ADMISSION_VERDICTS
+            not attempt.end_named
+            or verdict not in ADMISSION_VERDICTS
             or not sender
             or obs_seq is None
             or parent_gen is None

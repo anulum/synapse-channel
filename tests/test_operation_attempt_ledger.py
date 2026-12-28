@@ -100,6 +100,34 @@ def test_an_outcome_names_its_senders_one_open_attempt_or_says_why_not() -> None
     assert ledger.outcome_scope("op-1", WORKER) == none_open
 
 
+def test_an_outcome_that_names_its_attempt_is_about_that_one_alone() -> None:
+    ledger = _ledger_with_open_attempt()
+    ledger.open_attempt("op-1", "a2", executor=WORKER, approval_seq=8)
+    ledger.open_attempt("op-1", "b1", executor=CHECKER, approval_seq=9)
+    for foreign in ("b1", "a9", ""):
+        ledger.note_outcome("op-1", WORKER, "confirmed_done", attempt_id=foreign)
+    names = ("a1", "a2", "b1")
+    assert [ledger.attempt_ended("op-1", name) for name in names] == [False, False, False]
+    ledger.note_outcome("op-1", WORKER, "confirmed_done", attempt_id="a1")
+    assert [ledger.attempt_ended("op-1", name) for name in names] == [True, False, False]
+    ledger.note_outcome("op-1", WORKER, "confirmed_done")
+    assert [ledger.attempt_ended("op-1", name) for name in names] == [True, True, False]
+    assert ledger.attempt_ended("op-1", "a9") is ledger.attempt_ended("op-9", "a1") is False
+    assert ledger.executor_of("op-1", "b1") == CHECKER
+    assert ledger.executor_of("op-1", "a9") is ledger.executor_of("op-9", "a1") is None
+
+
+def test_a_closed_operation_still_says_whether_its_attempt_ended() -> None:
+    ledger = _ledger_with_open_attempt()
+    ledger.note_verification(
+        "op-1", CHECKER, effect="observed", result="verified", seq=9, attempt_id="a1"
+    )
+    assert ledger.attempt_state("op-1", "a1") == STATE_CLOSED
+    assert ledger.attempt_ended("op-1", "a1") is False
+    ledger.note_outcome("op-1", WORKER, "confirmed_done", attempt_id="a1")
+    assert ledger.attempt_ended("op-1", "a1") is True
+
+
 def test_a_verification_is_marked_only_when_it_leaves_an_opened_attempt_unnamed() -> None:
     ledger = AttemptLedger(None)
     assert ledger.verification_scope("op-1", None) == {}

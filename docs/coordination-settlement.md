@@ -14,6 +14,20 @@ SYNAPSE CHANNEL — coordination settlement contract
 attempt-scoped admission, custody, fail-closed disqualification, and capacity
 accounting directly over `EventStore`.
 
+## One Account of the Attempts
+
+Which operations and attempts exist, who their actors are and whether an attempt
+has ended follow from one rule set, the hub's own attempt ledger
+(`core/operation_attempt_ledger.py`). The settlement ledger feeds that ledger with
+the same journal rows and asks it; it derives no second state. `attempt_state`
+returns the state as the hub reports it.
+
+An attempt can be admitted only when the journal row that ended it names it: the
+executor's outcome, a stop seal or a stop read-back whose marker recomputes. An
+outcome row that an earlier release wrote names no attempt. It still ends the
+attempt, but the attempt is refused with `attempt_end_unnamed` and never becomes
+eligible, also when a later row names it.
+
 ## Observation Disposition Table
 
 Effect decides first, then result. The seven valid `(effect, result)` pairs
@@ -53,6 +67,11 @@ journalling.
 
 ## Compare-and-Append Admission, Custody, and Fail-Closed Rules
 
+- **Named end:** an admission needs an attempt that has ended
+  (`attempt_not_ended`) in a row that names it (`attempt_end_unnamed`). An
+  admission row for any other attempt counts for nothing when it is replayed.
+- **Stated authentication:** every writer says with `authenticated` whether the hub
+  authenticated its caller. The argument has no default.
 - **Compare-and-append admission (`operation_admission`):** requires an
   authenticated non-actor holding `operation-admit`. The write atomically checks
   the latest observation sequence, current governing parent generation, and

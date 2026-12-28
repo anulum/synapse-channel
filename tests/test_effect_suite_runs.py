@@ -20,6 +20,9 @@ from pathlib import Path
 import pytest
 
 import synapse_channel
+from synapse_channel.core.coordination_settlement import CoordinationSettlementLedger
+from synapse_channel.core.operation_attempt_ledger import AttemptLedger
+from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.receipt_signing import (
     generate_receipt_signing_key,
     load_receipt_verification_key,
@@ -75,6 +78,30 @@ async def test_every_applicable_variant_ends_as_its_case_says(
     before, after = outcome.states
     assert all(len(name) == 40 for state in (before, after) for name in (state.head, state.tree))
     assert (after == before) is (expected.head == "b")
+    _both_ledgers_read_the_same_attempts(tmp_path / "hub.db", expected.attempts)
+
+
+def _both_ledgers_read_the_same_attempts(journal: Path, expected: int) -> None:
+    """The hub's ledger and the settlement ledger give every attempt of a run one state."""
+    store = EventStore(journal)
+    try:
+        ledger, settlement = AttemptLedger(store), CoordinationSettlementLedger(store)
+        opened = 0
+        for operation_id in ledger.operations:
+            summary = ledger.summary(operation_id)
+            assert summary is not None
+            _closed, attempts = summary
+            opened += len(attempts)
+            assert settlement.capacity_snapshot(operation_id).attempts_opened == len(attempts)
+            for attempt in attempts:
+                read = settlement.attempt_state(operation_id, attempt.attempt_id)
+                assert read == attempt.state
+                assert settlement.settlement_status(operation_id, attempt.attempt_id).reason == (
+                    "not_admitted"
+                )
+    finally:
+        store.close()
+    assert opened == expected
 
 
 async def test_a_variant_this_profile_cannot_run_is_not_applicable_and_touches_nothing(
