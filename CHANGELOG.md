@@ -400,6 +400,7 @@ gigabyte or more.
   `isError: true` with the same text, and reading a resource ends with a protocol error.
   The machine-readable outcome of a mutation is unchanged. Over HTTP a client gets the
   same fixed error as before.
+- **An address whose host or port cannot be read, such as `http://[x`, is refused in the program's own words.** Until now some commands and checks passed on the text of Python's URL library or lost the error type their caller handles. The A2A bridge closed the connection without an answer when a request target had such a form; it now answers `400`. An operation record that named such a repository ended the client's connection; the hub now keeps the name as it was declared, and still refuses one that carries a credential, a query or a fragment.
 - **An attempt can be sealed after its effect was already seen.** When a worker stopped
   without a report and another identity then verified the effect, the operation was closed,
   but its attempt had no end. `synapse operation seal` answered `attempt_ended`, while the
@@ -539,7 +540,8 @@ gigabyte or more.
   log once, hashes each event one time and keeps the text of disclosed events
   alone. The bundle is the same as before. `synapse merkle prove` and the receipt
   of a release share the new tree and keep no event texts either.
-- **`synapse git-release` prints `release requested` only when the hub has read the releases.** When the hub ended the connection just before or after they were sent, the command printed the line and exited 0 although the claims stayed held. It now asks the hub one more question behind the releases. Without an answer it says that the claims may stay held and exits 69. The answer does not say that the hub granted each release.
+- **`synapse git-release` names each claim whose release the hub refused, with the hub's reason, and exits 1.** Until now it printed `release requested` and exited 0, and the claim stayed held. A claim that somebody else has released or taken in the meantime is not reported. The installed hook still does not fail the commit.
+- **`synapse git-release` prints `release requested` only when the hub has read the releases.** When the hub ended the connection just before or after they were sent, the command printed the line and exited 0 although the claims stayed held. It now asks the hub one more question behind the releases. Without an answer it says that the claims may stay held and exits 69.
 - **`synapse git-release` says when the hub did not list the claims.** When the hub ended the connection after the sign-in, or did not answer within two seconds, the command took the missing list for one without claims: it printed nothing and exited 0, and the claims stayed held. It now prints `The hub at … did not say which claims are held.` with the `synapse release` command, and exits 69 as for a hub that it cannot reach. The installed hook still does not fail the commit.
 - **`synapse identity keygen --hybrid --dry-run` says what is missing when OpenSSL offers
   no Ed25519 or ML-DSA.** With an OpenSSL configuration that allows approved algorithms
