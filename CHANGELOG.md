@@ -24,7 +24,7 @@ writes them here as the new version's section.
 
 <!-- towncrier release notes start -->
 
-## [0.99.82] - 2026-12-28
+## [0.99.82] - 2026-12-29
 
 Synapse Channel 0.99.82 repairs the approval gate and keeps a hub with a long log
 quick and small. The verdict of an author no longer approves the author's own work,
@@ -319,6 +319,7 @@ gigabyte or more.
   with the attempt, and so do `synapse lock`, the Git claim commands and the
   other commands that take a name first. Waiting clients, which connect again by themselves, keep their
   pace.
+- **A connection that loses its name during its first frame is told why.** The hub gives a connection its name before it has finished the first frame. When a takeover, a new or revoked key, a reclaim of the pin or the first key of the seat took the name in that moment, the connection could end with `4010` *registration required* or *auth required* instead. A waiting client took the first for a takeover and ended with exit code 4, *superseded by a newer waiter*, and the second for a wrong token. It now always gets the code and the reason of what took the name. The name was gone and the connection ended in both cases.
 - **A connection whose name is taken away is closed even when the audit row fails.** The
   hub took the name first, wrote the row "applied" second and closed the connection last.
   When the journal refused the row, the connection stayed open although the hub dropped
@@ -465,6 +466,9 @@ gigabyte or more.
   `Could not reach hub` meanwhile. The hub now waits for the recipient of a message as
   before, and for everybody else half a second. The other writes go on by themselves,
   in order and with the same deadline.
+- **The command guide covers offline plans from the first draft to a revision.** It shows how
+  to save and read a plan, check its dependencies and assignments, and append a reviewed
+  revision, and tells these steps apart from tasks in an app and from the shared task plan.
 - **The commands that the program, the cockpit and the pages name work.** The cockpit's
   button that copies the command for an approval gave `synapse approvals decide`, which no
   release has: it is `synapse approval decide`. `synapse doctor`, the help of `synapse
@@ -497,9 +501,6 @@ gigabyte or more.
 - **The page about protocol conformance says that the HTTP server answers MCP
   2026-07-28.** It called this revision refused, although the server has served it since
   0.99.70. The other pages were right.
-- **The command guide covers offline plans from the first draft to a revision.** It shows how
-  to save and read a plan, check its dependencies and assignments, and append a reviewed
-  revision, and tells these steps apart from tasks in an app and from the shared task plan.
 - **The page about the stability of the interface links the names of each module again.** Its
   link led to a file that the published site leaves out. Five more pages now stand in the
   menu of the site and in `llms.txt`, among them the ones about the Claude Code plugin and
@@ -538,6 +539,7 @@ gigabyte or more.
   log once, hashes each event one time and keeps the text of disclosed events
   alone. The bundle is the same as before. `synapse merkle prove` and the receipt
   of a release share the new tree and keep no event texts either.
+- **`synapse git-release` says when the hub did not list the claims.** When the hub ended the connection after the sign-in, or did not answer within two seconds, the command took the missing list for one without claims: it printed nothing and exited 0, and the claims stayed held. It now prints `The hub at … did not say which claims are held.` with the `synapse release` command, and exits 69 as for a hub that it cannot reach. The installed hook still does not fail the commit.
 - **`synapse identity keygen --hybrid --dry-run` says what is missing when OpenSSL offers
   no Ed25519 or ML-DSA.** With an OpenSSL configuration that allows approved algorithms
   only, but does not load their provider, the command ended in a traceback. It now prints
@@ -680,8 +682,8 @@ gigabyte or more.
   releases on its own; `pip install --upgrade starlette python-multipart` renews an older
   one. The MCP server over HTTPS reads no forms, has no compound routes and lets no path
   with a line break past the bearer check, which a test now covers.
-- **The first key of a name also ends a release connection that is already open.** On a hub that binds a name to the first key that proves it, the release connection of a seat with a key, `<name>-release`, has to prove that key. One that was open before the seat proved its first key went on, whether it had shown no proof, another key or the same key, and could still release the claims of the seat that wait for a commit or a merge. The hub now closes it with code 4013 when the name gets its first key, and the client signs in again. Hubs with `--require-identity-binding` were not affected.
-- **The first key of a name also ends the claims that wait for its release connection.** On a hub that binds a name to the first key that proves it, the first proof refused every claim on the name that the hub had not decided yet. A claim on the seat's release connection, `<name>-release`, was left out. When it had begun without a proof just before, it went through afterwards, although the release connection of a seat with a key has to prove that key. The hub now refuses it as well, and the client signs in again.
+- **The first key of a name also ends a release connection that is already open.** On a hub that binds a name to the first key that proves it, the release connection of a seat with a key, `<name>-release`, has to prove that key. One that was open before the seat proved its first key went on, whether it had shown no proof, another key or the same key, and could still release the claims of the seat that wait for a commit or a merge. The hub now closes it with code 4013 when the name gets its first key. When that ends the release of a Git hook, the hook says so and the claims stay held. Hubs with `--require-identity-binding` were not affected.
+- **The first key of a name also ends the claims that wait for its release connection.** On a hub that binds a name to the first key that proves it, the first proof refused every claim on the name that the hub had not decided yet. A claim on the seat's release connection, `<name>-release`, was left out. When it had begun without a proof just before, it went through afterwards, although the release connection of a seat with a key has to prove that key. The hub now refuses it as well.
 - **The first request of a connection ends with its name.** A registration can carry a request,
   such as the claim of a task or the enrolment of a key. While the hub announced the new seat
   and waited for a slow client, the name could be revoked or go to another connection, and the
