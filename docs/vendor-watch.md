@@ -189,3 +189,34 @@ OpenCode 2.6.6, whose GUI plugin changes leave JSONL, ACP and server
 authentication as they were. The MCP 2026-07-28 and Pi 1.10.0 release notes were
 unchanged. The compatibility matrix records the checks needed for each migration.
 All previously verified versions remain unchanged.
+
+## Review on 2026-12-28
+
+[Claude Code 2.1.354](https://github.com/anthropics/claude-code/releases/tag/v2.1.354)
+takes back part of the hook change of 2.1.353. An `mcp_tool` hook whose server
+restarts or loses its connection is tried again, so it may run twice. Only
+`"onFailure": "block"` holds the guarded action when the retry fails or the hook
+gives no answer. The claim hook that Synapse installs is a `command` hook, and it
+sets that option already. Set it on every `mcp_tool` hook of your own that guards
+a write. The later releases up to 2.1.358 name one change, to the check of `rm`
+in Git Bash on Windows.
+
+[Pi 1.11.0](https://github.com/earendil-works/pi/releases/tag/v1.11.0) uses a path
+as it is written. When nothing has that name, `read`, `edit`, `ls`, `grep` and
+`find` try other spellings of it. The claim guard decides on the spelling it is
+given, so an edit could reach a file with another spelling than the one that was
+checked. The admitted 0.87.1 edits only the path it is given. Before adopting
+the new host, the guard has to refuse an edit whose path does not exist as written.
+
+[Codex CLI 0.180.0](https://github.com/openai/codex/releases/tag/rust-v0.180.0)
+gives eligible `workspace-write` sessions automatic approval review unless a
+reviewer or a managed policy is set. Name the reviewer explicitly, and verify that
+a refused claim stays refused.
+
+[OpenCode 2.6.7](https://github.com/anomalyco/opencode/releases/tag/v2.6.7) sends a
+permission request to the nearest listener and reports an exhausted quota to ACP
+as `-32003`. Verify both during a claimed turn before adopting it.
+
+The Gemini CLI 0.74.1 and MCP 2026-07-28 release notes were unchanged. The
+compatibility matrix records the checks needed for each migration. All previously
+verified versions remain unchanged.
