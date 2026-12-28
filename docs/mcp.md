@@ -561,11 +561,10 @@ mcp==2.4.1` runtime hint. The exact pin matches the package extra and prevents
 an unreviewed MCP-major upgrade. The `synapse-channel` console entry starts this
 MCP face directly for package launchers; humans can keep using `synapse mcp`.
 
-The official MCP Registry's published versions are immutable. On 2026-10-13,
-an exact-name registry query reported `0.99.38` as active and latest, with its
-PyPI package version also `0.99.38`. PyPI reported that version's wheel and
-source archive. This is a dated publication snapshot, not qualification of
-later local commits that keep the same package version. In-tree metadata also
+The official MCP Registry's published versions are immutable. On 2026-12-28,
+an exact-name registry query reported `0.99.81` as active and latest, and PyPI
+served the wheel and the source archive of the same version. This is a dated
+publication snapshot, not qualification of later local commits. In-tree metadata
 names `0.99.82`; validate the exact cut and artifact separately.
 Registry metadata does not automatically follow PyPI or this repository, so
 every release remains incomplete until the registry query returns the cut

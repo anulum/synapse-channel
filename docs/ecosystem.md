@@ -410,7 +410,9 @@ only through its delivery agreement.
   of an author approve the author's own work, closes private files to other
   accounts before their first byte, keeps a hub with a long log quick and
   small, and lets the owner make an offline root key and certify role keys
-  with it. See the
+  with it. It also lets a hub settle a governed change: an approver reads
+  exactly what the approval names, a seat that took no part judges the
+  finished attempt, and a custodian keeps its result. See the
   [release history](https://github.com/anulum/synapse-channel/blob/main/CHANGELOG.md)
   for the changes between the earlier milestones and this release.
 

@@ -24,7 +24,7 @@ writes them here as the new version's section.
 
 <!-- towncrier release notes start -->
 
-## [0.99.82] - 2026-12-27
+## [0.99.82] - 2026-12-28
 
 Synapse Channel 0.99.82 repairs the approval gate and keeps a hub with a long log
 quick and small. The verdict of an author no longer approves the author's own work,
@@ -32,21 +32,54 @@ and `synapse approval decide` says when the hub refuses a decision. A verdict ta
 milliseconds instead of holding the hub while it reads its log, one client that
 stopped reading holds nobody else, and a hub starts with about 60 MB and no longer
 grows by the size of its relay log. A hub that was slow or away no longer ends the
-healthy agents that run under `synapse seat-hold`, and a name has one connection
-however slow the disk is. Private files are closed to other accounts before their
+healthy agents that run under `synapse seat-hold`, one that stood still no longer
+closes the clients that answered it, and a name has one connection however slow the
+disk is. A key that was changed or revoked keeps no connection, and a refused
+registration binds no name. Private files are closed to other accounts before their
 first byte, on Windows as well. The owner can make an offline root key and certify
-role keys with it. The container image runs on Python 3.15.3. The first start after
+role keys with it. A governed change can be settled through the hub: an approver reads
+exactly what the approval names, somebody who took no part judges the finished attempt,
+and a custodian keeps its result. The container image runs on Python 3.15.3, and no
+program in it can raise its rights. The first start after
 the update adds an index to the event log: allow it some minutes when the log holds a
 gigabyte or more.
 
 ### Added
 
+- **A contradiction that the hub has no room for still ends the eligibility.** When the
+  records of an operation are full and somebody reports that the effect of an attempt is
+  not there, the hub writes one row that closes the attempt for good before it answers
+  `record_limit`. That answer is now given only when nothing else is wrong with the record.
+- **A finished attempt can be settled through the hub.** `synapse operation admit` records
+  the verdict of somebody who took no part in the attempt, `retain` that its result is
+  kept, `withdraw` that it is kept no longer, and `synapse operation settlement` says
+  whether the attempt is eligible and what is missing. Two grants govern this,
+  `operation-admit` and `operation-custody`. The hub settles only for a caller whose
+  credential proves its name, a token that names the seat or an enrolled key, and never
+  for the declarer or an executor of the operation. A shared token is not enough. The
+  evidence bundle now has a page of its own that describes it member by member.
 - **A release that fixes a vulnerability carries its advisory as a CSAF 2.0
   document.** `SECURITY.md` promised this file; now the release build writes it from
   a reviewed register, `.github/security-advisories.json`, beside the SBOM, VEX and
   lifecycle documents. It calculates the CVSS v3.1 score and the SSVC decision,
   and checks the register and the document against the published schemas of OASIS
   and FIRST. The register is empty: no advisory has been published so far.
+- **A role key can sign a document, and anybody can check it offline.**
+  `synapse identity role-sign` signs a JSON document with both halves of a role key, and
+  `role-verify` checks it against the public `bundle.json` that `role-key` now also writes.
+- **A task can carry the registration of a governed run.** `synapse task declare` takes
+  `--plan-item` and `--intake-doc`, and `SynapseAgent.post_task` takes `plan_item` and
+  `intake_doc`. The hub keeps the digest of the document. One that calls itself
+  `synapse.run-registration.v1` must be complete, must name this task and item, and may
+  hold no field that the contract does not know.
+- **An approver can read exactly what the approval names.** `synapse operation intent`
+  writes the canonical text of a declared intent to a file and checks its digest
+  first. It names every character that a terminal does not show, and a hub no longer
+  accepts an intent that holds one. The new grant `operation-read` lets an approver, a judge or a custodian read an
+  operation, its intent and its settlement without the right to write anything. The
+  answer to `operation_state` now also names the latest approval note about the intent,
+  its author and reason, and the approval that each attempt consumed.
+  `synapse operation state --json` prints them together with the digest of the intent.
 - **Host packages install on a newer host when you name its version.** `synapse
   adapters claude-plugin install` and `upgrade`, and `synapse integrations install`
   and `diagnose`, accept the tested host version alone. Hosts update themselves, so
@@ -58,6 +91,13 @@ gigabyte or more.
   and names the script that made it. From the next release on,
   `synapse-channel-vX.Y.Z-ro-crate-metadata.json` lists the files of the release with
   their addresses. Both state the size and the SHA-256 digest of every file.
+- **The journal says which attempt an outcome belongs to.** The row of an
+  `operation_outcome` now carries the `attempt_id` of the sender's one open attempt.
+  The hub takes it from its own ledger of attempts, so a sender cannot name another
+  one. When the sender has no open attempt, or more than one, the row says so in
+  `attempt` (`none_open`, `several_open`). A verification that names none of an
+  operation's attempts is kept as before and marked `not_named`. Rows of earlier
+  releases carry neither field and are read as before.
 - **The owner can make an offline root key and certify role keys with it.**
   `synapse identity role-key` makes the key of a role and a request for a
   certificate. `synapse identity root` shows a plan, makes the root key for the plan
@@ -72,6 +112,10 @@ gigabyte or more.
   2026-12-13, each with its time window, so anyone can verify a tag or a commit
   without asking for a key. The release build now refuses a tag that is unsigned,
   renamed or signed by a key that `main` does not list.
+- **Three roles for a governed change can get a certificate of the root key.** `approver`
+  signs the decision that lets an operation start, `observer` what it saw of the result,
+  and `custodian` that the result is kept. A certificate holds for at most 30, 90 and 90
+  days.
 - **`synapse benchmark --runs N` states how certain its numbers are.** The probes
   are repeated in rounds, and each metric is the mean of the runs with its
   expanded uncertainty at a level of confidence of 95 %. JSON scorecards carry
@@ -86,11 +130,25 @@ gigabyte or more.
   `synapse_channel.core.handlers.identity_contexts.IdentityEnrollmentsContext` and
   `synapse_channel.core.handlers.identity_contexts.IdentityPinsContext` extend the new
   `ProvenRequesterContext`. The hub of the package provides it.
+- **A client waits up to 60 seconds for the reply to its keepalive ping.** `synapse_channel.client.agent.SynapseAgent.__init__` had a default of 20 seconds for `ping_timeout`. A hub whose disk did not answer for longer than that lost all clients that had a ping on its way, although it went on afterwards. A hub that has ended is still noticed at once, since its machine closes the connection; only a peer that vanishes from the network without a word is now noticed after 60 to 80 seconds instead of 20 to 40. Pass `ping_timeout=20.0` for the former behaviour.
 - **A hub reads its log once for the start checkpoint, not twice.** It verified the log
   against the latest checkpoint and then folded the same events again for the new one. It
   now goes on from the verified events. This also closes a gap: a log that was rewritten
   between the two steps used to be anchored as sound, and is now refused at the next
   start.
+- **An admission and a custody have a second form.** An admission also names the digests
+  of the evidence bundle and of the statement that it rests on, the digest of the
+  judged intent and, for a refusal, a reason. A custody also names the custody record,
+  its manifest and the request. An admission of the first form counts for nothing.
+
+  For callers from Python: `synapse_channel.core.coordination_settlement.compute_admission_digest` takes the row
+  itself in place of single values. `synapse_channel.core.coordination_settlement.AdmissionRecord.__init__` and
+  `synapse_channel.core.coordination_settlement.CustodyRecord.__init__` require the new members,
+  `synapse_channel.core.coordination_settlement.ObservationRecord.__init__` has lost `bucket`, and
+  `synapse_channel.core.coordination_settlement.CoordinationSettlementLedger.__init__`
+  takes no limits.
+  `synapse_channel.core.coordination_settlement.ADMISSION_VERDICTS` stands in
+  `synapse_channel.core.settlement_requests` now.
 - **Internal handler contracts are now runtime protocols with abstract members.** Eleven
   modules kept them inside `if TYPE_CHECKING:` blocks, where no test could reach them. A
   test now compares each handler contract with a real hub, and the coverage gate counts
@@ -119,6 +177,8 @@ gigabyte or more.
   `operation_timeout` of `synapse_channel.mcp.http_application.build_http_mcp_app` and of
   `synapse_channel.mcp.http_server.HttpMcpServer.__init__` now takes its default from
   `DEFAULT_OPERATION_TIMEOUT`. The value stays 15 seconds, so a caller changes nothing.
+- **The ecosystem page states which HushLine release each index serves.** GitHub has 0.1.7;
+  PyPI, crates.io and npm serve 0.1.5. The page named 0.1.7 for all of them.
 - **The hub no longer writes a log line for every heartbeat and receipt.** With many
   waiting seats these lines were more than half of the log and filled the disk of the
   host. They are written with `--log-level DEBUG` now. Messages, claims, refusals and the
@@ -135,6 +195,11 @@ gigabyte or more.
   typefaces from Fontsource 6.0.1, which ships WOFF2 files alone. The packaged cockpit has
   54 files instead of 77 and is 18 % smaller. The workflows run Node.js 26.15.1.
   `CONTRIBUTING.md` lists the versions that stay behind, with their reasons.
+- **The settlement ledger no longer keeps an account of its own of the attempts.** It
+  reads operations, attempts, their actors and their ends from the hub's attempt
+  ledger, so both always give an attempt the same state. An attempt can be admitted
+  only when the row that ended it names it; an end that an earlier release left
+  unnamed is refused with `attempt_end_unnamed`.
 - **The types of a hub query are named in one module.** `Matcher` and `Sender` are gone
   from three modules of the MCP bridge: `synapse_channel.mcp.snapshot_queries.Matcher`,
   `synapse_channel.mcp.snapshot_queries.Sender`,
@@ -169,6 +234,7 @@ gigabyte or more.
   allowances use the same limit. A program that calls
   `synapse_channel.cli_messaging_send._send` without `receipt_timeout` waits ten
   seconds as well.
+- **`synapse wait`, `synapse arm` and `synapse listen` wait up to 60 seconds for the hub's welcome.** They gave up after 5 seconds. A hub that stood still for a moment, for example because its disk did not answer, therefore ended the start of a waiter, and nothing woke that seat until somebody started it again. The limit now also holds while the connection is being opened; the websockets library gave that up after 10 seconds by itself. An absent hub is still reported at once: before, `wait` and `listen` sat out their whole time limit first. An opening that nothing answered has its own message. `--ready-timeout` still sets another limit for `wait` and `listen`. `SynapseAgent.connect` has a new option `open_timeout`, 60 seconds by default, for programs that connect by themselves. The functions behind the commands, `synapse_channel.cli_messaging_wait._wait` and `synapse_channel.cli_messaging_listen._listen`, have the same new default for `ready_timeout`.
 - **`synapse_channel.seat_hold.HoldTiming.__init__` waits longer by default.**
   `ghost_window` is 600 seconds instead of 30, and the new `ghost_refusals` asks for ten
   refusals in a row. A program that builds this object and wants a shorter wait passes both.
@@ -187,6 +253,33 @@ gigabyte or more.
 
 ### Removed
 
+- **The settlement ledger writes nothing any more.** It reads the journal and decides;
+  the hub alone writes, and it does so in answer to its four settlement messages. No
+  released command called what is gone, and no released hub wrote an admission or a
+  custody. Who called the module from Python sends the messages instead. Removed are:
+
+  - `synapse_channel.core.coordination_settlement.SHARED_POOL_LIMIT`
+  - `synapse_channel.core.coordination_settlement.RESERVED_ROWS_PER_ATTEMPT`
+  - `synapse_channel.core.coordination_settlement.MAX_RESERVED_ATTEMPTS`
+  - `synapse_channel.core.coordination_settlement.TOTAL_OPERATION_ROW_BOUND`
+  - `synapse_channel.core.coordination_settlement.TERMINAL_OUTCOME_STATES`
+  - `synapse_channel.core.coordination_settlement.CLOSING_READBACK_RESULTS`
+  - `synapse_channel.core.coordination_settlement.CapacitySnapshot`
+  - `synapse_channel.core.coordination_settlement.ObservationRecord.bucket`
+  - `synapse_channel.core.coordination_settlement.CoordinationSettlementLedger.capacity_snapshot`
+  - `synapse_channel.core.coordination_settlement.CoordinationSettlementLedger.declare_operation`
+  - `synapse_channel.core.coordination_settlement.CoordinationSettlementLedger.open_attempt`
+  - `synapse_channel.core.coordination_settlement.CoordinationSettlementLedger.record_outcome`
+  - `synapse_channel.core.coordination_settlement.CoordinationSettlementLedger.record_seal`
+  - `synapse_channel.core.coordination_settlement.CoordinationSettlementLedger.record_stop_readback`
+  - `synapse_channel.core.coordination_settlement.CoordinationSettlementLedger.record_observation`
+  - `synapse_channel.core.coordination_settlement.CoordinationSettlementLedger.record_admission`
+  - `synapse_channel.core.coordination_settlement.CoordinationSettlementLedger.record_custody`
+  - `synapse_channel.core.coordination_settlement.CoordinationSettlementLedger.withdraw_custody`
+  - `synapse_channel.core.coordination_settlement.CoordinationSettlementLedger.record_policy_invalidation`
+  - `synapse_channel.core.coordination_settlement.CoordinationSettlementLedger.record_capacity_refusal`
+
+  `synapse_channel.core.coordination_settlement.VERDICT_REFUSED` moved to `synapse_channel.core.settlement_requests`.
 - **`synapse_channel.a2a_store.STATE_FILE_MODE` is gone.** It was the file mode of the
   saved state of the A2A bridge, which protects nothing on Windows. The bridge closes
   that file on every system. A caller that used the constant can write `0o600` itself.
@@ -215,6 +308,7 @@ gigabyte or more.
   most. A client that closes its connection while it waits gets neither the name nor a lease on
   it. Frames keep their order, a lease still protects the name, and a live holder is refused to
   others at once as before.
+- **A client that is killed while it registers no longer locks its own name.** The hub granted the ownership lease and sent its token afterwards. When the process died in between, nobody had the token, and every later start under that name was refused with close code 4016 until the lease ran out, an hour by default. The hub now asks twice whether the client is still there after the token. If the connection breaks off before both answers, the lease ends with it. A client that shows the token, or closes its connection itself, keeps the lease as before.
 - **A command that makes one connection says at once that no hub is there.**
   `synapse who`, `status`, `send`, `health`, `ack`, `release` and the other
   commands that connect once used to sit out the whole ready timeout, five seconds
@@ -222,13 +316,54 @@ gigabyte or more.
   with the attempt, and so do `synapse lock`, the Git claim commands and the
   other commands that take a name first. Waiting clients, which connect again by themselves, keep their
   pace.
+- **A connection whose name is taken away is closed even when the audit row fails.** The
+  hub took the name first, wrote the row "applied" second and closed the connection last.
+  When the journal refused the row, the connection stayed open although the hub dropped
+  everything it sent.
 - **A digest or an attempt identifier that ends with a line break is refused as
   malformed.** The settlement ledger took such an attempt as a second one beside the real
   one, and the check of a forensic bundle refused the value only later, by the hash or the
   signature. An error class whose code ends with a line break is refused too.
+- **A full disk no longer ends the waiter of a tmux session.** `synapse agent-tmux
+  wait` and `synapse seat-hold --wake-session` record each queued wake in a small
+  file, usually in the memory file system `/run/user/<uid>`. When that file could
+  not be written, the waiter ended for good, and later messages no longer woke the
+  agent. Now the waiter keeps the record in memory while there is no space, the
+  quota is used up or the device reports an error, still delivers the wake, and
+  writes the file once storage takes it. The log says once when this begins and
+  once when it is over. No half-written file is left behind by a failed write.
+  `agent-tmux start` and `agent-tmux wake` report the same fault in plain lines
+  instead of a traceback, and `wake` exits 1 when a queued wake could not be
+  recorded. A refusal that does not pass by itself, such as a missing permission,
+  ends the command with one line and exit code 2.
 - **A hub no longer grows by the size of its relay log.** Each trim read the whole log into the
   memory of a worker thread, which kept most of it. After two days with a log of 65 MB a hub held
   about 850 MB in this way. A trim now copies the kept lines block by block.
+- **A hub removes the unfinished file that a killed trim left beside its relay log.** The
+  file held a part of the log and stayed for ever. With the first line it writes, a hub now
+  takes away such files of its own that nobody wrote to for a day, also those of releases
+  up to 0.99.81, and names each one in its log.
+- **A hub that stood still no longer closes the clients that answered it.** The hub pings each connection and closes one that does not answer within 15 seconds. This time also ran while the hub itself stood still, for example because its disk did not answer. When the hub went on, it closed healthy clients with `1011` (`keepalive ping timeout`) before it had read their answers. The hub now looks for an answer fifteen times before it closes a connection, and a standstill of any length counts as one time. A client that is really silent is closed after the same time as before.
+- **A native client may take a minute to start.** `synapse agent-tmux start` waits for the
+  first screen of a new OpenCode client before it publishes the session, and refused the start
+  after 15 seconds. On a machine with a busy disk the client alone needed 17.7 seconds, and
+  nothing was wrong with it. The limit is now one minute. The query of the client's version, of
+  the process table and of its editor have more time as well, and a query that runs out of time
+  is a refusal with a reason instead of a traceback. One command to tmux had two seconds during the
+  start; it has ten now, as everywhere else. Each limit still ends a client that hangs. As one wake can now
+  take several minutes on such a machine, systemd restarts the waker of a terminal agent only
+  after ten minutes without a report instead of 90 seconds. A waker below a unit of an earlier
+  version asks for the longer time itself.
+- **A peer that advertises wire version 0 or a negative one counts as a peer that
+  advertised none.** Synapse took such a number as the version of an older peer and
+  worked on with it. It now uses compatibility version 1 and says that the peer did
+  not advertise a version.
+- **A restored seat gets a minute to start on a busy machine.** `synapse worker-session --restore`
+  waits for the process that holds the seat's name. It allowed 15 seconds for the start of that
+  process. On a host with many waiting programs the start took longer, and the restore ended a
+  session in which nothing was wrong. It allows 60 seconds now, so the final word is awaited for 80
+  seconds in all.
+- **A seat whose key an operator rotates or revokes keeps its tasks for the offline window.** The hub had noted no departure for such a seat and counted its absence from the start of the hub. On a hub that had run for longer than the window, one hour by default, the next claim of any other agent released all of the seat's tasks at once, although the seat could be back with its new key a moment later. The same held after an operator had reclaimed the pin of a name that was in use. The absence now counts from the moment the name is taken away. The other agents are told that the seat has left, and what the hub keeps for a connected seat, such as its waits and its capability card, ends with its connection.
 - **A slow hub no longer ends healthy agents.** `synapse seat-hold` ends its agent when another
   live connection holds the seat's name. It counted 30 seconds from the loss of its own
   connection, so after a hub had been slow or away for that long, one refusal was enough,
@@ -240,6 +375,14 @@ gigabyte or more.
   its log again and served nobody in the meantime. One verdict held a hub with 796,000 events
   for 41 seconds. The hub now reads these notes once at its start and then only the events that
   came since. Python callers get them from `synapse_channel.core.decision_notes.DecisionNotes`.
+- **A waiter no longer stops for good when the hub reads its signed registration too
+  late.** After a stall longer than ten seconds the hub refused the late signature as
+  if the key were a foreign one, and an unbounded waiter ended with "identity recovery
+  required". The hub now closes such an attempt with `registration signature expired`
+  and names the age of the signature, and the client signs in again. A waiter of an
+  earlier version does so too. The same holds for a key of an operator's trust bundle
+  that has not itself expired. A missing or forged signature and a foreign key are
+  refused as before, however late they come.
 - **A wake through tmux reaches an idle pane that shows a name or a suggested prompt.**
   Three things kept idle `claude` and `codex` panes closed for every wake: a
   suggested prompt in the empty input read as a draft, the title of a named session
@@ -253,6 +396,20 @@ gigabyte or more.
   `isError: true` with the same text, and reading a resource ends with a protocol error.
   The machine-readable outcome of a mutation is unchanged. Over HTTP a client gets the
   same fixed error as before.
+- **An attempt can be sealed after its effect was already seen.** When a worker stopped
+  without a report and another identity then verified the effect, the operation was closed,
+  but its attempt had no end. `synapse operation seal` answered `attempt_ended`, while the
+  settlement answered `attempt_not_ended`, and only the lost worker could solve it. The hub
+  now refuses a seal only when a row of the journal already ended the attempt, and
+  `operation_state` says of every attempt whether it has `ended`.
+- **An effect that landed ends the attempt of a lost worker by its own marker.** When a
+  worker had moved the branch together with the attempt's `applied` marker and stopped
+  before it reported, `synapse operation seal` sealed nothing, and the attempt had no end.
+  The only way out was to remove the true marker with `unmark` and to put a `sealed` one in
+  its place. `seal` now records the `applied` marker that it finds, which ends the attempt
+  as applied, and `unmark` leaves the marker where it is until a row of the journal has
+  ended the attempt. A judge can then refuse the attempt, or admit it after a new
+  observation.
 - **An idle `codex` pane is woken again.** `synapse agent-tmux` searched the whole screen
   for words such as "Permission" and for numbered lines, so a start notice or an answer
   with a list kept an idle pane blocked. It now reads only the input row, what touches it
@@ -262,6 +419,27 @@ gigabyte or more.
   the screen counted as the text of the input row, so Enter could have sent what the owner
   was typing. The input row must now hold exactly the wake text, and a pane with a draft in
   it is not woken.
+- **An unfinished upload ends with the connection that began it.** When a connection had
+  lost its name to another one, or the name was reclaimed, an attachment upload that it had
+  begun stayed in the store of the hub. Four of them kept everybody from uploading until
+  the hub was restarted.
+- **Every command that takes `--token` now takes `--token-file`.** Nested commands such
+  as `synapse operation declare`, `synapse approval decide` and `synapse verdict record`
+  refused the option, so their token had to stand in the environment or on the command
+  line, where everybody who lists the processes can read it.
+- **Every contradiction that the hub records ends the eligibility of an attempt.** The
+  settlement counted only later observations that name the attempt. It now also counts the
+  marker of a seal that a read-back finds, a verification without a name and an admitted
+  observation that disagrees with an earlier seal. A verification without a sender counts
+  for nothing any more.
+- **Half of a UTF-16 pair in a frame no longer ends the connection.** Such a character in
+  an `idem_key`, a chat target, a `client_msg_id`, the text of a progress note, a
+  connect token, an `owner_lease` or the name, worktree or path of a refused claim closed
+  the connection with code 1011 and left a traceback in the log of the hub. The key and
+  the target are refused with a reason, the identity is left out, and the note is kept as
+  it was written. A token and a lease are compared as they are, and a refused claim is
+  answered and recorded. A list or an object as the `kind` of a message forwarded
+  between hubs did the same and is refused as an unknown kind.
 - **Installing a host package waits for a busy machine.** The installers of the host packages
   ask the host and `synapse` for their version and options, and gave up after 10 or 20 seconds.
   On a loaded machine a program may need longer to start, and the installation was refused
@@ -284,6 +462,12 @@ gigabyte or more.
   `Could not reach hub` meanwhile. The hub now waits for the recipient of a message as
   before, and for everybody else half a second. The other writes go on by themselves,
   in order and with the same deadline.
+- **The commands that the program, the cockpit and the pages name work.** The cockpit's
+  button that copies the command for an approval gave `synapse approvals decide`, which no
+  release has: it is `synapse approval decide`. `synapse doctor`, the help of `synapse
+  sandbox run` and seven pages also named commands or options that the program refuses. The
+  command reference has a new list, *Further options*, of 98 options that no page explained.
+  A test now holds every named command against the program and every option against the pages.
 - **The dashboard no longer calls a write lost that the hub may have recorded.** When the
   hub answered an operator write later than `--response-timeout`, 2 seconds by default, the
   dashboard returned `503` and the cockpit said "Not recorded", although the write could be in
@@ -300,10 +484,17 @@ gigabyte or more.
   dashboard answered later than the last observation was valid, as on a busy host, the
   panel dropped the text that was being typed together with the expired rows. The filter
   and the focus now stay. A lost grant or another credential still clears them.
+- **The hub cuts a refused name.** The log line and the answer for a frame with an invalid
+  name, or from a connection without a name, keep at most 256 characters of the name and
+  state its full length. One such frame could write hundreds of thousands of characters.
+- **The page about protocol conformance says that the HTTP server answers MCP
+  2026-07-28.** It called this revision refused, although the server has served it since
+  0.99.70. The other pages were right.
 - **The start of a hub needs little memory, however long its log is.** The start held every
   message, receipt and stored answer of the log at once and then kept only the newest of them. A
   hub with a log of 1.4 GB needed 2.2 GB for that. It now holds what it keeps, about 60 MB. An answer that is older
   than the kept ones is read from the log when a repeated request asks for it, as before.
+- **`agent-tmux status` recognises an agent that runs below a shell.** A shell that waits for its program keeps the pane under its own name: fish always does, and so does a script without `exec`. The agent then counted as inactive and got no wake. The command now also looks for the agent's program in the foreground of the pane's terminal. An agent in the background, another program and a process that the pane did not start still count as inactive.
 - **`synapse agent-tmux status` reads a start command with any quotes.** An agent
   started with an apostrophe in one of its arguments ended the command, and the
   waiter that asks the same question, with a Python traceback. A start command that
@@ -328,6 +519,11 @@ gigabyte or more.
   checkpoint first and the log second, names the copy so that a hub finds it, and
   covers both in the manifest (`synapse-backup-manifest.v2`). `--checkpoint-db`
   names a checkpoint store kept elsewhere.
+- **`synapse bundle export` works on a long log.** It hashed the whole log again for
+  every event that it exported, and it kept every event in memory. It now reads the
+  log once, hashes each event one time and keeps the text of disclosed events
+  alone. The bundle is the same as before. `synapse merkle prove` and the receipt
+  of a release share the new tree and keep no event texts either.
 - **`synapse identity keygen --hybrid --dry-run` says what is missing when OpenSSL offers
   no Ed25519 or ML-DSA.** With an OpenSSL configuration that allows approved algorithms
   only, but does not load their provider, the command ended in a traceback. It now prints
@@ -368,6 +564,7 @@ gigabyte or more.
 
 ### Security
 
+- **A change of key ends every connection that the former key had proved.** Two connections outlived it. The release connection of a seat, `<name>-release`, proves itself with the seat's key, but the rotation or revocation of that key and the reclaim of the name's pin closed only the seat's own connection. Whoever held the release connection could go on reading and releasing the seat's own tasks. And a connection whose key had expired kept the name after the operator had enrolled a new key, so the seat with the new key was refused with 4009. All of them are now closed with 4018, or with 4017 after a reclaim.
 - **A connection registers once.** When another connection took over its name, or the name
   was reclaimed, the hub still accepted a new registration from the old connection until it
   had closed it, and rights that its first token had proven went on counting. Whoever held
@@ -395,6 +592,11 @@ gigabyte or more.
   `-shm` files of a store, also when the store is refused for its key or its format. If a
   file system cannot close files, such as FAT, the log names the folder once. If it can
   and a new file still stays open, the command ends and writes nothing.
+- **A refused registration no longer binds the name to its key.** On a hub that binds a name to the first key that proves it, the hub recorded the key before it decided about the claim. A client that signed for a name that somebody else held or had leased was refused with 4009 or 4016, or for a takeover that came too soon with 4014, but the name belonged to its key from then on. The rightful client, which had never signed, was then turned away with 4013 until an operator removed the pin. The hub now records a key only for a claim that it does not refuse for another client's sake, also when the client closes its connection right after the claim.
+- **A request that waits for the disk is no longer carried out after its connection has lost the name.** State changes run one after the other, and each waits for its journal write. The hub checked the name before a request joined this queue, but not when its turn came. If two writes were slow and another connection took over the name in that time, or an operator revoked it, a claim or a release that was still waiting took effect. The hub now checks the name again at the moment of the change. A mailbox handover, which forwards many messages one after the other, checks it before each of them; it stops when the name is lost and records what it had forwarded until then.
+- **No program in the container image can raise its rights.** Debian ships `mount`, `su`,
+  `passwd` and others with the set-user-ID or set-group-ID bit. The hub runs as an
+  unprivileged user and starts none of them, so the build takes the bits away.
 - **On Windows, `synapse export to-sqlite` creates its plain copy for your account alone.**
   The copy holds every message in the clear, and it was created with a file mode, which
   Windows ignores: in a folder that other accounts may read, they could read the copy too.
@@ -436,6 +638,15 @@ gigabyte or more.
   pattern with several `**` busy for seconds. A second one (GHSA-h4vr-vm2g-mqw3) covers
   13.0.1 and earlier: a numeric range can do the same. Semgrep uses the package in CI to
   choose the files it reads. The package itself never used it.
+- **The `docs` extra takes only the repaired `pymdown-extensions`.** Versions 5.0 to 13.1.2 can be brought to a standstill by a crafted code fence (GHSA-c48q-f8xx-rh7r). The extra got such a version on Python 3.11.0 to 3.11.4, because the repaired 14.0 needs Python 3.11.5. It now asks for 14.0 or newer, so an installation with this extra on the older interpreters is refused. The package itself still runs on every Python 3.11.
+- **The container image is checked for serious vulnerabilities that have no repair yet.** Until now
+  the scan reported only those that an update clears. The `docker` job now lists every high or critical
+  one that nobody has assessed, also in the SQLite and OpenSSL that the wheels `sqlcipher3` and
+  `cryptography` carry, and a critical one fails it. The image's OpenVEX document, which every release
+  ships, now also covers the 24 that Debian leaves open today. For each it says why SYNAPSE CHANNEL
+  does not use the faulty code, and for five faults of SQLite it names the one way that remains: a
+  crafted database file that an operator puts in place. A tool looks into each built image and fails
+  the job when it holds what a statement calls absent.
 - **The container image runs on Python 3.15.3 instead of 3.13.18.** Python 3.13 gets no
   regular releases any more, so its image kept two flaws that 3.15.3 repairs: a host name
   with a null byte in `socket.getaddrinfo` (CVE-2026-116566) and a wrong `Content-Length`
@@ -450,6 +661,7 @@ gigabyte or more.
   releases on its own; `pip install --upgrade starlette python-multipart` renews an older
   one. The MCP server over HTTPS reads no forms, has no compound routes and lets no path
   with a line break past the bearer check, which a test now covers.
+- **The first key of a name also ends the claims that wait for its release connection.** On a hub that binds a name to the first key that proves it, the first proof refused every claim on the name that the hub had not decided yet. A claim on the seat's release connection, `<name>-release`, was left out. When it had begun without a proof just before, it went through afterwards, although the release connection of a seat with a key has to prove that key. The hub now refuses it as well, and the client signs in again.
 - **The first request of a connection ends with its name.** A registration can carry a request,
   such as the claim of a task or the enrolment of a key. While the hub announced the new seat
   and waited for a slow client, the name could be revoked or go to another connection, and the

@@ -413,6 +413,12 @@ interfaces, maturity, and release commitments.
   of the signed-in vendor account, so several accounts per vendor across
   machines stay apart. Local guardrails check text offline, and a recorded
   passing verdict can gate workflow assignment.
+- A hub settles a governed change: an approver reads exactly the intent that the
+  approval names, a seat that took no part admits or refuses the finished
+  attempt, and a custodian keeps its result. The verdict of an author approves
+  none of the author's own work, and the owner certifies role keys with an
+  offline root key. See [coordination settlement](docs/coordination-settlement.md)
+  and the [root key ceremony](docs/root-key-ceremony.md).
 - The local Cockpit shows private allowance histories for 7 or 30 days and
   pending allowance notices survive a hub disconnect. Verified seat model
   read-back confirms the observed vendor account.
