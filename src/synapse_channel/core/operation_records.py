@@ -284,12 +284,12 @@ def _repository(value: object) -> str:
     ``ssh://git@host:group/name``, and not the same ones on every CPython.
     """
     text = _bounded_text(value, "repository", _MAX_PATH)
-    scheme, is_url, rest = text.partition("://")
-    if is_url:
-        if "?" in rest or "#" in rest:
+    if "://" in text:
+        if "?" in text or "#" in text:
             raise OperationRecordError("a repository URL cannot carry a query or fragment")
+        scheme, _, rest = text.partition("//")
         user, has_user, _host = rest.partition("/")[0].rpartition("@")
-        if has_user and (":" in user or scheme.strip().lower() in {"http", "https"}):
+        if has_user and (":" in user or scheme.strip().lower() in {"http:", "https:"}):
             raise OperationRecordError("a repository URL cannot carry a credential")
     return text
 

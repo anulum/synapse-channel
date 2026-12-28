@@ -190,9 +190,12 @@ def test_a_repository_name_is_kept_as_it_was_declared(address: str) -> None:
         ("ssh://git:secret@host:group/name", "a credential"),
         ("https://[x/name?access_token=x", "a query or fragment"),
         ("ssh://git@host:group/name#part", "a query or fragment"),
+        ("host/name?token=x&next=https://other", "a query or fragment"),
+        ("host/name#https://other", "a query or fragment"),
+        ("//git:secret@host/name://other", "a credential"),
     ],
 )
 def test_a_repository_name_never_carries_a_credential(address: str, words: str) -> None:
-    """An address the library cannot read still shows its credential to the check."""
+    """Neither an unreadable host nor a ``://`` that comes late hides it from the check."""
     with pytest.raises(OperationRecordError, match=f"cannot carry {words}"):
         _repository(address)
