@@ -96,7 +96,14 @@ def _make_hub(
     return hub, journal, replay, identity
 
 
-async def _register(ws: Any, identity: Ed25519PrivateKey, sender: str, *, version: int = 4) -> None:
+async def _register(
+    ws: Any,
+    identity: Ed25519PrivateKey,
+    sender: str,
+    *,
+    version: int = 4,
+    takeover: bool = False,
+) -> None:
     """Bind a named socket using its token and Ed25519 registration proof."""
     frame = {
         "sender": sender,
@@ -105,6 +112,7 @@ async def _register(ws: Any, identity: Ed25519PrivateKey, sender: str, *, versio
         "payload": "online",
         "token": "test-token",
         "protocol_version": version,
+        "takeover": takeover,
     }
     signed = sign_registration(
         frame, private_key=identity, key_id="id", nonce=f"reg-{sender}-{time.time_ns()}", sequence=1
@@ -349,6 +357,47 @@ async def test_governed_upload_read_preview_reference_and_gc(tmp_path: Path) -> 
         store.close()
         replay.close()
         journal.close()
+
+
+async def test_an_upload_ends_with_the_connection_that_lost_its_name(tmp_path: Path) -> None:
+    """A takeover leaves no reserved bytes of the former holder, and none of the new one go."""
+    store = AttachmentStore(tmp_path / "attachments")
+    hub, journal, replay, identity = _make_hub(tmp_path, store)
+
+    async def begin(ws: Any, body: bytes) -> Path:
+        """Begin an upload over the wire and return its staged file."""
+        began = await _request(
+            ws,
+            SENDER,
+            MessageType.ATTACHMENT_BEGIN,
+            digest=hashlib.sha256(body).hexdigest(),
+            length=len(body),
+            media_type="text/plain",
+            provenance="claim:ATTACH-1",
+            expires_at=time.time() + 3600,
+        )
+        return store.staging / str(began["upload_id"])
+
+    try:
+        async with running_hub(hub) as (_live_hub, uri), connect(uri) as former:
+            await _register(former, identity, SENDER)
+            staged = await begin(former, b"former")
+            assert staged.exists()
+            async with connect(uri) as holder:
+                await _register(holder, identity, SENDER, takeover=True)
+                own = await begin(holder, b"holder")
+                await asyncio.wait_for(former.wait_closed(), timeout=HANG_GUARD_SECONDS)
+                async with asyncio.timeout(HANG_GUARD_SECONDS):
+                    while len(hub.connected_clients) > 1:
+                        await asyncio.sleep(0.01)
+                assert not staged.exists()
+                assert own.exists()
+                uploads = store.db.execute("SELECT token FROM uploads").fetchall()
+                assert uploads == [(own.name,)]
+    finally:
+        replay.close()
+        journal.close()
+        store.close()
 
 
 async def test_collection_needs_the_admin_role_and_deletes_only_on_false(tmp_path: Path) -> None:

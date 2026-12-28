@@ -191,13 +191,10 @@ class HubConnection:
                 listener(websocket)
             except Exception:
                 logger.exception("a close listener failed for a closed socket")
+        lost = self._clients.lost_name(websocket)
         name = self._clients.drop_client(websocket)
+        self._end_uploads(websocket, name or lost)
         if name is not None:
-            if self._abort_uploads is not None:
-                try:
-                    self._abort_uploads(f"{name}@{id(websocket)}")
-                except Exception:
-                    logger.exception("cannot discard disconnected attachment upload")
             self._drop_waits(name)
             if self._agent_left is not None:
                 self._agent_left(name)
@@ -211,6 +208,15 @@ class HubConnection:
             id(websocket),
             len(self._clients.connected_clients),
         )
+
+    def _end_uploads(self, websocket: Any, name: str | None) -> None:
+        """Discard the unfinished uploads that a connection began under ``name``."""
+        if name is None or self._abort_uploads is None:
+            return
+        try:
+            self._abort_uploads(f"{name}@{id(websocket)}")
+        except Exception:
+            logger.exception("cannot discard disconnected attachment upload")
 
     async def send_welcome(self, websocket: Any) -> None:
         """Send the welcome frame (roster, connection count, and wire version) to one socket."""
