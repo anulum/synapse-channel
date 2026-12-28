@@ -139,3 +139,16 @@ def test_fail_fast_must_be_false(fail_fast: str) -> None:
 def test_invalid_workflow_shapes_fail_closed(text: str, message: str) -> None:
     with pytest.raises(EditorWorkflowError, match=message):
         _assert(text)
+
+
+def test_every_virtual_display_outlives_its_last_client() -> None:
+    """A display that restarts when its last client leaves refuses whoever comes next."""
+    workflows = (Path(__file__).resolve().parents[1] / ".github" / "workflows").glob("*.yml")
+    starts = [
+        line.strip()
+        for workflow in workflows
+        for line in workflow.read_text(encoding="utf-8").splitlines()
+        if "xvfb-run -" in line
+    ]
+    assert len(starts) == 3
+    assert [line for line in starts if "-noreset" not in line] == []

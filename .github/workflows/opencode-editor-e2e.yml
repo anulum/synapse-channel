@@ -451,7 +451,9 @@ jobs:
           set -euo pipefail
           if [[ "$SYNAPSE_EDITOR_E2E_CLIENT" == "zed" \
             || "$SYNAPSE_EDITOR_E2E_CLIENT" == "jetbrains" ]]; then
-            xvfb-run -a -s '-screen 0 1920x1080x24' \
+            # Without -noreset the display restarts, and refuses the next program,
+            # whenever its last client leaves; the drivers' short calls cause that.
+            xvfb-run -a -s '-screen 0 1920x1080x24 -noreset' \
               pytest tests/test_opencode_editor_process_group.py \
                 tests/test_opencode_editor_process_runner.py \
                 tests/test_opencode_editor_governance_contract.py \

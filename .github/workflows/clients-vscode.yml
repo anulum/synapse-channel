@@ -65,7 +65,7 @@ jobs:
           python -m pip install -e ../.. --no-deps
       - run: npm run typecheck
       - run: npm run coverage
-      - run: xvfb-run -a npm run test:integration
+      - run: xvfb-run -a -s '-screen 0 1280x1024x24 -noreset' npm run test:integration
       - run: npm run build
       - run: npm run package:vsix
       - name: Verify immutable registry listing links
@@ -121,7 +121,7 @@ jobs:
           npm --prefix "$old_root" run package:vsix
           SYNAPSE_VSCODE_OLD_VSIX="$old_root/dist/synapse-channel-vscode.vsix" \
           SYNAPSE_VSCODE_CURRENT_VSIX="$PWD/dist/synapse-channel-vscode.registry.vsix" \
-            xvfb-run -a npm run test:upgrade
+            xvfb-run -a -s '-screen 0 1280x1024x24 -noreset' npm run test:upgrade
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: synapse-channel-vscode-vsix

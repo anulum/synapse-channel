@@ -2056,7 +2056,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1903 |
 | Wire message types | 154 |
 | CLI subcommands | 397 |
-| Test functions | 18778 |
+| Test functions | 18779 |
 | Benchmark harnesses | 18 |
 | Documentation pages | 111 |
 | GitHub Actions workflows | 36 |
