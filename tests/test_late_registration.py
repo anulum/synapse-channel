@@ -214,6 +214,22 @@ async def test_a_late_owner_signs_in_again_on_a_hub_with_an_operator_bundle(
         assert registration_requires_change(code, reason)
 
 
+async def test_a_key_of_the_bundle_that_ends_later_may_sign_in_again(tmp_path: Path) -> None:
+    """An end that is still to come does not turn a late signature into a refused key."""
+    key, key_id = _machine_key(tmp_path / "machine-a")
+    hub = SynapseHub(
+        hub_id="syn-late",
+        require_identity_binding=True,
+        identity_trust_bundle=_bundle(key, key_id, expires_at=time.time() + 86400.0),
+    )
+    async with running_hub(hub) as (_, uri):
+        code, reason, error = await _register(uri, _registration(key, key_id, sequence=1, age=60.0))
+        assert (code, reason) == (CAPACITY_CLOSE_CODE, REASON)
+        assert error["verification_result"] == "expired"
+        assert not registration_requires_change(code, reason)
+        assert (await _register(uri, _registration(key, key_id, sequence=2, age=0.0)))[0] is None
+
+
 async def test_a_clock_ahead_of_the_hub_is_named_as_such(tmp_path: Path) -> None:
     """The signature lies in the future of the hub; the text has no negative age."""
     key, key_id = _machine_key(tmp_path / "machine-a")
