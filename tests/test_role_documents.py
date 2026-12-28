@@ -66,8 +66,13 @@ def test_a_document_is_signed_and_checked_through_the_commands(
     check = ["--bundle", str(folder / "bundle.json"), "--in", str(signed), *kind]
     assert _run("role-verify", *check, *word) == 0
     said = capsys.readouterr().out.splitlines()
-    assert said[:-1] == [*notice, f"good signature of {stem}", *lines]
-    assert said[-1].startswith("not checked: whether the root key certified this key")
+    assert said == [
+        *notice,
+        f"good signature of {stem}",
+        *lines,
+        "not checked: whether the root key certified this key, whether the certificate",
+        "is valid today, and whether the key was revoked",
+    ]
 
     other = [] if trial else ["--trial"]
     assert _run("role-verify", *check, *other) == 2

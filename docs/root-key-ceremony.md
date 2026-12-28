@@ -113,8 +113,8 @@ A key made with `--trial` signs a rehearsal, and `role-verify` accepts it only w
 
 `role-verify` needs no root key and prints the name of the signer. Compare that name
 with a record that you trust: a bundle that came with the document proves nothing. The
-command does not check the certificate or the list of revoked keys, and says so. Both
-commands exit 0 when done and 2 when they refuse.
+command does not check the certificate, its last day or the list of revoked keys, and
+says so. Both commands exit 0 when done and 2 when they refuse.
 
 ## Later certificates
 

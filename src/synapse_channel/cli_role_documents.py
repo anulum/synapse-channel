@@ -7,8 +7,9 @@
 # SYNAPSE_CHANNEL — commands that sign a document with a role key and check it
 """``synapse identity role-sign`` and ``synapse identity role-verify``.
 
-Both work on files and talk to no hub. ``role-verify`` says who signed what; whether
-the root key certified the signer is not checked, and the command says so.
+Both work on files and talk to no hub. ``role-verify`` says who signed what. Whether the
+root key certified the signer, whether its certificate is still valid and whether the key
+was revoked is not checked, and the command says so.
 """
 
 from __future__ import annotations
@@ -43,7 +44,8 @@ def _verify(args: argparse.Namespace) -> None:
     envelope, bundle = read_document(Path(args.source)), read_document(Path(args.bundle))
     signed = check_document(envelope, bundle, args.payload_type, trial=args.trial)
     _show("good signature of", signed, trial=args.trial)
-    print("not checked: whether the root key certified this key, and whether it was revoked")
+    print("not checked: whether the root key certified this key, whether the certificate")
+    print("is valid today, and whether the key was revoked")
 
 
 def add_role_document_parsers(nested: SubParsers) -> None:
