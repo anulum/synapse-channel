@@ -9,10 +9,9 @@
 
 from __future__ import annotations
 
-import asyncio
 from typing import Any
 
-from hub_e2e_helpers import AgentHandle, Recorder, close_agents, connect_agent, running_hub
+from hub_e2e_helpers import AgentHandle, Recorder, close_agents, connect_agent, running_hub, until
 from synapse_channel.core.dark_seat import DarkSeatMonitor
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.protocol import MessageType
@@ -21,16 +20,16 @@ from synapse_channel.core.wake_capability import WAKE_PASSIVE
 
 async def _wait_for_alert_count(recorder: Recorder, count: int) -> list[dict[str, Any]]:
     """Return once ``recorder`` contains at least ``count`` dark-seat alerts."""
-    for _ in range(300):
-        alerts = [
+
+    def alerts() -> list[dict[str, Any]]:
+        return [
             message
             for message in recorder.messages
             if message.get("type") == MessageType.DARK_SEAT_ALERT
         ]
-        if len(alerts) >= count:
-            return alerts
-        await asyncio.sleep(0.01)
-    raise TimeoutError(f"expected {count} dark-seat alert(s)")
+
+    await until(lambda: len(alerts()) >= count)
+    return alerts()
 
 
 async def test_live_hub_alerts_an_unarmed_claimant_and_realerts_after_waiter_loss() -> None:

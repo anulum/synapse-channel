@@ -8,14 +8,13 @@
 
 from __future__ import annotations
 
-import asyncio
 import sqlite3
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from hub_e2e_helpers import close_agents, connect_agent, running_hub
+from hub_e2e_helpers import close_agents, connect_agent, running_hub, until
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import EventKind, record_finding, record_recall
 from synapse_channel.core.journal_replay import replay
@@ -31,12 +30,12 @@ async def _wait_for_type_count(
     messages: list[dict[str, Any]], msg_type: str, count: int
 ) -> list[dict[str, Any]]:
     """Wait boundedly for ``count`` received frames of one wire type."""
-    for _ in range(300):
-        matching = [message for message in messages if message.get("type") == msg_type]
-        if len(matching) >= count:
-            return matching
-        await asyncio.sleep(0.01)
-    raise TimeoutError(f"expected {count} {msg_type} frames")
+
+    def matching() -> list[dict[str, Any]]:
+        return [message for message in messages if message.get("type") == msg_type]
+
+    await until(lambda: len(matching()) >= count)
+    return matching()
 
 
 async def test_keyed_memory_writes_apply_once_conflict_and_replay_after_restart(

@@ -28,7 +28,7 @@ from typing import Any, cast
 import pytest
 from typeguard import TypeCheckError
 
-from hang_guard import OUTLASTS_THE_GUARD_SECONDS
+from hang_guard import OUTLASTS_THE_GUARD_SECONDS, read_until
 from synapse_channel.git import semantic_diff
 from synapse_channel.git.semantic_tree_sitter import Declaration, default_parser, language_for_path
 
@@ -751,12 +751,11 @@ def test_a_git_whose_child_keeps_the_pipes_open_still_fails_fast(
             semantic_diff._git(tmp_path, ("status",))
         assert time.monotonic() - started < OUTLASTS_THE_GUARD_SECONDS
     finally:
-        for _ in range(100):
-            if holder_pid.exists() and holder_pid.read_text().strip():
-                break
-            time.sleep(0.02)
-        with contextlib.suppress(ProcessLookupError, ValueError):
-            os.kill(int(holder_pid.read_text().strip()), signal.SIGKILL)
+        written = read_until(
+            lambda: holder_pid.read_text() if holder_pid.exists() else "", lambda text: text != ""
+        )
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(int(written), signal.SIGKILL)
 
 
 def test_repository_fsmonitor_cannot_execute_during_semantic_diff(tmp_path: Path) -> None:

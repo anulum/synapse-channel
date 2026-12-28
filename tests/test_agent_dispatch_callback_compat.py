@@ -16,7 +16,7 @@ from typing import Any, cast
 import pytest
 
 from hang_guard import HANG_GUARD_SECONDS
-from hub_e2e_helpers import read_until_type, running_hub, send_json
+from hub_e2e_helpers import read_until_type, running_hub, send_json, until
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.client.agent_delivery_session import AgentDeliverySession
 from synapse_channel.client.agent_dispatch import (
@@ -222,10 +222,7 @@ async def test_live_agent_sync_callback_survives_multiple_inbound_chats() -> Non
                 await read_until_type(peer, "welcome")
                 await send_json(peer, sender="peer", type="chat", target="all", payload="first")
                 await send_json(peer, sender="peer", type="chat", target="all", payload="second")
-                for _ in range(50):
-                    if seen == ["first", "second"]:
-                        break
-                    await asyncio.sleep(0.05)
+                await until(lambda: seen == ["first", "second"])
             assert seen == ["first", "second"]
             assert agent.ready_event.is_set()
             assert not task.done()

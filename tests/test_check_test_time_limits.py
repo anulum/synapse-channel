@@ -170,6 +170,62 @@ def counts_up(look, clock):
     assert sorted(found) == [("loop", 3.0), ("loop", 5.0), ("loop", 8.0), ("loop", 10.0)]
 
 
+def test_a_loop_that_counts_its_pauses_is_counted_however_short_it_is(tmp_path: Path) -> None:
+    text = """
+PAUSE = 0.5
+
+async def test_a(hub, asyncio):
+    for _ in range(20):
+        if hub.ready:
+            break
+        await asyncio.sleep(0.01)
+    for _ in range(6):
+        await asyncio.sleep(PAUSE)
+        if hub.ready:
+            return
+
+def look(pane, time):
+    for _ in range(200):
+        if pane.text:
+            return pane.text
+        time.sleep(0.25)
+"""
+    found = [(limit.kind, limit.seconds) for limit in limits_in(_written(tmp_path, text))]
+    assert found == [("pauses", 0.2), ("pauses", 3.0), ("pauses", 50.0)]
+
+
+def test_a_loop_that_does_not_wait_for_something_counts_no_pauses(tmp_path: Path) -> None:
+    """Turns of the event loop, a fixed rhythm, a number that is given and a guard are no limit."""
+    text = """
+async def test_a(hub, asyncio, rounds):
+    for _ in range(50):
+        if hub.ready:
+            break
+        await asyncio.sleep(0)
+    for _ in range(3):
+        await hub.send("tick")
+        await asyncio.sleep(0.5)
+    for _ in range(rounds):
+        if hub.ready:
+            break
+        await asyncio.sleep(0.5)
+    for _ in range(120):
+        if hub.ready:
+            break
+        await asyncio.sleep(0.5)
+    for name in hub.names:
+        if hub.ready:
+            break
+        await asyncio.sleep(0.5)
+    for _ in range(1, 9):
+        async def answer():
+            return True
+        await asyncio.sleep(0.5)
+        await hub.send(answer)
+"""
+    assert list(limits_in(_written(tmp_path, text))) == []
+
+
 def test_a_watch_a_wall_clock_and_an_unused_deadline_are_no_waiting_loops(tmp_path: Path) -> None:
     text = """
 import time
@@ -396,7 +452,7 @@ def test_the_ceiling_must_equal_the_count_in_both_directions() -> None:
         ("[other]\n", "no [ceilings] table"),
         (
             "[ceilings]\nsleep = 1\n",
-            "'sleep' is not one of process, wait, loop, helper, keyword, client",
+            "'sleep' is not one of process, wait, loop, pauses, helper, keyword, client",
         ),
         ("[ceilings]\nwait = 0\n", "wait must have a positive integer ceiling"),
         ("[ceilings]\nwait = true\n", "wait must have a positive integer ceiling"),

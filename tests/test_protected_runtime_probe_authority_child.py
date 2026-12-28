@@ -16,6 +16,7 @@ import signal
 import socket
 import subprocess
 import sys
+import time
 from contextlib import suppress
 from pathlib import Path
 
@@ -49,7 +50,8 @@ finally: request.close();operator.close()
 
 async def _connect_listener(path: str, server: asyncio.Task[None]) -> ClientConnection:
     """Wait only for this owned listener, propagating its startup failure."""
-    for _attempt in range(100):
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
+    while time.monotonic() < deadline:
         if server.done():
             await server
             raise RuntimeError("owned authority listener exited before connection")

@@ -20,7 +20,7 @@ from websockets.asyncio.client import connect
 from websockets.asyncio.server import ServerConnection, serve
 
 from hang_guard import HANG_GUARD_SECONDS
-from hub_e2e_helpers import running_hub
+from hub_e2e_helpers import running_hub, until
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.hub_identity_gate import IDENTITY_BINDING_CLOSE_CODE
@@ -182,10 +182,7 @@ async def test_keyed_agent_is_admitted_by_a_binding_hub_end_to_end(tmp_path: Pat
         try:
             assert await agent.wait_until_ready(HANG_GUARD_SECONDS)
             # Give the signed registration a moment to bind, then confirm the roster.
-            for _ in range(30):
-                if _SENDER in hub.online_agents():
-                    break
-                await asyncio.sleep(0.05)
+            await until(lambda: _SENDER in hub.online_agents())
             assert _SENDER in hub.online_agents()
         finally:
             agent.running = False

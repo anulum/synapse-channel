@@ -18,7 +18,7 @@ from typing import Any
 import pytest
 
 from dashboard_helpers import _feeds_server, _http_get
-from hub_e2e_helpers import close_agents, connect_agent, running_hub
+from hub_e2e_helpers import close_agents, connect_agent, running_hub, until
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import EventStore
@@ -73,16 +73,15 @@ async def _record_through_a_hub(db: Path) -> None:
                     idem_key="finding-estimate",
                     lifecycle="retracted",
                 )
-                for _ in range(300):
-                    recorded = [
-                        message
-                        for message in author.recorder.messages
-                        if message.get("type") == MessageType.FINDING_RECORDED
-                    ]
-                    if len(recorded) == 3:
-                        break
-                    await asyncio.sleep(0.01)
-                assert len(recorded) == 3
+                await until(
+                    lambda: (
+                        sum(
+                            message.get("type") == MessageType.FINDING_RECORDED
+                            for message in author.recorder.messages
+                        )
+                        == 3
+                    )
+                )
             finally:
                 await close_agents(author)
     finally:

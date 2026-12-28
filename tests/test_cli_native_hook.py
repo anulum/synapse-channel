@@ -33,7 +33,7 @@ from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
 
 from hang_guard import HANG_GUARD_SECONDS
-from hub_e2e_helpers import collect_available, read_until_type, running_hub, send_json
+from hub_e2e_helpers import collect_available, read_until_type, running_hub, send_json, until
 from synapse_channel.cli import main
 from synapse_channel.cli_native_hook import hub_sender
 from synapse_channel.core import hub_connection
@@ -496,10 +496,7 @@ async def test_a_flush_beside_a_running_flush_does_nothing_and_says_so(
             _run(["native-hook", "claude", "--uri", uri, "--reply-timeout", "3", *_dirs(tmp_path)])
         )
         lock = tmp_path / "spool" / ".flush.lock"
-        for _ in range(200):
-            if lock.exists() and _state(tmp_path) == {"pending": 1}:
-                break
-            await asyncio.sleep(0.01)
+        await until(lambda: lock.exists() and _state(tmp_path) == {"pending": 1})
         await asyncio.sleep(0.3)
         capsys.readouterr()
         beside = await _flush(tmp_path, uri)

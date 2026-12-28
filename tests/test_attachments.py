@@ -22,7 +22,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from websockets.asyncio.client import connect
 
 from hang_guard import HANG_GUARD_SECONDS
-from hub_e2e_helpers import Recorder, read_json, read_until_type, running_hub
+from hub_e2e_helpers import Recorder, read_json, read_until_type, running_hub, until
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.acl import (
     ATTACHMENT_ADMIN,
@@ -319,10 +319,7 @@ async def test_governed_upload_read_preview_reference_and_gc(tmp_path: Path) -> 
                     expires_at=time.time() + 60,
                 )
                 assert (store.staging / pending["upload_id"]).exists()
-            for _ in range(100):
-                if store.db.execute("SELECT COUNT(*) FROM uploads").fetchone()[0] == 0:
-                    break
-                await asyncio.sleep(0.01)
+            await until(lambda: store.db.execute("SELECT COUNT(*) FROM uploads").fetchone()[0] == 0)
             assert store.db.execute("SELECT COUNT(*) FROM uploads").fetchone()[0] == 0
             assert not (store.staging / pending["upload_id"]).exists()
             async with connect(uri) as ws:

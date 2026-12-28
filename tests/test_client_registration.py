@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 
-from hub_e2e_helpers import close_agents, connect_agent, running_hub
+from hub_e2e_helpers import close_agents, connect_agent, running_hub, until
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.auth import TokenAuthenticator
 from synapse_channel.core.hub import SynapseHub
@@ -50,10 +50,7 @@ async def test_registration_takeover_reclaims_stale_identity() -> None:
         first = await connect_agent("A-rx", uri, wait_presence=False)
         second = await connect_agent("A-rx", uri, takeover=True, wait_presence=False)
         try:
-            for _ in range(20):
-                if first.agent.connection is None:
-                    break
-                await asyncio.sleep(0.01)
+            await until(lambda: first.agent.connection is None)
             assert first.agent.connection is None
             assert second.agent.ready_event.is_set()
             assert hub.online_agents() == ["A-rx"]
@@ -68,10 +65,7 @@ async def test_registration_duplicate_without_takeover_does_not_replace_owner() 
         intruder = SynapseAgent("A", uri=uri, verbose=False)
         task = asyncio.create_task(intruder.connect())
         try:
-            for _ in range(20):
-                if intruder.connection is None and not intruder.running:
-                    break
-                await asyncio.sleep(0.01)
+            await until(lambda: intruder.connection is None and not intruder.running)
             assert hub.online_agents() == ["A"]
             assert owner.agent.connection is not None
             assert intruder.connection is None

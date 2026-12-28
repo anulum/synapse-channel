@@ -8,13 +8,18 @@
 
 from __future__ import annotations
 
-import asyncio
-
 import pytest
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed
 
-from hub_e2e_helpers import collect_available, read_json, read_until_type, running_hub, send_json
+from hub_e2e_helpers import (
+    collect_available,
+    read_json,
+    read_until_type,
+    running_hub,
+    send_json,
+    until,
+)
 from synapse_channel.core.auth import TokenAuthenticator
 from synapse_channel.core.hub import (
     InsecureBindError,
@@ -169,10 +174,7 @@ async def test_handler_secured_hub_closes_on_failed_auth() -> None:
             await read_until_type(websocket, "auth_denied")
             with pytest.raises(ConnectionClosed):
                 await read_json(websocket)
-        for _ in range(20):
-            if hub.unauth_clients == set():
-                break
-            await asyncio.sleep(0.01)
+        await until(lambda: hub.unauth_clients == set())
         assert hub.unauth_clients == set()
         assert "A" not in hub.agent_sockets
 

@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from hang_guard import HANG_GUARD_SECONDS
+from hub_e2e_helpers import until
 from synapse_channel.participants import pi_process
 from synapse_channel.participants.pi_process import PiRpcProcess
 from synapse_channel.participants.pi_rpc import PiRpcError
@@ -70,6 +71,14 @@ for row in sys.stdin.buffer:
         print(json.dumps({'type':'agent_end','messages':[],'willRetry':False}),flush=True)
         print(json.dumps({'type':'agent_settled'}),flush=True)
 """
+
+
+def _is_over(pid: int) -> bool:
+    """Return whether the process is gone or only waits to be collected."""
+    try:
+        return "State:\tZ" in Path(f"/proc/{pid}/status").read_text(encoding="utf-8")
+    except (FileNotFoundError, ProcessLookupError):
+        return True
 
 
 async def test_real_child_receipt_is_separate_from_settled_turn(tmp_path: Path) -> None:
@@ -222,21 +231,12 @@ os.replace(pending,sys.argv[1])
     await running.start()
     try:
         await _await_responder_start(ready)
-        for _ in range(50):
-            if pid_file.exists():
-                break
-            await asyncio.sleep(0.02)
+        await until(pid_file.exists)
         assert pid_file.exists()
         descendant = int(pid_file.read_text(encoding="ascii"))
         await asyncio.sleep(0.1)
         await running.close()
-        for _ in range(50):
-            status = Path(f"/proc/{descendant}/status")
-            if not status.exists() or "State:\tZ" in status.read_text(encoding="utf-8"):
-                break
-            await asyncio.sleep(0.02)
-        else:
-            pytest.fail("pi process group descendant remained runnable")
+        await until(lambda: _is_over(descendant))
     finally:
         await running.close()
         if pid_file.exists():
@@ -414,10 +414,7 @@ time.sleep(30)
         timeout=HANG_GUARD_SECONDS,
     ) as child:
         await child.command("get_state")
-        for _ in range(100):
-            if marker.exists():
-                break
-            await asyncio.sleep(0.01)
+        await until(marker.exists)
         assert marker.exists()
         with pytest.raises(PiRpcError, match="could not reach the child"):
             await child.command("prompt", message="Do not run")
@@ -468,10 +465,7 @@ signal.pause()
     try:
         first = asyncio.create_task(child.command("prompt", message="one"))
         second = asyncio.create_task(child.command("follow_up", message="two"))
-        for _ in range(200):
-            if marker.exists() and len(child._pending) == 2:
-                break
-            await asyncio.sleep(0.01)
+        await until(lambda: marker.exists() and len(child._pending) == 2)
         assert marker.exists()
         assert len(child._pending) == 2
         first.cancel()
@@ -515,10 +509,7 @@ os._exit(0)
     process = child._process
     assert process is not None and process.stdin is not None and process.stdout is not None
     try:
-        for _ in range(200):
-            if ready.exists():
-                break
-            await asyncio.sleep(0.01)
+        await until(ready.exists)
         assert ready.exists()
         await asyncio.wait_for(child.close(), timeout=6)
         # close() returns only once the pipes are drained and closed, so nothing is
@@ -563,10 +554,7 @@ time.sleep(30)
     process_of_child = child._process
     assert process_of_child is not None
     try:
-        for _ in range(300):
-            if escaped.exists() and escaped.read_text(encoding="ascii"):
-                break
-            await asyncio.sleep(0.01)
+        await until(lambda: escaped.exists() and escaped.read_text(encoding="ascii") != "")
         assert escaped.read_text(encoding="ascii")
         await asyncio.wait_for(child.close(), timeout=6)
         assert reader is not None and reader.cancelled()
@@ -578,10 +566,7 @@ time.sleep(30)
             pass
         # Let the pipes the escaped process held reach EOF before this loop closes.
         process = process_of_child
-        for _ in range(200):
-            if process.stdout is None or process.stdout.at_eof():
-                break
-            await asyncio.sleep(0.01)
+        await until(lambda: process.stdout is None or process.stdout.at_eof())
 
 
 @pytest.mark.parametrize("program", ["import time\ntime.sleep(30)", "pass"])

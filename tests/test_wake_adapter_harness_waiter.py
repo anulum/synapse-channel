@@ -21,6 +21,7 @@ or written.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import os
 import socket
@@ -32,7 +33,7 @@ import pytest
 import synapse_channel
 from cli_e2e_helpers import WAIT_FOR_THE_HUB
 from hang_guard import HANG_GUARD_SECONDS
-from hub_e2e_helpers import close_agents, connect_agent, running_hub
+from hub_e2e_helpers import close_agents, connect_agent, running_hub, until
 from synapse_channel import wake_marks
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import EventKind
@@ -124,14 +125,18 @@ async def _armed_waiter(
         "--timeout",
         "30",
     )
-    for _ in range(400):
-        if hub.wake_capability_of(f"{seat}-rx") == WAKE_PASSIVE:
-            return waiter
+    armed = f"{seat}-rx"
+    try:
+        await until(
+            lambda: hub.wake_capability_of(armed) == WAKE_PASSIVE or waiter.returncode is not None
+        )
         assert waiter.returncode is None, "the waiter ended before it registered"
-        await asyncio.sleep(0.025)
-    waiter.kill()
-    await waiter.wait()
-    raise AssertionError("the waiter did not register with the hub")
+    except BaseException:
+        with contextlib.suppress(ProcessLookupError):
+            waiter.kill()
+        await waiter.wait()
+        raise
+    return waiter
 
 
 async def _declared(hub: SynapseHub, name: str, capability: str) -> None:
@@ -141,11 +146,7 @@ async def _declared(hub: SynapseHub, name: str, capability: str) -> None:
     being connected does not yet mean the hub knows it. The hub's own record
     is read until it holds the declared kind.
     """
-    for _ in range(400):
-        if hub.wake_capability_of(name) == capability:
-            return
-        await asyncio.sleep(0.025)
-    raise AssertionError(f"the hub never recorded {capability!r} for {name}")
+    await until(lambda: hub.wake_capability_of(name) == capability)
 
 
 async def _send(tmp_path: Path, uri: str, target: str, text: str) -> int:
@@ -577,12 +578,9 @@ async def test_real_deferred_ack_from_a_direct_receiver_is_not_a_passive_wake(
             await _declared(hub, SEAT, WAKE_DIRECT)
             await recipient.agent.send_message("ack", target="System", payload="", seq=seq)
             reader = journal_receipts(db)
-            for _ in range(200):
-                view = reader(seq)
-                if view is not None and view.state == DELIVERED_LATER:
-                    break
-                await asyncio.sleep(0.01)
-            assert view is not None and view.state == DELIVERED_LATER
+            await until(lambda: (seen := reader(seq)) is not None and seen.state == DELIVERED_LATER)
+            view = reader(seq)
+            assert view is not None
             assert view.receipt["ack_receiver"] == SEAT
             assert view.receipt["recipient_wake_capabilities"] == {SEAT: WAKE_DIRECT}
             result = await _ask(HarnessWaiterAdapter(reader), seq)

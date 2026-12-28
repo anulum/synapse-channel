@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import time
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -189,7 +190,8 @@ async def _hold_identity_briefly(
     uri: str, name: str, *, hold_seconds: float = 0.12
 ) -> asyncio.Task[None]:
     """Register ``name`` on the hub and return a task that retires it after ``hold_seconds``."""
-    for _ in range(20):
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
+    while True:
         holder = SynapseAgent(name, uri=uri, verbose=False)
         connection = asyncio.create_task(holder.connect())
         if await holder.wait_until_ready(
@@ -200,9 +202,8 @@ async def _hold_identity_briefly(
         connection.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await connection
+        assert time.monotonic() < deadline, f"could not register retiring holder {name}"
         await asyncio.sleep(0.02)
-    else:
-        raise AssertionError(f"could not register retiring holder {name}")
 
     async def retire() -> None:
         try:

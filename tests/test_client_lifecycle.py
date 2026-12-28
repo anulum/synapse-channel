@@ -25,7 +25,7 @@ from websockets.exceptions import ConnectionClosedError, InvalidStatus
 from websockets.frames import Close
 
 from hang_guard import HANG_GUARD_SECONDS
-from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
+from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub, until
 from synapse_channel.client.agent import (
     DEFAULT_HUB_URI,
     HUB_URI_ENV_VAR,
@@ -258,15 +258,10 @@ async def test_connect_registers_dispatches_and_filters_echo() -> None:
             try:
                 await agent_a.chat("mine", target="all")
                 await handle_b.agent.chat("hi", target="A")
-                for _ in range(50):
-                    chat_payloads = [
-                        message.get("payload")
-                        for message in received
-                        if message.get("type") == "chat"
-                    ]
-                    if "hi" in chat_payloads:
-                        break
-                    await asyncio.sleep(0.01)
+                await until(lambda: any(message.get("payload") == "hi" for message in received))
+                chat_payloads = [
+                    message.get("payload") for message in received if message.get("type") == "chat"
+                ]
                 assert agent_a.hub_id != "unknown"
                 assert agent_a.ready_event.is_set()
                 assert "hi" in chat_payloads
@@ -355,10 +350,7 @@ async def test_connect_stops_when_running_cleared_by_callback() -> None:
             try:
                 await handle_b.agent.chat("1", target="A")
                 await handle_b.agent.chat("2", target="A")
-                for _ in range(50):
-                    if not agent.running:
-                        break
-                    await asyncio.sleep(0.01)
+                await until(lambda: not agent.running)
             finally:
                 await close_agents(handle_b)
         finally:

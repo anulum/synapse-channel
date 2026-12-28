@@ -8,9 +8,7 @@
 
 from __future__ import annotations
 
-import asyncio
-
-from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
+from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub, until
 
 
 async def _claim(agent: AgentHandle, task_id: str) -> None:
@@ -148,10 +146,7 @@ async def test_disconnect_drops_only_the_waiters_own_edges() -> None:
             await _wait_granted(b, "T1")
             await _wait_granted(c, "T1")
             await b.close()
-            for _ in range(100):
-                if "B" not in hub.waits:
-                    break
-                await asyncio.sleep(0.02)
+            await until(lambda: "B" not in hub.waits)
             assert "B" not in hub.waits
             assert hub.waits.get("C") == {"T1"}
         finally:
@@ -205,10 +200,7 @@ async def test_expiry_prunes_the_wait_edge_on_the_next_heartbeat() -> None:
             # expires it and prunes B's edge.
             hub.state.claim("A", "T1", ttl_seconds=30.0, now=time.time() - 40.0)
             await a.agent.chat("tick")
-            for _ in range(200):
-                if "T1" not in hub.state.claims and "B" not in hub.waits:
-                    break
-                await asyncio.sleep(0.02)
+            await until(lambda: "T1" not in hub.state.claims and "B" not in hub.waits)
             assert "T1" not in hub.state.claims
             assert "B" not in hub.waits
         finally:

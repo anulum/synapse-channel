@@ -45,7 +45,7 @@ from cli_e2e_helpers import (
     isolated_hub,
     run_cli,
 )
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, read_until
 from home_redirect import redirect_home
 from synapse_channel.agent_tmux import (
     PANE_CAPTURE_MAX_CHARS,
@@ -184,13 +184,8 @@ def _capture_pane(session: str) -> str:
 
 
 def _wait_for_idle_fixture(session: str) -> str:
-    """Wait briefly for the task-owned provider to render its idle marker."""
-    for _ in range(40):
-        pane = _capture_pane(session)
-        if "›" in pane:
-            return pane
-        time.sleep(0.025)
-    return _capture_pane(session)
+    """Wait for the task-owned provider to render its idle marker."""
+    return read_until(lambda: _capture_pane(session), lambda pane: "›" in pane)
 
 
 def _kill_session(session: str) -> None:

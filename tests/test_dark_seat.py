@@ -14,6 +14,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from hub_e2e_helpers import until
 from synapse_channel.core.dark_seat import DarkSeatMonitor, OwnedWork, owned_live_work
 from synapse_channel.core.event_description import describe_event
 from synapse_channel.core.ledger import LedgerTask
@@ -283,9 +284,5 @@ def _append_async(
 
 
 async def _wait_for_count(target: list[dict[str, Any]], count: int) -> None:
-    """Wait briefly for an async monitor loop to append ``count`` frames."""
-    for _ in range(100):
-        if len(target) >= count:
-            return
-        await asyncio.sleep(0.005)
-    raise TimeoutError(f"expected {count} frame(s), got {len(target)}")
+    """Wait for an async monitor loop to append ``count`` frames."""
+    await until(lambda: len(target) >= count)

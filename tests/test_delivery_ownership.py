@@ -20,6 +20,7 @@ from typing import Any
 import pytest
 
 from hang_guard import HANG_GUARD_SECONDS
+from hub_e2e_helpers import until
 from invalid_arguments import invalid_arguments
 from synapse_channel.core.delivery_modes import DeliveryRefusal, DeliveryStage
 from synapse_channel.core.event_row_mac import load_or_create_row_mac_key
@@ -433,13 +434,11 @@ async def test_explicit_authority_retry_recovers_expiry_through_actual_hub_start
         serving = asyncio.create_task(hub.serve("127.0.0.1", 0))
         try:
             await hub.wait_until_serving(timeout=HANG_GUARD_SECONDS)
-            for _ in range(250):
-                record = store.delivery.get(key)
-                assert record is not None
-                if record.stage == "expired":
-                    break
-                await asyncio.sleep(0.02)
-            assert record is not None and record.stage == "expired"
+            await until(
+                lambda: (
+                    (record := store.delivery.get(key)) is not None and record.stage == "expired"
+                )
+            )
         finally:
             serving.cancel()
             with contextlib.suppress(asyncio.CancelledError):

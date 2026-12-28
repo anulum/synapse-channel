@@ -19,6 +19,8 @@ each kind:
   ``poll``, ``result`` and ``wait_until_ready``, called or handed to ``asyncio.to_thread``;
 - ``loop``: a loop that looks again until ``deadline = clock() + seconds``, or while
   ``clock() - started < seconds``;
+- ``pauses``: a loop over ``range(n)`` that looks, sleeps for a fixed time and looks again,
+  however short it is: its limit is the number of its pauses times their length;
 - ``helper``: a number that a function of the tests has as the default of a parameter
   that ends in one of the waits above, or that a test hands to such a parameter;
 - ``keyword``: a number that any other call takes as ``timeout``, ``timeout_seconds`` or
@@ -30,11 +32,12 @@ each kind:
 
 A count above its ceiling fails, and so does a count below it, so a repair
 lowers the ceiling in the same change. Not counted are a limit of a minute or
-more, a limit under a second, which is a poll, and a wait that is expected to
-expire: one inside ``pytest.raises`` or ``suppress``, one whose ``try`` handles
-a timeout, and one whose result is compared with false or none, unless an ``if``
-then raises an error. A loop that only its deadline ends watches for that long,
-and a deadline of the wall clock is data for the program; neither counts.
+more, a limit under a second, which is a poll (but not under ``pauses``), and a
+wait that is expected to expire: one inside ``pytest.raises`` or ``suppress``,
+one whose ``try`` handles a timeout, and one whose result is compared with false
+or none, unless an ``if`` then raises an error. A loop that only its deadline
+ends watches for that long, and a deadline of the wall clock is data for the
+program; neither counts.
 
 Usage::
 
@@ -57,7 +60,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BUDGET = "tools/test_time_limits.toml"
 SOURCE = "tests"
-KINDS = ("process", "wait", "loop", "helper", "keyword", "client")
+KINDS = ("process", "wait", "loop", "pauses", "helper", "keyword", "client")
 CLIENT_SOURCES = ("clients/*/test/**/*", "clients/*/e2e/**/*", "clients/*/*.config.*")
 """The client tests and the settings of their runners; installed packages are not among them."""
 LONG_ENOUGH = 60.0
@@ -394,12 +397,53 @@ def _loops(
             yield node.lineno, found[1]
 
 
+def _own_nodes(node: ast.AST) -> Iterator[ast.AST]:
+    """Yield the nodes below ``node`` without those of the functions that it defines."""
+    for child in ast.iter_child_nodes(node):
+        if not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            yield child
+            yield from _own_nodes(child)
+
+
+def _pause(node: ast.AST, constants: Mapping[str, float]) -> float:
+    """Return the seconds of a sleep of fixed length, and zero for anything else."""
+    if not isinstance(node, ast.Call) or not node.args:
+        return 0.0
+    sleeps = ast.unparse(node.func).rpartition(".")[2] == "sleep"
+    return (_seconds(node.args[0], constants) or 0.0) if sleeps else 0.0
+
+
+def _counted_pauses(nodes: _Nodes, constants: Mapping[str, float]) -> Iterator[tuple[int, float]]:
+    """Yield the line and the seconds of every loop that looks again a fixed number of times."""
+    for loop in (node for node in nodes if isinstance(node, ast.For)):
+        turns = loop.iter
+        if not isinstance(turns, ast.Call) or ast.unparse(turns.func) != "range":
+            continue
+        own = tuple(_own_nodes(loop))
+        times = _seconds(turns.args[-1], constants) if len(turns.args) == 1 else None
+        seconds = (times or 0.0) * sum(_pause(node, constants) for node in own)
+        if seconds and any(isinstance(node, (ast.Break, ast.Return)) for node in own):
+            yield loop.lineno, seconds
+
+
 def _parsed(path: Path) -> ast.Module:
     """Return the syntax tree of a test file; raise ``TimeLimitError`` when it has none."""
     try:
         return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     except (OSError, UnicodeDecodeError, SyntaxError) as error:
         raise TimeLimitError(f"cannot parse {path}: {error}") from error
+
+
+def _walked(tree: ast.Module) -> tuple[_Nodes, _Parents]:
+    """Return the nodes of a file in the order of ``ast.walk``, and the node above each one."""
+    nodes: list[ast.AST] = [tree]
+    parents: dict[ast.AST, ast.AST] = {}
+    for node in nodes:
+        for child in ast.iter_child_nodes(node):
+            if not isinstance(child, ast.expr_context):
+                nodes.append(child)
+                parents[child] = node
+    return nodes, parents
 
 
 def limits_in(path: Path, shared: Mapping[str, _Helpers] | None = None) -> Iterator[Limit]:
@@ -424,8 +468,8 @@ def limits_in(path: Path, shared: Mapping[str, _Helpers] | None = None) -> Itera
         When the file cannot be read or parsed.
     """
     tree = _parsed(path)
-    nodes, constants = tuple(ast.walk(tree)), _constants(tree)
-    parents = {child: node for node in nodes for child in ast.iter_child_nodes(node)}
+    nodes, parents = _walked(tree)
+    constants = _constants(tree)
     for call in (node for node in nodes if isinstance(node, ast.Call)):
         found = _waits(call)
         if found is None:
@@ -436,6 +480,9 @@ def limits_in(path: Path, shared: Mapping[str, _Helpers] | None = None) -> Itera
             continue
         yield Limit(path, call.lineno, kind, seconds)
     known = _known_helpers(tree, nodes, shared or {})
+    for line, seconds in _counted_pauses(nodes, constants):
+        if seconds < LONG_ENOUGH:
+            yield Limit(path, line, "pauses", seconds)
     others = [
         *(("loop", *found) for found in _loops(nodes, constants, parents)),
         *(("helper", *found) for found in _default_limits(nodes, constants)),

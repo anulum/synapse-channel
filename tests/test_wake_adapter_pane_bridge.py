@@ -21,7 +21,6 @@ import shutil
 import socket as netsock
 import subprocess
 import sys
-import time
 import uuid
 from collections.abc import Iterator
 from dataclasses import replace
@@ -29,7 +28,7 @@ from pathlib import Path
 
 import pytest
 
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, read_until
 from synapse_channel import wake_marks
 from synapse_channel.agent_tmux import (
     build_wake_prompt,
@@ -95,11 +94,10 @@ class Pane:
         return done.stdout
 
     def wait_for(self, text: str) -> None:
-        for _ in range(200):
-            if text in self.run("capture-pane", "-t", self.config.session, "-p", "-J"):
-                return
-            time.sleep(0.025)
-        raise AssertionError(f"the pane never showed {text!r}")
+        read_until(
+            lambda: self.run("capture-pane", "-t", self.config.session, "-p", "-J"),
+            lambda pane: text in pane,
+        )
 
     def lines(self) -> list[str]:
         if not self.submissions.exists():

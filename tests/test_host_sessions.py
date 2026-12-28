@@ -609,24 +609,30 @@ def test_exact_tmux_join_and_conflicting_assertion(tmp_path: Path) -> None:
 @requires_proc
 @pytest.mark.skipif(shutil.which("bwrap") is None, reason="bubblewrap is not installed")
 def test_unscoped_discovery_stops_after_256_provider_rows(tmp_path: Path) -> None:
-    """A namespace small enough to scan still withholds the 257th provider row."""
+    """A namespace small enough to scan still withholds the 257th provider row.
+
+    A busy host can end one scan before it has read every process, so the scan is
+    repeated until it reaches the limit of its rows.
+    """
     from _sandbox_coverage import coverage_data_bind
 
     sleeper = _codex_sleeper(tmp_path / "codex")
     program = (
-        "import subprocess, sys\n"
+        "import subprocess, sys, time\n"
         "from synapse_channel.host_sessions import HostSessionMonitor\n"
-        "children = [subprocess.Popen([sys.argv[1], '30']) for _ in range(257)]\n"
+        "deadline = time.monotonic() + float(sys.argv[2])\n"
+        "children = [subprocess.Popen([sys.argv[1], sys.argv[2]]) for _ in range(257)]\n"
         "try:\n"
-        "    observation = HostSessionMonitor(\n"
-        "        tmux_socket='/no-tmux', budget_seconds=5\n"
-        "    ).snapshot()\n"
+        "    monitor = HostSessionMonitor(tmux_socket='/no-tmux', budget_seconds=5)\n"
+        "    observation = monitor.snapshot()\n"
+        "    while len(observation.rows) < 256 and time.monotonic() < deadline:\n"
+        "        observation = monitor.snapshot()\n"
         "    print(len(observation.rows), observation.process_status)\n"
         "finally:\n"
         "    for child in children:\n"
         "        child.kill()\n"
         "    for child in children:\n"
-        "        child.wait(timeout=5)\n"
+        "        child.wait()\n"
     )
     result = subprocess.run(
         [
@@ -646,10 +652,11 @@ def test_unscoped_discovery_stops_after_256_provider_rows(tmp_path: Path) -> Non
             "-c",
             program,
             str(sleeper),
+            str(HANG_GUARD_SECONDS),
         ],
         capture_output=True,
         text=True,
-        timeout=HANG_GUARD_SECONDS,
+        timeout=2 * HANG_GUARD_SECONDS,
         check=False,
         env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")},
     )
