@@ -592,12 +592,13 @@ async def test_run_git_release_names_the_claim_that_the_hub_kept(
 ) -> None:
     """A refused release is reported with the hub's reason; the other claim is released.
 
-    Another machine of the same seat has taken KEPT anew, so this machine knows a
-    former epoch. Between the list and this release GONE was released by somebody and
-    TAKEN went to another seat. Only the seat's own name is shown the claims of others.
+    Another machine of the same seat has taken KEPT and ANEW anew, so this machine knows
+    a former epoch. ANEW was taken only between the list and this release; in the same
+    time GONE was released by somebody and TAKEN went to another seat. Only the seat's
+    own name is shown the claims of others.
     """
     repo = git_repo(tmp_path / "repo")
-    for name in ("kept.md", "done.md"):
+    for name in ("kept.md", "anew.md", "done.md"):
         (repo / name).write_text("changed\n", encoding="utf-8")
         git_run(repo, "add", name)
     git_run(repo, "commit", "-q", "-m", "changed")
@@ -613,15 +614,25 @@ async def test_run_git_release_names_the_claim_that_the_hub_kept(
             lists += 1
             if lists == 1:
                 claims = data["snapshot"]["active_claims"]
-                claims.extend({**claims[0], "task_id": task} for task in ("GONE", "TAKEN"))
+                for listed in claims:
+                    listed["epoch"] = former.get(listed["task_id"], listed["epoch"])
+                epoch = hub.state.claims["TAKEN"].epoch
+                claims.extend(
+                    {**claims[0], "task_id": task, "epoch": epoch} for task in ("GONE", "TAKEN")
+                )
 
     with contextlib.chdir(repo):
         async with running_hub() as (hub, upstream):
             claim = partial(run_git_claim, uri=upstream, name="me", auto_release_on="commit")
-            assert await claim(task_id="KEPT", paths=["kept.md"]) == 0
+            again = {"KEPT": ["kept.md"], "ANEW": ["anew.md"]}
+            for task, paths in again.items():
+                assert await claim(task_id=task, paths=paths) == 0
+            former = {"ANEW": hub.state.claims["ANEW"].epoch}
             release = partial(run_git_release, name="me", trigger="commit")
             assert await release(uri=upstream, agent_factory=other_machine) == 0
-            assert await claim(task_id="KEPT", paths=["kept.md"], agent_factory=other_machine) == 0
+            for task, paths in again.items():
+                assert await claim(task_id=task, paths=paths, agent_factory=other_machine) == 0
+            assert hub.state.claims["ANEW"].epoch != former["ANEW"]
             assert await claim(task_id="DONE", paths=["done.md"]) == 0
             assert await claim(name="you", task_id="TAKEN", paths=["taken.md"]) == 0
             proxy = ClaimProxy(upstream, transform=list_a_claim_that_is_gone)
@@ -630,46 +641,58 @@ async def test_run_git_release_names_the_claim_that_the_hub_kept(
                 code = await release(uri=uri, welcome_probe=advertised)
             out, told = capsys.readouterr()
             assert code == RELEASE_REFUSED_EXIT_CODE
-            assert set(hub.state.claims) == {"KEPT", "TAKEN"}
-    assert "release requested on commit: DONE, GONE, TAKEN" in out
+            assert set(hub.state.claims) == {"KEPT", "ANEW", "TAKEN"}
+    assert "release requested on commit: ANEW, DONE, GONE, TAKEN" in out
     assert "[me] The hub refused to release 'KEPT': " in told
     assert "epoch is stale" in told
     assert told.count("refused to release") == 1
 
 
 @pytest.mark.parametrize(
-    ("answered", "reason"),
-    [(True, "access denied: release on claim:T"), (False, "it gave no reason")],
+    ("answer", "reason"),
+    [
+        (None, "access denied: release on claim:T; access denied: release on claim:U"),
+        ("access denied", "access denied"),
+        ("", "it gave no reason"),
+    ],
+    ids=["as the hub says it", "the same words twice", "answers lost"],
 )
 async def test_run_git_release_names_a_claim_that_the_access_rules_keep(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], answered: bool, reason: str
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], answer: str | None, reason: str
 ) -> None:
     """The gate in front of a release answers with an error that names no task.
 
-    The claim that is still held shows the refusal, also when the answer did not arrive.
+    The claims that are still held show the refusal, also when no answer arrived. An
+    error from before the releases is no reason, and the same words are told once.
     """
     repo = git_repo(tmp_path / "repo")
-    (repo / "README.md").write_text("changed\n", encoding="utf-8")
-    git_run(repo, "add", "README.md")
+    files = {"T": "README.md", "U": "more.md"}
+    for name in files.values():
+        (repo / name).write_text("changed\n", encoding="utf-8")
+        git_run(repo, "add", name)
     git_run(repo, "commit", "-q", "-m", "changed")
     may_claim = AclPolicy([AclRule(CLAIM, "claim", "*"), AclRule(CLAIM, "path", "*")])
 
-    def lose_the_answer(data: dict[str, Any]) -> None:
-        if data.get("type") == MessageType.ERROR and not answered:
-            data["type"] = MessageType.CHAT
+    def answer_otherwise(data: dict[str, Any]) -> None:
+        if data.get("type") == MessageType.PRESENCE_UPDATE:
+            data.update(type=MessageType.ERROR, payload="an error from before the releases")
+        elif data.get("type") == MessageType.ERROR and answer is not None:
+            data.update(type=MessageType.ERROR if answer else MessageType.CHAT, payload=answer)
 
     with contextlib.chdir(repo):
         async with running_hub(SynapseHub(acl_policy=may_claim, require_acl=True)) as (hub, uri):
             claim = partial(run_git_claim, uri=uri, name="me", auto_release_on="commit")
-            assert await claim(task_id="T", paths=["README.md"]) == 0
-            async with claim_proxy(ClaimProxy(uri, transform=lose_the_answer)) as proxied:
+            for task, name in files.items():
+                assert await claim(task_id=task, paths=[name]) == 0
+            async with claim_proxy(ClaimProxy(uri, transform=answer_otherwise)) as proxied:
                 capsys.readouterr()
                 code = await run_git_release(uri=proxied, name="me", trigger="commit")
             out, told = capsys.readouterr()
-            assert set(hub.state.claims) == {"T"}
+            assert set(hub.state.claims) == set(files)
     assert code == RELEASE_REFUSED_EXIT_CODE
     assert "release requested" not in out
-    assert f"[me] The hub refused to release 'T': {reason}\n" in told
+    for task in files:
+        assert f"[me] The hub refused to release '{task}': {reason}\n" in told
 
 
 async def test_run_git_release_local_identity_failure_is_noop() -> None:

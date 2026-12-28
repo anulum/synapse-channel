@@ -187,6 +187,7 @@ def test_a_repository_name_is_kept_as_it_was_declared(address: str) -> None:
     [
         ("https://user@[x/name", "a credential"),
         ("HTTPS://user@host:99999/name", "a credential"),
+        ("http://user@host/name", "a credential"),
         ("ssh://git:secret@host:group/name", "a credential"),
         ("https://[x/name?access_token=x", "a query or fragment"),
         ("ssh://git@host:group/name#part", "a query or fragment"),
