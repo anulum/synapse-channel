@@ -170,9 +170,11 @@ class SynapseAgent(AgentLifecycleMixin, AgentDispatchMixin, AgentOutboundMixin, 
         never arrived — is detected and :meth:`connect` returns instead of blocking
         forever. Without this a waiter can linger for days holding a dead socket.
         Defaults to ``20.0``.
-    ping_timeout : float, default=20.0
+    ping_timeout : float, default=60.0
         Seconds to wait for a ping reply before dropping the connection. Defaults
-        to ``20.0``.
+        to ``60.0``. A hub that stands still because its disk does not answer
+        replies late, not never. A client that leaves in this time gives up its
+        name and has to register it again, together with all the others.
     delivery_capabilities : dict[str, str] | None, default=None
         Version-three modes this process can actually execute. ``None`` means
         sender-only compatibility; a mapping creates a fresh in-memory session
@@ -220,7 +222,7 @@ class SynapseAgent(AgentLifecycleMixin, AgentDispatchMixin, AgentOutboundMixin, 
         capability_card_lifetime_seconds: float = DEFAULT_CAPABILITY_CARD_LIFETIME_SECONDS,
         machine_identity: bool = True,
         ping_interval: float = 20.0,
-        ping_timeout: float = 20.0,
+        ping_timeout: float = 60.0,
         delivery_capabilities: dict[str, str] | None = None,
         persist_lease_epochs: bool = True,
         lease_epoch_root: Path | None = None,

@@ -211,7 +211,7 @@ def test_received_close_is_empty_when_this_side_closed() -> None:
 def test_ping_keepalive_defaults() -> None:
     agent = SynapseAgent("A")
     assert agent.ping_interval == 20.0
-    assert agent.ping_timeout == 20.0
+    assert agent.ping_timeout == 60.0
 
 
 async def test_connect_accepts_custom_ping_keepalive_on_real_hub() -> None:
