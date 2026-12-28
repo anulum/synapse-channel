@@ -18,11 +18,11 @@ clear. The figures below are reproducible from the repository.
 - The `tests/` tree contains unit and real runtime profiles. Test-function,
   module and surface counts in the README inventory describe the source tree;
   they do not prove that every module, platform or deployment was exercised.
-- CI enforces an aggregate line-and-branch coverage floor of **99.90%**.
+- CI enforces an aggregate line-and-branch coverage floor of **99.94%**.
   The combined Linux and Windows report for `8503f8ee` measured
   99.95209% in [CI run 52352864543](https://github.com/anulum/synapse-channel/actions/runs/52352864543).
-  The floor rises toward 100% and rounds down to report precision to account
-  for differences in a few timing-dependent lines. The files below 100% in
+  The floor rises toward 100%. It follows the complete reports, rounded down,
+  because a few timing-dependent lines differ between runs. The files below 100% in
   the published report are listed in [the coverage debt list](docs/coverage-debt.md).
   The Codecov badge rounds to a whole percent.
 - Tests are designed to be deterministic: time and remote transports are injected
@@ -48,7 +48,7 @@ Every change must clear these gates (run locally with `make preflight`):
 | Release claim hygiene | `tools/check_release_claim_hygiene.py --check` | configured prohibited prose patterns are absent; runtime claim qualification remains separate |
 | Commercial claim hygiene | `tools/check_commercial_claim_hygiene.py --check` | required licence-boundary and prohibited feature-split phrases are checked; this is not legal validation |
 | Types | `mypy` (strict) | no errors |
-| Tests + coverage | `pytest --cov` | pass, ≥ 99.90% |
+| Tests + coverage | `pytest --cov` | pass, ≥ 99.94% |
 | Licensing | `reuse lint` | REUSE 3.x compliant |
 | Spelling | `typos` | clean |
 | Security lint | `bandit` | clean |
@@ -57,7 +57,7 @@ Every change must clear these gates (run locally with `make preflight`):
 ## Coverage policy
 
 The coverage gate is configured in `pyproject.toml` (`[tool.coverage]`,
-`fail_under = 99.90`). Branch coverage is on. Its configured exclusion patterns
+`fail_under = 99.94`). Branch coverage is on. Its configured exclusion patterns
 cover `pragma: no cover`, the `__main__` guard, `TYPE_CHECKING`,
 `raise NotImplementedError` and `@overload`/`@typing.overload`. A pragma or
 matching pattern does not prove that code is non-executable. The coverage

@@ -39,7 +39,7 @@ from tools.pytest_shard_schedule import (
     validate_module_durations,
 )
 
-DEFAULT_COMPLETE_COVERAGE = 99.90
+DEFAULT_COMPLETE_COVERAGE = 99.94
 NATIVE_PREFIX = "tests/fixtures/opencode/metadata_denial_linux.py::"
 
 
