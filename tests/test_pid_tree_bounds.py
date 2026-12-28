@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 from _platform_caps import PROC_AVAILABLE, requires_proc
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, read_until
 from synapse_channel.host_sessions_accounting import account_process
 
 _FAN_OUT = """
@@ -42,8 +42,11 @@ def test_wide_process_tree_includes_root_in_limit() -> None:
     The parent is a process of its own: the test runner can have other live
     children, which would take places in the bounded result. The parent reports
     its own PID, because a Windows venv ``python.exe`` is a launcher and the
-    counter binds the interpreter that the launcher started.
+    counter binds the interpreter that the launcher started. The counter reads the
+    process table at most twice a second, so its first answer can be older than the
+    children; the test reads again until it is not.
     """
+    supported = PROC_AVAILABLE or sys.platform == "win32"
     # A native pipe reader keeps the fan-out lightweight where available.
     cat = shutil.which("cat")
     reader = (
@@ -62,14 +65,16 @@ def test_wide_process_tree_includes_root_in_limit() -> None:
             children = set(reported)
             assert len(children) == 64
             assert root == parent.pid or sys.platform == "win32"
-            observed = account_process(parent.pid)
+            observed = read_until(
+                lambda: account_process(parent.pid),
+                lambda seen: not supported or seen["tree_pids"] != [root],
+            )
             assert parent.poll() is None
         finally:
             parent.stdin.close()
         assert parent.wait(timeout=HANG_GUARD_SECONDS) == 0
     pids = observed["tree_pids"]
     assert isinstance(pids, list)
-    supported = PROC_AVAILABLE or sys.platform == "win32"
     status, count, prefix = ("observed", 64, [root]) if supported else ("unavailable", 0, [])
     assert observed["status"] == status
     assert pids[:1] == prefix

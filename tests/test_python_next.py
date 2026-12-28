@@ -129,6 +129,30 @@ def test_the_workflow_runs_weekly_or_by_hand_and_never_blocks_a_push() -> None:
     assert "--expected-shards 8" in text and "shard: [0, 1, 2, 3, 4, 5, 6, 7]" in text
 
 
+def test_a_failing_test_does_not_end_the_step_that_records_it() -> None:
+    """The runner's shell ends a step at the first failing command, so pytest's is caught."""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    calls = text.split("bash tools/run_delegated_tests.sh ")[1:]
+    assert len(calls) == 2
+    for call in calls:
+        command = call.split("\n", call.count("\\\n", 0, call.index("status=")) + 1)
+        assert command[-2].endswith("|| status=$?")
+
+
+def test_the_control_run_has_the_shards_packages_and_no_others() -> None:
+    """What the shard could not install stays absent, so only the interpreter differs."""
+    shard, control = (
+        WORKFLOW.read_text(encoding="utf-8")
+        .split('python-version: "3.16"')[-1]
+        .split("- name: List the failures that name no missing wheel")
+    )
+    control = control.split("actions/upload-artifact")[0]
+    assert 'python-version: "3.15"' in control
+    for lock in ("census/installable.txt", ".github/requirements/requirements-python-next.txt"):
+        assert f"-r {lock}" in shard and f"-r {lock}" in control
+    assert "requirements-ci-tpm.txt" in shard and "requirements-ci-tpm.txt" not in control
+
+
 def test_the_lane_replaces_the_test_plugin_only_while_the_lock_holds_an_older_one() -> None:
     """The lane's own pin comes after the lock's, and it goes with the first newer lock."""
     own = REQUIREMENTS / "requirements-python-next.txt"
@@ -137,7 +161,7 @@ def test_the_lane_replaces_the_test_plugin_only_while_the_lock_holds_an_older_on
     (locked,) = [entry for entry in lock if entry.name == pin.name]
     assert Version(locked.version) < Version(pin.version), f"remove {own.name} and its step"
     text = WORKFLOW.read_text(encoding="utf-8")
-    assert text.count(own.name) == 1
+    assert text.count(own.name) == 2  # the shard and its control run
     assert text.index("-r census/installable.txt") < text.index(own.name)
 
 
@@ -247,6 +271,39 @@ def test_a_fixture_message_counts_only_when_the_shard_could_not_prepare_it() -> 
     assert result.deltas == ["t::legacy"]
 
 
+def test_what_fails_in_the_control_run_too_is_listed_and_never_fails() -> None:
+    """A program that could not import a missing wheel reports only its exit status."""
+    record = _record(
+        {
+            "t::behind_a_program": "failed",
+            "t::real": "failed",
+            "t::new": "failed",
+            "t::ok": "passed",
+        },
+        messages={name: "assert 2 == 0" for name in ("t::behind_a_program", "t::real", "t::new")},
+        errors=[{"nodeid": "tests/test_x.py", "error": "ImportError: the extra is missing"}],
+    )
+    control = _record(
+        {"t::behind_a_program": "error", "t::real": "passed", "t::new": "failed"},
+        errors=[{"nodeid": "tests/test_x.py", "error": "ImportError: the extra is missing"}],
+    )
+    baseline = {"t::behind_a_program", "t::real", "t::ok"}
+    result = lane.compare([record], baseline=baseline, missing=[], controls=[control])
+    assert result.failed_in_control == ["t::behind_a_program", "t::new", "tests/test_x.py"]
+    assert result.deltas == ["t::real"]
+    assert not result.import_failures and not result.uncompared
+    summary = lane.render_summary(result, census={"python": "3.16", "missing": []}, source=SOURCE)
+    assert "### Not run: fails on 3.15 too without the missing wheels (3)" in summary
+
+
+@pytest.mark.parametrize(("exitstatus", "deltas"), [(1, 0), (2, 1), (3, 1), (4, 1), (5, 0)])
+def test_a_control_run_that_did_not_complete_excuses_nothing(exitstatus: int, deltas: int) -> None:
+    record = _record({"t::a": "failed"}, messages={"t::a": "assert 2 == 0"})
+    control = _record({"t::a": "failed"}, exitstatus=exitstatus)
+    result = lane.compare([record], baseline={"t::a"}, missing=[], controls=[control])
+    assert (len(result.deltas), result.failed) == (deltas, bool(deltas))
+
+
 def test_an_import_failure_or_an_unfinished_shard_is_a_delta() -> None:
     broken = _record(
         {},
@@ -312,6 +369,41 @@ def test_the_compare_command_fails_only_on_a_delta_and_summarises(tmp_path: Path
     _lay_out(tmp_path, "failed")
     assert lane.main(_compare_args(tmp_path)) == 1
     assert "Failed here, passed on 3.15 (1)" in (tmp_path / "summary.md").read_text("utf-8")
+
+
+def test_the_unexplained_failures_of_a_shard_run_again_and_are_compared(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The three commands of the lane agree on one shard, from its record to the verdict."""
+    _lay_out(tmp_path, "failed")
+    record = _record(
+        {"tests/test_m.py::a[x::y]": "failed", "t::a": "failed", "t::yaml": "error"},
+        messages={
+            "tests/test_m.py::a[x::y]": "assert 1 == 0",
+            "t::a": "assert 1 == 0",
+            "t::yaml": "No module named 'yaml'",
+        },
+        errors=[{"nodeid": "tests/test_z.py", "error": "ImportError: no such name"}],
+    )
+    shard = _write(tmp_path / "next/s0/outcomes-0.json", record)
+    listed, files = tmp_path / "unexplained.json", tmp_path / "files.txt"
+    command = ["unexplained", "--census", str(tmp_path / "census.json"), "--outcomes", str(shard)]
+    command += ["--capabilities", str(shard.parent / "capabilities-0.json")]
+    assert lane.main([*command, "--output", str(listed), "--files", str(files)]) == 0
+    assert capsys.readouterr().out == "count=3\n"
+    names = ["t::a", "tests/test_m.py::a[x::y]", "tests/test_z.py"]
+    assert json.loads(listed.read_text(encoding="utf-8")) == names
+    assert files.read_text(encoding="utf-8") == "t\ntests/test_m.py\ntests/test_z.py\n"
+
+    errors = [{"nodeid": "tests/test_z.py", "error": "ImportError: no such name"}]
+    control = _record(dict.fromkeys(names[:2], "failed"), errors=errors)
+    _write(tmp_path / "next/s0/control-0.json", control)
+    assert lane.main(_compare_args(tmp_path)) == 0
+    _write(tmp_path / "next/s0/control-0.json", control | {"exitstatus": 4})
+    assert lane.main(_compare_args(tmp_path)) == 1
+    assert "Control runs that did not complete, not used: pytest exit [4]." in (
+        tmp_path / "summary.md"
+    ).read_text("utf-8")
 
 
 def test_a_missing_shard_record_is_incomplete(tmp_path: Path) -> None:

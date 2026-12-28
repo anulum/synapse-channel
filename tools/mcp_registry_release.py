@@ -166,17 +166,19 @@ def load_contract(root: Path = REPO_ROOT, *, expect_version: str | None = None) 
 
 def fetch_json(url: str, timeout: float) -> Mapping[str, object]:
     """Fetch a public JSON object with bounded network and decoding failures."""
-    parsed = urlsplit(url)
+    # urlsplit refuses an invalid host itself and, since CPython 3.16, an invalid port too.
+    try:
+        parsed = urlsplit(url)
+        port = parsed.port
+    except ValueError as exc:
+        raise VerificationUnavailable(f"invalid HTTP evidence URL {url}: {exc}") from exc
     connection_type = {"http": HTTPConnection, "https": HTTPSConnection}.get(parsed.scheme)
     if connection_type is None or parsed.hostname is None:
         raise VerificationUnavailable(f"refusing non-HTTP evidence URL: {url}")
     target = parsed.path or "/"
     if parsed.query:
         target = f"{target}?{parsed.query}"
-    try:
-        connection = connection_type(parsed.hostname, port=parsed.port, timeout=timeout)
-    except ValueError as exc:
-        raise VerificationUnavailable(f"invalid HTTP evidence URL {url}: {exc}") from exc
+    connection = connection_type(parsed.hostname, port=port, timeout=timeout)
     try:
         connection.request(
             "GET",

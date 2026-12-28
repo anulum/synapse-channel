@@ -201,14 +201,49 @@ jobs:
         run: |
           set -uo pipefail
           files=$(python tools/python_next.py pytest-files --workflow .github/workflows/ci.yml)
+          status=0
           GITHUB_SHA="$SOURCE" bash tools/run_delegated_tests.sh python -m pytest tests \
             -p tools.pytest_shard -p tools.pytest_outcomes \
             --shard-index="$SHARD" --shard-count=8 --shard-output="shard-$SHARD.json" \
             --outcomes-output="outcomes-$SHARD.json" --continue-on-collection-errors \
-            -o "$files"
-          status=$?
+            -o "$files" || status=$?
           # The comparison judges the outcomes; a shard without a record is incomplete.
           test -s "outcomes-$SHARD.json" || exit 1
+          echo "pytest exit $status; judged by the comparison"
+      # A test that starts a program sees its exit status, not the import that failed in it.
+      # So the failures that name no missing wheel run once more on 3.15 with the same
+      # packages and the same absences: what fails there too is no 3.16 difference.
+      - name: List the failures that name no missing wheel
+        id: unexplained
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: >-
+          python tools/python_next.py unexplained --census census/census.json
+          --outcomes "outcomes-$SHARD.json" --capabilities "capabilities-$SHARD.json"
+          --output unexplained.json --files unexplained-files.txt >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: steps.unexplained.outputs.count != '0'
+        with:
+          python-version: "3.15"
+      - name: Run them on 3.15 without the missing wheels
+        if: steps.unexplained.outputs.count != '0'
+        env:
+          SOURCE: ${{ needs.baseline.outputs.source }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          python -m pip install --require-hashes --no-deps -r census/installable.txt
+          python -m pip install --require-hashes --no-deps --only-binary=:all: \
+            -r .github/requirements/requirements-python-next.txt
+          python -m pip install -e . --no-deps
+          files=$(python tools/python_next.py pytest-files --workflow .github/workflows/ci.yml)
+          mapfile -t modules < unexplained-files.txt
+          status=0
+          GITHUB_SHA="$SOURCE" bash tools/run_delegated_tests.sh python -m pytest "${modules[@]}" \
+            -p tools.pytest_outcomes --outcomes-only=unexplained.json \
+            --outcomes-output="control-$SHARD.json" --continue-on-collection-errors \
+            -o "$files" || status=$?
+          test -s "control-$SHARD.json" || exit 1
           echo "pytest exit $status; judged by the comparison"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
@@ -217,6 +252,7 @@ jobs:
           path: |
             outcomes-${{ matrix.shard }}.json
             capabilities-${{ matrix.shard }}.json
+            control-${{ matrix.shard }}.json
           if-no-files-found: warn
 
   compare:

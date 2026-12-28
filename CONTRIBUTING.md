@@ -312,13 +312,18 @@ packages and native session as `ci`. It is not a required check. It tests the ne
 main commit that has a green `ci` run and compares each test with that run's 3.15
 shards (`tools/python_next.py`, with outcomes from `tools/pytest_outcomes.py`):
 
-- It **fails** when a test that ran failed on the prerelease but passed on 3.15,
-  when a test module failed to import for any other reason than a missing
+- It **fails** when a test that ran failed on the prerelease but passed on 3.15 and
+  in the control run described below, when a test module failed to import for any other reason than a missing
   dependency, or when a shard did not run to its end.
 - It **reports, without failing**, every dependency of the hash lock that has no
   wheel for the prerelease yet, and every module or test that could not run without
   it, by name, and every test that passed on 3.15 but skipped itself on the
   prerelease. The lane adds no skip markers of its own.
+- Each shard runs the failures that name no missing dependency once more: the
+  **control run**, on 3.15, with the same packages installed and the same ones
+  absent. A test that starts a program sees only that program's exit status, not the
+  import that failed inside it. What fails in the control run too is listed by name
+  as not run. A control run that did not end properly excuses nothing.
 
 The lane replaces one locked package. CPython 3.16.0a3 has no
 `asyncio.get_event_loop_policy`, which `pytest-asyncio` 1.5.0 calls before every

@@ -451,6 +451,8 @@ def test_fetch_json_refuses_non_http_urls_and_connection_failures() -> None:
         fetch_json("file:///etc/passwd", 2.0)
     with pytest.raises(VerificationUnavailable, match="invalid HTTP evidence URL"):
         fetch_json("http://127.0.0.1:not-a-port/evidence", 2.0)
+    with pytest.raises(VerificationUnavailable, match="invalid HTTP evidence URL"):
+        fetch_json("http://[x/evidence", 2.0)
     with pytest.raises(VerificationUnavailable, match="cannot fetch"):
         fetch_json("http://127.0.0.1:1/evidence", 0.1)
 

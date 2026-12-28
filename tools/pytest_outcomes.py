@@ -16,6 +16,10 @@ An outcome is ``error`` when setup or teardown failed, ``failed`` when the test
 body failed, ``skipped`` when it was skipped, and ``passed`` otherwise. A worse
 phase wins: a test whose body passed but whose teardown failed is an ``error``.
 The end of the report of every failed or errored test is kept beside its outcome.
+
+``--outcomes-only PATH`` names a JSON list of node IDs and leaves every other collected
+test out. Naming the IDs as arguments would end the whole session when one of them is
+not found.
 """
 
 from __future__ import annotations
@@ -38,7 +42,9 @@ _RANK = {"passed": 0, "skipped": 1, "failed": 2, "error": 3}
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     """Register the output path of the outcome record."""
-    parser.getgroup("outcomes").addoption("--outcomes-output", type=Path)
+    group = parser.getgroup("outcomes")
+    group.addoption("--outcomes-output", type=Path)
+    group.addoption("--outcomes-only", type=Path)
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -46,6 +52,16 @@ def pytest_configure(config: pytest.Config) -> None:
     output = cast("Path | None", config.getoption("outcomes_output"))
     if output is not None:
         config.pluginmanager.register(OutcomeRecorder(output), "synapse-outcomes")
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Keep only the tests listed in the ``--outcomes-only`` file, when one was given."""
+    only = cast("Path | None", config.getoption("outcomes_only"))
+    if only is None:
+        return
+    wanted = set(json.loads(only.read_text(encoding="utf-8")))
+    config.hook.pytest_deselected(items=[item for item in items if item.nodeid not in wanted])
+    items[:] = [item for item in items if item.nodeid in wanted]
 
 
 def phase_outcome(when: str, outcome: str) -> str:

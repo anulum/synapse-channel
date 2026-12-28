@@ -95,6 +95,20 @@ def test_every_outcome_and_collection_failure_is_recorded(tmp_path: Path) -> Non
     assert "No module named 'yaml_that_does_not_exist'" in failure["error"]
 
 
+def test_only_the_listed_tests_run_and_an_unknown_name_ends_nothing(tmp_path: Path) -> None:
+    """A test that is gone would end the session when it is named as an argument."""
+    root = tmp_path / "listed"
+    root.mkdir()
+    (root / "pyproject.toml").write_text('[tool.pytest.ini_options]\naddopts = ""\n')
+    (root / "test_mixed.py").write_text(PROJECT["test_mixed.py"], encoding="utf-8")
+    (root / "only.json").write_text('["test_mixed.py::test_fails", "test_mixed.py::test_gone"]')
+    selection = ("--outcomes-only", "only.json", "--outcomes-output", "out.json")
+    result = _run(root, "-p", "tools.pytest_outcomes", *selection)
+    record = json.loads((root / "out.json").read_text(encoding="utf-8"))
+    assert record["tests"] == {"test_mixed.py::test_fails": "failed"}
+    assert result.returncode == record["exitstatus"] == 1
+
+
 def test_without_an_output_path_nothing_is_recorded(tmp_path: Path) -> None:
     root = tmp_path / "quiet"
     root.mkdir()

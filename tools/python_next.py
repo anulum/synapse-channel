@@ -8,7 +8,7 @@
 # SYNAPSE CHANNEL — the next CPython's lane: wheel census, baseline and test comparison
 """Run the test suite on the next CPython prerelease and compare it with 3.15.
 
-``python-next.yml`` uses three steps of this tool:
+``python-next.yml`` uses these steps of this tool:
 
 ``census``
     On the prerelease interpreter, decide for every pin of the hash-locked
@@ -27,7 +27,13 @@
     a test module failed to import for any reason other than a missing dependency,
     or when a shard did not complete. Only a delta fails the run. A module that
     could not import because a missing dependency has no wheel yet is listed by name
-    as *not run*.
+    as *not run*, and so is a test that fails in the control run too.
+``unexplained``
+    List the failures of one shard whose report names no missing dependency. The
+    shard then runs exactly these on 3.15, with the same packages installed and the
+    same ones absent: the **control run**. It is needed because a test that starts a
+    program reports that program's exit status, not the import that failed inside it.
+    What fails in the control run fails for a missing wheel, not for the prerelease.
 ``extract``
     Print the lock block of one pin, so the census can install ``packaging`` with
     its hash before anything else.
@@ -75,6 +81,9 @@ _REQUIREMENT = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==([^\s;\\]+)\s*(?:;\s*
 _MISSING_MODULE = re.compile(r"No module named '([\w.]+)'")
 _COMPLETE_EXIT = frozenset({0, 1})
 """pytest exit statuses of a shard that ran to its end (1: some test or module failed)."""
+_COMPLETE_CONTROL = _COMPLETE_EXIT | {5}
+"""The same of a control run, which may also find that none of its modules has a listed test."""
+_FAILED = frozenset({"failed", "error"})
 
 MAX_RELEASE_BYTES = 16_000_000
 """The most bytes read of one release's record on PyPI, which lists every file it has."""
@@ -301,6 +310,8 @@ class Comparison:
     skipped_here : list of str
         Tests that passed on 3.15 but skipped themselves here, for example because an
         optional dependency is missing. They never fail the run and are always listed.
+    failed_in_control : list of str
+        Tests and modules that failed here and also on 3.15 without the missing wheels.
     ran : int
         How many tests ran here.
     """
@@ -312,6 +323,7 @@ class Comparison:
     uncompared: list[str] = field(default_factory=list)
     skipped_here: list[str] = field(default_factory=list)
     ran: int = 0
+    failed_in_control: list[str] = field(default_factory=list)
 
     @property
     def failed(self) -> bool:
@@ -356,6 +368,53 @@ def not_run_cause(message: str, missing: Iterable[str], unavailable: Iterable[st
     return None
 
 
+def unexplained_failures(
+    record: Mapping[str, Any], missing: Sequence[str], unavailable: Sequence[str]
+) -> list[str]:
+    """Return the failed tests and modules of one shard that name no missing cause.
+
+    Parameters
+    ----------
+    record : mapping
+        The shard's outcome record.
+    missing : sequence of str
+        ``name==version`` pins without an accepted wheel.
+    unavailable : sequence of str
+        Names from :data:`CAPABILITIES` the shard could not prepare.
+
+    Returns
+    -------
+    list of str
+        Sorted node IDs, each a test or a module.
+    """
+    modules = {
+        failure["nodeid"]
+        for failure in record["collection_errors"]
+        if not_run_cause(failure["error"], missing, ()) is None
+    }
+    tests = {
+        nodeid
+        for nodeid, outcome in record["tests"].items()
+        if outcome in _FAILED
+        and not_run_cause(record["messages"].get(nodeid, ""), missing, unavailable) is None
+    }
+    return sorted(modules | tests)
+
+
+def control_failures(controls: Iterable[Mapping[str, Any]]) -> set[str]:
+    """Return what failed on 3.15 without the missing wheels, from the complete control runs.
+
+    A control run that did not end properly proves nothing, so its shard's failures keep
+    counting as differences of the prerelease.
+    """
+    failed: set[str] = set()
+    for record in controls:
+        if record["exitstatus"] in _COMPLETE_CONTROL:
+            failed |= {name for name, outcome in record["tests"].items() if outcome in _FAILED}
+            failed |= {failure["nodeid"] for failure in record["collection_errors"]}
+    return failed
+
+
 def incomplete_shards(
     records: Sequence[Mapping[str, Any]], *, expected: int | None = None
 ) -> list[str]:
@@ -390,28 +449,35 @@ def compare(
     baseline: set[str],
     missing: Sequence[str],
     unavailable: Sequence[str] = (),
+    controls: Sequence[Mapping[str, Any]] = (),
 ) -> Comparison:
-    """Measure the prerelease shard records against the 3.15 baseline."""
+    """Measure the prerelease shard records against the 3.15 baseline and the control runs."""
     result = Comparison(incomplete=incomplete_shards(records))
+    in_control = control_failures(controls)
     for record in records:
-        for failure in record["collection_errors"]:
-            cause = not_run_cause(failure["error"], missing, ())
-            if cause is None:
-                result.import_failures.append(failure["nodeid"])
-            else:
-                result.not_run.setdefault(cause, []).append(failure["nodeid"])
-        for nodeid, outcome in record["tests"].items():
-            result.ran += outcome != "skipped"
-            if outcome == "skipped" and nodeid in baseline:
-                result.skipped_here.append(nodeid)
-            if outcome not in {"failed", "error"}:
-                continue
-            cause = not_run_cause(record["messages"].get(nodeid, ""), missing, unavailable)
-            if cause is not None:
-                result.not_run.setdefault(cause, []).append(nodeid)
+        unexplained = set(unexplained_failures(record, missing, unavailable))
+        modules = {failure["nodeid"]: failure["error"] for failure in record["collection_errors"]}
+        failed = {name for name, outcome in record["tests"].items() if outcome in _FAILED}
+        for nodeid in (modules.keys() | failed) - unexplained:
+            text = modules.get(nodeid) or record["messages"][nodeid]
+            cause = str(not_run_cause(text, missing, unavailable))
+            result.not_run.setdefault(cause, []).append(nodeid)
+        result.failed_in_control += unexplained & in_control
+        for nodeid in unexplained - in_control:
+            if nodeid in modules:
+                result.import_failures.append(nodeid)
             else:
                 (result.deltas if nodeid in baseline else result.uncompared).append(nodeid)
-    for values in (result.deltas, result.import_failures, result.uncompared, result.skipped_here):
+        skipped = {name for name, outcome in record["tests"].items() if outcome == "skipped"}
+        result.skipped_here += skipped & baseline
+        result.ran += len(record["tests"]) - len(skipped)
+    for values in (
+        result.deltas,
+        result.import_failures,
+        result.uncompared,
+        result.skipped_here,
+        result.failed_in_control,
+    ):
         values.sort()
     return result
 
@@ -439,6 +505,7 @@ def render_summary(
         ("Shards that did not complete", comparison.incomplete),
         ("Failed here, not passed on 3.15 (not compared)", comparison.uncompared),
         ("Skipped here, passed on 3.15", comparison.skipped_here),
+        ("Not run: fails on 3.15 too without the missing wheels", comparison.failed_in_control),
     ]
     for title, items in sections:
         if items:
@@ -542,18 +609,36 @@ def _cmd_census(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_unexplained(args: argparse.Namespace) -> int:
+    census = json.loads(Path(args.census).read_text(encoding="utf-8"))
+    record = json.loads(Path(args.outcomes).read_text(encoding="utf-8"))
+    unavailable = unavailable_capabilities(
+        [json.loads(Path(args.capabilities).read_text(encoding="utf-8"))]
+    )
+    nodeids = unexplained_failures(record, census["missing"], unavailable)
+    files = sorted({nodeid.split("::")[0] for nodeid in nodeids})
+    Path(args.output).write_text(json.dumps(nodeids, indent=1) + "\n", encoding="utf-8")
+    Path(args.files).write_text("".join(f"{name}\n" for name in files), encoding="utf-8")
+    print(f"count={len(nodeids)}")
+    return 0
+
+
 def _cmd_compare(args: argparse.Namespace) -> int:
     census = json.loads(Path(args.census).read_text(encoding="utf-8"))
     records = _load_json_files(Path(args.outcomes), "outcomes*.json")
     unavailable = unavailable_capabilities(
         _load_json_files(Path(args.capabilities), "capabilities*.json")
     )
+    controls = _load_json_files(Path(args.outcomes), "control*.json")
     artifacts = _load_json_files(Path(args.baseline), "artifact.json")
     comparison: Comparison | None = None
     refused = False
     notes = [f"Capability not prepared: {name}." for name in unavailable]
     if not records:
         notes.append("No prerelease shard record was found.")
+    unfinished = [r["exitstatus"] for r in controls if r["exitstatus"] not in _COMPLETE_CONTROL]
+    if unfinished:
+        notes.append(f"Control runs that did not complete, not used: pytest exit {unfinished}.")
     if artifacts:
         try:
             passed = baseline_passed(artifacts, source=args.source, lane="linux-3.15")
@@ -562,7 +647,11 @@ def _cmd_compare(args: argparse.Namespace) -> int:
             refused = True
         else:
             comparison = compare(
-                records, baseline=passed, missing=census["missing"], unavailable=unavailable
+                records,
+                baseline=passed,
+                missing=census["missing"],
+                unavailable=unavailable,
+                controls=controls,
             )
     # A run that did not complete fails whether or not a baseline was there to compare.
     problems = incomplete_shards(records, expected=args.expected_shards)
@@ -600,6 +689,13 @@ def build_parser() -> argparse.ArgumentParser:
     census.add_argument("--output", required=True)
     census.add_argument("--filtered", required=True)
     census.set_defaults(func=_cmd_census)
+    unexplained = sub.add_parser("unexplained", help="list the failures no missing wheel explains")
+    unexplained.add_argument("--census", required=True)
+    unexplained.add_argument("--outcomes", required=True)
+    unexplained.add_argument("--capabilities", required=True)
+    unexplained.add_argument("--output", required=True)
+    unexplained.add_argument("--files", required=True)
+    unexplained.set_defaults(func=_cmd_unexplained)
     comparison = sub.add_parser("compare", help="measure the shards against the 3.15 baseline")
     comparison.add_argument("--census", required=True)
     comparison.add_argument("--outcomes", required=True)

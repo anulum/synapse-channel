@@ -563,7 +563,10 @@ def test_a_mode_and_a_baseline_choice_are_both_required(repo: Repo) -> None:
         check=False,
     )
     assert done.returncode == 2
-    assert "one of the arguments --baseline --no-baseline --walk-from is required" in done.stderr
+    # argparse words this differently from CPython 3.16 on; both name the three options.
+    error = done.stderr.splitlines()[-1]
+    assert "required" in error
+    assert all(option in error for option in ("--baseline", "--no-baseline", "--walk-from"))
 
 
 def test_this_repository_meets_its_own_structure_budget() -> None:
