@@ -304,8 +304,9 @@ class HubClientRegistry:
     def revoke_other_claims(self, name: str, websocket: Any) -> None:
         """Refuse every claim on ``name`` that is not decided yet, except that of ``websocket``.
 
-        Its proof gave the name its first key. The others were admitted without one, and so
-        were the claims on the release connection, which has to prove the same key.
+        Its proof gave the name its first key. The other claims were admitted before the name
+        had one, whatever they brought with them. The same holds for the claims on the
+        release connection, which has to prove the same key.
         """
         for claimed in (name, release_connection_name(name)):
             others = (claim for claim in self.undecided_claims(claimed) if claim is not websocket)
@@ -793,7 +794,8 @@ class HubClientRegistry:
         comes before the ownership gate, so nothing can change between the gate and
         the binding. A claim whose name was revoked, or first pinned to a key, while
         it was decided is refused, and so is one whose own connection ended while it
-        waited. A connection that has ended never evicts a live holder.
+        waited. A connection that the hub knows to have ended never evicts a live holder.
+        A client that was killed has told nobody, so its takeover can still do so.
 
         A first claim sets ``agent_sockets`` and ``socket_agent`` in one step, before
         its registration is complete, so a second claim on the name meets a holder.

@@ -167,6 +167,9 @@ names it. A version may stay behind only with a reason in this list:
 - **The editors of the OpenCode journeys** (`integrations/opencode/compatibility.json`):
   Neovim, Emacs, Zed and IntelliJ IDEA with their extensions. A version is admitted
   after its journey has passed in the real editor.
+- **`pymdown-extensions` 12.3 and `rpds-py` 2026.9.1** stand in the development lock
+  beside the newest releases. They serve Python below 3.11.5 and below 3.12, for which
+  their makers publish nothing newer. The documentation is built with a newer Python.
 - **Old on purpose:** the lowest supported dependencies, two earlier releases of this
   package and the Wasmtime fixture. These locks test old versions.
 

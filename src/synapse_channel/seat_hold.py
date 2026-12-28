@@ -43,7 +43,8 @@ long as its agent runs:
   fail-closed. The time in which the hub gave no answer says nothing about the name
   and is never counted. Until then, and while a hub keeps failing, a second holder
   is not recognised and both agents run; that is chosen over ending a healthy agent
-  because of its own old connection. A second holder is refused at its own start.
+  because of its own old connection. A second holder that starts while the first one is
+  connected is refused at once.
 
 A restore that waits :data:`RESTORE_GRACE_SECONDS` after a hub start gives every
 live holder the time to register again before it tries a name.
