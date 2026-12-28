@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import json
 import sys
 from collections.abc import AsyncIterator, Callable
@@ -511,16 +512,18 @@ async def test_run_git_release_keeps_same_owner_claim_in_other_worktree(tmp_path
         assert "AWAY" in hub.state.claims
 
 
-@pytest.mark.parametrize("fault", ["lost", "invalid-identity", "non-mapping-snapshot"])
+@pytest.mark.parametrize("fault", ["ended", "lost", "invalid-identity", "non-mapping-snapshot"])
 async def test_run_git_release_retains_claim_when_snapshot_cannot_authorize_it(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], fault: str
 ) -> None:
-    """Actual hook reads never release on missing or malformed scope evidence."""
+    """Actual hook reads never release on missing or malformed scope evidence.
+
+    A hub that gave no list of the claims is reported like one that was not reached.
+    """
     repo = git_repo(tmp_path / "repo")
     (repo / "README.md").write_text("changed\n", encoding="utf-8")
     git_run(repo, "add", "README.md")
     git_run(repo, "commit", "-q", "-m", "changed")
-    monkeypatch.chdir(repo)
 
     def damage(data: dict[str, Any]) -> None:
         if data.get("type") == "state_snapshot":
@@ -529,30 +532,38 @@ async def test_run_git_release_retains_claim_when_snapshot_cannot_authorize_it(
             else:
                 data["snapshot"]["active_claims"][0]["path_identity"] = {"version": 999}
 
-    async with running_hub() as (hub, upstream):
-        assert (
-            await run_git_claim(
-                uri=upstream,
-                name="me",
-                task_id="T",
-                paths=["README.md"],
-                auto_release_on="commit",
+    with contextlib.chdir(repo):
+        async with running_hub() as (hub, upstream):
+            assert (
+                await run_git_claim(
+                    uri=upstream,
+                    name="me",
+                    task_id="T",
+                    paths=["README.md"],
+                    auto_release_on="commit",
+                )
+                == 0
             )
-            == 0
-        )
-        original = hub.state.claims["T"].as_persisted_dict()
-        proxy = ClaimProxy(
-            upstream,
-            drop_grants=False,
-            drop_snapshots=fault == "lost",
-            transform=damage if fault != "lost" else None,
-        )
-        async with claim_proxy(proxy) as uri:
-            assert await run_git_release(uri=uri, name="me", trigger="commit") == 0
-        assert hub.state.claims["T"].as_persisted_dict() == original
-        assert proxy.requests.count("release") == 0
-        assert await run_git_release(uri=upstream, name="me", trigger="commit") == 0
-        await _wait_until(lambda: "T" not in hub.state.claims)
+            original = hub.state.claims["T"].as_persisted_dict()
+            proxy = ClaimProxy(
+                upstream,
+                drop_grants=False,
+                drop_snapshots=fault == "lost",
+                transform=damage if fault in {"invalid-identity", "non-mapping-snapshot"} else None,
+                ends_at_question=(4013, "identity proof required") if fault == "ended" else None,
+            )
+            async with claim_proxy(proxy) as uri:
+                capsys.readouterr()
+                listed = fault == "invalid-identity"
+                code = await run_git_release(uri=uri, name="me", trigger="commit")
+                assert code == (0 if listed else RELEASE_UNREACHABLE_EXIT_CODE)
+                told = capsys.readouterr().err
+                silent = f"[me] The hub at {uri} did not say which claims are held."
+                assert (silent in told, "Claims of me may stay held." in told) == (not listed,) * 2
+            assert hub.state.claims["T"].as_persisted_dict() == original
+            assert proxy.requests.count("release") == 0
+            assert await run_git_release(uri=upstream, name="me", trigger="commit") == 0
+            await _wait_until(lambda: "T" not in hub.state.claims)
 
 
 async def test_run_git_release_local_identity_failure_is_noop() -> None:

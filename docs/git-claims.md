@@ -397,7 +397,8 @@ ownership-lease file, a token file, a replay ledger, or a pid under that name.
 
 The hub never parses Git or source: it receives only an ordinary release. The
 hook never blocks a commit. When the hub cannot be reached, including a name
-conflict that lasts for the whole registration budget, `git-release` exits 69
+conflict that lasts for the whole registration budget, or when it ends the
+connection or gives no answer before it has listed the claims, `git-release` exits 69
 and writes a warning to standard error. 69 is the usual service-unavailable
 status; 75 is already the waker's reload code. Claim task ids are not stored in
 the repository, so the warning says that claims of this name may stay held,

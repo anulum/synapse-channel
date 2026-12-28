@@ -32,6 +32,7 @@ class ClaimProxy:
     transform: Callable[[dict[str, Any]], None] | None = None
     requests: list[str] = field(default_factory=list)
     preserve_registration: bool = True
+    ends_at_question: tuple[int, str] | None = None
 
     async def handle(self, downstream: ServerConnection) -> None:
         """Forward both directions and join all connection tasks on exit."""
@@ -54,6 +55,9 @@ class ClaimProxy:
                         and data.get("type") == "state_request"
                     ):
                         registration_id = data.get("request_id")
+                    elif self.ends_at_question and data.get("type") == "state_request":
+                        await downstream.close(*self.ends_at_question)
+                        return
                     await upstream.send(raw)
 
             async def replies() -> None:

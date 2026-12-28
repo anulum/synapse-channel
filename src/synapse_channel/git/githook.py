@@ -357,14 +357,21 @@ def _paths_overlap(
     return False
 
 
-def _report_unreached_release(*, name: str, uri: str, changed: list[str]) -> int:
+def _report_unreached_release(*, name: str, uri: str, changed: list[str], reached: bool) -> int:
     """Warn that this release did not happen and return the unreached code.
+
+    A hub that was ``reached`` ended the connection or gave no answer in time.
 
     Claim task ids are not stored in the repository. The warning says the claims
     of ``name`` may stay held, names the paths this commit changed when git
     reported any, and prints the manual ``synapse release`` command.
     """
-    print(f"[{name}] Could not reach hub at {uri}.", file=sys.stderr)
+    problem = (
+        f"The hub at {uri} did not say which claims are held."
+        if reached
+        else f"Could not reach hub at {uri}."
+    )
+    print(f"[{name}] {problem}", file=sys.stderr)
     if changed:
         listed = ", ".join(changed)
         print(
@@ -476,6 +483,21 @@ async def _bind_release_agent(
     return agent, conn_task, snapshots
 
 
+async def _listed_claims(agent: Any, snapshots: list[dict[str, Any]]) -> list[Any] | None:
+    """Ask the hub which claims are held; ``None`` when it did not say it.
+
+    No answer is not the answer that nothing is held.
+    """
+    if agent is None:
+        return None
+    await agent.request_state()
+    for _ in range(40):
+        if snapshots:
+            return snapshots[-1].get("active_claims") or []
+        await asyncio.sleep(0.05)
+    return None
+
+
 async def _close_release_connection(agent: Any, conn_task: asyncio.Task[None] | None) -> None:
     """Join a release connection when one was opened."""
     if agent is not None:
@@ -499,8 +521,9 @@ async def run_git_release(
 
     A hook must never block a commit, so the installed hook keeps ``|| true``.
     An unreachable hub, including a name conflict that outlasts the registration
-    budget, is still not a successful release: this function warns on stderr and
-    returns :data:`RELEASE_UNREACHABLE_EXIT_CODE`. Only a git failure before the
+    budget, is still not a successful release, and neither is a hub that ends the
+    connection or does not answer before it has listed the claims: this function warns
+    on stderr and returns :data:`RELEASE_UNREACHABLE_EXIT_CODE`. Only a git failure before the
     hub is contacted returns ``1``.
 
     Parameters
@@ -531,7 +554,8 @@ async def run_git_release(
     -------
     int
         ``0`` when the release ran, including when no claim matched;
-        :data:`RELEASE_UNREACHABLE_EXIT_CODE` when the hub could not be reached;
+        :data:`RELEASE_UNREACHABLE_EXIT_CODE` when the hub could not be reached or
+        did not list the claims;
         ``1`` when git fails before the hub is contacted.
     """
     try:
@@ -564,15 +588,12 @@ async def run_git_release(
         ready_timeout=ready_timeout,
     )
     try:
-        if agent is None:
-            return _report_unreached_release(name=name, uri=uri, changed=changed)
-        await agent.request_state()
-        for _ in range(40):
-            if snapshots:
-                break
-            await asyncio.sleep(0.05)
+        claims = await _listed_claims(agent, snapshots)
+        if claims is None:
+            return _report_unreached_release(
+                name=name, uri=uri, changed=changed, reached=agent is not None
+            )
         released: list[str] = []
-        claims = (snapshots[-1].get("active_claims") or []) if snapshots else []
         candidates = release_candidates(
             claims,
             name=name,

@@ -20,6 +20,15 @@ In order of likelihood:
   (`synapse hub --port 8899`) and point clients at it.
 - **It is a secured hub and you sent no token** — see [authentication](#a-secured-hub-refuses-me) below.
 
+## `[NAME] The hub at … did not say which claims are held.`
+
+`synapse git-release` signed in, but the hub ended the connection or did not answer within
+two seconds. Nothing was released. The command exits 69, says that claims of that name may
+stay held and prints the `synapse release` command. The hub ends the connection for example
+when the seat proves its first key at the same moment; the hook of the next commit then
+works again. When it happens at every commit, look at the load of the hub's machine and at
+the hub's log.
+
 ## `[NAME] The hub at … did not answer the opening of the connection within …`
 
 Nothing refused the connection, and nothing answered it. A machine accepts connections
