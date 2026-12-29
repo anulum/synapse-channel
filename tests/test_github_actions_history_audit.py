@@ -607,3 +607,167 @@ def test_ambiguous_reason_names_the_title_when_the_number_is_present() -> None:
         "dynamic title of no recognised form"
         in json.loads(audit_to_json(_classify(rows)))["runs"][0]["reason"]
     )
+
+
+# The three preview runs that were started by hand on 28 and 29 December 2026. The
+# first failed, the second put itself off while other runs were busy, the third ran.
+PREVIEW = "python-next"
+DECIDING = "Compare with the green 3.15 lane"
+PREVIEW_FAILURE = {
+    "databaseId": 52386936792,
+    "conclusion": "failure",
+    "status": "completed",
+    "workflowName": PREVIEW,
+    "workflowDatabaseId": 446322388,
+    "headSha": "38ad4540509ec04a795b58ba4ae0db84d4c4a693",
+    "headBranch": "main",
+    "createdAt": "2026-12-28T21:14:15Z",
+    "event": "workflow_dispatch",
+    "displayTitle": PREVIEW,
+}
+PREVIEW_PUT_OFF = {
+    **PREVIEW_FAILURE,
+    "databaseId": 52429689273,
+    "conclusion": "success",
+    "headSha": "149148d1ec597b0c11355a7084b9a36fe3f56a04",
+    "createdAt": "2026-12-29T02:00:58Z",
+}
+PREVIEW_SUCCESS = {
+    **PREVIEW_PUT_OFF,
+    "databaseId": 52432393214,
+    "createdAt": "2026-12-29T02:21:20Z",
+}
+JOBS_PUT_OFF = {
+    "databaseId": 52429689273,
+    "jobs": [
+        {"name": "Choose the commit and check the runner pool", "conclusion": "success"},
+        {"name": "Census of the lock on the prerelease", "conclusion": "skipped"},
+        {"name": "Shard ${{ matrix.shard }} on the prerelease", "conclusion": "skipped"},
+        {"name": DECIDING, "conclusion": "skipped"},
+    ],
+}
+JOBS_SUCCESS = {
+    "databaseId": 52432393214,
+    "jobs": [
+        {"name": "Choose the commit and check the runner pool", "conclusion": "success"},
+        {"name": "Census of the lock on the prerelease", "conclusion": "success"},
+        *({"name": f"Shard {n} on the prerelease", "conclusion": "success"} for n in range(8)),
+        {"name": DECIDING, "conclusion": "success"},
+    ],
+}
+
+
+def _audit(
+    folder: Path,
+    capsys: pytest.CaptureFixture[str],
+    runs: list[dict[str, object]],
+    jobs: list[dict[str, object]] | None,
+) -> tuple[int, dict[int, tuple[str, str]]]:
+    """Run the command as the workflow does and return its status and rows."""
+    history = folder / "history.json"
+    history.write_text(json.dumps(runs), encoding="utf-8")
+    command = ["--input", str(history), "--deciding-job", f"{PREVIEW}={DECIDING}"]
+    if jobs is not None:
+        collected = folder / "jobs.json"
+        collected.write_text(json.dumps(jobs), encoding="utf-8")
+        command += ["--jobs", str(collected)]
+    status = main(command)
+    rows = json.loads(capsys.readouterr().out)["runs"]
+    return status, {row["databaseId"]: (row["bucket"], row["reason"]) for row in rows}
+
+
+def test_a_preview_that_put_itself_off_repairs_no_failure(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    status, rows = _audit(
+        tmp_path, capsys, [PREVIEW_FAILURE, PREVIEW_PUT_OFF], [JOBS_PUT_OFF, JOBS_SUCCESS]
+    )
+
+    assert status == 1
+    assert rows[52386936792][0] == "unresolved_failure"
+    assert rows[52429689273][0] == "other_completed"
+    assert "put its work off" in rows[52429689273][1]
+
+
+def test_a_preview_whose_deciding_job_passed_repairs_the_failure(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    status, rows = _audit(
+        tmp_path,
+        capsys,
+        [PREVIEW_SUCCESS, PREVIEW_PUT_OFF, PREVIEW_FAILURE],
+        [JOBS_PUT_OFF, JOBS_SUCCESS],
+    )
+
+    assert status == 0
+    assert {number: bucket for number, (bucket, _) in rows.items()} == {
+        52386936792: "resolved_failure",
+        52429689273: "other_completed",
+        52432393214: "clean_success",
+    }
+
+
+def test_a_preview_that_only_put_itself_off_is_no_failure(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    status, rows = _audit(tmp_path, capsys, [PREVIEW_PUT_OFF], [JOBS_PUT_OFF])
+
+    assert (status, rows[52429689273][0]) == (0, "other_completed")
+
+
+@pytest.mark.parametrize("jobs", [None, [], [JOBS_PUT_OFF]])
+def test_a_success_whose_jobs_were_not_collected_stays_open(
+    jobs: list[dict[str, object]] | None, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    status, rows = _audit(tmp_path, capsys, [PREVIEW_FAILURE, PREVIEW_SUCCESS], jobs)
+
+    assert status == 1
+    assert rows[52386936792][0] == "unresolved_failure"
+    assert rows[52432393214][0] == "unresolved_ambiguous"
+    assert "not collected" in rows[52432393214][1]
+
+
+def test_a_deciding_job_is_asked_of_its_own_workflow_only(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    status, rows = _audit(
+        tmp_path,
+        capsys,
+        [
+            _run(1, "failure", "2026-07-11T00:00:00Z"),
+            _run(2, "success", "2026-07-11T01:00:00Z"),
+        ],
+        [],
+    )
+
+    assert status == 0
+    assert (rows[1][0], rows[2][0]) == ("resolved_failure", "clean_success")
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"databaseId": 1, "jobs": []},
+        [1],
+        [{"databaseId": True, "jobs": []}],
+        [{"databaseId": "1", "jobs": []}],
+        [{"databaseId": 1}],
+        [{"databaseId": 1, "jobs": ["Compare"]}],
+        [{"databaseId": 1, "jobs": [{"conclusion": "success"}]}],
+        [{"databaseId": 1, "jobs": [{"name": DECIDING, "conclusion": 1}]}],
+    ],
+)
+def test_a_job_list_of_another_shape_is_refused(payload: object) -> None:
+    with pytest.raises(ValueError, match="Workflow"):
+        MODULE.jobs_from_json(json.dumps(payload))
+
+
+@pytest.mark.parametrize("value", ["python-next", "=job", "python-next="])
+def test_a_deciding_job_without_both_names_is_refused(
+    value: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as stopped:
+        main(["--input", "-", "--deciding-job", value])
+
+    assert stopped.value.code == 2
+    assert "expected WORKFLOW=JOB" in capsys.readouterr().err

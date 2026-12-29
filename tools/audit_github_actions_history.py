@@ -49,6 +49,17 @@ identity repairs nothing. A run list collected without ``workflowDatabaseId``
 therefore resolves no failure at all, and one collected without
 ``displayTitle`` resolves no dynamic failure.
 
+A run that did nothing
+----------------------
+A workflow may end with success although it put its work off: its first job
+sees a busy runner pool and every other job is skipped. The run list does not
+show this. ``--deciding-job WORKFLOW=JOB`` names the job that such a workflow
+ends with when it did its work, and ``--jobs`` gives the jobs of its runs, a
+JSON array of ``{"databaseId": …, "jobs": [{"name": …, "conclusion": …}]}``.
+A success whose deciding job did not succeed is ``other_completed``: it is no
+failure and it repairs none. A success whose jobs were not collected is
+``unresolved_ambiguous``.
+
 Output
 ------
 Schema ``synapse-actions-history-audit.v2``: the excluded workflow names, a
@@ -67,7 +78,7 @@ import json
 import re
 import sys
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -106,6 +117,8 @@ class WorkflowRun:
     created_at: datetime
     event: str
     display_title: str = ""
+    decided: bool | None = True
+    """Whether a success did its work: None when its jobs were not collected."""
 
     @property
     def surface(self) -> str | None:
@@ -214,6 +227,70 @@ def workflow_runs_from_json(text: str) -> tuple[WorkflowRun, ...]:
     return tuple(runs)
 
 
+def jobs_from_json(text: str) -> dict[int, dict[str, str]]:
+    """Parse the collected jobs into the conclusions of each run's jobs.
+
+    Parameters
+    ----------
+    text : str
+        A JSON array of ``{"databaseId": …, "jobs": [{"name": …, "conclusion": …}]}``.
+
+    Returns
+    -------
+    dict[int, dict[str, str]]
+        For each run number, its job names with their conclusions.
+    """
+    loaded = json.loads(text)
+    if not isinstance(loaded, list):
+        raise ValueError("Workflow jobs JSON must be an array.")
+    collected: dict[int, dict[str, str]] = {}
+    for item in loaded:
+        run_id = item.get("databaseId") if isinstance(item, Mapping) else None
+        jobs = item.get("jobs") if isinstance(item, Mapping) else None
+        if (
+            isinstance(run_id, bool)
+            or not isinstance(run_id, int)
+            or not isinstance(jobs, list)
+            or not all(isinstance(job, Mapping) for job in jobs)
+        ):
+            raise ValueError("Workflow jobs entries must hold a run number and a list of jobs.")
+        collected[run_id] = {
+            _required_text(job, "name"): _optional_text(job, "conclusion") for job in jobs
+        }
+    return collected
+
+
+def with_deciding_jobs(
+    runs: Sequence[WorkflowRun],
+    deciding: Mapping[str, str],
+    jobs: Mapping[int, Mapping[str, str]],
+) -> tuple[WorkflowRun, ...]:
+    """Say of each success whether the job that shows its work succeeded.
+
+    Parameters
+    ----------
+    runs : Sequence[WorkflowRun]
+        The bounded history.
+    deciding : Mapping[str, str]
+        For each workflow name that may put its work off, the job that ends it.
+    jobs : Mapping[int, Mapping[str, str]]
+        The collected job conclusions of each run.
+
+    Returns
+    -------
+    tuple[WorkflowRun, ...]
+        The runs in the given order; a run of another workflow is unchanged.
+    """
+    answer: list[WorkflowRun] = []
+    for run in runs:
+        job = deciding.get(run.workflow_name)
+        if job is not None and run.conclusion == "success":
+            own = jobs.get(run.database_id)
+            run = replace(run, decided=None if own is None else own.get(job) == "success")
+        answer.append(run)
+    return tuple(answer)
+
+
 def _later_success_exists(run: WorkflowRun, runs: Sequence[WorkflowRun]) -> bool:
     key = run.repair_key
     if key is None:
@@ -223,6 +300,7 @@ def _later_success_exists(run: WorkflowRun, runs: Sequence[WorkflowRun]) -> bool
         and candidate.chronology_key > run.chronology_key
         and candidate.status == "completed"
         and candidate.conclusion == "success"
+        and candidate.decided is True
         for candidate in runs
     )
 
@@ -264,6 +342,14 @@ def classify_workflow_runs(
         if run.status != "completed":
             bucket = "in_progress"
             reason = "Run is not completed; it remains live evidence."
+        elif run.conclusion == "success" and run.decided is None:
+            bucket = "unresolved_ambiguous"
+            reason = "The jobs of this success were not collected; whether it did its work is open."
+        elif run.conclusion == "success" and not run.decided:
+            bucket = "other_completed"
+            reason = (
+                "Run put its work off: its deciding job did not succeed, so it repairs nothing."
+            )
         elif run.conclusion == "success":
             bucket = "clean_success"
             reason = "Run completed successfully."
@@ -344,6 +430,13 @@ def _read_input(path: str) -> str:
     return Path(path).read_text(encoding="utf-8")
 
 
+def _deciding_job(value: str) -> tuple[str, str]:
+    workflow, separator, job = value.partition("=")
+    if not (workflow and separator and job):
+        raise argparse.ArgumentTypeError("expected WORKFLOW=JOB")
+    return workflow, job
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Classify one run-list and return nonzero for unresolved history."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -354,8 +447,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=[],
         help="Workflow name omitted from classification; repeatable.",
     )
+    parser.add_argument(
+        "--deciding-job",
+        action="append",
+        default=[],
+        type=_deciding_job,
+        metavar="WORKFLOW=JOB",
+        help="Job that must have succeeded for a success of this workflow to count; repeatable.",
+    )
+    parser.add_argument("--jobs", help="JSON path with the jobs of the runs of those workflows.")
     args = parser.parse_args(argv)
-    runs = workflow_runs_from_json(_read_input(args.input))
+    runs = with_deciding_jobs(
+        workflow_runs_from_json(_read_input(args.input)),
+        dict(args.deciding_job),
+        {} if args.jobs is None else jobs_from_json(_read_input(args.jobs)),
+    )
     classified = classify_workflow_runs(runs, excluded_workflows=args.exclude_workflow)
     print(audit_to_json(classified, excluded_workflows=args.exclude_workflow))
     return 1 if has_unresolved_runs(classified) else 0

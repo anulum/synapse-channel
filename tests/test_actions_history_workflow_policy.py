@@ -48,6 +48,22 @@ def test_history_query_and_classifier_are_bounded_and_fail_visible() -> None:
     assert "retention-days: 30" in text
 
 
+def test_preview_runs_are_judged_by_the_job_that_ends_them() -> None:
+    """The audit asks for a job that ``python-next`` really ends with when it ran."""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    asked = re.findall(r'--deciding-job "([^"=]+)=([^"]+)"', text)
+    assert [workflow for workflow, _ in asked] == ["python-next"]
+
+    preview = (WORKFLOW.parent / "python-next.yml").read_text(encoding="utf-8")
+    assert "\nname: python-next\n" in preview
+    last = re.findall(r"^  ([a-z]+):\n    name: (.+)$", preview, flags=re.MULTILINE)[-1]
+    assert last == ("compare", asked[0][1])
+
+    collect, judge = text.index("> actions-history-jobs.json"), text.index("--jobs actions-history")
+    assert collect < judge
+    assert 'select(.workflowName == "python-next" and .conclusion == "success")' in text
+
+
 def test_history_workflow_uses_only_expected_sha_pinned_actions() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
     actions = re.findall(r"uses: ([^\s@]+)@([0-9a-f]{40})(?:\s|$)", text)

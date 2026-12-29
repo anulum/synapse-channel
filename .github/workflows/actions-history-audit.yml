@@ -46,10 +46,26 @@ jobs:
           --limit 500
           --json databaseId,conclusion,status,workflowName,workflowDatabaseId,headSha,headBranch,createdAt,event,displayTitle
           > actions-history.json
+      # python-next puts itself off while the runner pool is busy and still ends with
+      # success; only its jobs show whether anything ran.
+      - name: Collect the jobs of the preview runs that ended with success
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          jq -r '.[] | select(.workflowName == "python-next" and .conclusion == "success")
+            | .databaseId' actions-history.json > preview-runs.txt
+          while read -r run_id; do
+            gh api "repos/$REPO/actions/runs/$run_id/jobs?per_page=100" \
+              --jq "{databaseId: $run_id, jobs: [.jobs[] | {name, conclusion}]}"
+          done < preview-runs.txt | jq -s . > actions-history-jobs.json
       - name: Fail on unresolved workflow history
         run: >-
           python tools/audit_github_actions_history.py
           --input actions-history.json
+          --jobs actions-history-jobs.json
+          --deciding-job "python-next=Compare with the green 3.15 lane"
           --exclude-workflow actions-history-audit
           > actions-history-audit.json
       - name: Upload raw and classified evidence
