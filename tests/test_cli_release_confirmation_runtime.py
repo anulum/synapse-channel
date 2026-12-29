@@ -559,10 +559,10 @@ async def test_recovery_command_preserves_option_like_task_and_key(tmp_path: Pat
 
 
 @pytest.mark.asyncio
-async def test_nonblocking_git_hook_does_not_claim_success_from_a_refused_send(
+async def test_git_release_does_not_claim_success_from_a_refused_send(
     tmp_path: Path,
 ) -> None:
-    """The actual hook retains its exit contract while labelling only an attempted release."""
+    """A release that the access rules refuse is named with its reason, and the command exits 1."""
     repo = git_repo(tmp_path / "repository")
     policy = AclPolicy([AclRule(CLAIM, "claim", "*"), AclRule(CLAIM, "path", "*")])
     with EventStore(tmp_path / "hub.db") as journal:
@@ -589,9 +589,12 @@ async def test_nonblocking_git_hook_does_not_claim_success_from_a_refused_send(
             result = await command(
                 repo, uri, "git-release", "--trigger", "commit", "--name=release-owner"
             )
-            assert result.ok(), result.output
-            assert "release requested on commit: release-proof" in result.stdout
-            assert "released on" not in result.stdout
+            assert result.returncode == 1, result.output
+            assert "release" not in result.stdout, result.output
+            assert (
+                "The hub refused to release 'release-proof': "
+                "access denied: release on claim:release-proof"
+            ) in result.output
             assert hub.state.claims["release-proof"].owner == "release-owner"
             assert not any(row.kind == "release" for row in journal.iter_events())
 
