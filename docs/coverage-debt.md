@@ -8,17 +8,17 @@ Contact: www.anulum.li | protoscience@anulum.li
 SYNAPSE CHANNEL — files below 100 % real coverage
 -->
 
-# SYNAPSE CHANNEL main at 38ad4540: files below 100 % real coverage
+# SYNAPSE CHANNEL main at f155ffb8: files below 100 % real coverage
 
 This page lists every file of SYNAPSE CHANNEL main below 100 % real coverage, as measured by the hosted coverage report.
 
-- **Source:** `38ad4540509ec04a795b58ba4ae0db84d4c4a693`.
-- **Measured by:** the hosted combined Linux and Windows coverage report. [CI run 52374389689](https://github.com/anulum/synapse-channel/actions/runs/52374389689)
-- **Report SHA-256:** `6fc28a712db0053b8f0471c88a7bd492af08f4c5dc158330a6731994050a4743` for `coverage.json`.
-- **Totals:** 99.95209 % covered.
-  - Statements: 124487, of which 56 are missing.
-  - Branches: 34160, of which 20 are missing and 6 are partial.
-- **Files below 100 %:** 8.
+- **Source:** `f155ffb824e68f8b47a4add4229ffe28600d7930`.
+- **Measured by:** the hosted combined Linux and Windows coverage report. [CI run 52473169019](https://github.com/anulum/synapse-channel/actions/runs/52473169019)
+- **Report SHA-256:** `fc37ace415ec02fe68286f4a6593c475b797fcc414f96fa9d0e7e225838354bf` for `coverage.json`.
+- **Totals:** 99.95276 % covered.
+  - Statements: 124600, of which 56 are missing.
+  - Branches: 34192, of which 19 are missing and 5 are partial.
+- **Files below 100 %:** 7.
 
 Each publication updates this list from the complete hosted report. The
 coverage floor rises through tests that exercise real behavior.
@@ -31,7 +31,6 @@ coverage floor rises through tests that exercise real behavior.
 | 13 | 80.00 | `src/synapse_channel/core/protected_write_listener.py` | 6 | 7 | 3 |
 | 2 | 97.97 | `src/synapse_channel/mcp/http_views.py` | 2 | 0 | 0 |
 | 1 | 99.55 | `src/synapse_channel/cli_a2a_serve.py` | 0 | 1 | 1 |
-| 1 | 98.61 | `src/synapse_channel/cli_ledger_note.py` | 0 | 1 | 1 |
 | 1 | 98.64 | `src/synapse_channel/core/private_database.py` | 1 | 0 | 0 |
 
 ## Defensive guards excluded with a reason
