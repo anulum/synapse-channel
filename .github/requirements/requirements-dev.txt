@@ -2413,9 +2413,9 @@ stevedore==5.10.0 \
     --hash=sha256:47c48dc09e75933106c1bba0a7690eef3b5acecdb807df6d47cc40b2532fa927 \
     --hash=sha256:6005f32c09dc3159802a61c04862770e439e32db22f6da78ba56e8a735466882
     # via bandit
-syrupy==8.0.1 \
-    --hash=sha256:6e5c612fd85e7c8fc4f79ad1fae1c0ecdf701900dd267ceab1b85083f7b6a1f5 \
-    --hash=sha256:e4a4980a89f7f3c65ed1b47b2e753e5e21a2b0593eaa4e92b6cb8b8564ee5d12
+syrupy==8.0.2 \
+    --hash=sha256:2dee10fc71fd9976a8c2ec25809482341700f713076180e600986a15832e3d16 \
+    --hash=sha256:8f302b3bec94b0a4c7197b02ad7aefc4c416b94df827d9564ef4dd47dfcd3d86
     # via
     #   synapse-channel (pyproject.toml)
     #   synapse-channel (pyproject.toml:dev)

@@ -1153,8 +1153,8 @@ wheels = [{ url = "https://files.pythonhosted.org/packages/f1/7b/ce1eafaf1a76852
 
 [[packages]]
 name = "syrupy"
-version = "8.0.1"
-wheels = [{ url = "https://files.pythonhosted.org/packages/27/a6/f09618305b37fd579f57dd25cc1ea00c4a93593c2000ae405b772a4744bc/syrupy-8.0.1-py3-none-any.whl", upload-time = 2026-12-27T21:18:19Z, size = 80004, hashes = { sha256 = "e4a4980a89f7f3c65ed1b47b2e753e5e21a2b0593eaa4e92b6cb8b8564ee5d12" } }]
+version = "8.0.2"
+wheels = [{ url = "https://files.pythonhosted.org/packages/0f/12/833f64d970cd3048b3f068cbc342355c48054f40a4dd8785ffca61672ee0/syrupy-8.0.2-py3-none-any.whl", upload-time = 2026-12-29T01:21:48Z, size = 80090, hashes = { sha256 = "8f302b3bec94b0a4c7197b02ad7aefc4c416b94df827d9564ef4dd47dfcd3d86" } }]
 
 [[packages]]
 name = "tornado"

@@ -1189,9 +1189,9 @@ stevedore==5.10.0 \
     --hash=sha256:47c48dc09e75933106c1bba0a7690eef3b5acecdb807df6d47cc40b2532fa927 \
     --hash=sha256:6005f32c09dc3159802a61c04862770e439e32db22f6da78ba56e8a735466882
     # via bandit
-synapse-channel==0.99.81 \
-    --hash=sha256:c2d180d7d35f853c64dd237a8813d9c112b7052d0f476dd5cff8b3bd792aff51 \
-    --hash=sha256:c5578e5ace601e05e2b7f3e5f064b6174102ca8dfc9f0993337ca6de78eb4f11
+synapse-channel==0.99.82 \
+    --hash=sha256:220fabb4ca1e5e0eb163e5c7da46f1d8799f49df7a707ff2595f30461a025a8d \
+    --hash=sha256:7a3647b19189dc76870aeff020b41decc9c28263705bcb445ae537b4d45bbe1e
     # via synapse-github-app (pyproject.toml)
 tomli==2.5.0 \
     --hash=sha256:069435bd5480429b98c5e5afb02ab21c219b6f0064680671c6dc0d46817346ea \
