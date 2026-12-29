@@ -22,8 +22,11 @@ file gives, and the right default for the loopback single-user hub a
 ``pip install`` user runs. Operator-managed multi-tenant trust remains the
 ``--require-identity-binding`` bundle, which takes precedence over this store.
 
-Pins persist as one small JSON file (atomic replace), so an operator can
-inspect them. Recovery from a lost machine key goes through the hub's governed
+Pins persist as one JSON file (atomic replace) with one line for each name, so
+an operator can inspect them. A hub that lives long meets many names, and it
+writes the file while it serves nobody: the line of a pin is therefore made
+once and kept, and a new name costs one new line besides writing the file out.
+Recovery from a lost machine key goes through the hub's governed
 reclaim verb: it compares the expected key id, enforces the owner-liveness
 policy, and records the action durably before a different key may pin the name.
 """
@@ -90,6 +93,7 @@ class IdentityPinStore:
         self._pins: dict[str, IdentityPin] = {}
         if path is not None and path.is_file():
             self._pins = _load_pins(path)
+        self._lines = {name: _pin_line(name, pin) for name, pin in self._pins.items()}
 
     @property
     def path(self) -> Path | None:
@@ -126,8 +130,9 @@ class IdentityPinStore:
             public_key=str(public_key),
             pinned_at=time.time() if now is None else float(now),
         )
+        self._lines[name] = _pin_line(name, self._pins[name])
         if self._path is not None:
-            _write_pins(self._path, self._pins)
+            _write_pins(self._path, self._lines)
         logger.info("identity pinned name=%s key_id=%s", name, key_id)
 
     def reclaim(self, name: str, *, expected_key_id: str) -> IdentityPin | None:
@@ -156,11 +161,12 @@ class IdentityPinStore:
         pin = self._pins.get(name)
         if pin is None or pin.key_id != expected_key_id:
             return None
-        remaining = dict(self._pins)
+        remaining = dict(self._lines)
         remaining.pop(name)
         if self._path is not None:
             _write_pins(self._path, remaining)
-        self._pins = remaining
+        self._lines = remaining
+        del self._pins[name]
         logger.warning("identity pin reclaimed name=%s key_id=%s", name, pin.key_id)
         return pin
 
@@ -205,19 +211,16 @@ def _load_pins(path: Path) -> dict[str, IdentityPin]:
     return pins
 
 
-def _write_pins(path: Path, pins: dict[str, IdentityPin]) -> None:
-    """Persist the pin table atomically (temp file then :func:`os.replace`)."""
-    payload = {
-        "pins": {
-            name: {
-                "key_id": pin.key_id,
-                "public_key": pin.public_key,
-                "pinned_at": pin.pinned_at,
-            }
-            for name, pin in sorted(pins.items())
-        }
-    }
-    text = json.dumps(payload, indent=2, sort_keys=True) + "\n"
+def _pin_line(name: str, pin: IdentityPin) -> str:
+    """Return one pin as its line of the file, without the comma that follows it."""
+    entry = {"key_id": pin.key_id, "pinned_at": pin.pinned_at, "public_key": pin.public_key}
+    return f"{json.dumps(name)}: {json.dumps(entry)}"
+
+
+def _write_pins(path: Path, lines: dict[str, str]) -> None:
+    """Persist the lines of all pins atomically (temp file then :func:`os.replace`)."""
+    body = ",\n".join(lines[name] for name in sorted(lines))
+    text = f'{{"pins": {{\n{body}\n}}}}\n'
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f"{path.name}.", suffix=".tmp")
     tmp = Path(tmp_name)

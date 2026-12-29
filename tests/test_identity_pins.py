@@ -106,6 +106,44 @@ def test_a_malformed_pin_file_is_refused_loudly(tmp_path: Path) -> None:
         IdentityPinStore(path=bad_entry)
 
 
+def test_the_file_holds_one_line_for_each_name_and_a_new_name_adds_one(tmp_path: Path) -> None:
+    # The hub writes this file while it serves nobody, and it meets new names all day.
+    # An indented file cost it five lines and a slow encoding of every pin each time.
+    path = tmp_path / "pins.json"
+    store = IdentityPinStore(path=path)
+    store.pin('PROJ/ž "quoted"', key_id="machine-abc", public_key=VALID_KEY, now=1.0)
+    store.pin("PROJ/b", key_id="machine-def", public_key=OTHER_KEY, now=2.5)
+    before = path.read_text(encoding="utf-8").splitlines()
+
+    IdentityPinStore(path=path).pin("PROJ/a", key_id="k", public_key=VALID_KEY, now=3.0)
+
+    after = path.read_text(encoding="utf-8").splitlines()
+    assert len(before) == 2 + 2
+    assert [line for line in after if line not in before] == [
+        f'"PROJ/a": {{"key_id": "k", "pinned_at": 3.0, "public_key": "{VALID_KEY}"}},'
+    ]
+    assert [line for line in before if line not in after] == []
+    assert json.loads("\n".join(after))["pins"]['PROJ/ž "quoted"'] == {
+        "key_id": "machine-abc",
+        "pinned_at": 1.0,
+        "public_key": VALID_KEY,
+    }
+
+
+def test_a_file_of_an_earlier_version_is_read_and_written_in_lines(tmp_path: Path) -> None:
+    path = tmp_path / "pins.json"
+    entry = {"key_id": "machine-abc", "public_key": VALID_KEY, "pinned_at": 1.0}
+    path.write_text(json.dumps({"pins": {NAME: entry}}, indent=2) + "\n", encoding="utf-8")
+
+    store = IdentityPinStore(path=path)
+    store.pin("PROJ/other", key_id="machine-def", public_key=OTHER_KEY, now=2.0)
+
+    assert json.loads(path.read_text(encoding="utf-8"))["pins"][NAME] == entry
+    assert len(path.read_text(encoding="utf-8").splitlines()) == 4
+    assert store.reclaim(NAME, expected_key_id="machine-abc") is not None
+    assert list(json.loads(path.read_text(encoding="utf-8"))["pins"]) == ["PROJ/other"]
+
+
 def test_a_missing_file_starts_empty_and_is_created_on_first_pin(tmp_path: Path) -> None:
     path = tmp_path / "deep" / "pins.json"
     store = IdentityPinStore(path=path)
