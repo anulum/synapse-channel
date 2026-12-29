@@ -8,7 +8,6 @@ Contact: www.anulum.li | protoscience@anulum.li
 SYNAPSE CHANNEL — news fragment
 -->
 
-**`synapse approval status` answers in seconds on a long journal.** It read every event
-of the hub and kept them all in memory; on a journal of 941,000 events it had not ended
-after 112 seconds. It now reads the progress notes alone and gives the same report. On a
-journal of 960,000 events that took 2.6 seconds.
+**`synapse approval status` no longer reads the whole journal.** It took every event of
+the hub into memory before it looked for approvals, so on a long journal the answer did
+not come. It now reads the progress notes alone and gives the same report.
