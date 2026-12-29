@@ -69,9 +69,9 @@ jobs:
       - name: Install the audited official publisher
         run: |
           curl --proto '=https' --tlsv1.2 -fL -o mcp-publisher_linux_amd64.tar.gz \
-            https://github.com/modelcontextprotocol/registry/releases/download/v1.8.55/mcp-publisher_linux_amd64.tar.gz
+            https://github.com/modelcontextprotocol/registry/releases/download/v1.8.57/mcp-publisher_linux_amd64.tar.gz
           printf '%s  %s\n' \
-            7c9f89c22990dc13766590bf4f7141973c4e094e31a8a0e563e02b8d2ed8458f \
+            c007e0a40e2d147930cdfaa59183643c8107918a84bf11654fc965901a46530a \
             mcp-publisher_linux_amd64.tar.gz | sha256sum --check --strict -
           tar -xzf mcp-publisher_linux_amd64.tar.gz mcp-publisher
           ./mcp-publisher --version
