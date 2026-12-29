@@ -1333,7 +1333,11 @@ but every recipient is stale, the immediate receipt instead carries
 `delivered: false`, `reason: "no_live_recipient"`, the complete
 `matched_recipients` and `stale_recipients`, and `dead_lettered: true`; no socket
 match uses `reason: "no_online_recipient"`. These fields are additive and do not
-change the wire version. On a journal-backed hub the chat stays retained and may still be queued to a stale
+change the wire version. `unreached_targets` lists the parts of a comma-separated
+`target` that no live recipient answers to, as the sender wrote them; a part is a name, a
+role, a project or a pattern, and the sender's own name is left out. A positive receipt
+with entries in it reached only the others. For a channel or a forwarded message the list
+is empty and says nothing. On a journal-backed hub the chat stays retained and may still be queued to a stale
 socket as a best effort, but transport presence is never promoted to a positive
 delivery verdict. This is reachability/acceptance evidence, not proof that a model
 understood or acted on the body. A hub with stale-recipient tracking explicitly

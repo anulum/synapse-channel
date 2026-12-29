@@ -117,6 +117,8 @@ def _delivery_receipt_frame(
             for recipient in decision.live_recipients
         )
         text = f"delivered to {', '.join(rendered)}"
+        if decision.unreached_targets:
+            text += f"; not reached: {', '.join(decision.unreached_targets)}"
     else:
         text = _failure_payload(target, decision)
     recorded_dead_letter = bool(dead_lettered and not decision.delivered)
@@ -134,6 +136,7 @@ def _delivery_receipt_frame(
         recipient_wake_capabilities=capabilities,
         recipient_wake_capabilities_source=capability_source,
         client_msg_id=client_msg_id,
+        unreached_targets=decision.unreached_targets,
     )
     correlation = {"client_msg_id": client_msg_id} if client_msg_id else {}
     frame = hub.system(
@@ -152,6 +155,7 @@ def _delivery_receipt_frame(
         dead_lettered=recorded_dead_letter,
         recipient_wake_capabilities=capabilities,
         recipient_wake_capabilities_source=capability_source,
+        unreached_targets=list(decision.unreached_targets),
         **correlation,
     )
     return frame, audit

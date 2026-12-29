@@ -108,12 +108,30 @@ def _receipt_line(receipt: dict[str, Any], target: str) -> str:
     said = str(receipt.get("payload") or "delivery receipt received")
     event = receipt.get("message_seq")
     kept = isinstance(event, int) and not isinstance(event, bool)
-    if receipt["delivered"] or not kept or not is_directed_target(target):
+    if not _receipt_status(receipt) or not kept or not is_directed_target(target):
         return said
+    owner = "each name not reached" if receipt["delivered"] else "the recipient"
     return (
-        f"{said}; the hub kept the message as event {event} for the mailbox of the "
-        "recipient, do not send it again"
+        f"{said}; the hub kept the message as event {event} for the mailbox of {owner}, "
+        "do not send it again"
     )
+
+
+def _receipt_status(receipt: dict[str, Any]) -> int:
+    """Return the exit status for a receipt: 0 all reached, 1 nobody, 4 not everybody."""
+    if not receipt["delivered"]:
+        return 1
+    return 4 if receipt.get("unreached_targets") else 0
+
+
+def _report_receipt(receipt: dict[str, Any] | None, target: str, *, always: bool) -> int:
+    """Print what a receipt says, unless all is well and nobody asked; return its status."""
+    if receipt is None:
+        return 0
+    status = _receipt_status(receipt)
+    if status or always:
+        print(terminal_text(_receipt_line(receipt, target)))
+    return status
 
 
 RefusalHook = Callable[[dict[str, Any], str, str], None]
@@ -331,7 +349,8 @@ async def _send(
     int
         ``0`` for a confirmed delivery, or submission when no receipt was
         requested; ``1`` for local/admission failure or explicit negative receipt;
-        ``3`` when a send attempt has no confirmed outcome. No message is retried.
+        ``3`` when a send attempt has no confirmed outcome; ``4`` when a message to
+        several names reached some of them. No message is retried.
     """
     if not math.isfinite(receipt_timeout) or not 0 < receipt_timeout <= 300:
         print("invalid receipt timeout: use a finite number greater than 0 and at most 300")
@@ -421,18 +440,14 @@ async def _send(
                 )
             )
             return 3
-        if receipt is not None:
-            if require_recipient or not receipt["delivered"]:
-                print(terminal_text(_receipt_line(receipt, target)))
-            if not receipt["delivered"]:
-                if on_refusal is not None:
-                    on_refusal(receipt, sender_name, client_msg_id)
-                return 1
-        if wait_seconds > 0:
+        status = _report_receipt(receipt, target, always=require_recipient)
+        if receipt is not None and status == 1 and on_refusal is not None:
+            on_refusal(receipt, sender_name, client_msg_id)
+        if wait_seconds > 0 and status != 1:
             await asyncio.sleep(wait_seconds)
             for reply in replies:
                 print(terminal_chat_line(reply.get("sender"), reply.get("payload")))
-        return 0
+        return status
     finally:
         agent.running = False
         conn_task.cancel()

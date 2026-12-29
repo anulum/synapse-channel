@@ -74,6 +74,7 @@ def immediate_receipt_payload(
     recipient_wake_capabilities: Mapping[str, str] | None = None,
     recipient_wake_capabilities_source: str = "",
     client_msg_id: str = "",
+    unreached_targets: Iterable[str] = (),
 ) -> dict[str, Any]:
     """Return the audit payload for the hub's immediate receipt verdict."""
     live = [str(recipient) for recipient in recipients]
@@ -92,6 +93,7 @@ def immediate_receipt_payload(
         "dead_lettered": bool(dead_lettered),
         "recipient_wake_capabilities": dict(recipient_wake_capabilities or {}),
         "recipient_wake_capabilities_source": recipient_wake_capabilities_source,
+        "unreached_targets": [str(part) for part in unreached_targets],
     }
     if client_msg_id:
         payload["client_msg_id"] = client_msg_id
@@ -233,6 +235,9 @@ def receipt_event_to_json(event: StoredEvent) -> dict[str, Any]:
         "stale_recipients": [str(item) for item in payload.get("stale_recipients", [])]
         if isinstance(payload.get("stale_recipients"), list)
         else [],
+        "unreached_targets": [str(item) for item in payload.get("unreached_targets", [])]
+        if isinstance(payload.get("unreached_targets"), list)
+        else [],
         "dead_lettered": bool(payload.get("dead_lettered", False)),
         "reason": str(payload.get("reason", "")),
         "acked_by": str(payload.get("acked_by", "")),
@@ -255,6 +260,8 @@ def format_receipt_event(event: StoredEvent) -> str:
     recipients = item["recipients"]
     if recipients:
         bits.append(f"recipients={','.join(recipients)}")
+    if item["unreached_targets"]:
+        bits.append(f"unreached={','.join(item['unreached_targets'])}")
     if item["reason"]:
         bits.append(f"reason={item['reason']}")
     return " ".join(bits)

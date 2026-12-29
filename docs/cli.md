@@ -2048,8 +2048,8 @@ and avoids the hub's duplicate-name refusal for the short-lived sender.
 
 Every directed `synapse send` asks the hub for a delivery receipt. The reply
 includes `delivered`, `message_target`, `message_id`, consume-live `recipients`,
-all socket-level `matched_recipients`, `stale_recipients`, a machine-readable
-`reason`, the sender-supplied `client_msg_id`, and whether the hub `dead_lettered`
+all socket-level `matched_recipients`, `stale_recipients`, the `unreached_targets`,
+a machine-readable `reason`, the sender-supplied `client_msg_id`, and whether the hub `dead_lettered`
 it. The one-shot CLI generates a unique `client_msg_id` and accepts only a receipt
 echoing that value; a pending receipt replayed when the sender identity reconnects
 therefore cannot be mistaken for the new send's verdict. Programmatic clients that
@@ -2079,7 +2079,14 @@ the flag, including receiptless older hubs: their former default exit `0` become
 separately from explicit failure. Connection/admission or invalid local input
 before sending still exits `1`.
 
-Exit `1` after a negative receipt does not mean that the message is lost. A hub with
+A message to several names or patterns that reaches some of them and not all exits `4`,
+with or without the flag. The receipt is positive, and the printed line names each part
+of the target that no live recipient answered to: `delivered to api/dev; not reached:
+api/test`. Up to 0.99.82 such a send exited `0` and said nothing about the others. A
+script that sends again after every status other than `0` would reach the first name
+twice, so treat `4` like a kept message, as described next.
+
+Exit `1` or `4` after a receipt does not mean that the message is lost. A hub with
 a journal keeps it, and the printed line then names the stored event, so do not send
 it again. A waiter with `--mailbox` gets the message at its next connection. A name
 that has never read its mailbox is told how many earlier messages wait, and

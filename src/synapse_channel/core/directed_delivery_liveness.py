@@ -47,6 +47,9 @@ class DeliveryLiveness:
     transport_wake_capabilities : tuple[tuple[str, str], ...] | None
         Concrete writer declarations captured at fanout. Failed attempts are
         unknown; this evidence does not participate in liveness identity or hashing.
+    unreached_targets : tuple[str, ...]
+        Parts of a comma-separated target that no live recipient answers to, as the
+        sender wrote them. A positive verdict says only that somebody was reached.
     """
 
     matched_recipients: tuple[str, ...]
@@ -56,6 +59,7 @@ class DeliveryLiveness:
     transport_wake_capabilities: tuple[tuple[str, str], ...] | None = field(
         default=None, compare=False, hash=False
     )
+    unreached_targets: tuple[str, ...] = ()
 
     @property
     def delivered(self) -> bool:

@@ -607,7 +607,8 @@ uses a unique message identity and accepts only its matching receipt, so an old
 pending receipt replayed when the sender reconnects cannot be reported as the
 new send's result. Add
 `--require-recipient` to also print a positive receipt. A matching positive
-receipt exits `0`; an explicit negative receipt exits `1`. A missing receipt,
+receipt exits `0`; an explicit negative receipt exits `1`; a message to several
+names that reached only some of them exits `4` and names the others. A missing receipt,
 including from an older hub, exits `3` and prints `delivery unknown` with the
 message identity. `--receipt-timeout` bounds send and confirmation together
 (default 10 seconds, finite, greater than 0, at most 300). Check the preserved hub
@@ -2056,7 +2057,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1905 |
 | Wire message types | 154 |
 | CLI subcommands | 397 |
-| Test functions | 18829 |
+| Test functions | 18834 |
 | Benchmark harnesses | 18 |
 | Documentation pages | 111 |
 | GitHub Actions workflows | 36 |

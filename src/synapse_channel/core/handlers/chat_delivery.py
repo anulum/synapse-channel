@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from synapse_channel.core.agent_liveness import waiter_owner, waiter_sidecar_names
@@ -28,7 +28,7 @@ from synapse_channel.core.handlers.delivery_feedback import (
     warn_stale_recipients,
 )
 from synapse_channel.core.journal import record_chat
-from synapse_channel.core.protocol import is_recipient
+from synapse_channel.core.protocol import is_recipient, target_parts
 
 if TYPE_CHECKING:
     from synapse_channel.core.handlers.messaging import MessagingContext
@@ -82,10 +82,17 @@ class _LocalDelivery:
     recipients: list[str]
     directed: bool
     decision: DeliveryLiveness
+    answering: dict[str, frozenset[str]]
     escalation: tuple[str, int, str] | None = None
     message_seq: int | None = None
     receipt_requested: bool = False
     receipt_before_fanout: bool = False
+
+    def receipt_decision(self) -> DeliveryLiveness:
+        """Return the verdict together with the target's parts that nobody live answers to."""
+        live = self.decision.live_recipients
+        unreached = (part for part, names in self.answering.items() if names.isdisjoint(live))
+        return replace(self.decision, unreached_targets=tuple(unreached))
 
 
 def _resolve_audience(request: ChatDeliveryRequest) -> _LocalDelivery:
@@ -98,7 +105,12 @@ def _resolve_audience(request: ChatDeliveryRequest) -> _LocalDelivery:
         # retain offline work under the identity its reconnecting receiver drains.
         target = logical_target
         data["target"] = target
-    recipients = _matching_online_recipients(target, sender, hub.online_agents(), hub.roles_of)
+    online = hub.online_agents()
+    answering = {
+        part: _matching_online_recipients(part, sender, online, hub.roles_of)
+        for part in target_parts(target)
+    }
+    recipients = sorted(frozenset().union(*answering.values()))
     directed = is_directed_target(target)
     stale_recipients = hub.recipients_without_live_waiter(recipients) if directed else ()
     decision = classify_delivery_liveness(recipients, stale_recipients)
@@ -106,7 +118,8 @@ def _resolve_audience(request: ChatDeliveryRequest) -> _LocalDelivery:
         hub.counters.chat_directed += 1
     else:
         hub.counters.chat_broadcast += 1
-    return _LocalDelivery(target, recipients, directed, decision)
+    answering.pop(sender, None)  # a sender that names itself has not missed anybody
+    return _LocalDelivery(target, recipients, directed, decision, answering)
 
 
 def _record_blackhole(
@@ -152,6 +165,7 @@ def _retain_chat(request: ChatDeliveryRequest, delivery: _LocalDelivery) -> None
 
 async def _send_receipt(request: ChatDeliveryRequest, delivery: _LocalDelivery) -> None:
     hub = request.hub
+    decision = delivery.receipt_decision()
     if hub.journal is not None and delivery.directed and delivery.message_seq is not None:
         await commit_delivery_receipt_verdict(
             hub,
@@ -160,7 +174,7 @@ async def _send_receipt(request: ChatDeliveryRequest, delivery: _LocalDelivery) 
             target=delivery.target,
             msg_id=int(request.data["msg_id"]),
             message_seq=delivery.message_seq,
-            decision=delivery.decision,
+            decision=decision,
             directed=delivery.directed,
             client_msg_id=request.client_msg_id,
         )
@@ -172,7 +186,7 @@ async def _send_receipt(request: ChatDeliveryRequest, delivery: _LocalDelivery) 
             target=delivery.target,
             msg_id=int(request.data["msg_id"]),
             message_seq=delivery.message_seq,
-            decision=delivery.decision,
+            decision=decision,
             directed=delivery.directed,
             client_msg_id=request.client_msg_id,
         )
@@ -262,7 +276,7 @@ def _matching_online_recipients(
     sender: str,
     online_agents: list[str],
     roles_of: Callable[[str], tuple[str, ...]],
-) -> list[str]:
+) -> frozenset[str]:
     """Return online recipients reached by ``target``, excluding the sender socket.
 
     A recipient is reached when ``target`` addresses its name, its bare project, or
@@ -285,4 +299,4 @@ def _matching_online_recipients(
                 continue
         if is_recipient(target, name, roles=roles):
             recipients.add(name)
-    return sorted(recipients)
+    return frozenset(recipients)
