@@ -29,7 +29,8 @@ jobs:
   baseline:
     name: Choose the commit and check the runner pool
     runs-on: ubuntu-26.04
-    timeout-minutes: 5
+    # The step below waits up to five hours for the other runs of main to end.
+    timeout-minutes: 330
     permissions:
       actions: read
     outputs:
@@ -46,10 +47,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          WAIT_TIMES: "100"
+          WAIT_SECONDS: "180"
         run: |
           set -euo pipefail
-          busy=$(gh run list -R "$REPO" --branch main --limit 50 --json status,workflowName \
-            --jq '[.[] | select(.status != "completed" and .workflowName != "python-next")] | length')
+          # A push run takes more than an hour. The lane waits for it: it once put itself
+          # off at once and so ran nothing on two Sundays of three.
+          waited=0
+          while :; do
+            busy=$(gh run list -R "$REPO" --branch main --limit 50 --json status,workflowName \
+              --jq '[.[] | select(.status != "completed" and .workflowName != "python-next")] | length')
+            if [ "$busy" = 0 ] || [ "$waited" -ge "$WAIT_TIMES" ]; then break; fi
+            waited=$((waited + 1))
+            sleep "$WAIT_SECONDS"
+          done
           read -r source run_id < <(gh run list -R "$REPO" --workflow ci.yml --branch main \
             --event push --status success --limit 1 --json headSha,databaseId \
             --jq '.[0] | "\(.headSha) \(.databaseId)"')
@@ -68,7 +79,7 @@ jobs:
           {
             echo "Baseline: main \`$source\`, ci run $run_id."
             if [ "$quiet" != true ]; then
-              echo "Deferred: $busy other main runs were in progress, so no shard started."
+              echo "Deferred: $busy other main runs were still in progress after $waited waits, so no shard started."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 

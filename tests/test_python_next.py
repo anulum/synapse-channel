@@ -457,25 +457,23 @@ def _choose_step_script() -> str:
     return "\n".join(lines) + "\n"
 
 
-@pytest.mark.parametrize(
-    ("answer", "status"),
-    [("null null", 1), (f"{SOURCE} 4242", 0)],
-    ids=["no-green-ci-run", "a-green-ci-run"],
-)
-def test_the_baseline_step_needs_a_green_ci_run(tmp_path: Path, answer: str, status: int) -> None:
-    """An empty run list (jq prints null) fails the step instead of naming a null commit."""
-    fake = tmp_path / "bin" / "gh"
-    fake.parent.mkdir()
-    fake.write_text(f'#!/bin/sh\ncase "$*" in *ci.yml*) echo "{answer}";; *) echo 0;; esac\n')
-    fake.chmod(0o755)
-    outputs, summary = tmp_path / "outputs", tmp_path / "summary"
+def _choose(
+    folder: Path, answers: str, **settings: str
+) -> tuple[subprocess.CompletedProcess[str], Path, Path]:
+    """Run the ``choose`` step with a run list answered by the given shell lines."""
+    command = folder / "bin" / "gh"
+    command.parent.mkdir()
+    command.write_text(f"#!/bin/sh\n{answers}\n", encoding="utf-8")
+    command.chmod(0o755)
+    outputs, summary = folder / "outputs", folder / "summary"
     env = dict(
         os.environ,
-        PATH=f"{fake.parent}{os.pathsep}{os.environ['PATH']}",
+        PATH=f"{command.parent}{os.pathsep}{os.environ['PATH']}",
         GITHUB_OUTPUT=str(outputs),
         GITHUB_STEP_SUMMARY=str(summary),
         REPO="owner/repository",
         GH_TOKEN="unused",
+        **{"WAIT_TIMES": "100", "WAIT_SECONDS": "180", **settings},
     )
     result = subprocess.run(
         ["bash", "-c", _choose_step_script()],
@@ -485,6 +483,19 @@ def test_the_baseline_step_needs_a_green_ci_run(tmp_path: Path, answer: str, sta
         timeout=HANG_GUARD_SECONDS,
         check=False,
     )
+    return result, outputs, summary
+
+
+@pytest.mark.parametrize(
+    ("answer", "status"),
+    [("null null", 1), (f"{SOURCE} 4242", 0)],
+    ids=["no-green-ci-run", "a-green-ci-run"],
+)
+def test_the_baseline_step_needs_a_green_ci_run(tmp_path: Path, answer: str, status: int) -> None:
+    """An empty run list (jq prints null) fails the step instead of naming a null commit."""
+    result, outputs, _summary = _choose(
+        tmp_path, f'case "$*" in *ci.yml*) echo "{answer}";; *) echo 0;; esac'
+    )
     assert result.returncode == status, result.stderr
     if status:
         assert "No green push ci run on main" in result.stdout
@@ -492,6 +503,31 @@ def test_the_baseline_step_needs_a_green_ci_run(tmp_path: Path, answer: str, sta
     else:
         assert f"source={SOURCE}" in outputs.read_text(encoding="utf-8")
         assert "run_id=4242" in outputs.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("busy", "quiet", "asked"),
+    [(["0"], True, 1), (["3", "1", "0"], True, 3), (["2", "2", "2", "2"], False, 4)],
+    ids=["quiet-at-once", "quiet-after-two-waits", "busy-to-the-end"],
+)
+def test_the_lane_waits_for_the_other_runs_before_it_puts_itself_off(
+    tmp_path: Path, busy: list[str], quiet: bool, asked: int
+) -> None:
+    """The run list is asked again after each wait, and the last answer decides."""
+    answers = tmp_path / "answers"
+    answers.write_text("".join(f"{count}\n" for count in busy), encoding="utf-8")
+    result, outputs, summary = _choose(
+        tmp_path,
+        f'case "$*" in *ci.yml*) echo "{SOURCE} 4242";; '
+        f'*) echo ask >> "{tmp_path}/asked"; head -n 1 "{answers}"; sed -i 1d "{answers}";; esac',
+        WAIT_TIMES="3",
+        WAIT_SECONDS="0",
+    )
+    assert result.returncode == 0, result.stderr
+    assert f"quiet={str(quiet).lower()}" in outputs.read_text(encoding="utf-8")
+    assert (tmp_path / "asked").read_text(encoding="utf-8").count("ask") == asked
+    put_off = "2 other main runs were still in progress after 3 waits"
+    assert (put_off in summary.read_text(encoding="utf-8")) is not quiet
 
 
 def test_without_any_shard_record_the_run_fails(tmp_path: Path) -> None:
