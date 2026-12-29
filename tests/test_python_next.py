@@ -519,7 +519,8 @@ def test_the_lane_waits_for_the_other_runs_before_it_puts_itself_off(
     result, outputs, summary = _choose(
         tmp_path,
         f'case "$*" in *ci.yml*) echo "{SOURCE} 4242";; '
-        f'*) echo ask >> "{tmp_path}/asked"; head -n 1 "{answers}"; sed -i 1d "{answers}";; esac',
+        f'*) echo ask >> "{tmp_path}/asked"; head -n 1 "{answers}"; '
+        f'tail -n +2 "{answers}" > "{answers}.rest"; mv "{answers}.rest" "{answers}";; esac',
         WAIT_TIMES="3",
         WAIT_SECONDS="0",
     )
