@@ -171,7 +171,19 @@ def test_the_a2a_server_answers_a_target_that_is_no_address(method: str, address
 
 @pytest.mark.parametrize(
     "address",
-    ["ssh://git@host:group/name", "https://[x/name", "https://host:99999/name", "a b://host/name"],
+    [
+        "ssh://git@host:group/name",
+        "https://[x/name",
+        "https://host:99999/name",
+        "a b://host/name",
+        "git+ssh://git@host/name",
+        "git+https://host/name",
+        "ssh://git@[::1]:22/name",
+        "https://host/group/@scope/name",
+        "https://host//group/name",
+        "file:///srv/git/name",
+        "git@host:group/name",
+    ],
 )
 def test_a_repository_name_is_kept_as_it_was_declared(address: str) -> None:
     """The hub journals the name and never opens it, so its host and port are not judged."""
@@ -194,9 +206,18 @@ def test_a_repository_name_is_kept_as_it_was_declared(address: str) -> None:
         ("host/name?token=x&next=https://other", "a query or fragment"),
         ("host/name#https://other", "a query or fragment"),
         ("//git:secret@host/name://other", "a credential"),
+        ("//x/https://user:secret@host/name", "a credential"),
+        ("a//b/https://token@host/name", "a credential"),
+        ("https://host/https://token@other/name", "a credential"),
+        ("git+https://token@host/name", "a credential"),
+        ("git+HTTP://token@host/name", "a credential"),
+        ("https:///token@host/name", "a credential"),
+        ("ssh:////git:secret@host/name", "a credential"),
+        ("ssh://git%3Asecret@host/name", "a credential"),
+        ("ssh://git%3asecret@host/name", "a credential"),
     ],
 )
 def test_a_repository_name_never_carries_a_credential(address: str, words: str) -> None:
-    """Neither an unreadable host nor a ``://`` that comes late hides it from the check."""
+    """Neither an unreadable host nor an address that comes late hides it from the check."""
     with pytest.raises(OperationRecordError, match=f"cannot carry {words}"):
         _repository(address)

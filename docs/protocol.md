@@ -210,7 +210,9 @@ does not add agent grades to protocol envelopes.
   catalogue `read` operation that observes the changed object, and
   `expected_sha256`, the SHA-256 of that read's projected output after the
   change) and optionally `budget_remaining`. A
-  repository URL that carries a credential, a query or a fragment is refused.
+  repository URL that carries a credential, a query or a fragment is refused:
+  a password anywhere, and over HTTP every name before the host, because there
+  it is a token. `ssh://git@host/name` stays allowed.
   A `declare` may also carry `intent`, an authorisation intent statement of
   schema `synapse.authorisation-intent.v0`: `pre_state` (for a file `absent` or
   its SHA-256; for a Git publication the base commit, 40 or 64 lower-case hex

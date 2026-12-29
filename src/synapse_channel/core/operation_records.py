@@ -193,6 +193,8 @@ _MAX_TASK = 256
 _MAX_PATH = 512
 _MAX_NAME = 128
 _DOTTED = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+")
+_SLASHES = re.compile("//+")
+"""What stands before the host of an address; some programs take more than two."""
 COMPONENT_IDENTITY = ("host", "vendor", "component", "component_version", "os", "transport")
 """The fields of a component's identity, as a catalogue row names them."""
 _MAX_BUDGET = 2**53
@@ -281,15 +283,20 @@ def _repository(value: object) -> str:
 
     The name is journalled and never opened. Its parts are read here and not by the URL
     library, which refuses some names that Git accepts, such as
-    ``ssh://git@host:group/name``, and not the same ones on every CPython.
+    ``ssh://git@host:group/name``, and not the same ones on every CPython. Every place
+    where a host may begin is looked at, not the first alone: a second address in the
+    same name would otherwise keep its password. A name before the host is a user of
+    SSH, and over HTTP, also behind a prefix such as ``git+https``, a token.
     """
     text = _bounded_text(value, "repository", _MAX_PATH)
-    if "://" in text:
-        if "?" in text or "#" in text:
-            raise OperationRecordError("a repository URL cannot carry a query or fragment")
-        scheme, _, rest = text.partition("//")
-        user, has_user, _host = rest.partition("/")[0].rpartition("@")
-        if has_user and (":" in user or scheme.strip().lower() in {"http:", "https:"}):
+    if "://" not in text:
+        return text
+    if "?" in text or "#" in text:
+        raise OperationRecordError("a repository URL cannot carry a query or fragment")
+    for slashes in _SLASHES.finditer(text):
+        user, has_user, _host = text[slashes.end() :].partition("/")[0].rpartition("@")
+        over_http = text[: slashes.start()].rstrip().lower().endswith(("http:", "https:"))
+        if has_user and (over_http or ":" in user or "%3a" in user.lower()):
             raise OperationRecordError("a repository URL cannot carry a credential")
     return text
 
