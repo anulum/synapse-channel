@@ -194,6 +194,27 @@ def test_run_report_reads_real_store(tmp_path: Path) -> None:
     assert report.by_subject["T1"].is_pending is True
 
 
+def test_the_report_of_a_store_equals_the_report_of_its_whole_journal(tmp_path: Path) -> None:
+    """Reading only the notes changes neither the subjects nor the date of the report."""
+    db = tmp_path / "hub.db"
+    note = {"author": "dev", "kind": APPROVAL_NOTE_KIND, "task_id": "T1"}
+    with EventStore(db) as store:
+        assert run_approval_report(db) == build_approval_report([])
+        for state in ("requested", "approved"):
+            text = format_approval_note(subject="T1", state=state)
+            store.append(EventKind.LEDGER_PROGRESS, {**note, "text": text}, durable=True)
+            store.append(EventKind.CHAT, {"sender": "dev", "payload": text}, durable=True)
+        store.append(
+            EventKind.LEDGER_PROGRESS, {**note, "kind": "note", "text": "other"}, durable=True
+        )
+        last = store.append(EventKind.CHAT, {"sender": "dev", "payload": "end"}, durable=True)
+        whole = build_approval_report(store.read_all())
+    report = run_approval_report(db)
+    assert report == whole
+    assert report.generated_from_seq == last
+    assert report.by_subject["T1"].current_state == "approved"
+
+
 def test_approvals_to_json_shape() -> None:
     report = build_approval_report(
         [

@@ -399,6 +399,9 @@ def run_approval_report(
 ) -> ApprovalReport:
     """Build an approval report from a hub SQLite event store.
 
+    Only progress notes are read, up to the newest event at the start, so the
+    answer does not wait for the whole journal. That newest event dates the report.
+
     Parameters
     ----------
     db_path : str | Path
@@ -422,19 +425,27 @@ def run_approval_report(
         raise ValueError(msg)
     store = EventLogReader(path, key_file=key_file)
     try:
-        events = tuple(store.read_all())
+        newest = store.latest_at_or_before(store.max_seq())
+        notes = store.iter_events(
+            kinds=(EventKind.LEDGER_PROGRESS,), through_seq=newest.seq if newest else 0
+        )
+        return build_approval_report(tuple(notes), newest=newest)
     finally:
         store.close()
-    return build_approval_report(events)
 
 
-def build_approval_report(events: Sequence[StoredEvent]) -> ApprovalReport:
+def build_approval_report(
+    events: Sequence[StoredEvent], *, newest: StoredEvent | None = None
+) -> ApprovalReport:
     """Build an approval report from loaded events.
 
     Parameters
     ----------
     events : Sequence[StoredEvent]
         Durable events read from a hub event store.
+    newest : StoredEvent | None, default=None
+        Newest event of the store when ``events`` holds only some kinds. It dates the
+        report together with ``events``.
 
     Returns
     -------
@@ -445,9 +456,10 @@ def build_approval_report(events: Sequence[StoredEvent]) -> ApprovalReport:
     for event in _approval_events(events):
         history.setdefault(event.subject, []).append(event)
     statuses = tuple(_status_for(subject, items) for subject, items in sorted(history.items()))
+    dated = (*events, newest) if newest else events
     return ApprovalReport(
-        generated_from_seq=max((event.seq for event in events), default=0),
-        as_of=max((event.ts for event in events), default=0.0),
+        generated_from_seq=max((event.seq for event in dated), default=0),
+        as_of=max((event.ts for event in dated), default=0.0),
         statuses=statuses,
     )
 
