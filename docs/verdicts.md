@@ -92,7 +92,7 @@ the object either, whoever reviewed it: the hub answers "the approver is an auth
 the subject". The reviewer may approve it, so two seats are enough. A later verdict that
 names somebody else takes no name back. The hub compares the names it bound to
 the connections; it does not know who really wrote the object. A reviewer who
-names a wrong author says so in the journal under the own name. How strong a name
+names a wrong author says so in the journal under its own name. How strong a name
 is depends on the [identity binding](identity-and-acl.md).
 
 Whoever works alone has no second seat for this. `--verdict-gate off` is the

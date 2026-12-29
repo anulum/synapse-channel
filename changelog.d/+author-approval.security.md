@@ -8,7 +8,7 @@ Contact: www.anulum.li | protoscience@anulum.li
 SYNAPSE CHANNEL — news fragment
 -->
 
-**An author can no longer approve the own object.** Since 0.99.82 the approval gate asks
+**Authors can no longer approve their own object.** Since 0.99.82 the approval gate asks
 for an accepted verdict by a seat that is not an author of the object, but it still took
 the approval itself from an author. It now refuses an approver whom a counted verdict on
 the object names with `--author`, and answers `the approver is an author of the subject`.

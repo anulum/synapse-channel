@@ -338,7 +338,7 @@ covers what SYNAPSE records. It does not cover what a person or an agent does
 after reading a message: content from outside the group stays untrusted input for
 whoever acts on it.
 
-### An author does not approve the own work
+### Authors do not approve their own work
 
 The approval gate passes a SHA-256 subject only when at least one accepted, fresh
 verdict comes from a seat that no counted verdict on this object names as its
