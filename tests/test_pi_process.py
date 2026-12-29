@@ -96,6 +96,27 @@ async def test_real_child_receipt_is_separate_from_settled_turn(tmp_path: Path) 
         assert (result.input_tokens, result.output_tokens, result.cost_usd) == (4, 2, 0)
 
 
+async def test_events_that_settle_nothing_leave_the_turn_as_it_is(tmp_path: Path) -> None:
+    """The host also reports the start of a turn and each piece of the answer."""
+    talkative = _RESPONDER.replace(
+        "    if request['type']=='prompt':\n",
+        "    if request['type']=='prompt':\n"
+        "        for kind in ('agent_start','turn_start','message_start','message_update'):\n"
+        "            print(json.dumps({'type':kind}),flush=True)\n",
+    )
+    assert talkative != _RESPONDER
+    async with PiRpcProcess(
+        [sys.executable, "-u", "-c", talkative],
+        cwd=tmp_path,
+        environment=os.environ,
+        timeout=HANG_GUARD_SECONDS,
+    ) as child:
+        await child.command("prompt", message="A read-only question")
+        result = await child.next_turn()
+    assert (result.answer, result.is_error) == ("settled answer", False)
+    assert (result.input_tokens, result.output_tokens) == (4, 2)
+
+
 async def test_follow_up_settles_each_turn_before_agent_end(tmp_path: Path) -> None:
     """A queued follow-up has its own turn_end before the session-level agent_end."""
     async with PiRpcProcess(
@@ -436,13 +457,12 @@ async def test_drains_refuse_to_run_before_the_child_starts(tmp_path: Path) -> N
 
 async def test_late_responses_do_not_complete_a_finished_request(tmp_path: Path) -> None:
     """Responses that arrive after the waiter finished are ignored, then reading continues."""
-    marker = tmp_path / "ready"
+    marker, answered = tmp_path / "ready", tmp_path / "answered"
+    # The handler stands before the marker does: a child that is stopped in between
+    # would end without its late answers, and the test would show nothing.
     responder = r"""
 import json,signal,sys
 requests=[]
-for _ in range(2):
-    requests.append(json.loads(sys.stdin.readline()))
-open(sys.argv[1],'w',encoding='ascii').close()
 def on_term(_signum,_frame):
     payload=b''.join(
         (json.dumps({'type':'response','id':request['id'],
@@ -451,12 +471,17 @@ def on_term(_signum,_frame):
     )
     sys.stdout.buffer.write(payload)
     sys.stdout.buffer.flush()
+    open(sys.argv[2],'w',encoding='ascii').close()
     raise SystemExit
 signal.signal(signal.SIGTERM, on_term)
-signal.pause()
+for _ in range(2):
+    requests.append(json.loads(sys.stdin.readline()))
+open(sys.argv[1],'w',encoding='ascii').close()
+while True:
+    signal.pause()
 """
     child = PiRpcProcess(
-        [sys.executable, "-u", "-c", responder, str(marker)],
+        [sys.executable, "-u", "-c", responder, str(marker), str(answered)],
         cwd=tmp_path,
         environment=os.environ,
         timeout=HANG_GUARD_SECONDS,
@@ -478,6 +503,9 @@ signal.pause()
             await child.command("get_state")
     finally:
         await child.close()
+    assert answered.exists()
+    with pytest.raises(PiRpcError, match="exited before session close"):
+        await child.next_turn()
 
 
 async def test_close_reaps_a_leader_that_exits_while_a_descendant_holds_pipes(

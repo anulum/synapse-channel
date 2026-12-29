@@ -18,10 +18,12 @@ _EXTENSIONS = re.compile(rb"\r\nSec-WebSocket-Extensions:[^\r]*", re.IGNORECASE)
 
 
 class SlowLink:
-    """A TCP relay to a hub that can hold back what the hub sends.
+    """A TCP relay to a hub that can hold back what the hub or the client sends.
 
     Without a marker every answer waits while the link is closed. With one, only
     an answer that contains the marker waits, and ``reached`` says that it came.
+    While ``sending`` is cleared nothing of the client goes to the hub, and
+    ``asked`` says that the client has sent something.
     """
 
     def __init__(self, port: int, marker: bytes = b"") -> None:
@@ -30,6 +32,9 @@ class SlowLink:
         self.reached = asyncio.Event()
         self.open = asyncio.Event()
         self.open.set()
+        self.asked = asyncio.Event()
+        self.sending = asyncio.Event()
+        self.sending.set()
         self._clients: list[asyncio.StreamWriter] = []
 
     def cut(self) -> None:
@@ -45,6 +50,9 @@ class SlowLink:
                 if held and self.marker in data:
                     self.reached.set()
                     await self.open.wait()
+                if not held and not self.sending.is_set():
+                    self.asked.set()
+                    await self.sending.wait()
                 sink.write(data)
                 await sink.drain()
         except ConnectionError:
@@ -77,4 +85,5 @@ async def slow_link(port: int, marker: bytes = b"") -> AsyncIterator[tuple[SlowL
         yield link, int(server.sockets[0].getsockname()[1])
     finally:
         link.open.set()
+        link.sending.set()
         server.close()

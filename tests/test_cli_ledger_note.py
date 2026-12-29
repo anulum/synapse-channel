@@ -97,18 +97,29 @@ async def test_every_command_says_that_its_note_was_recorded(
 async def test_the_same_words_of_another_seat_are_no_answer(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Another project may approve the hash; this project's gate refuses it all the same."""
+    """Another project may approve the hash; this project's gate refuses it all the same.
+
+    The command has sent its note, and before the hub reads it the other seat's note is
+    recorded. Its broadcast therefore reaches the command before the command's own answer.
+    """
     store = EventStore(tmp_path / "hub.db")
-    async with running_hub(SynapseHub(journal=store)) as (_hub, uri):
+    async with (
+        running_hub(SynapseHub(journal=store)) as (_hub, uri),
+        slow_link(int(uri.rpartition(":")[2]), b"who_snapshot") as (link, port),
+    ):
         other = await connect_agent("OTHER/seat", uri)
         try:
             await other.agent.post_progress("T1", format_verdict(REVIEWED), kind=VERDICT_NOTE_KIND)
-            command = asyncio.create_task(_post(uri, APPROVED))
-            while not command.done():
-                await other.agent.post_progress("T1", APPROVED, kind=APPROVAL_NOTE_KIND)
-                await asyncio.sleep(0)
-            assert await command == 1
+            link.open.clear()
+            command = asyncio.create_task(_post(f"ws://127.0.0.1:{port}", APPROVED))
+            await asyncio.wait_for(link.reached.wait(), HANG_GUARD_SECONDS)
+            link.sending.clear()
+            link.open.set()
+            await asyncio.wait_for(link.asked.wait(), HANG_GUARD_SECONDS)
+            await other.agent.post_progress("T1", APPROVED, kind=APPROVAL_NOTE_KIND)
             await other.recorder.wait_for(lambda m: m.get("note", {}).get("text") == APPROVED)
+            link.sending.set()
+            assert await asyncio.wait_for(command, HANG_GUARD_SECONDS) == 1
         finally:
             await close_agents(other)
     assert "no verdict recorded" in capsys.readouterr().err
