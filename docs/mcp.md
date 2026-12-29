@@ -589,13 +589,13 @@ action: preparation and validation do not authorise it.
    ```
 
 2. Download the audited official Linux publisher release and verify it before
-   execution. The digest below is the upstream `v1.8.47` release digest:
+   execution. The digest below is the upstream `v1.8.48` release digest:
 
    ```bash
    curl -fL -o mcp-publisher_linux_amd64.tar.gz \
-     https://github.com/modelcontextprotocol/registry/releases/download/v1.8.47/mcp-publisher_linux_amd64.tar.gz
+     https://github.com/modelcontextprotocol/registry/releases/download/v1.8.48/mcp-publisher_linux_amd64.tar.gz
    printf '%s  %s\n' \
-     3c85748eb18d1cc31b12c306e50cecf5a5b61eb8e501e57732cea5f361648917 \
+     480095a6fff36b0e55ab1298098d998460af706dc290d35be22629b81abb0f7d \
      mcp-publisher_linux_amd64.tar.gz | sha256sum --check -
    tar -xzf mcp-publisher_linux_amd64.tar.gz mcp-publisher
    ./mcp-publisher --version
