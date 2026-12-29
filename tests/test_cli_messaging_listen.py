@@ -220,7 +220,7 @@ async def test_listen_max_reached_with_no_open_connection(
         async def connect(self, *, open_timeout: float) -> None:
             await self.callback({"type": "chat", "sender": "A", "payload": "hi", "target": "all"})
 
-        async def wait_until_ready(self, timeout: float) -> bool:
+        async def wait_until_ready(self, timeout: float = 5.0) -> bool:
             del timeout
             return True
 
@@ -288,7 +288,7 @@ async def test_listen_exits_nonzero_when_hub_closes_mid_stream(
             self.last_close_reason = close_reason
             self.running = False
 
-        async def wait_until_ready(self, timeout: float) -> bool:
+        async def wait_until_ready(self, timeout: float = 5.0) -> bool:
             del timeout
             await self._ready.wait()
             return True

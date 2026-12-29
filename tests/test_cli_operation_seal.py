@@ -259,7 +259,7 @@ class _Fake:
     async def connect(self) -> None:
         await asyncio.Event().wait()
 
-    async def wait_until_ready(self, timeout: float) -> bool:
+    async def wait_until_ready(self, timeout: float = 5.0) -> bool:
         del timeout
         return self.ready
 

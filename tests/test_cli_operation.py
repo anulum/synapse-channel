@@ -262,7 +262,7 @@ class _FakeAgent:
         """Stay connected until the command cancels this task, as it always does."""
         await asyncio.Event().wait()
 
-    async def wait_until_ready(self, timeout: float) -> bool:
+    async def wait_until_ready(self, timeout: float = 5.0) -> bool:
         if self.wait_delay:
             await asyncio.sleep(min(self.wait_delay, max(timeout, 0.0)))
         return self.ready

@@ -309,7 +309,7 @@ class _FakeReclaimAgent:
         while self.running:
             await asyncio.sleep(1.0)
 
-    async def wait_until_ready(self, timeout: float) -> bool:
+    async def wait_until_ready(self, timeout: float = 5.0) -> bool:
         del timeout
         return self.ready
 

@@ -112,7 +112,7 @@ class _FakeAgent:
             self.connect_cancelled = True
             raise
 
-    async def wait_until_ready(self, timeout: float) -> bool:
+    async def wait_until_ready(self, timeout: float = 5.0) -> bool:
         return self.ready
 
     async def send_message(

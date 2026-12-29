@@ -308,7 +308,7 @@ async def test_run_with_ready_short_connection_does_not_warn(
         async def connect(self) -> None:
             await asyncio.sleep(60.0)
 
-        async def wait_until_ready(self, timeout: float) -> bool:
+        async def wait_until_ready(self, timeout: float = 5.0) -> bool:
             return True
 
     worker = SupervisorWorker(ready_timeout=0.1)

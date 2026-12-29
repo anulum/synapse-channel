@@ -77,7 +77,7 @@ class _FakeAgent:
         except asyncio.CancelledError:
             raise
 
-    async def wait_until_ready(self, timeout: float) -> bool:
+    async def wait_until_ready(self, timeout: float = 5.0) -> bool:
         return True
 
     async def send_message(

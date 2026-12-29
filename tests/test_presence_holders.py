@@ -77,7 +77,7 @@ async def test_listen_declares_that_it_never_acts() -> None:
         async def connect(self, *, open_timeout: float) -> None:
             return None
 
-        async def wait_until_ready(self, timeout: float) -> bool:
+        async def wait_until_ready(self, timeout: float = 5.0) -> bool:
             return False
 
     rc = await _listen(
