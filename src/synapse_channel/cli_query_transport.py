@@ -24,6 +24,7 @@ from synapse_channel.connect_failures import (
     welcomed,
 )
 from synapse_channel.core.protocol import MessageType
+from synapse_channel.terminal_text import terminal_text
 
 AgentFactory = Callable[..., SynapseAgent]
 
@@ -82,7 +83,7 @@ async def _query_attempt(
             render(results[-1])
             return 0, False
         if surface_error and errors:
-            print(errors[-1])
+            print(terminal_text(errors[-1]))
             return 1, False
         if agent.last_close_code is not None:
             return _connection_failure(

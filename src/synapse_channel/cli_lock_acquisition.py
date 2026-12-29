@@ -34,6 +34,7 @@ from synapse_channel.client.agent_lifecycle import LOCAL_SIZE_REFUSAL
 from synapse_channel.client.owner_registration import close_owner
 from synapse_channel.connect_failures import explain_silent_outcome
 from synapse_channel.core.protocol import SENDER_HUB, MessageType
+from synapse_channel.terminal_text import terminal_text
 
 
 @dataclass(frozen=True)
@@ -289,7 +290,7 @@ class LockAcquisition:
         str
             The line to print.
         """
-        return f"Could not acquire lock '{self.profile.task_id}': {reason}"
+        return f"Could not acquire lock '{self.profile.task_id}': {terminal_text(reason)}"
 
     def explained(self, reason: str) -> str:
         """Return the refusal line, or the hub's close code when that is the real cause.

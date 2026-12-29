@@ -326,6 +326,12 @@ async def test_old_hubs_silence_refusals_and_a_closed_door_have_their_own_exit_c
     refused = _state_reply(status="refused", reason="not_authorised", payload="no grant")
     assert await _fake_run("state", {state: refused}, tmp_path / "3") == command.EXIT_REFUSED
     assert capsys.readouterr().out == "operation state refused (not_authorised): no grant\n"
+    for number, answer in enumerate(
+        (limited | {"error_code": "a\x1bb"}, _state_reply(status="refused", reason="a\x1bb"))
+    ):
+        code = await _fake_run("state", {state: answer}, tmp_path / f"coded{number}")
+        assert code == command.EXIT_REFUSED
+        assert capsys.readouterr().out.startswith(r"operation state refused (a\x1bb): ")
     assert await _fake_run("seal", {state: None}, tmp_path / "4") == command.EXIT_NO_VERDICT
     assert capsys.readouterr().out == "operation state unconfirmed: the hub returned no answer\n"
     fakes: list[_Fake] = []

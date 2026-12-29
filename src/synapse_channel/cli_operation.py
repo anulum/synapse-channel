@@ -186,7 +186,8 @@ def _report(result: dict[str, Any], fields: dict[str, Any], *, json_output: bool
         )
     else:
         print(
-            f"operation record refused ({rendered['reason']}): {terminal_text(rendered['detail'])}"
+            f"operation record refused ({terminal_text(rendered['reason'])}): "
+            f"{terminal_text(rendered['detail'])}"
         )
     if rendered["reason"] in ("unsupported_by_hub", _INTENT_NOT_KEPT):
         return EXIT_UNSUPPORTED

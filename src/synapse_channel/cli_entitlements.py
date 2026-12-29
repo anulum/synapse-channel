@@ -52,6 +52,7 @@ from synapse_channel.core.journal_replay import replay
 from synapse_channel.core.persistence_reader import EventLogReader
 from synapse_channel.core.protocol import MessageType, loads_document
 from synapse_channel.core.secure_path import SecurePathError, read_owner_only_file_bytes
+from synapse_channel.terminal_text import terminal_text
 
 
 def _store_path(args: argparse.Namespace) -> Path:
@@ -334,7 +335,7 @@ async def _send_advert(
             print("advertisement failed: the hub returned no verdict")
             return 2
         verdict = replies[-1]
-        detail = str(verdict.get("payload") or "hub refused the advertisement")
+        detail = terminal_text(verdict.get("payload") or "hub refused the advertisement")
         if verdict.get("applied") is True:
             print(f"{detail} (audit seq {verdict.get('audit_seq')})")
             return 0

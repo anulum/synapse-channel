@@ -191,7 +191,8 @@ def _report(result: dict[str, Any], fields: dict[str, Any], *, json_output: bool
         print(json.dumps(rendered, indent=2, sort_keys=True))
     elif rendered["status"] == "refused":
         print(
-            f"mailbox handover refused ({rendered['reason']}): {terminal_text(rendered['detail'])}"
+            f"mailbox handover refused ({terminal_text(rendered['reason'])}): "
+            f"{terminal_text(rendered['detail'])}"
         )
     else:
         print(terminal_text(rendered["detail"]))

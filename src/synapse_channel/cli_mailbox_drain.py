@@ -249,7 +249,7 @@ def _write_outcomes(
         write(json.dumps(document, indent=2))
         return
     for outcome in outcomes:
-        reason = f" ({outcome.reason})" if outcome.reason else ""
+        reason = f" ({terminal_text(outcome.reason)})" if outcome.reason else ""
         write(
             f"{outcome.status}{reason}  {terminal_text(outcome.identity)}  "
             f"{terminal_text(outcome.detail)}"

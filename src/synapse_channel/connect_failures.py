@@ -32,6 +32,7 @@ from synapse_channel.client.agent_dispatch import MessageCallback, invoke_messag
 from synapse_channel.client.agent_transport import AgentTransport
 from synapse_channel.client.connection_protocols import ObservableConnection
 from synapse_channel.core.protocol import MessageType
+from synapse_channel.terminal_text import terminal_text
 
 CAPACITY_CLOSE_CODE = 4013
 """Hub close code for a full connection table — also used for identity refusals.
@@ -464,7 +465,9 @@ def describe_connect_failure(
     """
     if close_code is None:
         if close_reason:
-            return f"[{name}] Hub refused this sender without closing: {close_reason}."
+            return (
+                f"[{name}] Hub refused this sender without closing: {terminal_text(close_reason)}."
+            )
         if welcome_timeout is not None:
             return (
                 f"[{name}] Connected to hub at {uri}. "
@@ -478,10 +481,10 @@ def describe_connect_failure(
         return f"[{name}] Could not reach hub at {uri}."
     guidance = _guidance_for(close_code, close_reason)
     if guidance is None:
-        detail = f": {close_reason}" if close_reason else ""
+        detail = f": {terminal_text(close_reason)}" if close_reason else ""
         return f"[{name}] Hub closed the connection (code {close_code}){detail}."
     reason = close_reason.strip()
-    suffix = f" (hub said: {reason})" if reason and reason not in guidance else ""
+    suffix = f" (hub said: {terminal_text(reason)})" if reason and reason not in guidance else ""
     return f"[{name}] {guidance} (code {close_code}){suffix}."
 
 

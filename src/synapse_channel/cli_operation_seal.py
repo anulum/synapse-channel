@@ -166,10 +166,10 @@ def _hub_refusal(reply: dict[str, Any] | None, what: str) -> int | None:
         if any(marker in detail.lower() for marker in _UNKNOWN_TYPE_MARKERS):
             print(f"{what} refused (unsupported_by_hub): this hub does not know the seal")
             return EXIT_UNSUPPORTED
-        print(f"{what} refused ({reply.get('error_code') or 'hub_error'}): {detail}")
+        print(f"{what} refused ({terminal_text(reply.get('error_code') or 'hub_error')}): {detail}")
         return EXIT_REFUSED
     if reply.get("status") != "accepted":
-        print(f"{what} refused ({reply.get('reason') or 'refused'}): {detail}")
+        print(f"{what} refused ({terminal_text(reply.get('reason') or 'refused')}): {detail}")
         return EXIT_REFUSED
     return None
 

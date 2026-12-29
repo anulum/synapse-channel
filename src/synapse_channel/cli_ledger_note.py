@@ -30,6 +30,7 @@ from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure, welcomed
 from synapse_channel.core.outbound_send import DEFAULT_RECEIPT_TIMEOUT
 from synapse_channel.core.protocol import MessageType
+from synapse_channel.terminal_text import terminal_text
 from synapse_channel.waiter_identity import waiter_owner
 
 
@@ -179,7 +180,7 @@ async def post_ledger_note(
         with contextlib.suppress(ConnectionClosed, OSError):
             await agent.post_progress(task_id, text, kind=kind)
         recorded, detail = await _answer_or_reason(answer, connection, answer_timeout, look_up)
-        print(detail, file=sys.stdout if recorded else sys.stderr)
+        print(terminal_text(detail), file=sys.stdout if recorded else sys.stderr)
         return 0 if recorded else 1
     finally:
         agent.running = False

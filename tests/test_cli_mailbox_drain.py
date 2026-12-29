@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from claim_outcome_helpers import ClaimProxy, claim_proxy
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import connect_agent, running_hub
 from synapse_channel import cli_mailbox_drain as drain
@@ -241,6 +242,27 @@ async def test_a_refused_mailbox_is_reported_and_the_drain_goes_on(tmp_path: Pat
     assert lines[0].startswith("refused (not_authorised)  P/gone  ")
     assert lines[1].startswith("drained  P/left  handed 1 message(s) from P/left to P/new")
     assert lines[2] == "drained 1 of 2 orphaned mailboxes (hand over to P/new)"
+
+
+async def test_the_reason_of_a_refused_mailbox_is_shown_as_text(tmp_path: Path) -> None:
+    """A control character in the hub's reason does not reach the terminal."""
+
+    def altered(data: dict[str, Any]) -> None:
+        if data.get("type") == MessageType.MAILBOX_HANDOVER_RESULT:
+            data["reason"] += "\x1b"
+
+    db = tmp_path / "hub.db"
+    _store(db)
+    store = EventStore(db)
+    try:
+        async with running_hub(SynapseHub(journal=store)) as (_hub, upstream):
+            async with claim_proxy(ClaimProxy(upstream, transform=altered)) as uri:
+                args = _args(db, "--name", "P/boss", "--to", "P/new", "--execute", "--uri", uri)
+                code, lines = await asyncio.to_thread(_run, args)
+    finally:
+        store.close()
+    assert code == EXIT_REFUSED
+    assert lines[0].startswith(r"refused (not_authorised\x1b)  P/")
 
 
 def test_an_unreachable_hub_gives_no_verdict(tmp_path: Path) -> None:
