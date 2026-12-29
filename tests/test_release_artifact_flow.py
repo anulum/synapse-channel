@@ -21,6 +21,7 @@ RELEASE_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "release.yml"
 PUBLISH_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "publish.yml"
 BUILD_RELEASE_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "build-release.yml"
 MCP_REGISTRY_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "mcp-registry.yml"
+MCP_GUIDE = REPO_ROOT / "docs" / "mcp.md"
 SECURITY_POLICY = REPO_ROOT / "SECURITY.md"
 # The signing job's exact grant, level by level; the caller grants exactly this.
 ATTEST_PERMISSIONS = {
@@ -30,6 +31,19 @@ ATTEST_PERMISSIONS = {
     "contents": "read",
     "id-token": "write",
 }
+
+
+def _publisher_pins(text: str) -> tuple[str, str]:
+    """Return the version and the digest under which ``text`` takes the registry publisher."""
+    archive = r"mcp-publisher_linux_amd64\.tar\.gz"
+    pins = re.findall(
+        rf"/registry/releases/download/v(\d+\.\d+\.\d+)/{archive}\n"
+        rf" +printf '%s  %s\\n' \\\n +([0-9a-f]{{64}}) \\\n +{archive} \| sha256sum --check",
+        text,
+    )
+    assert len(pins) == 1, "the publisher needs one address with one complete SHA-256 digest"
+    version, digest = pins[0]
+    return version, digest
 
 
 def test_publish_and_release_reuse_one_digest_verified_artifact() -> None:
@@ -237,8 +251,7 @@ def test_publish_and_release_reuse_one_digest_verified_artifact() -> None:
     assert "--phase package" in mcp_registry
     assert "--phase registry" in mcp_registry
     assert "PYTHONPATH=. python tools/verify_mcp_registry_release.py" in mcp_registry
-    assert "releases/download/v1.8.50/mcp-publisher_linux_amd64.tar.gz" in mcp_registry
-    assert "" in mcp_registry
+    assert _publisher_pins(mcp_registry) == _publisher_pins(MCP_GUIDE.read_text(encoding="utf-8"))
     assert "sha256sum --check --strict" in mcp_registry
     assert "./mcp-publisher validate server.json" in mcp_registry
     assert "./mcp-publisher login github-oidc" in mcp_registry

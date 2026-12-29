@@ -595,7 +595,7 @@ action: preparation and validation do not authorise it.
    curl -fL -o mcp-publisher_linux_amd64.tar.gz \
      https://github.com/modelcontextprotocol/registry/releases/download/v1.8.50/mcp-publisher_linux_amd64.tar.gz
    printf '%s  %s\n' \
-      \
+     7a76f23fb02bf81b974dd01722be76c9f6bfb57c9a4ff4752d8d6c13869c6592 \
      mcp-publisher_linux_amd64.tar.gz | sha256sum --check -
    tar -xzf mcp-publisher_linux_amd64.tar.gz mcp-publisher
    ./mcp-publisher --version
