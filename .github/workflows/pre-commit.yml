@@ -75,9 +75,14 @@ jobs:
       - run: python -m pre_commit run --all-files --show-diff-on-failure
       # The pre-commit gitleaks hook scans staged changes, which an
       # --all-files CI run leaves empty; this sweep covers the whole
-      # checkout so a secret already in the tree cannot hide.
+      # checkout so a secret already in the tree cannot hide. Only the download
+      # is repeated when the registry does not answer, never the sweep.
       - name: gitleaks full-tree sweep
-        run: >
-          docker run --rm -v "$PWD:/repo:ro"
-          ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
-          dir --redact --no-banner /repo
+        env:
+          IMAGE: ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+        run: |
+          for pause in 20 60 0; do
+            if docker pull --quiet "$IMAGE"; then break; fi
+            sleep "$pause"
+          done
+          docker run --rm --pull never -v "$PWD:/repo:ro" "$IMAGE" dir --redact --no-banner /repo
