@@ -290,16 +290,19 @@ def test_dashboard_ends_on_an_interrupt_while_it_still_prints_its_addresses(
 ) -> None:
     """An interrupt before the last address is printed ends the command with status 0 too.
 
-    Nobody reads the pipe that takes the output and it is full from the start, so the
-    command serves but cannot finish its announcement.
+    The pipe that takes the output is full from the start, so the command serves but cannot
+    finish its announcement. The test reads the pipe once the interrupt is sent. One that
+    came just before the write began is noticed only when the write is over, and a write to
+    a full pipe that nobody reads never ends.
     """
     port = free_port()
     unread, full = os.pipe()
     try:
         os.set_blocking(full, False)
+        filled = 0
         with pytest.raises(BlockingIOError):
-            while os.write(full, b"."):
-                continue
+            while True:
+                filled += os.write(full, b".")
         os.set_blocking(full, True)
         with (tmp_path / "errors").open("w+", encoding="utf-8") as errors:
             with subprocess.Popen(
@@ -310,6 +313,8 @@ def test_dashboard_ends_on_an_interrupt_while_it_still_prints_its_addresses(
                 try:
                     _await_listening(port)
                     dashboard.send_signal(signal.SIGINT)
+                    while filled:
+                        filled -= len(os.read(unread, filled))
                     dashboard.wait(timeout=HANG_GUARD_SECONDS)
                 finally:
                     dashboard.kill()
