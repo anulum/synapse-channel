@@ -222,3 +222,13 @@ as `-32003`. Verify both during a claimed turn before adopting it.
 The Gemini CLI 0.74.1 and MCP 2026-07-28 release notes were unchanged. The
 compatibility matrix records the checks needed for each migration. All previously
 verified versions remain unchanged.
+
+## Review on 2026-12-29
+
+[OpenCode 2.7.0](https://github.com/anomalyco/opencode/releases/tag/v2.7.0) lets a
+Code Mode script call the routes of OpenCode's own API, for example to start a
+session or to create a worktree. A new permission, `opencode_api`, decides about it;
+the built-in `plan` agent denies it. The claim guard watches `edit`, `write`,
+`apply_patch` and `bash`, so such a request passes it. Before adopting the host, deny
+`opencode_api` in its settings or put a guard on it, and repeat the checks named for
+2.6.7. No other host published new notes, and the verified versions stay as they are.

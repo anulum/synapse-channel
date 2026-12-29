@@ -110,6 +110,7 @@ def test_integration_records_name_a_role_and_keep_exact_versions() -> None:
         ("codex-cli", "0.180.0"),
         ("opencode", "2.6.7"),
         ("pi", "1.12.0"),
+        ("opencode", "2.7.0"),
     ):
         assert version in matrix["surfaces"][name]["migration_decision"]
 
