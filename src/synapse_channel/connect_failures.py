@@ -446,8 +446,9 @@ def describe_connect_failure(
         or ``None`` when the socket never connected (a refused or absent hub) or
         the hub refused the sender without closing it.
     close_reason : str, default=""
-        Close reason text the hub supplied, appended verbatim when it adds detail
-        beyond the recognised guidance. With no close code it is the refusal
+        Close reason text the hub supplied, appended with its control characters
+        written out when it adds detail beyond the recognised guidance. With no
+        close code it is the refusal
         :func:`closed_after_ready` recorded for an open socket.
     welcome_timeout : float | None, default=None
         Seconds allowed for the welcome, when this attempt opened a socket and
