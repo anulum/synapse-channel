@@ -149,6 +149,8 @@ locks, Actions, hooks, container images, interpreters and the tools the workflow
 download. Every version moves to the newest compatible release, in every place that
 names it. A version may stay behind only with a reason in this list:
 
+- **A release that comes out after the comparison for a push has begun**, as long as it
+  repairs no security fault. It moves with the next push. A security repair never waits.
 - **Python 3.12** in the lane that measures coverage, on Linux, Windows and macOS, and
   in the jobs that plan and complete it. The other jobs with one version run on 3.15.
   This lane moves once its coverage has been measured on both versions.
