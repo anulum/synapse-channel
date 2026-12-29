@@ -427,6 +427,20 @@ def test_the_tests_of_a_mutant_cannot_take_the_memory_of_the_machine(tmp_path: P
     assert gate.pytest_runner(tmp_path, ["test_memory.py"], timeout=HANG_GUARD_SECONDS) == refused
 
 
+def test_a_failure_that_no_memory_is_left_to_report_stays_a_failure(tmp_path: Path) -> None:
+    """Pytest ends with an internal error when its report cannot get memory; a test had failed."""
+    (tmp_path / "conftest.py").write_text(
+        "def pytest_runtest_logreport(report):\n"
+        "    if report.failed:\n"
+        f"        report.sections.append(('memory', str(len(bytes({gate.MEMORY_LIMIT_BYTES})))))\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "test_failure.py").write_text(
+        "def test_that_fails():\n    assert not 'noticed'\n", encoding="utf-8"
+    )
+    assert gate.pytest_runner(tmp_path, ["test_failure.py"], timeout=HANG_GUARD_SECONDS) == 1
+
+
 def test_the_default_clock_enforces_a_timeout(tmp_path: Path) -> None:
     """A real clock stops a slow mutant, and the runner receives that limit."""
     root = _commit_repo(tmp_path, witnessed=True)

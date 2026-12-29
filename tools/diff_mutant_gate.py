@@ -281,7 +281,9 @@ def pytest_runner(work: Path, tests: Sequence[str], *, timeout: float = 60.0) ->
     """Run pytest in ``work`` and return its status, or -1 on timeout.
 
     The run stops at the first failure, because one failed test decides it. A test that
-    asks for more memory than ``MEMORY_LIMIT_BYTES`` fails with ``MemoryError``.
+    asks for more memory than ``MEMORY_LIMIT_BYTES`` fails with ``MemoryError``. When the
+    program keeps what it took, pytest itself may find no memory to report that failure and
+    end with an internal error of the same name. Such a run counts as a failed test.
 
     Parameters
     ----------
@@ -302,7 +304,9 @@ def pytest_runner(work: Path, tests: Sequence[str], *, timeout: float = 60.0) ->
         env=env,
         timeout=timeout,
     )
-    return completed.returncode
+    internal = "INTERNALERROR> MemoryError"
+    unreported = any(line.startswith(internal) for line in completed.stdout.splitlines())
+    return 1 if unreported else completed.returncode
 
 
 def _show(checkout: Path, base: str, relative: str) -> str | None:
