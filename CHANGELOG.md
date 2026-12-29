@@ -470,6 +470,7 @@ gigabyte or more.
 - **The command guide covers offline plans from the first draft to a revision.** It shows how
   to save and read a plan, check its dependencies and assignments, and append a reviewed
   revision, and tells these steps apart from tasks in an app and from the shared task plan.
+- **The commands show the hub's reason for a refusal, and for a closed connection, as text.** Control characters in it are written out, such as `\x1b`, and no longer reach the terminal, where they could change its title or hide a part of the line. Until now these commands printed the reason as it came: `synapse git-claim`, `synapse release`, `synapse lock`, `synapse native-record`, `synapse task declare`, `synapse task update`, `synapse entitlements advertise` and the commands that record a note, such as `synapse approval`. So did every command that says why the hub closed its connection.
 - **The commands that the program, the cockpit and the pages name work.** The cockpit's
   button that copies the command for an approval gave `synapse approvals decide`, which no
   release has: it is `synapse approval decide`. `synapse doctor`, the help of `synapse
@@ -540,9 +541,6 @@ gigabyte or more.
   log once, hashes each event one time and keeps the text of disclosed events
   alone. The bundle is the same as before. `synapse merkle prove` and the receipt
   of a release share the new tree and keep no event texts either.
-- **`synapse git-claim`, `synapse release` and `synapse native-record` show the hub's reason for a refusal as text.**
-  Control characters in it are written out, such as `\x1b`, and no longer reach the
-  terminal, where they could change its title or hide a part of the line.
 - **`synapse git-release` names each claim whose release the hub refused, with the hub's reason, and exits 1.** Until now it printed `release requested` and exited 0, and the claim stayed held. A claim that somebody else has released or taken in the meantime is not reported. The installed hook still does not fail the commit.
 - **`synapse git-release` prints `release requested` only when the hub has read the releases.** When the hub ended the connection just before or after they were sent, the command printed the line and exited 0 although the claims stayed held. It now asks the hub one more question behind the releases. Without an answer it says that the claims may stay held and exits 69.
 - **`synapse git-release` says when the hub did not list the claims.** When the hub ended the connection after the sign-in, or did not answer within two seconds, the command took the missing list for one without claims: it printed nothing and exited 0, and the claims stayed held. It now prints `The hub at … did not say which claims are held.` with the `synapse release` command, and exits 69 as for a hub that it cannot reach. The installed hook still does not fail the commit.
