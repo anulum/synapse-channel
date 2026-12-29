@@ -59,11 +59,13 @@ async def _seats(uri: str) -> AsyncIterator[_Seats]:
         await close_agents(*handles.values())
 
 
-async def _prepared(seats: _Seats, *, approve: bool = True) -> tuple[int, str]:
+async def _prepared(
+    seats: _Seats, *, approve: bool = True, author: str = scene.WORKER
+) -> tuple[int, str]:
     """Claim, declare with an intent, review and (by default) approve; return epoch and digest."""
     epoch = await scene.claim(seats.worker)
     digest = await scene.declare(seats.worker, epoch, intent=scene.statement())
-    await scene.review(seats.reviewer, digest)
+    await scene.review(seats.reviewer, digest, author=author)
     if approve:
         await scene.approve(seats.approver, digest)
     return epoch, digest
@@ -322,7 +324,8 @@ async def test_the_approval_itself_must_be_fresh_in_time_and_from_another_seat(
     try:
         async with running_hub(SynapseHub(journal=store, acl_policy=scene.policy())) as (_h, uri):
             async with _seats(uri) as seats:
-                epoch, digest = await _prepared(seats)
+                # The gate itself refuses an author; the actor here runs what somebody else wrote.
+                epoch, digest = await _prepared(seats, author="P/planner")
                 deadline = _declared_deadline(store)
                 monkeypatch.setattr(handler, "wall_clock", lambda: float(deadline))
                 expired = await scene.attempt(seats.worker, epoch, digest, "k1")

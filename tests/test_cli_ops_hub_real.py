@@ -97,13 +97,15 @@ async def _note(name: str, hub: SuiteHub, kind: str, text: str) -> None:
         )
 
 
-async def _approve(hub: SuiteHub, digest: str, *, approver: str = APPROVER) -> None:
-    """Review the intent, then approve its digest as ``approver``."""
+async def _approve(
+    hub: SuiteHub, digest: str, *, approver: str = APPROVER, author: str = EXECUTOR
+) -> None:
+    """Review the intent as the work of ``author``, then approve its digest as ``approver``."""
     for item in (REVIEW_INPUT, digest):
         await _note(
             REVIEWER, hub, EVIDENCE_NOTE_KIND, format_evidence(EvidenceRecord(item, PROJECT))
         )
-    verdict = VerdictRecord(PROJECT, digest, "accepted", (REVIEW_INPUT,), (), EXECUTOR, 1)
+    verdict = VerdictRecord(PROJECT, digest, "accepted", (REVIEW_INPUT,), (), author, 1)
     await _note(REVIEWER, hub, VERDICT_NOTE_KIND, format_verdict(verdict))
     approval = format_approval_note(subject=f"sha256:{digest}", state="approved", reason="ops run")
     await _note(approver, hub, APPROVAL_NOTE_KIND, approval)
@@ -151,8 +153,8 @@ async def test_without_another_identitys_approval_nothing_runs(
     world: World, hub: SuiteHub, capsys: pytest.CaptureFixture[str], approver: str | None
 ) -> None:
     epoch, digest = await _declared(world, hub, capsys)
-    if approver is not None:
-        await _approve(hub, digest, approver=approver)
+    if approver is not None:  # the gate refuses an author, so somebody else wrote this intent
+        await _approve(hub, digest, approver=approver, author=f"{PROJECT}/planner")
 
     status = await _cli(world, hub, epoch, "--intent-sha256", digest)
     answer = _line(capsys)["attempt"]

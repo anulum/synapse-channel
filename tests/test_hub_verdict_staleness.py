@@ -31,7 +31,7 @@ from synapse_channel.core.verdict_records import (
     format_verdict,
 )
 from synapse_channel.core.verdict_report import build_verdict_report, render_verdict_report
-from synapse_channel.core.verdict_staleness import SELF_REVIEW_REASON
+from synapse_channel.core.verdict_staleness import OWN_APPROVAL_REASON, SELF_REVIEW_REASON
 
 RAW = "1" * 64
 RAW_FIXED = "2" * 64
@@ -138,8 +138,8 @@ async def test_correction_stales_the_review_and_blocks_the_approval(tmp_path: Pa
     reopened.close()
 
 
-async def test_the_own_verdict_of_an_author_approves_nothing(tmp_path: Path) -> None:
-    """The same three commands with one seat alone, and then with a second one."""
+async def test_an_author_neither_reviews_nor_approves_the_own_object(tmp_path: Path) -> None:
+    """One seat alone, then with a reviewer, and then the approval by the reviewer."""
     store = EventStore(tmp_path / "hub.db")
     async with running_hub(SynapseHub(journal=store)) as (_hub, uri):
         writer = await connect_agent(WRITER, uri)
@@ -149,7 +149,7 @@ async def test_the_own_verdict_of_an_author_approves_nothing(tmp_path: Path) -> 
             await _posted(writer, _verdict())
             await writer.agent.post_progress(ABSTRACT, _approve(), kind=APPROVAL_NOTE_KIND)
             refusal = await _error(writer, "approval gate")
-            assert refusal["payload"].endswith(SELF_REVIEW_REASON)
+            assert refusal["payload"].endswith(f"{SELF_REVIEW_REASON}; {OWN_APPROVAL_REASON}")
 
             await reviewer.agent.post_progress("STUDY", _verdict(), kind=VERDICT_NOTE_KIND)
             await reviewer.recorder.wait_for(
@@ -158,13 +158,41 @@ async def test_the_own_verdict_of_an_author_approves_nothing(tmp_path: Path) -> 
                 )
             )
             await writer.agent.post_progress(ABSTRACT, _approve(), kind=APPROVAL_NOTE_KIND)
-            await _posted(writer, _approve())
+            await _error(writer, f"approval gate: {OWN_APPROVAL_REASON}")
+            denial = format_approval_note(subject=ABSTRACT, state="rejected", reason="found a gap")
+            await writer.agent.post_progress(ABSTRACT, denial, kind=APPROVAL_NOTE_KIND)
+            await _posted(writer, denial)
+            await reviewer.agent.post_progress(ABSTRACT, _approve(), kind=APPROVAL_NOTE_KIND)
+            await _posted(reviewer, _approve())
         finally:
             await close_agents(writer, reviewer)
     report = build_verdict_report(tuple(store.iter_events()), VerdictHubPolicy())
+    assert report["granted_then_stale"] == []
     assert [item["self_review"] for item in report["verdicts"]] == [True, False]
     shown = [line for line in render_verdict_report(report).splitlines() if "seq=" in line]
     assert [line.endswith("state=fresh self-review") for line in shown] == [True, False]
+    store.close()
+
+
+async def test_an_approval_by_an_author_from_an_older_hub_is_reported(tmp_path: Path) -> None:
+    """A gate that is off lets it pass as a bypass; the report of a gate that is on names it."""
+    store = EventStore(tmp_path / "hub.db")
+    async with running_hub(SynapseHub(journal=store, verdict_gate_enabled=False)) as (_hub, uri):
+        writer = await connect_agent(WRITER, uri)
+        reviewer = await connect_agent(REVIEWER, uri)
+        try:
+            await reviewer.agent.post_progress("STUDY", _verdict(), kind=VERDICT_NOTE_KIND)
+            await _posted(reviewer, _verdict())
+            await writer.agent.post_progress(ABSTRACT, _approve(), kind=APPROVAL_NOTE_KIND)
+            await _posted(writer, _approve())
+        finally:
+            await close_agents(writer, reviewer)
+    (bypass,) = store.read_since(0, kinds=(EventKind.VERDICT_GATE_BYPASS,))
+    assert bypass.payload["gate_would_refuse"] is True
+    assert bypass.payload["reasons"] == [OWN_APPROVAL_REASON]
+    report = build_verdict_report(tuple(store.iter_events()), VerdictHubPolicy())
+    assert report["subjects"][f"LAB:{ABSTRACT}"] == {"passed": True, "reasons": []}
+    assert report["granted_then_stale"] == [{"subject": ABSTRACT, "reasons": [OWN_APPROVAL_REASON]}]
     store.close()
 
 

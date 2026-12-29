@@ -21,7 +21,8 @@ in-memory board, so authority and staleness survive restarts and pruning.
   the verdict's author and reviewer.
 * :func:`approval_refusal` refuses approving a subject that names a SHA-256
   object of the approver's project namespace whose verdicts do not pass
-  :func:`~synapse_channel.core.verdict_staleness.gate_decision`.
+  :func:`~synapse_channel.core.verdict_staleness.gate_decision`, or whose author
+  the approver is.
 
 Authority: a seat may declare objects and record verdicts in its own project
 namespace (the part of its name before ``/``) and in any namespace whose
@@ -158,9 +159,10 @@ def approval_refusal(
 ) -> GateDecision | None:
     """Return the failed gate for ``approver`` approving ``subject``, or ``None``.
 
-    The subject is an object of the approver's project namespace. Subjects that
-    do not name a SHA-256 object, and hubs whose gate is switched off, are never
-    refused here.
+    The subject is an object of the approver's project namespace. An approver whom
+    a counted verdict names as an author of the object is refused, whoever reviewed
+    it. Subjects that do not name a SHA-256 object, and hubs whose gate is switched
+    off, are never refused here.
     """
     digest = subject_digest(subject)
     if digest is None or not policy.gate_enabled:
@@ -170,5 +172,6 @@ def approval_refusal(
         approver_namespace(approver),
         digest,
         allow_unrecorded_inputs=policy.allow_unrecorded_inputs,
+        approver=approver,
     )
     return None if decision.passed else decision

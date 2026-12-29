@@ -12,6 +12,8 @@ from __future__ import annotations
 import itertools
 import time
 
+import pytest
+
 from synapse_channel.core.verdict_records import (
     CORRECTION_NOTE_KIND,
     EVIDENCE_NOTE_KIND,
@@ -26,6 +28,7 @@ from synapse_channel.core.verdict_records import (
 )
 from synapse_channel.core.verdict_staleness import (
     MAX_DEPENDENCY_DEPTH,
+    OWN_APPROVAL_REASON,
     SELF_REVIEW_REASON,
     STATE_FRESH,
     STATE_INPUTS_UNRECORDED,
@@ -282,6 +285,22 @@ def test_a_seat_once_named_as_author_stays_one() -> None:
     assert _gate([*crossed, _verdict(3, ABSTRACT, (RAW,), reviewer=OWNER)])
     elsewhere = _verdict(2, SUMMARY, (RAW,), reviewer=REVIEWER, author=REVIEWER)
     assert _gate([_verdict(1, ABSTRACT, (RAW,)), elsewhere])
+
+
+@pytest.mark.parametrize(
+    ("approver", "reasons"),
+    [(WRITER, (OWN_APPROVAL_REASON,)), (OWNER, (OWN_APPROVAL_REASON,)), (REVIEWER, ()), ("", ())],
+)
+def test_no_author_approves_the_subject_whoever_reviewed_it(
+    approver: str, reasons: tuple[str, ...]
+) -> None:
+    """Every seat that a verdict once named as author is refused; the reviewer may approve."""
+    notes = [
+        _verdict(1, ABSTRACT, (RAW,), author=OWNER),
+        _verdict(2, ABSTRACT, (RAW,), author=WRITER, sequence=2),
+    ]
+    decision = gate_decision(fold_verdicts(notes, _policy()), "LAB", ABSTRACT, approver=approver)
+    assert (decision.passed, decision.reasons) == (not reasons, reasons)
 
 
 def test_unrecorded_inputs_and_unbounded_chains_fail_closed() -> None:

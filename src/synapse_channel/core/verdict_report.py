@@ -31,6 +31,7 @@ from synapse_channel.core.verdict_hub import (
 from synapse_channel.core.verdict_records import VERDICT_RECORD_KINDS
 from synapse_channel.core.verdict_staleness import (
     STATE_STALE,
+    GateDecision,
     RecordedNote,
     fold_verdicts,
     gate_decision,
@@ -77,20 +78,21 @@ def build_verdict_report(
     keys = sorted({(s.record.namespace, s.record.subject_sha256) for s in fold.verdicts})
     if subject is not None:
         keys = [key for key in keys if key[1] == subject]
-    gates = {
-        key: gate_decision(
-            fold, key[0], key[1], allow_unrecorded_inputs=policy.allow_unrecorded_inputs
-        )
-        for key in keys
-    }
+
+    def gate(key: tuple[str, str], approver: str = "") -> GateDecision:
+        """Return what the gate says now, about one approver when a seat is named."""
+        unrecorded = policy.allow_unrecorded_inputs
+        return gate_decision(fold, *key, allow_unrecorded_inputs=unrecorded, approver=approver)
+
+    gates = {key: gate(key) for key in keys}
     approvals = build_approval_report(events)
     granted_then_stale = [
-        {"subject": status.subject, "reasons": list(gates[key].reasons)}
+        {"subject": status.subject, "reasons": list(refused.reasons)}
         for status in approvals.statuses
         if status.current_state == STATE_APPROVED
         and (digest := subject_digest(status.subject)) is not None
         and (key := (approver_namespace(status.decided_by), digest)) in gates
-        and not gates[key].passed
+        and not (refused := gate(key, status.decided_by)).passed
     ]
     verdicts = [
         {

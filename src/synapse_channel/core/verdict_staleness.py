@@ -37,6 +37,7 @@ The gate passes a subject only when every reviewer's latest verdict (the highest
 ``reviewer_sequence``) is ``accepted`` and ``fresh``, and at least one of these
 reviewers is not an author of the subject. Its authors are all seats that any
 counted verdict on it names as such, so a later verdict cannot take a name back.
+None of these authors may approve it either, whoever reviewed it.
 Unbounded, conflicting and, by default, inputs-unrecorded verdicts fail closed.
 """
 
@@ -68,6 +69,9 @@ STATE_UNBOUNDED = "unbounded"
 
 SELF_REVIEW_REASON = "reviewed by nobody but its author"
 """Why the gate refuses a subject whose only accepted verdicts are its author's own."""
+
+OWN_APPROVAL_REASON = "the approver is an author of the subject"
+"""Why the gate refuses an approval by a seat that a counted verdict names as author."""
 
 ObjectKey = tuple[str, str]
 """An object's identity: (namespace, SHA-256)."""
@@ -295,13 +299,16 @@ def gate_decision(
     subject_sha256: str,
     *,
     allow_unrecorded_inputs: bool = False,
+    approver: str = "",
 ) -> GateDecision:
     """Decide whether object (``namespace``, ``subject_sha256``) may be approved.
 
     Each reviewer counts once, through the verdict with its highest
     ``reviewer_sequence``. Two different verdicts at that same sequence from one
     reviewer are a conflict and fail closed. The verdict of an author can refuse
-    the subject and never passes it alone. Arrival order plays no part.
+    the subject and never passes it alone. Arrival order plays no part. With an
+    ``approver`` the answer is about an approval by this seat, and an author of the
+    subject is refused; without one it is about the verdicts only.
     """
     latest: dict[str, list[VerdictState]] = {}
     for state in fold.verdicts:
@@ -324,9 +331,16 @@ def gate_decision(
         reason = _verdict_reason(states[0], allow_unrecorded_inputs=allow_unrecorded_inputs)
         if reason is not None:
             reasons.append(f"{reviewer}: {reason}")
-    if not reasons and latest.keys() <= fold.authors[(namespace, subject_sha256)]:
-        reasons.append(SELF_REVIEW_REASON)
+    authors = fold.authors[(namespace, subject_sha256)]
+    alone = not reasons and latest.keys() <= authors
+    reasons += _author_reasons(alone=alone, approves=approver in authors)
     return GateDecision(namespace, subject_sha256, not reasons, tuple(reasons))
+
+
+def _author_reasons(*, alone: bool, approves: bool) -> list[str]:
+    """Return what the gate holds against authors who review alone or approve themselves."""
+    reasons = [SELF_REVIEW_REASON] if alone else []
+    return [*reasons, OWN_APPROVAL_REASON] if approves else reasons
 
 
 def _verdict_reason(state: VerdictState, *, allow_unrecorded_inputs: bool) -> str | None:

@@ -81,12 +81,15 @@ An `approved` decision on a subject that names a SHA-256 object
 (`synapse approval decide --subject sha256:HEX --approve` or the bare hash) is
 refused unless every reviewer's latest verdict on that object of the approver's
 project namespace — the one with the highest `--sequence` — is accepted and
-fresh, and at least one of these reviewers is not an author of the object. Requests
-and rejections are never gated, and other subjects are unaffected.
+fresh, at least one of these reviewers is not an author of the object, and the
+approver is none of its authors. Requests and rejections are never gated, and other
+subjects are unaffected.
 
 The authors of an object are all seats that a counted verdict on it names with
 `--author`. The verdict of an author can refuse the object and never passes it
-alone: the hub answers "reviewed by nobody but its author". A later verdict that
+alone: the hub answers "reviewed by nobody but its author". An author cannot approve
+the object either, whoever reviewed it: the hub answers "the approver is an author of
+the subject". The reviewer may approve it, so two seats are enough. A later verdict that
 names somebody else takes no name back. The hub compares the names it bound to
 the connections; it does not know who really wrote the object. A reviewer who
 names a wrong author says so in the journal under the own name. How strong a name
@@ -97,9 +100,9 @@ honest setting there: every such approval is journalled as a bypass. An
 operation attempt still cannot rest on it: the hub answers `unknown` while the
 gate is off or when the approval came through a bypass.
 
-An approval granted before its subject turned stale is not revoked. `synapse
-verdict status` reports it under `granted_then_stale`. A request to open an
-attempt for an authorisation intent evaluates the gate again at that moment and
+An approval granted before its subject turned stale is not revoked, nor is one that an
+author gave to an older hub or while the gate was off. `synapse verdict status`
+reports both under `granted_then_stale`. A request to open an attempt for an authorisation intent evaluates the gate again at that moment and
 is answered `approval_stale` when the gate would refuse now (see
 [operation attempts](protocol.md)).
 
