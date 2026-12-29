@@ -18,6 +18,8 @@ byte for the registry. There the wake is held in memory, and the process says so
 from __future__ import annotations
 
 import json
+import os
+import select
 import shutil
 import socket
 import subprocess
@@ -153,7 +155,8 @@ def _pending_bridge(
     """Start the pane, queue a wake unless told not to, and wait until its bridge is registered."""
     runtime = tmp_path / "runtime"
     runtime.mkdir(mode=0o700, exist_ok=True)
-    env = {"XDG_RUNTIME_DIR": str(runtime)}
+    # The waits keep the lease of their name below the home folder.
+    env = {"XDG_RUNTIME_DIR": str(runtime), "HOME": str(tmp_path)}
     common = [
         "--identity",
         _IDENTITY,
@@ -440,10 +443,24 @@ def _send_a_wake(bridge: subprocess.Popen[str], uri: str) -> None:
     read_until(later_waits, bool)
 
 
-def _stopped(bridge: subprocess.Popen[str]) -> list[str]:
-    """Stop the bridge as a service manager does and return the lines it printed."""
+def _stopped_after(bridge: subprocess.Popen[str], line: str) -> list[str]:
+    """Stop the bridge as a service manager does, once it printed ``line``; return all its lines.
+
+    The entry is on the disk a moment before the bridge says so.
+    """
+    assert bridge.stdout is not None
+    pipe = bridge.stdout.fileno()
+    printed = bytearray()
+
+    def so_far() -> str:
+        if select.select([pipe], [], [], 0)[0]:
+            printed.extend(os.read(pipe, 65536))
+        return printed.decode()
+
+    read_until(so_far, lambda text: f"{line}\n" in text)
     bridge.terminate()
-    return bridge.communicate(timeout=HANG_GUARD_SECONDS)[0].splitlines()
+    rest = bridge.communicate(timeout=HANG_GUARD_SECONDS)[0]
+    return (printed.decode() + rest).splitlines()
 
 
 @requires_linux
@@ -469,7 +486,7 @@ def test_a_wake_taken_while_the_disk_is_full_reaches_the_registry_and_the_next_b
             entry = read_until(lambda: _entry(registry), lambda found: found["pending_wake"])
             assert isinstance(entry["pending_since"], float)
             assert registry.stat().st_mode & 0o777 == 0o600
-            lines = _stopped(bridge)
+            lines = _stopped_after(bridge, _OVER)
             assert [line for line in lines if "registry" in line] == [_BEGINS, _OVER], lines
         finally:
             _release(bridge)
