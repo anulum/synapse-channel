@@ -78,11 +78,8 @@ class BackupError(SynapseError, ValueError):
 
 def _sha256(path: Path) -> str:
     """Return the SHA-256 hex digest of ``path``."""
-    digest = hashlib.sha256()
     with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
+        return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
 def _root(*fields: str | int) -> str:
@@ -220,11 +217,10 @@ def create_backup(database: Path, destination: Path, *, checkpoint: Path | None 
         destination.mkdir(mode=0o700, parents=True, exist_ok=True)
         head_seq, instance, attested = _copy_pair(source, checkpoint, destination)
     names = [SNAPSHOT_NAME] if attested is None else [SNAPSHOT_NAME, CHECKPOINT_NAME]
-    digests = [_sha256(destination / name) for name in names]
+    files = [{"name": name, "sha256": _sha256(destination / name)} for name in names]
+    digests = [entry["sha256"] for entry in files]
     document: dict[str, Any] = {
-        "files": [
-            {"name": name, "sha256": digest} for name, digest in zip(names, digests, strict=True)
-        ],
+        "files": files,
         "head_seq": head_seq,
         "journal_instance": instance,
         "manifest": _LOG_MANIFEST_KIND,

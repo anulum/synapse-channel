@@ -46,9 +46,6 @@ tests = [
 floor = "138/141"
 timeout = 300
 
-# Four changes may survive. Three alter the size of the block in which a file is read, which
-# leaves its digest as it is; one lets the two lists of names and digests differ in length,
-# and the second is made from the first.
 [[target]]
 name = "backup-manifest"
 module = "src/synapse_channel/core/backup_manifest.py"
@@ -57,5 +54,5 @@ tests = [
   "tests/test_backup_and_witness.py",
   "tests/test_backup_read_only.py",
 ]
-floor = "50/54"
+floor = "49/49"
 timeout = 300
