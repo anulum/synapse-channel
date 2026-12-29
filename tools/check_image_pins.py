@@ -32,20 +32,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from tools.check_image_referrers import INDEX, MANIFEST, ReferrerError, Registry
+from tools.check_image_referrers import IMAGE_TYPES, ReferrerError, Registry
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCKER_HUB = "registry-1.docker.io"
 DEFAULT_MAX_AGE_DAYS = 45
 """Age in days up to which a pin may stay behind its tag."""
-_ACCEPT = ", ".join(
-    (
-        INDEX,
-        "application/vnd.docker.distribution.manifest.list.v2+json",
-        MANIFEST,
-        "application/vnd.docker.distribution.manifest.v2+json",
-    )
-)
 _PIN = re.compile(
     r"(?P<name>[a-z0-9][a-z0-9._-]*(?::\d+(?=/))?(?:/[a-z0-9][a-z0-9._-]*)*)"
     r"(?::(?P<tag>\w[\w.-]*))?@(?P<digest>sha256:[0-9a-f]{64})"
@@ -161,7 +153,7 @@ def pinned_images(root: Path) -> dict[Pin, list[str]]:
 
 def _read(registry: Registry, path: str) -> tuple[str, dict[str, object]]:
     """Return the digest and the content of one JSON document of the registry."""
-    status, body = registry.get(path, _ACCEPT)
+    status, body = registry.get(path, IMAGE_TYPES)
     if status != 200:
         raise ImagePinError(f"the registry answered {status} for {path}")
     try:

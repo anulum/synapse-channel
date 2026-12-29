@@ -1146,6 +1146,8 @@ Cutting a release is owner-gated and runs the mandatory release gate:
    owner's explicit publish-go, cut a **signed** tag at the exact release
    commit: `git tag -s vX.Y.Z <commit>` (see [Signed tags](#signed-tags)). Pushing
    the tag runs the OIDC trusted-publish to PyPI, which is **irreversible**.
+   The `release` workflow then starts `docker`, `docs` and `mcp-registry` for the tag
+   by itself; do not start them by hand.
 4. **Verify** post-tag: the PyPI version is live with `yanked=false`, the
    published wheel and sdist SHA-256 digests match the build provenance (the
    release workflow prints them in the GitHub Release notes), and the tag

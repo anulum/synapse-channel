@@ -54,6 +54,15 @@ from typing import IO
 BUNDLE = "application/vnd.dev.sigstore.bundle.v0.3+json"
 INDEX = "application/vnd.oci.image.index.v1+json"
 MANIFEST = "application/vnd.oci.image.manifest.v1+json"
+IMAGE_TYPES = ", ".join(
+    (
+        INDEX,
+        "application/vnd.docker.distribution.manifest.list.v2+json",
+        MANIFEST,
+        "application/vnd.docker.distribution.manifest.v2+json",
+    )
+)
+"""``Accept`` header for whatever a tag names: an index or one image, in either format."""
 PROVENANCE = "https://slsa.dev/provenance/v1"
 COSIGN_SIGN = "https://sigstore.dev/cosign/sign/v1"
 SPDX_PREFIX = "https://spdx.dev/Document"

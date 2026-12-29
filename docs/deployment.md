@@ -636,6 +636,11 @@ ephemeral key and nothing published. Seven release assets preserve the portable 
   assessment the release's scan used;
 - `synapse-channel-vX.Y.Z-container-SHA256SUMS` covers the six files above.
 
+Runs for one release tag never overlap. A second start for a tag first looks at the
+release: when it holds all seven files, and the tag in the registry still names the digest
+of the release's manifest, the run ends without building or signing anything. A release
+that holds only some of the files ends the run with an error, before anything is pushed.
+
 The release workflow publishes the image by dispatching `docker.yml` on `main`, so the
 attestations and the signature name `refs/heads/main` as the ref they were made on; a
 release published by hand runs the job on its tag and names `refs/tags/vX.Y.Z` instead.

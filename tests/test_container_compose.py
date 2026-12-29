@@ -153,7 +153,6 @@ def test_docker_workflow_can_publish_an_immutable_release_tag_after_automation()
     steps = image["steps"]
 
     assert "\n  workflow_dispatch:" in source
-    assert "startsWith(github.event.release.tag_name, 'v')" in image["if"]
     assert "release_tag:" in source
     assert "ref: ${{ inputs.release_tag || github.ref }}" in source
     assert 'git rev-list -n 1 "$release_tag"' in source
@@ -167,6 +166,24 @@ def test_docker_workflow_can_publish_an_immutable_release_tag_after_automation()
     assert build["with"]["push"] is True
     assert "type=raw,value=${{ steps.release.outputs.tag }}" in source
     assert "type=raw,value=latest" in source
+
+
+def test_a_release_image_is_built_only_while_the_release_lacks_it() -> None:
+    """Two starts for one tag wait for each other, and the second finds nothing to do."""
+    workflow = _load(DOCKER_WORKFLOW)
+    state, image = workflow["jobs"]["release-state"], workflow["jobs"]["release-image"]
+    look = next(step for step in state["steps"] if step.get("id") == "state")
+
+    assert image["needs"] == "release-state"
+    assert image["if"] == "needs.release-state.outputs.state == 'new'"
+    assert "startsWith(github.event.release.tag_name, 'v')" in state["if"]
+    assert state["permissions"] == {"contents": "read"}
+    assert state["outputs"] == {"state": "${{ steps.state.outputs.state }}"}
+    # the output goes through a pipe, so an error of the tool must end the step
+    assert look["run"].startswith("set -o pipefail\n")
+    assert "python3 -m tools.container_release_state" in look["run"]
+    assert "inputs.release_tag || github.event.release.tag_name" in workflow["concurrency"]["group"]
+    assert workflow["concurrency"]["cancel-in-progress"] is False
 
 
 def test_docker_workflow_scans_every_built_image_for_fixable_vulnerabilities() -> None:

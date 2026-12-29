@@ -20,6 +20,7 @@ on:
       - .github/requirements/requirements-container-build.txt
       - .github/requirements/requirements-container.txt
       - tools/container_release_manifest.py
+      - tools/container_release_state.py
       - tools/check_image_referrers.py
       - tools/check_image_findings.py
       - tools/image_contents.py
@@ -36,6 +37,7 @@ on:
       - .github/requirements/requirements-container-build.txt
       - .github/requirements/requirements-container.txt
       - tools/container_release_manifest.py
+      - tools/container_release_state.py
       - tools/check_image_referrers.py
       - tools/check_image_findings.py
       - tools/image_contents.py
@@ -49,6 +51,12 @@ on:
         description: Immutable vX.Y.Z tag to publish to GHCR.
         required: true
         type: string
+
+concurrency:
+  # Two runs for one release tag never overlap: the second waits, and then finds the
+  # release complete. Every other run is alone in its group.
+  group: ${{ github.workflow }}-${{ inputs.release_tag || github.event.release.tag_name || github.run_id }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -138,10 +146,47 @@ jobs:
           python3 tools/check_image_findings.py --vex .github/container-vex.openvex.json \
             --summary "$GITHUB_STEP_SUMMARY" image-findings.json library-findings.json
 
-  release-image:
+  release-state:
+    # release.yml starts this workflow for every release. A second start for the same tag
+    # ends here: the same image would only be signed again, and its new evidence would
+    # differ from the evidence that the release holds.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      state: ${{ steps.state.outputs.state }}
+    steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Look whether the release already holds its image
+        id: state
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
+        run: |
+          set -o pipefail
+          names="$RUNNER_TEMP/release-files.txt"
+          manifest="synapse-channel-${RELEASE_TAG}-container-release-manifest.json"
+          gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' > "$names"
+          if grep -Fxq "$manifest" "$names"; then
+            gh release download "$RELEASE_TAG" --pattern "$manifest" --dir "$RUNNER_TEMP"
+          fi
+          python3 -m tools.container_release_state --tag "$RELEASE_TAG" \
+            --assets "$names" --manifest "$RUNNER_TEMP/$manifest" \
+            --registry https://ghcr.io --repository anulum/synapse-channel \
+            --output "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  release-image:
+    needs: release-state
+    if: needs.release-state.outputs.state == 'new'
     runs-on: ubuntu-latest
     permissions:
       actions: read
