@@ -439,7 +439,8 @@ jobs:
       - name: Install SoftHSM and the software TPM
         run: |
           set -euo pipefail
-          timeout 300 bash -c '
+          # Only a stalled download ends here: a slow mirror once needed more than 5 minutes.
+          timeout 1200 bash -c '
             set -euo pipefail
             sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list \
               /etc/apt/sources.list.d/azure-cli.list \

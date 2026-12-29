@@ -354,8 +354,8 @@ def test_softhsm_setup_names_itself_and_times_out() -> None:
     """The PKCS#11 package install cannot consume the whole shard job timeout."""
     workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     assert "name: Install SoftHSM and the software TPM" in workflow
-    assert "timeout 300 bash -c" in workflow
-    inner = workflow.split("timeout 300 bash -c '", 1)[1].split("'", 1)[0]
+    assert "timeout 1200 bash -c" in workflow
+    inner = workflow.split("timeout 1200 bash -c '", 1)[1].split("'", 1)[0]
     assert inner.lstrip().startswith("set -euo pipefail")
     assert (
         '--lanes linux-3.12 linux-3.11 linux-3.13 linux-3.14 linux-3.15 --count "$SHARD_COUNT"'
