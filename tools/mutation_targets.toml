@@ -43,7 +43,7 @@ tests = [
   "tests/test_merkle_viewed_root.py",
   "tests/test_proof_tree.py",
 ]
-floor = "105/108"
+floor = "138/141"
 timeout = 300
 
 # Four changes may survive. Three alter the size of the block in which a file is read, which

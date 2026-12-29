@@ -9,7 +9,8 @@
 
 A mutant is killed only when the tests fail (exit 1). A mutant that does not
 parse or compile is invalid, as is a collection or usage failure. A timeout is
-unknown, never killed. The checkout's files are not modified.
+unknown, never killed. The checkout's files are not modified. Where the system has
+``prlimit``, the tests of a mutant get a limited amount of memory.
 """
 
 from __future__ import annotations
@@ -32,6 +33,13 @@ from synapse_channel.core import process_launch
 
 _COMMAND_TIMEOUT_SECONDS = 120.0
 """Longest wait for one git command that names no deadline of its own."""
+
+MEMORY_LIMIT_BYTES = 3 * 2**29
+"""Address space that the tests of one mutant may take: 1.5 GiB.
+
+A mutant can turn a loop into one that never ends and keeps what it makes. Without a
+limit it fills the memory of the whole machine long before its time is over.
+"""
 
 
 def _run_captured(
@@ -263,10 +271,17 @@ def _command(
     return _Output(completed.returncode, stdout, stderr)
 
 
+def _with_memory_limit(argv: Sequence[str]) -> list[str]:
+    """Return ``argv`` behind ``prlimit``, or as it is on a system without that program."""
+    limiter = shutil.which("prlimit")
+    return [limiter, f"--as={MEMORY_LIMIT_BYTES}", *argv] if limiter else list(argv)
+
+
 def pytest_runner(work: Path, tests: Sequence[str], *, timeout: float = 60.0) -> int:
     """Run pytest in ``work`` and return its status, or -1 on timeout.
 
-    The run stops at the first failure, because one failed test decides it.
+    The run stops at the first failure, because one failed test decides it. A test that
+    asks for more memory than ``MEMORY_LIMIT_BYTES`` fails with ``MemoryError``.
 
     Parameters
     ----------
@@ -280,20 +295,9 @@ def pytest_runner(work: Path, tests: Sequence[str], *, timeout: float = 60.0) ->
     env = dict(os.environ)
     env["PYTHONPATH"] = str(work / "src")
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    pytest = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-o", "addopts="]
     completed = _command(
-        [
-            sys.executable,
-            "-m",
-            "pytest",
-            "-p",
-            "no:cacheprovider",
-            "-o",
-            "addopts=",
-            "--no-cov",
-            "-q",
-            "-x",
-            *tests,
-        ],
+        _with_memory_limit([*pytest, "--no-cov", "-q", "-x", *tests]),
         cwd=work,
         env=env,
         timeout=timeout,

@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import ast
+import shutil
 import subprocess
 import time
 from collections.abc import Sequence
@@ -34,6 +35,8 @@ from tools.diff_mutant_gate import (
     source_compiles,
     source_is_valid,
 )
+
+from hang_guard import HANG_GUARD_SECONDS
 
 
 def _git(directory: Path, *args: str) -> None:
@@ -409,6 +412,19 @@ def test_budget_timeout_exemption_and_a_red_baseline(tmp_path: Path) -> None:
         assert gate._show(root, "HEAD", "src/answer.py") is None
     finally:
         setattr(command_shutil, which_attr, original_which)
+
+
+def test_the_tests_of_a_mutant_cannot_take_the_memory_of_the_machine(tmp_path: Path) -> None:
+    """A test that asks for the whole limit is refused where the system has ``prlimit``."""
+    (tmp_path / "test_memory.py").write_text(
+        "import pytest\n\n\n"
+        "def test_a_large_block_is_refused():\n"
+        "    with pytest.raises(MemoryError):\n"
+        f"        bytes({gate.MEMORY_LIMIT_BYTES})\n",
+        encoding="utf-8",
+    )
+    refused = 0 if shutil.which("prlimit") else 1
+    assert gate.pytest_runner(tmp_path, ["test_memory.py"], timeout=HANG_GUARD_SECONDS) == refused
 
 
 def test_the_default_clock_enforces_a_timeout(tmp_path: Path) -> None:

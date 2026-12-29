@@ -15,6 +15,8 @@ committed is not measured.
 
 A mutant is killed only when a test fails. It survives when the tests pass, is
 invalid when they cannot run, and is unknown when they exceed the time limit.
+Where the system has ``prlimit``, a mutant that never stops taking memory is
+killed by its limit, before it takes the memory of the machine.
 The kill rate is ``killed / (killed + survived + unknown)``. A target fails when
 the rate is below its floor, or when its tests do not pass without a mutant.
 

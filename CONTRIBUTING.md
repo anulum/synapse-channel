@@ -367,6 +367,9 @@ python -m tools.mutation_gate --config tools/mutation_targets.toml --target auth
 ```
 
 The gate measures the committed `HEAD` in a disposable worktree, so commit first.
+The tests of one change may take 1.5 GiB of memory where the system has `prlimit`, as
+Linux does. A change that lets a loop run without end then fails its test instead of
+taking the memory of the machine.
 A module joins the list when a silent error in it would admit, lose or falsify
 something, and when its own tests run in seconds.
 
