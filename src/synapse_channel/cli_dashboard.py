@@ -48,6 +48,14 @@ _STORE_FEED_LINES: tuple[tuple[str, str], ...] = (
 )
 """The event-store feeds announced at start when ``--feeds-db`` is given."""
 
+_INTERRUPT_CHECK_SECONDS = 1.0
+"""How long the waiting command sleeps at a time.
+
+Python handles a signal between two of its own steps. One that arrives just before a
+sleep begins is handled only after that sleep, so a long sleep would keep the dashboard
+running although it was told to stop.
+"""
+
 
 def _start(args: argparse.Namespace, cockpit_dist: Path | None) -> DashboardServer:
     """Start the dashboard server from the command line's options.
@@ -110,6 +118,18 @@ def _start(args: argparse.Namespace, cockpit_dist: Path | None) -> DashboardServ
 def _cmd_dashboard(args: argparse.Namespace) -> int:
     """Serve the local dashboard with optional explicitly armed operator relays.
 
+    An interrupt ends the command with status 0, also one that arrives while the
+    server starts or while the addresses are still being printed.
+    """
+    try:
+        return _serve_until_interrupted(args)
+    except KeyboardInterrupt:
+        return 0
+
+
+def _serve_until_interrupted(args: argparse.Namespace) -> int:
+    """Start the dashboard, announce it and wait; close the server however the wait ends.
+
     The cockpit build the package carries is the front door unless
     ``--cockpit-dist`` names another build; ``/`` then opens it.
     """
@@ -119,14 +139,11 @@ def _cmd_dashboard(args: argparse.Namespace) -> int:
     except ValueError as exc:
         print(str(exc))
         return 2
-    if not _announce(args, server, cockpit_dist):
-        server.close()
-        return 2
     try:
+        if not _announce(args, server, cockpit_dist):
+            return 2
         while True:
-            time.sleep(3600)
-    except KeyboardInterrupt:
-        return 0
+            time.sleep(_INTERRUPT_CHECK_SECONDS)
     finally:
         server.close()
 

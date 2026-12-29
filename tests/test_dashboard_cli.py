@@ -11,6 +11,10 @@
 from __future__ import annotations
 
 import argparse
+import os
+import signal
+import subprocess
+import sys
 import threading
 from collections.abc import Callable
 from dataclasses import replace
@@ -19,7 +23,9 @@ from pathlib import Path
 
 import pytest
 
+from cli_e2e_helpers import _await_listening, free_port
 from dashboard_helpers import _feeds_server, _http_get
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli
 from synapse_channel.dashboard import DashboardServer
 from synapse_channel.dashboard_bind import validate_dashboard_bind
@@ -226,6 +232,92 @@ def test_cmd_dashboard_serves_until_interrupted_and_closes(
     assert "dashboard auth" not in out  # no token configured, nothing to announce
     assert not server.thread.is_alive()
     assert server.server.fileno() == -1
+
+
+def _served_at(port: int) -> tuple[str, ...]:
+    """Return the command that serves a dashboard at ``port`` for a hub that nobody runs."""
+    return ("dashboard", "--port", str(port), "--uri", "ws://127.0.0.1:1")
+
+
+_INTERRUPT_BESIDE_THE_WAIT = """
+import signal
+import sys
+import threading
+
+from synapse_channel.cli import main
+
+
+def interrupt_this_thread():
+    sys.stdin.readline()
+    signal.pthread_kill(threading.get_ident(), signal.SIGINT)
+
+
+threading.Thread(target=interrupt_this_thread, daemon=True).start()
+raise SystemExit(main())
+"""
+
+
+def test_dashboard_ends_on_an_interrupt_that_does_not_wake_its_wait() -> None:
+    """The command notices an interrupt whose signal did not end the sleep it was in.
+
+    A signal that arrives just before the sleep begins leaves it running. The same happens
+    each time when another thread of the process takes the signal, so the program sends it
+    to such a thread itself.
+    """
+    port = free_port()
+    with subprocess.Popen(
+        [sys.executable, "-u", "-c", _INTERRUPT_BESIDE_THE_WAIT, *_served_at(port)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+    ) as dashboard:
+        try:
+            assert dashboard.stdout is not None
+            announced = [dashboard.stdout.readline()]
+            while announced[-1] and not announced[-1].startswith("capabilities JSON: "):
+                announced.append(dashboard.stdout.readline())
+            assert _http_get(f"http://127.0.0.1:{port}/")[0] == 200, announced
+            rest, _ = dashboard.communicate("now\n", timeout=HANG_GUARD_SECONDS)
+        finally:
+            dashboard.kill()
+    assert dashboard.returncode == 0, "".join(announced) + rest
+
+
+def test_dashboard_ends_on_an_interrupt_while_it_still_prints_its_addresses(
+    tmp_path: Path,
+) -> None:
+    """An interrupt before the last address is printed ends the command with status 0 too.
+
+    Nobody reads the pipe that takes the output and it is full from the start, so the
+    command serves but cannot finish its announcement.
+    """
+    port = free_port()
+    unread, full = os.pipe()
+    try:
+        os.set_blocking(full, False)
+        with pytest.raises(BlockingIOError):
+            while os.write(full, b"."):
+                continue
+        os.set_blocking(full, True)
+        with (tmp_path / "errors").open("w+", encoding="utf-8") as errors:
+            with subprocess.Popen(
+                [sys.executable, "-u", "-m", "synapse_channel.cli", *_served_at(port)],
+                stdout=full,
+                stderr=errors,
+            ) as dashboard:
+                try:
+                    _await_listening(port)
+                    dashboard.send_signal(signal.SIGINT)
+                    dashboard.wait(timeout=HANG_GUARD_SECONDS)
+                finally:
+                    dashboard.kill()
+            errors.seek(0)
+            assert (dashboard.returncode, errors.read()) == (0, "")
+    finally:
+        os.close(unread)
+        os.close(full)
 
 
 def test_cmd_dashboard_keeps_a_generated_token_in_a_file_and_never_prints_it(
