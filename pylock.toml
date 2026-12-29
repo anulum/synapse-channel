@@ -1211,8 +1211,8 @@ wheels = [{ url = "https://files.pythonhosted.org/packages/ad/66/0d785f0bc5e4315
 
 [[packages]]
 name = "typeguard"
-version = "4.7.0"
-wheels = [{ url = "https://files.pythonhosted.org/packages/d3/1e/c766744774d5cdf7733f183b52941ca80e201e9f523900aceb00d832bdb1/typeguard-4.7.0-py3-none-any.whl", upload-time = 2026-12-06T16:49:26Z, size = 38022, hashes = { sha256 = "18464521f97ed12123218be0feaa0ede5ec4e55c09ee30ebe3ada7b2266d5674" } }]
+version = "4.8.0"
+wheels = [{ url = "https://files.pythonhosted.org/packages/7e/d0/f174c610cd2b4135a126c4060dbbf690cac5030217c89f37e7aeb97d7c1c/typeguard-4.8.0-py3-none-any.whl", upload-time = 2026-12-29T15:12:23Z, size = 58999, hashes = { sha256 = "a3303c48f35c0b53724ecff4135462c44f752500149b98b10a6ae20bfe0369a1" } }]
 
 [[packages]]
 name = "typing-extensions"

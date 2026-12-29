@@ -192,7 +192,7 @@ dev = [
   "pytest-cov==7.1.0",
   "syrupy==8.0.2",
   "hypothesis==6.179.0",
-  "typeguard==4.7.0",
+  "typeguard==4.8.0",
   "mypy==2.5.0",
   "pydoclint==0.12.1",
   "ruff==0.17.8",
