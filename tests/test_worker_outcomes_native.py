@@ -560,7 +560,7 @@ def test_real_interrupted_wait_confirms_only_the_direct_child_stop(tmp_path: Pat
     def interrupt_after_effect() -> None:
         """Interrupt only this bounded API call once its real child has written."""
         deadline = time.monotonic() + _HANG_GUARD_SECONDS
-        while not effect.exists():
+        while not effect.exists() or effect.read_text() != "effect":
             if time.monotonic() >= deadline:
                 ready.set()
                 return

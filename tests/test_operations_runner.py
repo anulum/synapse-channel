@@ -38,7 +38,7 @@ from typing import Any
 
 import pytest
 
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, read_until
 from synapse_channel.cli import main
 from synapse_channel.cli_ops_run import _status, default_journal
 from synapse_channel.operations.catalogue import Catalogue, LegacyInventory
@@ -392,11 +392,15 @@ def test_a_crash_after_the_effect_is_unknown_never_rerun_and_verifiable(
         str(world.catalogue_file),
     ]
     runner = subprocess.Popen(command, env=env, start_new_session=True)
-    deadline = time.monotonic() + HANG_GUARD_SECONDS
-    while not world.config.exists() and time.monotonic() < deadline:
-        time.sleep(0.05)
-    os.killpg(runner.pid, signal.SIGKILL)
-    runner.wait(HANG_GUARD_SECONDS)
+    try:
+        # The file is there, still empty, before the component has written to it.
+        read_until(
+            lambda: world.config.read_text("utf-8") if world.config.exists() else "",
+            lambda text: text.endswith("\n"),
+        )
+    finally:
+        os.killpg(runner.pid, signal.SIGKILL)
+        runner.wait(HANG_GUARD_SECONDS)
 
     report = inquire(world.journal, "crashed")
     assert (report.state, report.observation) == ("unknown", "start_without_outcome")
