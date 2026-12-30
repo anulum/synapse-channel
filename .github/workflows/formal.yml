@@ -43,6 +43,7 @@ jobs:
           lake-package-directory: formal/lean
           auto-config: "false"
           build: "true"
+          build-args: "--wfail"
           test: "false"
           lint: "false"
           leanchecker: "true"

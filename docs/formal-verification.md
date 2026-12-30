@@ -73,11 +73,14 @@ With [elan](https://github.com/leanprover/elan) installed:
 
 ```bash
 cd formal/lean
-lake build
+lake build --wfail
 lake env lean Axioms.lean > /tmp/axioms.txt
 python ../../tools/check_lean_axioms.py --report /tmp/axioms.txt --root .
 lake exe conformance | diff -u conformance.json -
 ```
+
+Lean only warns about an unproved theorem (`sorry`). `--wfail` ends the build
+on every warning, here and in the hosted job.
 
 `lean-action`'s own `axiom-audit` is not used. It clones and builds an unpinned
 external tool. The `#print axioms` check above uses only the pinned toolchain.

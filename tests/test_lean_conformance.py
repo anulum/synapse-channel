@@ -10,8 +10,9 @@
 ``formal/lean/conformance.json`` is what the Lean model computes over an exhaustive
 small domain; the ``formal`` workflow rebuilds it and fails on any difference.
 Here the Python functions answer the same questions, so drift on either side
-fails. The last test ties the ``[lean]`` tags of the coordination spec to the
-theorems ``formal/lean/Axioms.lean`` checks.
+fails. The last two tests tie the ``[lean]`` tags of the coordination spec to the
+theorems ``formal/lean/Axioms.lean`` checks, and hold the hosted build of the
+proofs to a failure on every warning.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+import yaml
 from tools.check_lean_axioms import claimed_theorems
 
 from synapse_channel.core.lifecycle import can_transition
@@ -118,3 +120,11 @@ def test_every_lean_tag_names_theorems_the_axiom_check_covers() -> None:
     assert tagged <= rows.keys()
     assert all(rows[invariant] for invariant in tagged)
     assert documented == claimed
+
+
+def test_the_hosted_build_of_the_proofs_fails_on_a_warning() -> None:
+    """Lean only warns about ``sorry``, so the build must not pass over a warning."""
+    text = (ROOT / ".github" / "workflows" / "formal.yml").read_text(encoding="utf-8")
+    steps = [step for job in yaml.safe_load(text)["jobs"].values() for step in job["steps"]]
+    builds = [step for step in steps if "leanprover/lean-action@" in step.get("uses", "")]
+    assert [step["with"]["build-args"] for step in builds] == ["--wfail"]
