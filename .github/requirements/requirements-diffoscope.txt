@@ -5,6 +5,6 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — hash-locked release comparison diagnostics
-diffoscope==343 --hash=sha256:0def06f8082d945c3247dff9bffda592e1c754dbda4ed4e40090aa6be6afcddd
+diffoscope==344 --hash=sha256:37e2191e5ea565e2feacfb8caa9e8761963224ec6008b1b4383f672bb6a5a4de
 libarchive-c==5.3 --hash=sha256:651550a6ec39266b78f81414140a1e04776c935e72dfc70f1d7c8e0a3672ffba
 python-magic==0.4.27 --hash=sha256:c212960ad306f700aa0d01e5d7a325d20548ff97eb9920dcd29513174f0294d3
