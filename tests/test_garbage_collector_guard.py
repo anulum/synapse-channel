@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import gc
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -106,5 +107,6 @@ def test_a_session_with_the_shared_conftest_fails_the_test_that_raised_the_thres
         env={**os.environ, "PYTHONPATH": os.pathsep.join(paths)},
     )
     assert result.returncode == 1, result.stdout + result.stderr
-    assert "1 passed, 1 error" in result.stdout
+    # A plugin can add a warning of its own to the count, as on a preview of Python.
+    assert re.search(r"^1 passed, (\d+ warnings?, )?1 error in ", result.stdout, re.MULTILINE)
     assert "to ((200000, 30, 30), True); run the code that changes it" in result.stdout
