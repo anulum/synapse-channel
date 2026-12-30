@@ -34,6 +34,8 @@ def _write_script(path: Path, source: str) -> Path:
 
 
 def _recording_sidecar(path: Path) -> Path:
+    # The provider ends as soon as the record is there, and the sidecar is stopped then: it has
+    # to be ready for the signal, and the record complete, before the record gets its name.
     return _write_script(
         path,
         """
@@ -44,8 +46,10 @@ import signal
 import sys
 import time
 
+signal.signal(signal.SIGTERM, lambda _signum, _frame: sys.exit(0))
 record = pathlib.Path(os.environ["SIDECAR_RECORD"])
-record.write_text(
+part = record.with_name(record.name + ".part")
+part.write_text(
     json.dumps(
         {
             "argv": sys.argv[1:],
@@ -56,7 +60,7 @@ record.write_text(
     ),
     encoding="utf-8",
 )
-signal.signal(signal.SIGTERM, lambda _signum, _frame: sys.exit(0))
+part.replace(record)
 while True:
     time.sleep(0.05)
 """,
@@ -74,12 +78,14 @@ import signal
 import sys
 import time
 
+signal.signal(signal.SIGTERM, signal.SIG_IGN)
 record = pathlib.Path(os.environ["SIDECAR_RECORD"])
-record.write_text(
+part = record.with_name(record.name + ".part")
+part.write_text(
     json.dumps({"argv": sys.argv[1:], "pid": os.getpid()}),
     encoding="utf-8",
 )
-signal.signal(signal.SIGTERM, signal.SIG_IGN)
+part.replace(record)
 while True:
     time.sleep(0.05)
 """,

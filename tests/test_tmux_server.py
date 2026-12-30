@@ -785,12 +785,13 @@ def test_a_session_on_a_server_started_from_a_polluted_parent_inherits_none_of_i
 
     assert started.started and started.unit is None
     out = tmp_path / "pane-env.txt"
+    listing = f"env > {out}.part && mv {out}.part {out}"
     subprocess.run(
-        [private_tmux, "new-session", "-d", "-s", "probe", "/bin/sh", "-c", f"env > {out}"],
+        [private_tmux, "new-session", "-d", "-s", "probe", "/bin/sh", "-c", listing],
         check=True,
     )
     deadline = time.monotonic() + HANG_GUARD_SECONDS
-    while not (out.exists() and out.stat().st_size) and time.monotonic() < deadline:
+    while not out.exists() and time.monotonic() < deadline:
         time.sleep(0.05)
     seen = dict(
         line.split("=", 1) for line in out.read_text(encoding="utf-8").splitlines() if "=" in line

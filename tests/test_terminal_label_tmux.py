@@ -583,7 +583,10 @@ def test_the_hook_passes_format_characters_on_without_expanding_them(
     master = server.attach(name, 125)
     record = tmp_path / "argv.json"
     hostile = "#{session_name} #(touch %s)" % (tmp_path / "ran")
-    script = "import json, sys; json.dump(sys.argv[1:], open(sys.argv[1], 'w'))"
+    script = (
+        "import json, pathlib, sys; part = pathlib.Path(sys.argv[1] + '.part'); "
+        "part.write_text(json.dumps(sys.argv[1:])); part.replace(sys.argv[1])"
+    )
     refresh = [sys.executable, "-c", script, str(record), hostile, "it's"]
     assert apply(
         server.tmux_bin, name, _DETAILS, runner=subprocess.run, refresh_command=refresh
