@@ -17,6 +17,9 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
+from home_redirect import redirect_home
+
 _SEAT_VARIABLES: tuple[str, ...] = (
     "SYN_INBOX_SOURCE",
     "SYN_HOME",
@@ -29,6 +32,10 @@ _SEAT_VARIABLES: tuple[str, ...] = (
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _GUARD_NODE = (
     "tests/test_isolated_seat_environment.py::test_ambient_seat_variables_are_absent_unless_set"
+)
+_WAITER_NODE = (
+    "tests/test_one_shot_welcome.py"
+    "::test_the_waiting_commands_outlast_a_hub_that_opens_no_connection"
 )
 
 
@@ -127,3 +134,30 @@ def test_conftest_keeps_unset_seat_variables_absent_after_teardown() -> None:
     result = json.loads(completed.stdout.splitlines()[-1])
     assert result["code"] == 0, completed.stdout
     assert result["present"] == []
+
+
+def test_a_session_with_waiters_leaves_the_account_home_as_it_was(tmp_path: Path) -> None:
+    """A session that runs real waiters writes nothing below ``~`` and gives ``~`` back."""
+    account = tmp_path / "account"
+    account.mkdir()
+    script = (
+        "import json, sys, pytest\n"
+        "from pathlib import Path\n"
+        "code = pytest.main(['-q', '--no-header', '-o', 'addopts=', '-p', 'no:cacheprovider',"
+        " sys.argv[1]])\n"
+        "print(json.dumps({'code': code, 'home': str(Path.home())}))\n"
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", script, _WAITER_NODE],
+        cwd=str(_REPO_ROOT),
+        env=redirect_home(os.environ, account),
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=HANG_GUARD_SECONDS,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    result = json.loads(completed.stdout.splitlines()[-1])
+    assert result == {"code": 0, "home": str(account)}, completed.stdout
+    assert [path.relative_to(account).as_posix() for path in account.rglob("*")] == []

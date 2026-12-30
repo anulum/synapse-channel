@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from garbage_collector_guard import garbage_collector_unchanged
+from home_redirect import redirect_home
 from private_tmux import end_servers_of_dead_runs, private_tmux_directory
 
 if TYPE_CHECKING:
@@ -212,6 +213,29 @@ def _isolated_state_home(tmp_path_factory: pytest.TempPathFactory) -> Iterator[N
             os.environ.pop("XDG_STATE_HOME", None)
         else:
             os.environ["XDG_STATE_HOME"] = previous
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _isolated_account_home(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    """Point ``~`` at a session-scoped temporary directory.
+
+    A waiter keeps the lease of its name in ``~/synapse/owner-lease``, whether it
+    runs in this process or in a child. In the account's own folder a lease
+    outlives the run, and two runs on one machine refuse each other's waiters,
+    because both use the same names. ``HOME`` serves POSIX, ``USERPROFILE``
+    Windows. Tests that need a home of their own still set one.
+    """
+    home = tmp_path_factory.mktemp("account-home")
+    previous = {name: os.environ.get(name) for name in ("HOME", "USERPROFILE")}
+    os.environ.update(redirect_home({}, home))
+    try:
+        yield
+    finally:
+        for name, value in previous.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
 
 
 @pytest.fixture(autouse=True, scope="session")
