@@ -16,12 +16,14 @@ from __future__ import annotations
 
 import subprocess
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS, read_until
 from synapse_channel.core.attempt_markers import (
     BASE_GONE,
     LANDED,
@@ -235,11 +237,47 @@ def test_an_effect_and_a_seal_at_once_end_in_one_consistent_state(world: World) 
         world.move_main(world.b)
         marker = _marker(number)
         results = _race(world, marker)
-        answers = {results["effect"].answer, results["seal"].answer}
-        assert answers == {LANDED, OTHER_PARTY_FIRST}, (number, answers)
         objects = marker.objects(object_format(world.target, git=world.git))
         head, kept = world.read("refs/heads/main"), world.read(marker.ref)
         assert (head, kept) in {(world.x, objects.applied), (world.b, objects.sealed)}
+        first, second = ("effect", "seal") if kept == objects.applied else ("seal", "effect")
+        assert results[first].answer == LANDED, (number, results)
+        # On a busy machine the first change can still be in progress when the second gives up.
+        assert results[second].answer in {OTHER_PARTY_FIRST, NOT_REACHED}, (number, results)
+
+
+@pytest.mark.parametrize(("first", "second"), [("effect", "seal"), ("seal", "effect")])
+def test_a_change_that_meets_one_in_progress_may_be_sent_again(
+    world: World, tmp_path: Path, first: str, second: str
+) -> None:
+    """Git gives up on a ref that the other party still writes: no verdict yet, and none lost."""
+    marker = _marker()
+    change = {
+        "effect": lambda: apply_effect(world.target, marker, candidate=world.x, git=world.git),
+        "seal": lambda: seal(world.target, marker, git=world.git),
+    }
+    writing, go_on = tmp_path / "writing", tmp_path / "go-on"
+    hook = tmp_path / "hooks" / "reference-transaction"
+    hook.parent.mkdir()
+    hook.write_text(
+        "#!/bin/sh\ncat > /dev/null\n"
+        '[ "$1" = prepared ] || exit 0\n'
+        f": > '{writing.as_posix()}'\n"
+        f"while [ ! -e '{go_on.as_posix()}' ]; do sleep 0.02; done\n",
+        encoding="utf-8",
+    )
+    hook.chmod(0o755)
+    world.out(world.record, "config", "core.hooksPath", hook.parent.as_posix())
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        running = pool.submit(change[first])
+        try:
+            read_until(writing.exists, bool)
+            early = change[second]()
+        finally:
+            go_on.touch()
+        assert running.result(timeout=HANG_GUARD_SECONDS).answer == LANDED
+    assert (early.answer, early.marker, early.branch) == (NOT_REACHED, None, world.b)
+    assert change[second]().answer == OTHER_PARTY_FIRST
 
 
 def test_the_stored_blobs_are_the_computed_bytes(world: World) -> None:
