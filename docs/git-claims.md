@@ -319,7 +319,9 @@ known scope or miss a real conflict.
 Semantic Git reads are local and fail closed. Each command has a ten-second
 deadline, retains at most eight MiB of stdout and 64 KiB of stderr, runs without
 a pager, prompt, global/system configuration, external diff, or textconv, and
-explicitly disables any repository-configured filesystem monitor. It uses an
+explicitly disables any repository-configured filesystem monitor and content
+filter, in checked-out submodules too. A file that only its filter would make equal
+to the stored one therefore counts as changed. Each read uses an
 isolated child process with terminate/kill escalation. Git blob and working-tree
 source reads stop after the two-MiB semantic source ceiling. Diagnostics are
 reduced to one bounded printable line. A pipe-reader failure or unavailable file

@@ -298,27 +298,15 @@ def test_staged_diff_uses_the_empty_tree_for_an_initial_commit(tmp_path: Path) -
     assert record.reason == "git status A is file-wide"
 
 
-def test_staged_base_does_not_mask_a_non_initial_broken_head(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    calls: list[tuple[str, ...]] = []
+@pytest.mark.parametrize("damaged", ["refs/heads/main", "packed-refs", "HEAD"])
+def test_a_broken_branch_is_not_taken_for_a_new_one(tmp_path: Path, damaged: str) -> None:
+    repo, _base = _repo(tmp_path, {"worker.py": "def run():\n    return 1\n"})
+    _git(repo, "branch", "-M", "main")
+    _git(repo, "pack-refs", "--all")
+    (repo / ".git" / damaged).write_text("no reference\n", encoding="utf-8")
 
-    def fail(args_root: Path, args: tuple[str, ...] | list[str]) -> bytes:
-        assert args_root == tmp_path
-        calls.append(tuple(args))
-        if args[0] == "status":
-            return b"# branch.oid deadbeef\n"
-        raise ValueError("broken HEAD")
-
-    monkeypatch.setattr(semantic_diff, "_git", fail)
-
-    with pytest.raises(ValueError, match="broken HEAD"):
-        semantic_diff._staged_base(tmp_path)
-    assert calls == [
-        ("rev-parse", "--verify", "HEAD"),
-        ("status", "--porcelain=v2", "--branch"),
-    ]
+    with pytest.raises(ValueError, match="git semantic diff failed: fatal: "):
+        semantic_diff.resolve_staged_diff(repo)
 
 
 def test_mode_only_and_oversized_changes_widen(
@@ -794,48 +782,35 @@ def test_working_source_read_stops_after_size_detection_byte(
     assert semantic_diff._working_source(tmp_path, "worker.py") == b"01234"
 
 
-def test_semantic_git_diff_disables_external_diff_and_textconv(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("setting", ["diff.external", "diff.probe.command", "diff.probe.textconv"])
+def test_semantic_git_diff_starts_no_external_diff_and_no_textconv(
+    tmp_path: Path, setting: str
 ) -> None:
-    calls: list[tuple[str, ...]] = []
-
-    def git(_root: Path, args: tuple[str, ...] | list[str], **_kwargs: object) -> bytes:
-        calls.append(tuple(args))
-        if "--name-status" in args:
-            return b"M\0worker.py\0"
-        return b"@@ -1 +1 @@\n-old\n+new\n"
-
-    monkeypatch.setattr(semantic_diff, "_git", git)
-    changed = semantic_diff._changed_files(
+    repo, base = _repo(
         tmp_path,
-        base="main",
-        head=None,
-        paths=(),
-        cached=False,
+        {"worker.py": "def run():\n    return 1\n", ".gitattributes": "*.py diff=probe\n"},
     )
+    mark, program = tmp_path / "started", tmp_path / "program"
+    program.write_text(f"#!/bin/sh\n: > '{mark.as_posix()}'\n", encoding="utf-8")
+    program.chmod(0o755)
+    _git(repo, "config", setting, program.as_posix())
+    _write(repo, "worker.py", "def run():\n    return 2\n")
+    _git(repo, "diff", base)
+    assert mark.exists()
+    mark.unlink()
 
-    assert changed[0].status == "M"
-    assert all("--no-ext-diff" in call for call in calls)
-    assert all("--no-textconv" in call for call in calls)
+    record = semantic_diff.resolve_git_diff(repo, base=base)[0]
+
+    assert record.claim_paths == ("worker.py/.synapse-symbol/run",)
+    assert not mark.exists()
 
 
-def test_unsafe_per_file_git_evidence_widens_to_whole_file(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    calls = 0
+def test_unsafe_per_file_git_evidence_widens_to_whole_file(tmp_path: Path) -> None:
+    repo, base = _repo(tmp_path, {"worker.py": "def run():\n    return 1\n"})
+    line = "    text = '" + "x" * semantic_diff.MAX_GIT_STDOUT_BYTES + "'\n"
+    _write(repo, "worker.py", "def run():\n" + line)
 
-    def git(_root: Path, args: tuple[str, ...] | list[str], **_kwargs: object) -> bytes:
-        nonlocal calls
-        calls += 1
-        if calls == 1:
-            return b"M\0worker.py\0"
-        raise semantic_diff._SemanticGitReadError("bounded evidence unavailable")
-
-    monkeypatch.setattr(semantic_diff, "_git", git)
-
-    record = semantic_diff.resolve_git_diff(tmp_path, base="main")[0]
+    record = semantic_diff.resolve_git_diff(repo, base=base)[0]
 
     assert record.claim_paths == ("worker.py",)
     assert record.narrowed is False

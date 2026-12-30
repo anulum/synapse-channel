@@ -189,7 +189,8 @@ and branch metadata.
 The client obtains that Git evidence through a bounded, non-interactive local
 process: ten-second deadline, eight-MiB stdout and 64-KiB stderr ceilings,
 isolated terminate/kill teardown, restricted environment, and no pager,
-external diff, textconv, or repository-configured filesystem monitor. Error text
+external diff, textconv, or repository-configured filesystem monitor or content
+filter. Error text
 is terminal-safe. A pipe-reader failure or failure before file enumeration
 denies the operation; unsafe evidence for an already known file widens that file
 to whole-file scope.

@@ -1567,7 +1567,7 @@ The local Git evidence boundary is non-interactive and bounded to ten seconds,
 eight MiB of stdout, and 64 KiB of stderr per command. It disables pagers,
 external diff, and textconv; sanitizes failure text; and terminates an isolated
 child on timeout, overflow, or pipe-reader failure. Repository-configured
-filesystem monitors are explicitly disabled. A known file with unavailable safe
+filesystem monitors and content filters are explicitly disabled. A known file with unavailable safe
 patch/blob evidence widens to whole-file scope, while unavailable file
 enumeration denies the operation.
 

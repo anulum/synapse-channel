@@ -27,13 +27,15 @@ import shutil
 import signal
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import BinaryIO, Protocol
 
 from synapse_channel.core import process_launch
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.git.content_filters import filters_off
 from synapse_channel.git.semantic_scope import semantic_scope_path
 from synapse_channel.git.semantic_tree_sitter import (
     Declaration,
@@ -49,6 +51,9 @@ MAX_SEMANTIC_SOURCE_BYTES = 2 * 1024 * 1024
 
 MAX_GIT_STDOUT_BYTES = 8 * 1024 * 1024
 """Largest non-source Git evidence stream retained in memory."""
+
+MAX_GIT_INDEX_BYTES = 64 * 1024 * 1024
+"""Largest list of staged files read to find the submodules of a worktree."""
 
 MAX_GIT_STDERR_BYTES = 64 * 1024
 """Largest Git diagnostic stream retained before the command is stopped."""
@@ -270,7 +275,9 @@ def _require_git() -> str:
     return git
 
 
-def _open_git_read(repo_root: Path, args: Sequence[str], git: str) -> process_launch.Popen[bytes]:
+def _open_git_read(
+    repo_root: Path, args: Sequence[str], git: str, environment: Mapping[str, str]
+) -> process_launch.Popen[bytes]:
     """Start one bounded git read and refuse a process whose pipes did not open."""
     try:
         process = process_launch.spawn(
@@ -286,7 +293,7 @@ def _open_git_read(repo_root: Path, args: Sequence[str], git: str) -> process_la
             stdin=process_launch.DEVNULL,
             stdout=process_launch.PIPE,
             stderr=process_launch.PIPE,
-            env=_git_environment(git),
+            env={**_git_environment(git), **environment},
             start_new_session=os.name != "nt",
             creationflags=process_launch.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0,
         )
@@ -396,12 +403,13 @@ def _git(
     *,
     max_stdout_bytes: int = MAX_GIT_STDOUT_BYTES,
     allow_stdout_truncation: bool = False,
+    environment: Mapping[str, str] | None = None,
 ) -> bytes:
     """Run one local Git read with bounded streams, deadline, and teardown."""
     git = _require_git()
     if max_stdout_bytes < 0:
         raise ValueError("git semantic diff stdout limit must not be negative")
-    process = _open_git_read(repo_root, args, git)
+    process = _open_git_read(repo_root, args, git, environment or {})
     stdout = bytearray()
     stderr = bytearray()
     overflow = threading.Event()
@@ -442,6 +450,16 @@ def _diff_args(base: str, head: str | None, paths: Sequence[str]) -> list[str]:
     return [*args, "--", *paths]
 
 
+def _comparison(
+    repo_root: Path, *, head: str | None, cached: bool
+) -> Callable[[Sequence[str]], bytes]:
+    """Return the Git read of one comparison; one that reads working files starts no filter."""
+    environment: Mapping[str, str] = {}
+    if head is None and not cached:
+        environment = filters_off(repo_root, partial(_git, max_stdout_bytes=MAX_GIT_INDEX_BYTES))
+    return partial(_git, repo_root, environment=environment)
+
+
 def _changed_files(
     repo_root: Path,
     *,
@@ -454,8 +472,8 @@ def _changed_files(
     revision_args = _diff_args(base, head, paths)
     if cached:
         revision_args.insert(0, "--cached")
-    raw = _git(
-        repo_root,
+    read = _comparison(repo_root, head=head, cached=cached)
+    raw = read(
         [
             "diff",
             "--no-ext-diff",
@@ -486,8 +504,7 @@ def _changed_files(
             if cached:
                 patch_args.insert(0, "--cached")
             try:
-                patch = _git(
-                    repo_root,
+                patch = read(
                     [
                         "diff",
                         "--no-ext-diff",
@@ -761,9 +778,12 @@ def _staged_base(repo_root: Path) -> str:
     try:
         _git(repo_root, ["rev-parse", "--verify", "HEAD"])
     except ValueError as head_error:
-        status = _git(repo_root, ["status", "--porcelain=v2", "--branch"])
-        if b"# branch.oid (initial)" not in status.splitlines():
-            raise head_error
+        # A new branch still has its name; Git gives none for a detached or a broken one.
+        # ``git status`` would read the working files and call a broken branch a new one.
+        try:
+            _git(repo_root, ["symbolic-ref", "--quiet", "HEAD"])
+        except ValueError:
+            raise head_error from None
         return _EMPTY_TREE
     return "HEAD"
 
