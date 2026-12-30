@@ -170,9 +170,11 @@ names it. A version may stay behind only with a reason in this list:
 - **The editors of the OpenCode journeys** (`integrations/opencode/compatibility.json`):
   Neovim, Emacs, Zed and IntelliJ IDEA with their extensions. A version is admitted
   after its journey has passed in the real editor.
-- **`magic-string` 1.5.3** in the cockpit's lock. Every change of the cockpit is
-  released with a complete run of its browser journeys, so 1.5.4, published on
-  29 December 2026 for the build tools alone, moves with the next cockpit change.
+- **`magic-string` 1.5.3 and the two `@fontsource` packages 6.0.1** in the cockpit's
+  lock. Every change of the cockpit is released with a complete run of its browser
+  journeys. So 1.5.4, published on 29 December 2026 for the build tools alone, and
+  6.0.2 of 30 December, which changes the style sheets of the fonts, move with the
+  next cockpit change.
 - **`rpds-py` 2026.9.1** stands in the development lock beside the newest release. It
   serves Python 3.11, for which its makers publish nothing newer.
 - **Old on purpose:** the lowest supported dependencies, two earlier releases of this
