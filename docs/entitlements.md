@@ -467,6 +467,12 @@ returns its name without launching it. A class with an explicit
 `hosted_api_accounts` array considers those listed hosted accounts only.
 The default account pool contains subscription accounts.
 
+The recommended effort is `default_effort`, or the one that `review_effort_by_risk`
+names for the stated risk. Plenty of allowance raises it by one step. A tight
+allowance lowers it by one step only when no risk is stated: with `--risk` the
+effort of the class is the least that is recommended, also for a risk that the
+class does not list.
+
 For each model the tightest applicable active allowance bucket determines
 pace. Known headroom below the class minimum excludes the account. An
 expired, missing or inapplicable window gives unknown headroom, ranked

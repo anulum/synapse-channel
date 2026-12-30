@@ -203,6 +203,8 @@ def _model_choice(
         else cls.default_effort
     )
     shift = {PaceBand.TIGHT: -1, PaceBand.SURPLUS: 1}.get(pacing.band, 0)
+    if risk is not None:
+        shift = max(shift, 0)  # a stated risk sets the least effort, whatever is left
     with localcontext(Context(prec=36)):
         cost = (
             Decimal(str(row.price.input_per_1k)) * cls.expected_input_tokens

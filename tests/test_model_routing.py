@@ -254,14 +254,21 @@ def test_weighted_cost_uses_input_and_output_estimates() -> None:
         ("90", Effort.HIGH, None, Effort.XHIGH),
         ("90", Effort.MAX, None, Effort.MAX),
         ("90", Effort.LOW, "high", Effort.MAX),
+        ("20", Effort.LOW, "high", Effort.XHIGH),
+        ("55", Effort.LOW, "high", Effort.XHIGH),
+        ("20", Effort.LOW, "medium", Effort.MEDIUM),
+        ("20", Effort.MAX, "medium", Effort.MEDIUM),
+        ("20", Effort.HIGH, "low", Effort.HIGH),
+        ("90", Effort.HIGH, "low", Effort.XHIGH),
     ],
 )
 def test_effort_moves_one_step_with_pacing(
     remaining: str, default: Effort, risk: str | None, expected: Effort
 ) -> None:
-    """Keep capability and vendor requirements fixed as the effort moves."""
+    """A low allowance lowers the default effort only; with a stated risk nothing goes down."""
     row = quote("a")
-    cls = replace(_CLASS, default_effort=default, review_effort_by_risk={"high": Effort.XHIGH})
+    by_risk = {"high": Effort.XHIGH, "medium": Effort.MEDIUM}
+    cls = replace(_CLASS, default_effort=default, review_effort_by_risk=by_risk)
     result = recommend(
         cls,
         None,
