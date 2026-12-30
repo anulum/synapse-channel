@@ -2117,6 +2117,25 @@ acknowledgement.
 `unacked_request` when no recipient replies within its ack window; see
 [attention](attention.md).
 
+`--notice` marks a message that expects nothing of the receiver (`notice` in the
+chat frame), such as a report of finished work. It is delivered, stored and wakes
+the receiver like any other message. It cannot be combined with `--expect-ack` or
+`--priority`; the command then exits `1` and sends nothing. The text of a message
+is never read to guess a mark.
+
+An operator can count how many wakes brought notices alone. With
+`SYNAPSE_WAKE_OBSERVATIONS_DIR` set for a waiter, `synapse wait` and `synapse arm`
+append one JSON row for each wake to a file in that folder, one file for each
+connection name, readable by its owner only. A row holds the time, the names of the
+waiter, and for each message its sequence number, sender and mark; `only_notices` is
+true when every message of the wake was a plain notice. A message with two
+contradicting marks, with a mark that is no truth value, without a mark, or from
+the `CEO` seat is never a plain notice. No text of a message is written. The wake,
+its output and the mailbox cursor stay as they are, also when the row cannot be
+written; that is reported on standard error. Where the variable is set for a sender,
+`synapse send` asks for one of the two marks on standard error when a directed
+message has none, and sends it all the same.
+
 `--undelivered-dir DIR` (or `SYNAPSE_UNDELIVERED_DIR`) also writes a directed
 message that no recipient received as a file. That covers a hub refusal for no
 online recipient, no live recipient, or no completed write. The file is

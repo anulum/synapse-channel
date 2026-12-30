@@ -99,6 +99,23 @@ def _add_send_encryption_arguments(send: argparse.ArgumentParser) -> None:
     )
 
 
+def _add_send_mark_arguments(send: argparse.ArgumentParser) -> None:
+    """Add the two marks with which a sender says what it needs of the receiver."""
+    send.add_argument(
+        "--expect-ack",
+        action="store_true",
+        help="Mark a directed message as a request that needs a reply (see synapse attention).",
+    )
+    send.add_argument(
+        "--notice",
+        action="store_true",
+        help=(
+            "Mark a message that expects nothing of the receiver. It is delivered and wakes "
+            "as before; not with --expect-ack or --priority."
+        ),
+    )
+
+
 def _add_send_parser(subparsers: _SubParsers) -> None:
     """Register the ``send`` subparser."""
     send = subparsers.add_parser("send", help="Send one message and optionally await replies.")
@@ -131,11 +148,7 @@ def _add_send_parser(subparsers: _SubParsers) -> None:
             "Exit 1 for a negative receipt, 3 if delivery remains unconfirmed."
         ),
     )
-    send.add_argument(
-        "--expect-ack",
-        action="store_true",
-        help="Mark a directed message as a request that needs a reply (see synapse attention).",
-    )
+    _add_send_mark_arguments(send)
     send.add_argument(
         "--undelivered-dir",
         default=None,

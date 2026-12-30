@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 
 from synapse_channel import cli_attention
-from synapse_channel.cli_messaging_send import _chat_extras, _cmd_send
+from synapse_channel.cli_messaging_send import _cmd_send
 from synapse_channel.core.attention import (
     ATTENTION_EVENT_KINDS,
     STORED_ATTENTION_KINDS,
@@ -181,14 +181,6 @@ def test_the_hub_projection_turns_findings_into_stored_alerts() -> None:
 def test_a_dead_letter_without_a_usable_target_raises_nothing(target: object) -> None:
     event = StoredEvent(5, 1.0, EventKind.DEAD_LETTER_ESCALATION, {"target": target})
     assert project_hub_attention([event], now=2.0) == ()
-
-
-def test_the_message_extras_carry_the_ack_request() -> None:
-    extra, receipt = _chat_extras("cli-1", PEER, "", False, False, True)
-    assert extra == {"client_msg_id": "cli-1", "receipt_requested": True, "ack_requested": True}
-    assert receipt is True
-    plain, _ = _chat_extras("cli-2", PEER, "", False, False, False)
-    assert "ack_requested" not in plain
 
 
 @pytest.mark.parametrize(("target", "channel"), [("all", ""), (PEER, "ops")])

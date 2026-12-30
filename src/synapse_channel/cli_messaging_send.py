@@ -14,6 +14,7 @@ import asyncio
 import contextlib
 import math
 import os
+import sys
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -43,6 +44,7 @@ from synapse_channel.core.payload_crypto import (
     payload_key_fingerprint,
 )
 from synapse_channel.core.protocol import SENDER_HUB, MessageType
+from synapse_channel.core.wake_marks import ACK_FIELD, NOTICE_FIELD
 from synapse_channel.terminal_text import terminal_chat_line, terminal_text
 from synapse_channel.undelivered_records import (
     UNDELIVERED_DIR_ENV,
@@ -50,6 +52,7 @@ from synapse_channel.undelivered_records import (
     write_undelivered_record,
 )
 from synapse_channel.waiter_identity import waiter_owner
+from synapse_channel.wake_observations import WAKE_OBSERVATIONS_DIR_ENV
 
 
 def _one_shot_sender_name(name: str) -> str:
@@ -263,7 +266,7 @@ def _chat_extras(
     channel: str,
     priority: bool,
     require_recipient: bool,
-    expect_ack: bool,
+    mark: str,
 ) -> tuple[dict[str, Any], bool]:
     """Return the chat frame's extra fields and whether a delivery receipt is requested."""
     extra: dict[str, Any] = {"client_msg_id": client_msg_id}
@@ -274,8 +277,8 @@ def _chat_extras(
         extra["receipt_requested"] = True
     if channel:
         extra["channel"] = channel
-    if expect_ack:
-        extra["ack_requested"] = True
+    if mark:
+        extra[mark] = True
     return extra, request_receipt
 
 
@@ -297,7 +300,7 @@ async def _send(
     token: str | None = None,
     ready_timeout: float = 5.0,
     on_refusal: RefusalHook | None = None,
-    expect_ack: bool = False,
+    mark: str = "",
 ) -> int:
     """Send one chat message and optionally print replies for a window.
 
@@ -341,8 +344,11 @@ async def _send(
         Called with a negative receipt; :func:`undelivered_hook` builds the one that
         writes a file record (see :mod:`synapse_channel.undelivered_records`). The
         exit status stays ``1``: a file record is not a delivery.
-    expect_ack : bool, default=False
-        Mark a directed message as a request that needs a reply (``ack_requested``).
+    mark : str, default=""
+        Field that says what the sender needs from the receiver:
+        :data:`~synapse_channel.core.wake_marks.ACK_FIELD` for a reply,
+        :data:`~synapse_channel.core.wake_marks.NOTICE_FIELD` for nothing. Empty
+        sends the message without a mark.
 
     Returns
     -------
@@ -399,7 +405,7 @@ async def _send(
             )
             return 1
         extra, request_receipt = _chat_extras(
-            client_msg_id, target, channel, priority, require_recipient, expect_ack
+            client_msg_id, target, channel, priority, require_recipient, mark
         )
         outbound_payload = message
         if encrypt_key_file:
@@ -477,13 +483,27 @@ def ephemeral_send_name() -> str:
     return f"send-{os.getpid()}"
 
 
+_UNMARKED_HINT = (
+    "synapse send: no mark; add --expect-ack when you need a reply, "
+    "--notice when you expect nothing"
+)
+"""Asks for a mark where the operator counts wakes; the message is sent all the same."""
+
+
 def _cmd_send(args: argparse.Namespace) -> int:
     """Dispatch the ``send`` subcommand."""
     expect_ack = bool(getattr(args, "expect_ack", False))
+    notice = bool(getattr(args, "notice", False))
     channel = str(getattr(args, "channel", "") or "")
-    if expect_ack and (channel or not is_directed_target(args.target)):
+    directed = not channel and is_directed_target(args.target)
+    if expect_ack and not directed:
         print("--expect-ack needs a directed target: a reply is owed by one seat, not a room")
         return 1
+    if notice and (expect_ack or args.priority):
+        print("--notice expects nothing of the receiver: leave out --expect-ack and --priority")
+        return 1
+    if directed and not (expect_ack or notice) and os.environ.get(WAKE_OBSERVATIONS_DIR_ENV):
+        print(_UNMARKED_HINT, file=sys.stderr)
     return asyncio.run(
         _send(
             uri=args.uri,
@@ -507,6 +527,6 @@ def _cmd_send(args: argparse.Namespace) -> int:
                 channel=getattr(args, "channel", ""),
                 encrypted=bool(getattr(args, "encrypt_key_file", None)),
             ),
-            expect_ack=expect_ack,
+            mark=ACK_FIELD if expect_ack else NOTICE_FIELD if notice else "",
         )
     )

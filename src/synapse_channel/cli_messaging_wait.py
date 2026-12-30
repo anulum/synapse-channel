@@ -44,6 +44,7 @@ from synapse_channel.waiter_identity import (
     waiter_name,
     waiter_owner,
 )
+from synapse_channel.wake_observations import observe_wake
 from synapse_channel.wake_staleness import message_age_seconds, stale_marker
 
 UNREADABLE_CURSOR_EXIT_CODE = 7
@@ -214,6 +215,38 @@ async def _settle_burst(
             break
         collected = len(received)
     return list(received)
+
+
+async def _surface(
+    messages: list[dict[str, Any]], *, wake_jitter: float, jitter_func: JitterFunction
+) -> None:
+    """Print every message of one wake, spread out when it reaches many waiters.
+
+    A broadcast wakes many terminals at the same instant; the random delay keeps
+    their agents from all re-invoking (and hitting the provider API) at once and
+    being rate-limited. A message to one name has no herd, so it is printed now.
+
+    Every collected frame is printed, in arrival order. A replay burst can deliver
+    a whole backlog inside one poll window; printing only one frame while the
+    persisted cursor moved past all of them would lose the rest. A replayed message
+    that is old carries its age up front, so it never looks like a live wake.
+
+    Parameters
+    ----------
+    messages : list[dict[str, Any]]
+        The frames of the wake, never empty.
+    wake_jitter : float
+        Longest delay in seconds; ``0`` disables it.
+    jitter_func : JitterFunction
+        Picks the delay between two bounds.
+    """
+    target = str(messages[-1].get("target", "all")).strip()
+    reaches_many = target in ("", "all") or "*" in target or "," in target
+    if reaches_many and wake_jitter > 0:
+        await asyncio.sleep(jitter_func(0.0, wake_jitter))
+    for message in messages:
+        marker = stale_marker(message_age_seconds(message))
+        print(marker + terminal_chat_line(message.get("sender"), message.get("payload")))
 
 
 REGISTERED_PREFIX = "synapse-wait: registered "
@@ -708,25 +741,15 @@ async def _wait(
             await asyncio.sleep(poll_interval)
         if received:
             to_surface = await _settle_burst(received, conn_task)
-            target = str(to_surface[-1].get("target", "all")).strip()
-            # A broadcast woke many terminals at the same instant; jitter the exit
-            # so their agents do not all re-invoke (and hit the provider API)
-            # simultaneously and get rate-limited. A 1:1 directed message has no
-            # herd, so it wakes now.
-            reaches_many = target in ("", "all") or "*" in target or "," in target
-            if reaches_many and wake_jitter > 0:
-                await asyncio.sleep(jitter_func(0.0, wake_jitter))
-            # Surface EVERY collected frame in arrival order. A replay burst can
-            # deliver a whole backlog inside one poll window; printing only one
-            # frame while the persisted cursor advanced past all of them silently
-            # lost the rest (the 2026-07-10 P0 drain swallowed a backlog this way).
-            for message in to_surface:
-                # An era-old replayed directive must never present itself in
-                # the same shape as a live wake (the 2026-07-16 stale-mailbox
-                # incident); a stale line carries its age up front.
-                marker = stale_marker(message_age_seconds(message))
-                print(marker + terminal_chat_line(message.get("sender"), message.get("payload")))
+            await _surface(to_surface, wake_jitter=wake_jitter, jitter_func=jitter_func)
             surfaced_seq[0] = _highest_seq(to_surface, surfaced_seq[0])
+            observe_wake(
+                to_surface,
+                waiter=for_name,
+                connection=name,
+                capability=wake_capability,
+                hub_id=agent.hub_id,
+            )
             return 0
         if conn_task.done():
             return _closed_connection_code(agent, name=name, uri=uri, takeover=takeover)
