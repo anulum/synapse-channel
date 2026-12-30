@@ -460,10 +460,13 @@ async def test_late_responses_do_not_complete_a_finished_request(tmp_path: Path)
     marker, answered = tmp_path / "ready", tmp_path / "answered"
     # The handler stands before the marker does: a child that is stopped in between
     # would end without its late answers, and the test would show nothing.
+    # Each cancelled command stops the child, so a second signal can come while the
+    # handler still answers the first; every answer has to be given once.
     responder = r"""
 import json,signal,sys
 requests=[]
 def on_term(_signum,_frame):
+    signal.signal(signal.SIGTERM,signal.SIG_IGN)
     payload=b''.join(
         (json.dumps({'type':'response','id':request['id'],
                      'command':request['type'],'success':True})+'\n').encode()
