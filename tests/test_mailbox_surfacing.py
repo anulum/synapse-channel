@@ -34,8 +34,11 @@ from synapse_channel.cli_messaging_wait import _wait
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.mailbox_cursor import load_cursor
+from test_hub_inbox import fence
 
 SEAT = "PROJ/agent-x"
+_GAP_SECONDS = 0.02
+"""Time between two frames of one burst: a small part of the quiet window, on a busy host too."""
 
 
 async def _seed_backlog(uri: str, payloads: list[str], target: str = SEAT) -> None:
@@ -332,7 +335,7 @@ async def test_a_burst_straddling_a_poll_tick_surfaces_in_one_wake(
             sender = await connect_agent("peer", uri)
             try:
                 await sender.agent.chat("burst-one", target=SEAT)
-                await asyncio.sleep(0.15)
+                await asyncio.sleep(_GAP_SECONDS)
                 await sender.agent.chat("burst-two", target=SEAT)
                 code = await waiter
             finally:
@@ -422,9 +425,9 @@ async def test_a_closed_connection_ends_the_quiet_window_at_once(
             sender = await connect_agent("peer", uri)
             try:
                 await sender.agent.chat("before-close-one", target=SEAT)
-                await asyncio.sleep(0.15)
+                await asyncio.sleep(_GAP_SECONDS)
                 await sender.agent.chat("before-close-two", target=SEAT)
-                await asyncio.sleep(0.05)
+                await fence(sender)
             finally:
                 await close_agents(sender)
         started = asyncio.get_running_loop().time()

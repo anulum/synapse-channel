@@ -407,7 +407,7 @@ def _hub_process(tmp_path: Path) -> Iterator[tuple[subprocess.Popen[bytes], str]
 @pytest.mark.skipif(sys.platform == "win32", reason="SIGSTOP is POSIX")
 async def test_a_stopped_hub_is_a_drop_at_the_next_start(tmp_path: Path) -> None:
     with _hub_process(tmp_path) as (proc, uri):
-        grace = _grace_on(uri, answer=1.0)
+        grace = _grace_on(uri, answer=HUB_ANSWER_SECONDS)
         try:
             await grace.ready()
             # The socket stays open while the hub's process is stopped: only an answer tells.

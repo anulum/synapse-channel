@@ -14,6 +14,7 @@ import json
 import pytest
 
 from cli_query_reply_helpers import query_reply_proxy
+from hang_guard import HUB_ANSWER_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, free_port, running_hub
 from synapse_channel import cli, cli_resource_bidding
 from synapse_channel.core.hub import SynapseHub
@@ -243,7 +244,7 @@ async def test_resource_bids_names_the_snapshots_that_never_arrived(
             uri=uri,
             name="BIDDER",
             task_id="T1",
-            response_timeout=0.5,
+            response_timeout=HUB_ANSWER_SECONDS,
         )
     assert {"board_request", "manifest_request", "state_request"}.issubset(trace.requests)
     assert set(snapshots).issubset(trace.replies)

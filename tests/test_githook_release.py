@@ -25,7 +25,7 @@ from websockets.asyncio.server import ServerConnection, serve
 
 from claim_outcome_helpers import ClaimProxy, claim_proxy
 from cli_e2e_helpers import git_repo, git_run
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, HUB_ANSWER_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
 from synapse_channel import cli_git
 from synapse_channel.cli_locking import _lock
@@ -283,7 +283,7 @@ async def test_an_advertising_hub_releases_an_offline_seat_after_the_sidecar_is_
                 name="me",
                 trigger="commit",
                 runner=_release_runner("src/a.py\n"),
-                ready_timeout=0.4,
+                ready_timeout=HUB_ANSWER_SECONDS,
             )
             assert rc == 0
             await _wait_until(lambda: "T1" not in hub.state.claims)

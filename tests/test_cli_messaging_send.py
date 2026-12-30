@@ -20,7 +20,7 @@ import pytest
 from websockets.asyncio.server import ServerConnection, serve
 
 from cli_e2e_helpers import WAIT_FOR_THE_HUB
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, HUB_ANSWER_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
 from synapse_channel import cli_messaging, cli_messaging_send
 from synapse_channel.cli import main as cli_main
@@ -145,7 +145,7 @@ async def test_send_delivers_message_and_prints_replies(
                 name="USER",
                 target="FAST",
                 message="ping",
-                wait_seconds=0.2,
+                wait_seconds=HUB_ANSWER_SECONDS,
             )
         )
         try:
@@ -178,7 +178,7 @@ async def test_send_neutralises_terminal_controls_in_replies(
                 name="USER",
                 target="FAST",
                 message="ping",
-                wait_seconds=0.2,
+                wait_seconds=HUB_ANSWER_SECONDS,
             )
         )
         try:
@@ -262,11 +262,12 @@ async def test_send_reports_connected_hub_without_welcome(
             target="all",
             message="ping",
             wait_seconds=0.0,
-            ready_timeout=0.5,
+            ready_timeout=HUB_ANSWER_SECONDS,
         )
 
     assert code == 1
-    assert f"Connected to hub at {uri}. No welcome arrived within 0.5s." in capsys.readouterr().out
+    said = f"Connected to hub at {uri}. No welcome arrived within {HUB_ANSWER_SECONDS:g}s."
+    assert said in capsys.readouterr().out
 
 
 async def test_send_reports_hub_at_capacity_distinctly(
@@ -622,7 +623,7 @@ async def test_channel_send_prints_only_replies_from_its_channel(
                 target="all",
                 message="request",
                 channel="ops",
-                wait_seconds=0.2,
+                wait_seconds=HUB_ANSWER_SECONDS,
             )
         )
         try:

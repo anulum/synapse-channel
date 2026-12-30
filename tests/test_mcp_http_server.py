@@ -20,7 +20,7 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from mcp.shared.exceptions import MCPError
 
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, HUB_ANSWER_SECONDS
 from hub_e2e_helpers import running_hub
 from mcp_http_helpers import access_token, https_server, operation_meta, provision
 from synapse_channel.core.acl import BOARD, AclPolicy, AclRule
@@ -114,7 +114,7 @@ async def test_native_refusal_obeys_dispatch_deadline_and_recovers(tmp_path: Pat
             hub_uri=uri,
             allowed_hosts=["127.0.0.1:*"],
             allowed_origins=[],
-            operation_timeout=0.5,
+            operation_timeout=HUB_ANSWER_SECONDS,
         )
         async with https_server(app, tmp_path) as (url, tls):
             async with httpx2.AsyncClient(
@@ -135,7 +135,8 @@ async def test_native_refusal_obeys_dispatch_deadline_and_recovers(tmp_path: Pat
                         arguments = {"task_id": "ALPHA/deadline", "title": "Deadline retry"}
                         meta = operation_meta("deadline-declare")
                         refused = await asyncio.wait_for(
-                            session.call_tool("synapse_task_declare", arguments, meta=meta), 5
+                            session.call_tool("synapse_task_declare", arguments, meta=meta),
+                            HANG_GUARD_SECONDS,
                         )
                         assert refused.is_error
                         assert "operation refused or unavailable" in refused.model_dump_json()
@@ -144,7 +145,8 @@ async def test_native_refusal_obeys_dispatch_deadline_and_recovers(tmp_path: Pat
                         assert hub.acl_policy is not None
                         hub.acl_policy.rules.append(AclRule(BOARD, "board", "*", namespace="ALPHA"))
                         recovered = await asyncio.wait_for(
-                            session.call_tool("synapse_task_declare", arguments, meta=meta), 5
+                            session.call_tool("synapse_task_declare", arguments, meta=meta),
+                            HANG_GUARD_SECONDS,
                         )
                         assert not recovered.is_error
                         assert hub.blackboard.tasks["ALPHA/deadline"].version == 1

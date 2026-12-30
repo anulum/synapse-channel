@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, HUB_ANSWER_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
 from synapse_channel import cli, cli_messaging
 from synapse_channel.cli_messaging_wait import _load_dispatch_card
@@ -178,7 +178,7 @@ async def test_wait_with_malformed_card_stays_up_unregistered(
                 uri=uri,
                 name="PROJ/kimi-3dcd-rx",
                 for_name="PROJ/kimi-3dcd",
-                timeout=0.5,
+                timeout=HUB_ANSWER_SECONDS,
                 capability_card_path=card_path,
             )
         )

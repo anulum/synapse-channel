@@ -21,7 +21,7 @@ from typing import Any, cast
 
 import pytest
 
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, HUB_ANSWER_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel import cli
 from synapse_channel.cli_messaging_wait import UNREADABLE_CURSOR_EXIT_CODE, _note_anchor, _wait
@@ -57,7 +57,7 @@ async def test_syn_wait_mailbox_max_wakes_one_ignores_old_personal_mail(
                 uri=uri,
                 name=f"{SEAT}-rx",
                 for_name=SEAT,
-                timeout=0.6,
+                timeout=HUB_ANSWER_SECONDS,
                 directed_only=True,
                 mailbox=True,
                 mailbox_cursor_path=cursor,
@@ -117,7 +117,7 @@ async def test_a_project_glob_is_not_earlier_mail_for_this_name(
                 uri=uri,
                 name=f"{SEAT}-rx",
                 for_name=SEAT,
-                timeout=0.6,
+                timeout=HUB_ANSWER_SECONDS,
                 directed_only=True,
                 mailbox=True,
                 mailbox_cursor_path=cursor,
@@ -176,7 +176,7 @@ async def test_a_journal_less_hub_anchors_at_zero(tmp_path: Path, capsys: Any) -
             uri=uri,
             name=f"{SEAT}-rx",
             for_name=SEAT,
-            timeout=0.6,
+            timeout=HUB_ANSWER_SECONDS,
             directed_only=True,
             mailbox=True,
             mailbox_cursor_path=cursor,

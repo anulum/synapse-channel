@@ -14,6 +14,7 @@ import pytest
 from websockets.asyncio.server import ServerConnection, serve
 
 from cli_e2e_helpers import git_repo, git_run
+from hang_guard import HUB_ANSWER_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
 from synapse_channel.core.auth import TokenAuthenticator
 from synapse_channel.core.hub import SynapseHub
@@ -103,11 +104,12 @@ async def test_run_git_claim_reports_connected_hub_without_welcome(
             name="me",
             task_id="T1",
             paths=["src/a.py"],
-            ready_timeout=0.5,
+            ready_timeout=HUB_ANSWER_SECONDS,
         )
 
     assert code == 1
-    assert f"Connected to hub at {uri}. No welcome arrived within 0.5s." in capsys.readouterr().out
+    said = f"Connected to hub at {uri}. No welcome arrived within {HUB_ANSWER_SECONDS:g}s."
+    assert said in capsys.readouterr().out
 
 
 async def test_run_git_claim_surfaces_hub_at_capacity_close(

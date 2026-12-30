@@ -21,6 +21,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS, HUB_ANSWER_SECONDS, OUTLASTS_THE_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel import cli_operation as command
 from synapse_channel.cli import build_parser
@@ -358,7 +359,7 @@ async def test_retiring_name_conflicts_retry_before_send_while_permanent_refusal
         actor="P/worker",
         fields=fields,
         token=None,
-        ready_timeout=0.5,
+        ready_timeout=HANG_GUARD_SECONDS,
         result_timeout=0.1,
         json_output=False,
         agent_factory=scripted(
@@ -386,7 +387,7 @@ async def test_retiring_name_conflicts_retry_before_send_while_permanent_refusal
         actor="System",
         fields=fields,
         token=None,
-        ready_timeout=0.5,
+        ready_timeout=HANG_GUARD_SECONDS,
         result_timeout=0.1,
         json_output=False,
         agent_factory=scripted(
@@ -413,7 +414,7 @@ async def test_retiring_name_conflicts_retry_before_send_while_permanent_refusal
         actor="P/worker",
         fields=fields,
         token=None,
-        ready_timeout=0.5,
+        ready_timeout=HUB_ANSWER_SECONDS,
         result_timeout=0.1,
         json_output=False,
         agent_factory=scripted(
@@ -424,7 +425,7 @@ async def test_retiring_name_conflicts_retry_before_send_while_permanent_refusal
                     "close_code": 4009,
                     "close_reason": "name conflict",
                 },
-                {"reply": None, "ready": False, "wait_delay": 0.6},
+                {"reply": None, "ready": False, "wait_delay": OUTLASTS_THE_GUARD_SECONDS},
             ],
             expired,
         ),

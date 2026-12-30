@@ -17,7 +17,7 @@ from typing import Any
 
 import pytest
 
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, HUB_ANSWER_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.persistence import EventStore
@@ -107,10 +107,17 @@ async def test_cli_reader_waits_for_its_identity_to_close_and_never_displaces_it
                 await publisher.agent.chat("queued", target="P/reader")
                 await fence(publisher)
                 home = tmp_path / "reader"
-                refused = await read_hub_inbox(uri=uri, identity="P/reader", home=home, timeout=0.5)
-                assert refused == 1
-                outcome = capsys.readouterr()
-                assert json.loads(outcome.out)["available"] is False
+                # The read lasts its whole limit, and the refusal has to come within it.
+                # On a busy host the first limit can end before the hub has answered.
+                for limit in (HUB_ANSWER_SECONDS / 4, HUB_ANSWER_SECONDS, HANG_GUARD_SECONDS):
+                    refused = await read_hub_inbox(
+                        uri=uri, identity="P/reader", home=home, timeout=limit
+                    )
+                    assert refused == 1
+                    outcome = capsys.readouterr()
+                    assert json.loads(outcome.out)["available"] is False
+                    if "close code None" not in outcome.err:
+                        break
                 assert (
                     "inbox read failed: ValueError: hub inbox connection is unavailable "
                     "(close code 4009, reason 'name conflict')"

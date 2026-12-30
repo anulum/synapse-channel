@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 from websockets.asyncio.client import connect
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_until_type
 from synapse_channel.core.delivery_modes import DeliveryRefusal
 from synapse_channel.core.hub import SynapseHub
@@ -130,7 +131,7 @@ async def test_forwarded_only_journal_refuses_another_receiving_hub(tmp_path: Pa
     with EventStore(tmp_path / "laptop.db") as recovered:
         changed = SynapseHub(journal=recovered, hub_id="different-receiving-hub")
         with pytest.raises(DeliveryRefusal, match="different stable hub id") as refusal:
-            await asyncio.wait_for(changed.serve("localhost", 0), timeout=0.5)
+            await asyncio.wait_for(changed.serve("localhost", 0), timeout=HANG_GUARD_SECONDS)
         assert refusal.value.code == "hub_identity_mismatch"
         record = recovered.delivery.get(queued["operation_key"])
         assert record is not None and record.stage == "queued"

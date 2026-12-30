@@ -24,7 +24,7 @@ from typing import Any
 import pytest
 
 from a2a_server_helpers import RecordingAgent, free_port
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, HUB_ANSWER_SECONDS
 from hub_e2e_helpers import connect_agent, running_hub
 from synapse_channel.a2a_grpc import (
     METHOD_SEND,
@@ -604,7 +604,7 @@ async def test_grpc_admission_recovers_after_client_deadline_expiry() -> None:
         peer = await connect_agent("WORKER", uri)
         clients.push_async_callback(peer.close)
         agent = HangingAgent(uri)
-        runtime = SynapseAgentRuntime(agent, operation_timeout_seconds=1.0)
+        runtime = SynapseAgentRuntime(agent, operation_timeout_seconds=HANG_GUARD_SECONDS)
         clients.push_async_callback(asyncio.to_thread, runtime.stop)
         assert await asyncio.to_thread(runtime.start, ready_timeout=HANG_GUARD_SECONDS)
         bridge = A2ABridge(
@@ -620,7 +620,7 @@ async def test_grpc_admission_recovers_after_client_deadline_expiry() -> None:
             bridge,
             host="127.0.0.1",
             port=port,
-            policy=A2AGrpcPolicy(max_concurrent_rpcs=1, max_rpc_seconds=1.0),
+            policy=A2AGrpcPolicy(max_concurrent_rpcs=1, max_rpc_seconds=HANG_GUARD_SECONDS),
         )
         try:
             expired_error = await asyncio.to_thread(
@@ -628,19 +628,19 @@ async def test_grpc_admission_recovers_after_client_deadline_expiry() -> None:
                 lambda: _send_with_client(
                     address,
                     _send_payload("expires"),
-                    timeout_seconds=0.05,
+                    timeout_seconds=HUB_ANSWER_SECONDS,
                 ),
             )
             assert agent.entered.is_set()
             assert expired_error.code().name == "DEADLINE_EXCEEDED"
-            assert await asyncio.to_thread(agent.cancelled.wait, HANG_GUARD_SECONDS)
+            assert await asyncio.to_thread(agent.cancelled.wait, HANG_GUARD_SECONDS / 2)
 
             agent.hang = False
             recovered = await asyncio.to_thread(
                 _send_with_client,
                 address,
                 _send_payload("after-expiry", "delivery after deadline"),
-                timeout_seconds=0.5,
+                timeout_seconds=HANG_GUARD_SECONDS / 2,
             )
             assert recovered["task"]["id"]
             frame = await peer.recorder.wait_for(

@@ -169,7 +169,7 @@ async def test_socket_keepalives_cannot_hide_a_dead_letter_or_pin_forever(
             target=PIN_NAME,
             message="respond if alive",
             wait_seconds=0.0,
-            receipt_timeout=0.5,
+            receipt_timeout=HANG_GUARD_SECONDS,
             agent_factory=reporter_factory,
         )
         assert code == 1
