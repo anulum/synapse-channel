@@ -24,6 +24,80 @@ writes them here as the new version's section.
 
 <!-- towncrier release notes start -->
 
+## [0.99.83] - 2026-12-30
+
+Synapse Channel 0.99.83 closes gaps around approvals, credentials and Git. An author can
+no longer approve the author's own object, even with an accepted verdict of somebody
+else. A Git publication record refuses a password or a token in every address of its
+repository name. The Git comparison behind semantic claims starts no program that a
+repository names in its own configuration. A message to several names says which of them
+it did not reach, and `synapse send` then exits `4`: scripts that read its exit status
+should know this one. A new name no longer stops a hub that knows many,
+`synapse approval status` answers on a long log, and `synapse dashboard` ends on every
+interrupt. The stored files keep their format.
+
+### Changed
+
+- **A message to several names says which of them it did not reach.** The hub called such
+  a message delivered as soon as one recipient had it, and neither the receipt nor
+  `synapse send` mentioned the others. The receipt now lists them as `unreached_targets`,
+  the command prints `not reached:` with their names, and it exits `4` instead of `0`. The
+  message stays in their mailboxes, so it must not be sent again. A message that reaches
+  every name still exits `0`, and one that reaches nobody `1`.
+- **The vendor review of 2026-12-29 covers OpenCode 2.7.0.** Its Code Mode scripts can call
+  the routes of OpenCode's own API, which the claim guard does not watch. The verified
+  version stays 1.18.32, and the compatibility matrix names the check that an upgrade needs.
+
+### Fixed
+
+- **A new name no longer stops a hub that already knows many.** The hub keeps the
+  key of every name it has met in one file and wrote that file anew for each new
+  name, encoding all of it again while it served nobody, so each new name took
+  longer the more names it knew. It now encodes the new name only. The file has one
+  line for each name; files of earlier versions are read as before, and earlier
+  versions read the new form.
+- **`synapse approval status` no longer reads the whole journal.** It took every event of
+  the hub into memory before it looked for approvals, so on a long journal the answer did
+  not come. It now reads the progress notes alone and gives the same report.
+- **`synapse dashboard` ends on every interrupt.** One that arrived just before the
+  command began to wait was noticed only when that wait was over, up to an hour later, so
+  the dashboard kept running although it was told to stop. The command now looks once a
+  second. An interrupt while it starts or still prints its addresses also ends it with
+  status 0 instead of a traceback.
+
+### Security
+
+- **A Git publication record refuses a credential in every address of its
+  repository name.** The check read the first address of the name. A password in a
+  second one, a token behind the prefix `git+https`, and a password with an encoded
+  colon were kept in the journal of the hub. They are refused now, with the same
+  message as before. Who sent such a name with an older version changes the
+  credential, because a journal keeps what it has recorded.
+- **Authors can no longer approve their own object.** Since 0.99.82 the approval gate asks
+  for an accepted verdict by a seat that is not an author of the object, but it still took
+  the approval itself from an author. It now refuses an approver whom a counted verdict on
+  the object names with `--author`, and answers `the approver is an author of the subject`.
+  The reviewer may approve, so two seats are enough. `synapse verdict status` lists earlier
+  approvals of that kind under `granted_then_stale`, and no operation attempt rests on them.
+  Rejections by an author stay possible. Whoever works alone uses `--verdict-gate off`, which
+  journals each approval as a bypass.
+- **The Git comparison behind semantic claims starts no content filter of the repository.**
+  Git runs the programs that a repository's own configuration names as `filter.<name>` when
+  it compares working files. A comparison of the working tree, and the check of a first
+  commit, could start such a program. Whoever writes that configuration can run programs
+  through other Git commands as well, and a clone does not bring one. The names are now read
+  first and switched off, in checked-out submodules too. A branch whose reference is damaged
+  is reported and no longer taken for a new one.
+- **The locks take AnyIO 4.17.0.** Earlier releases from 4.5.0 on started a command that is
+  given as one path object through the shell (GHSA-g36m-r6gw-cj73, high). SYNAPSE CHANNEL
+  starts no process through AnyIO. An environment with the extra `mcp` or `all` that has an
+  older AnyIO moves with `python -m pip install --upgrade anyio`.
+- **Two development tools leave a minimatch release with a published advisory.**
+  A pattern of 64 KiB that opens brackets and never closes them held minimatch 11.0.30
+  for about three seconds (GHSA-j45f-28x4-x885, low). The reviewed pins of the Pi host and
+  the packager of the editor extension move to 11.0.31. Neither is part of the Python
+  package or of the extension.
+
 ## [0.99.82] - 2026-12-29
 
 Synapse Channel 0.99.82 repairs the approval gate and keeps a hub with a long log
