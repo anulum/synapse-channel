@@ -14,11 +14,12 @@ from __future__ import annotations
 
 import os
 import subprocess
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
 
-from synapse_channel.git.content_filters import MAX_FILTER_SETTINGS
+from synapse_channel.git.content_filters import MAX_FILTER_SETTINGS, filters_off
 from synapse_channel.git.semantic_diff import resolve_git_diff, resolve_staged_diff
 
 _IDENTITY = (
@@ -152,6 +153,26 @@ def test_the_first_commit_of_a_branch_starts_no_filter(tmp_path: Path) -> None:
 
     assert (record.status, record.source) == ("A", "worker.py")
     assert not mark.exists()
+
+
+def test_a_submodule_that_leads_back_is_read_once(tmp_path: Path) -> None:
+    """A crafted submodule that contains itself does not keep the reader going."""
+    repository = _repository(tmp_path / "repository")
+    commit = _git(repository, "rev-parse", "HEAD").strip()
+    _git(repository, "update-index", "--add", "--cacheinfo", f"160000,{commit},part")
+    _git(repository, "config", "filter.probe.clean", "cat")
+    part = repository / "part"
+    part.mkdir()
+    (part / ".git").write_text(f"gitdir: {(repository / '.git').as_posix()}\n", encoding="utf-8")
+    (part / "part").symlink_to(".")
+    read: list[Path] = []
+
+    def git(place: Path, args: Sequence[str]) -> bytes:
+        read.append(place)
+        assert len(read) < 20, read
+        return _git(place, *args).encode()
+
+    assert "filter.probe.clean" in filters_off(repository, git).values()
 
 
 def test_more_settings_than_an_environment_should_carry_are_refused(tmp_path: Path) -> None:

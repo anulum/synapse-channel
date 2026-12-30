@@ -68,11 +68,18 @@ def filters_off(worktree: Path, read: GitRead) -> dict[str, str]:
 
 
 def _worktrees(worktree: Path, read: GitRead) -> Iterator[Path]:
-    """Yield the top of ``worktree`` and of every checked-out submodule that Git would enter."""
+    """Yield the top of ``worktree`` and of every checked-out submodule that Git would enter.
+
+    A submodule can lead back to a folder that was read already; each is read once.
+    """
     pending = [worktree]
+    seen: set[Path] = set()
     while pending:
         shown = read(pending.pop(), ["rev-parse", "--show-toplevel"])
         top = Path(os.fsdecode(shown.removesuffix(b"\n")))
+        if top in seen:
+            continue
+        seen.add(top)
         yield top
         for entry in read(top, ["ls-files", "--stage", "-z"]).split(b"\0"):
             submodule = top / os.fsdecode(entry.partition(b"\t")[2])
