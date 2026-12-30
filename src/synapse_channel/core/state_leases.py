@@ -25,7 +25,7 @@ class LeaseIndex:
 
     def __init__(self, entries: list[LeaseEntry] | None = None) -> None:
         self.entries: list[LeaseEntry] = [] if entries is None else entries
-        self.held: set[str] = set()
+        self.unrecorded: list[LeaseEntry] = []
         heapq.heapify(self.entries)
 
     def track(self, claim: TaskClaim, claims: Mapping[str, TaskClaim]) -> None:

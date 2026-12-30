@@ -147,8 +147,11 @@ def _release(context: ReplayContext, ports: ReplayPorts, event: StoredEvent) -> 
             f"legacy release conflicts with protected custody at sequence {event.seq}"
         )
     claim = context.state.claims.get(task)
-    if event.payload.get("cause") == "lease_lapsed" and claim is not None and claim.checkpoint:
-        context.state.expired_checkpoints[task] = claim.checkpoint
+    if event.payload.get("cause") == "lease_lapsed" and claim is not None:
+        if event.payload.get("epoch", claim.epoch) != claim.epoch:
+            return  # the end of an earlier lease takes nothing from the claim after it
+        if claim.checkpoint:
+            context.state.expired_checkpoints[task] = claim.checkpoint
     context.state.restore_release(task)
 
 

@@ -396,6 +396,8 @@ def replay(
     state.reindex_leases()
     ts = time.time() if now is None else float(now)
     state.expire_stale(ts)
+    for lapse in state.unrecorded_lapses():
+        state.forget_lapse(lapse)  # it ended while no hub ran; the live hub writes its own ends
     return ReplayResult(
         state=state,
         chat_history=list(context.chat_history),

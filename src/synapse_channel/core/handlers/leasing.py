@@ -20,6 +20,7 @@ never acted upon.
 
 from __future__ import annotations
 
+import time
 from abc import abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -222,8 +223,8 @@ def _journal_bound(
 
 
 def _journal_actor_leases(hub: LeasingContext, state: SynapseState) -> None:
-    """Append due lease releases on the state a claim mutation is about to change."""
-    journal_due_leases(state, hub.journal, hub.clock())
+    """Append the leases that a claim mutation ended, before the claim's own row is written."""
+    journal_due_leases(state, hub.journal, time.time())
 
 
 def _claim_denial_reason(message: str) -> str:
@@ -494,18 +495,19 @@ async def apply_claim_async(
     journal = hub.journal
 
     def mutate(state: SynapseState) -> ClaimApplication:
-        _journal_actor_leases(hub, state)
         candidate_context = _CandidateClaimHub(
             state=state,
             waits={waiter: set(tasks) for waiter, tasks in hub.waits.items()},
         )
-        return apply_claim(
+        application = apply_claim(
             candidate_context,
             claimant,
             body,
             quota_principal=quota_principal,
             via_peer=via_peer,
         )
+        _journal_actor_leases(hub, state)
+        return application
 
     def persist(store: EventStore, application: ClaimApplication) -> None:
         if application.claim is not None:
@@ -583,8 +585,7 @@ def _claim_mutator(
     """Build a claim mutation whose candidate sees the current wait graph."""
 
     def mutate(state: SynapseState) -> ClaimApplication:
-        _journal_actor_leases(hub, state)
-        return apply_claim(
+        application = apply_claim(
             _CandidateClaimHub(
                 state=state,
                 waits={waiter: set(tasks) for waiter, tasks in hub.waits.items()},
@@ -593,6 +594,8 @@ def _claim_mutator(
             data,
             quota_principal=quota_principal,
         )
+        _journal_actor_leases(hub, state)
+        return application
 
     return mutate
 

@@ -25,6 +25,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import ssl
+import time
 from collections.abc import Callable, Coroutine, Iterable, Mapping
 from contextlib import AbstractAsyncContextManager
 from functools import cached_property
@@ -1219,8 +1220,9 @@ class SynapseHub(HubConfigView):
             # refresh presence or trigger lease-expiry publication.
             if self.clients.bound_agent(websocket) != sender:
                 return False
-            journal_due_leases(state, self.journal, self.clock())
-            state.heartbeat(sender)
+            now = time.time()
+            journal_due_leases(state, self.journal, now)
+            state.heartbeat(sender, now)
             return True
 
         def publish_heartbeat(applied: bool) -> None:

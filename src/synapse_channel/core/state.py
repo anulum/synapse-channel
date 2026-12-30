@@ -43,6 +43,7 @@ from synapse_channel.core.state_leases import (
     LEASE_HEAP_COMPACT_FLOOR as LEASE_HEAP_COMPACT_FLOOR,
 )
 from synapse_channel.core.state_leases import (
+    LeaseEntry,
     LeaseIndex,
 )
 from synapse_channel.core.state_models import GitContext, ResourceOffer, TaskClaim
@@ -1285,36 +1286,36 @@ class SynapseState:
         and is skipped. Fenced renewal retains its ownership epoch and queues
         the extended expiry separately. An expiring claim's checkpoint is
         retained so a later claimant of the same task can resume from it.
+
+        Each claim that ends here is noted until :meth:`forget_lapse` is told that
+        its release stands in the journal.
         """
-        deferred: list[TaskClaim] = []
         for task, epoch in self._lease_index.pop_due(now):
             claim = self.claims.get(task)
-            if claim is None or claim.epoch != epoch or claim.lease_expires_at > now:
+            if claim is None or claim.epoch != epoch or not claim.lease_expires_at <= now:
                 continue  # superseded entry: released, already expired, or renewed
-            if task in self._lease_index.held:
-                deferred.append(claim)
-                continue
             self.drop_lapsed_claim(claim)
-        for claim in deferred:
-            self._lease_index.track(claim, self.claims)
+            self._lease_index.unrecorded.append((claim.lease_expires_at, task, epoch))
 
-    def pop_due_leases(self, now: float) -> list[tuple[str, int]]:
-        """Pop due ``(task_id, epoch)`` heap entries without dropping their claims."""
-        return list(self._lease_index.pop_due(now))
+    def unrecorded_lapses(self) -> tuple[LeaseEntry, ...]:
+        """Return the ended leases whose release nobody has reported as written.
 
-    def clear_lapse_holds(self) -> None:
-        """Forget holds from the previous sweep so a failed append can be retried."""
-        self._lease_index.held.clear()
+        Returns
+        -------
+        tuple[LeaseEntry, ...]
+            End of the lease, task and epoch, in the order in which they ended here.
+        """
+        return tuple(self._lease_index.unrecorded)
 
-    def hold_lapse(self, task_id: str) -> None:
-        """Keep ``task_id`` in memory through the expiry pass that follows a failed append."""
-        self._lease_index.held.add(task_id)
+    def forget_lapse(self, lapse: LeaseEntry) -> None:
+        """Drop one ended lease from :meth:`unrecorded_lapses`.
 
-    def requeue_lease(self, task_id: str) -> None:
-        """Put the live claim's lease back on the expiry heap."""
-        claim = self.claims.get(task_id)
-        if claim is not None:
-            self._lease_index.track(claim, self.claims)
+        Parameters
+        ----------
+        lapse : LeaseEntry
+            One of the entries that :meth:`unrecorded_lapses` returned.
+        """
+        self._lease_index.unrecorded.remove(lapse)
 
     def drop_lapsed_claim(self, claim: TaskClaim) -> None:
         """Drop one lapsed claim and keep its checkpoint for a later resume.
