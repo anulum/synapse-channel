@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anulum.li/schemas/synapse/waist/synapse.evidence-bundle.v1.schema.json",
+  "title": "synapse.evidence-bundle.v1",
+  "description": "Narrow-waist contract envelope for verifiable evidence and custody bundles.",
+  "type": "object",
+  "required": ["contract", "profile"],
+  "properties": {
+    "contract": {
+      "const": "synapse.evidence-bundle.v1"
+    },
+    "critical": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "profile": {
+      "type": "string",
+      "minLength": 1
+    },
+    "adapter_ref": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": true
+}
