@@ -26,6 +26,7 @@ from pathlib import Path
 
 import pytest
 from websockets.asyncio.client import ClientConnection, connect
+from websockets.frames import CloseCode
 from websockets.protocol import State
 
 from _platform_caps import requires_unread_reset
@@ -64,6 +65,22 @@ async def _register(websocket: ClientConnection, **fields: object) -> None:
     """Send the registration; return once the hub has received it."""
     await send_json(websocket, **{"type": "heartbeat", "sender": NAME, **fields})
     await (await websocket.ping())
+
+
+async def _register_and_end(uri: str, **fields: object) -> None:
+    """Send a registration together with the close, in one piece of data.
+
+    Sent one after the other, the hub may read the registration first and weigh it while
+    the connection is still open. Read together, it knows the end when it weighs it.
+    """
+    async with connect(uri) as ended:
+        ended.protocol.send_text(
+            json.dumps({"type": "heartbeat", "sender": NAME, **fields}).encode()
+        )
+        ended.protocol.send_close(CloseCode.NORMAL_CLOSURE)
+        ended.transport.write(b"".join(ended.protocol.data_to_send()))
+        async with asyncio.timeout(HANG_GUARD_SECONDS):
+            await ended.wait_closed()
 
 
 async def _claim(hub: SynapseHub, websocket: ClientConnection, **fields: object) -> None:
@@ -206,8 +223,7 @@ async def test_a_registration_that_ends_at_once_locks_its_name_for_nobody() -> N
     hub = _hub()
     async with running_hub(hub) as (_, uri), connect(uri) as observer, connect(uri) as next_one:
         await _register(observer, sender="OBSERVER")
-        async with connect(uri) as ended:
-            await send_json(ended, type="heartbeat", sender=NAME, takeover=True, lease=True)
+        await _register_and_end(uri, takeover=True, lease=True)
         await until(lambda: len(hub.clients.connected_clients) == 2)
         assert NAME not in hub.clients.agent_sockets
         assert NAME not in hub.clients.socket_agent.values()
@@ -221,8 +237,7 @@ async def test_a_connection_that_has_ended_evicts_no_live_holder() -> None:
     async with running_hub(_hub()) as (hub, uri), connect(uri) as holder:
         await _register(holder)
         live = await _held(hub)
-        async with connect(uri) as ended:
-            await send_json(ended, type="heartbeat", sender=NAME, takeover=True)
+        await _register_and_end(uri, takeover=True)
         await until(lambda: len(hub.clients.connected_clients) == 1)
         assert hub.clients.agent_sockets[NAME] is live
         assert await _verdict(holder) == "held"
@@ -234,8 +249,7 @@ async def test_a_signed_takeover_that_has_ended_binds_no_name_to_its_key(tmp_pat
         holder = await connect(uri)
         await _register(holder)
         await _held(hub)
-        async with connect(uri) as ended:
-            await send_json(ended, **_proof(tmp_path, takeover=True))
+        await _register_and_end(uri, **_proof(tmp_path, takeover=True))
         await until(lambda: len(hub.clients.connected_clients) == 2)
         assert hub.identity_pins.pinned(NAME) is None
         await holder.close()
