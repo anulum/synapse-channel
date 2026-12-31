@@ -355,7 +355,7 @@ the pressured filesystem before running long-lived coordination sessions.
 To inspect the mount that holds a specific checkout or runtime tree:
 
 ```bash
-synapse doctor --disk-path /media/anulum/GOTM
+synapse doctor --disk-path /srv/projects
 synapse doctor --disk-path "$XDG_RUNTIME_DIR"
 ```
 
