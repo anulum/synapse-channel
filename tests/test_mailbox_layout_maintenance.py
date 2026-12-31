@@ -143,7 +143,12 @@ def test_a_waiter_is_not_reached_and_a_release_sidecar_still_is() -> None:
     assert reaches("SYNAPSE-CHANNEL", owner) is True
     assert reaches("SYNAPSE-CHANNEL", f"{owner}-release-rx") is True
     assert exact_addresses(f"{owner}-rx") == ()
-    assert exact_addresses(f"{owner}-release-rx") == (f"{owner}-release-rx", "SYNAPSE-CHANNEL")
+    assert exact_addresses(f"{owner}-release-rx") == (
+        f"{owner}-release-rx",
+        f"{owner}-release-rx-tx",
+        "SYNAPSE-CHANNEL",
+        "SYNAPSE-CHANNEL-tx",
+    )
     assert identity_addresses({"sender": "PEER", "target": f"{owner}-rx,{owner}"}) == (owner,)
 
 
