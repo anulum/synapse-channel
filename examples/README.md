@@ -9,7 +9,7 @@ Contact: www.anulum.li | protoscience@anulum.li
 
 # Examples
 
-Runnable, self-contained demos. Each one starts its own in-process hub, so
+Runnable, self-contained demos. Each one starts its own hub, so
 nothing needs to be running first. After installing the package, the source-checkout-free
 first 60 seconds path is:
 
@@ -38,6 +38,7 @@ From a source checkout, the same demo code is also available as scripts:
 ```bash
 python examples/coordination_demo.py
 python examples/llm_team_demo.py
+python examples/four_steps.py
 ```
 
 To generate the same coding-agents demo as an editable workspace after install:
@@ -80,6 +81,19 @@ guard's provider-neutral check refuses an unclaimed covered mutation, and the fi
 directly when the API is ready. This is the worked version of the
 [parallel coding agents recipe](../docs/recipes.md).
 
+## `four_steps.py`
+
+What an approval needs and what a signed record proves, on an empty private hub with
+the installed program only. Signing needs the extra `encryption`
+(`pip install 'synapse-channel[encryption]'`). The script shows: an author's own verdict carries no approval, a named author
+cannot approve, a version that nobody reviewed cannot be approved, and one changed word
+in the signed record is found. Two limits run as well. The hub compares names, so the
+same party passes under a second name. An event missing in the middle of a journal is
+refused, but its keeper can leave out the newest events before signing. The script ends
+with `success: four steps completed`, and with exit status 1 when any answer differs
+from its description. See [verdicts](../docs/verdicts.md) and the
+[evidence bundle](../docs/evidence-bundle.md).
+
 ## `integrator_adapter.py`
 
 One file write carried through the six steps of the
@@ -92,6 +106,6 @@ prints `success: integrator adapter completed`. Its `run_adapter(uri, workdir)`
 coroutine is what `tests/test_integrator_contract.py` drives; it imports only
 the names the contract pins, plus the in-process hub it serves.
 
-Each demo exposes a `run_demo(port, ...)` coroutine that the test-suite drives, so
-maintained tests can qualify their exact source/runtime profiles; they do not
-qualify every future version or native provider host.
+Each demo with an in-process hub exposes a `run_demo(port, ...)` coroutine that the
+test-suite drives; `four_steps.py` is run as a whole. So maintained tests can
+qualify their exact source/runtime profiles; they do not qualify every future version or native provider host.

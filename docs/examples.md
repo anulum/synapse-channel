@@ -9,8 +9,8 @@ Contact: www.anulum.li | protoscience@anulum.li
 
 # Examples
 
-Three self-contained, runnable demos live in the `examples/` directory. Each one
-starts its own in-process hub, so nothing needs to be running first:
+Self-contained, runnable demos live in the `examples/` directory. Each one
+starts its own hub, so nothing needs to be running first:
 
 ```bash
 python -m pip install synapse-channel
@@ -19,6 +19,7 @@ synapse quickstart-coding
 python examples/coordination_demo.py
 python examples/llm_team_demo.py
 python examples/coding_agents_demo.py
+python examples/four_steps.py
 ```
 
 `synapse quickstart-coding` creates and removes a temporary workspace after it
@@ -53,6 +54,19 @@ file scopes, the hub refuses the overlapping claim, and the configured mutation
 guard's provider-neutral check refuses an unclaimed mutation before the first messages the second directly
 when the API is ready.
 
-Each demo exposes a `run_demo(port, ...)` coroutine that the test-suite drives, so
-the maintained tests can qualify their exact source/runtime profiles. Their
-existence does not guarantee arbitrary future versions or native vendor hosts.
+## `four_steps.py`
+
+What an approval needs and what a signed record proves, on an empty private hub with
+the installed program only. Signing needs the extra `encryption`
+(`pip install 'synapse-channel[encryption]'`). The script shows: an author's own verdict carries no approval, a named author
+cannot approve, a version that nobody reviewed cannot be approved, and one changed word
+in the signed record is found. Two limits run as well. The hub compares names, so the
+same party passes under a second name. An event missing in the middle of a journal is
+refused, but its keeper can leave out the newest events before signing. The script ends
+with `success: four steps completed`, and with exit status 1 when any answer differs
+from its description. See [verdicts](verdicts.md) and the
+[evidence bundle](evidence-bundle.md).
+
+Each demo with an in-process hub exposes a `run_demo(port, ...)` coroutine that the
+test-suite drives; `four_steps.py` is run as a whole. So the maintained tests can
+qualify their exact source/runtime profiles. Their existence does not guarantee arbitrary future versions or native vendor hosts.

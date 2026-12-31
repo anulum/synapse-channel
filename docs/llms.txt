@@ -99,7 +99,7 @@
 - [Managed GitHub App](https://anulum.github.io/synapse-channel/managed-github-app/): This page pins down what a managed GitHub App for cross-PR file-scope conflict prediction does and — more importantly — where the line falls between the local-first core and the managed layer.
 - [Recipes](https://anulum.github.io/synapse-channel/recipes/): These recipes show how to coordinate coding teams and turn-based agents on a shared hub.
 - [Local guardrails](https://anulum.github.io/synapse-channel/guardrails/): Use guardrails to check text against a policy or replace selected matches before sharing the text.
-- [Examples](https://anulum.github.io/synapse-channel/examples/): Three self-contained, runnable demos live in the examples/ directory.
+- [Examples](https://anulum.github.io/synapse-channel/examples/): Self-contained, runnable demos live in the examples/ directory.
 - [Deployment](https://anulum.github.io/synapse-channel/deployment/): The hub is the only required shared long-running piece; workers and human clients connect to it.
 - [Observability](https://anulum.github.io/synapse-channel/observability/): SYNAPSE does not ship its own Grafana — it makes the hub a first-class citizen of the observability stack you already run.
 - [Retained-log observations](https://anulum.github.io/synapse-channel/compliance/): synapse compliance reads an existing local event journal and emits a record bundle, a calendar retention observation, or both.

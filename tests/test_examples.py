@@ -9,8 +9,12 @@
 from __future__ import annotations
 
 import importlib.util
+import subprocess
+import sys
 from pathlib import Path
 from types import ModuleType
+
+from hang_guard import HANG_GUARD_SECONDS
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
@@ -51,3 +55,43 @@ async def test_coding_agents_demo_prevents_collisions() -> None:
     assert any("disjoint scope, granted" in line for line in log)
     assert any("test-dev received:" in line for line in log)
     assert any("released" in line for line in log)
+
+
+def test_four_steps_refuses_what_it_says_and_shows_both_limits() -> None:
+    done = subprocess.run(
+        [sys.executable, str(EXAMPLES / "four_steps.py")],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+        timeout=HANG_GUARD_SECONDS,
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+    answers = [
+        line
+        for line in done.stdout.splitlines()
+        if line.startswith(("approval gate: ", "recorded", "disclosed event", "event range"))
+    ]
+    assert answers == [
+        "recorded",
+        "approval gate: reviewed by nobody but its author",
+        "recorded",
+        "approval gate: the approver is an author of the subject",
+        "recorded",
+        "approval gate: no verdict recorded",
+        "recorded",
+        "recorded",
+        "disclosed event leaf hash mismatch",
+        "event range contains sequence gaps",
+    ]
+    assert done.stdout.count('"ok": true') == 2
+    assert done.stdout.endswith("success: four steps completed\n")
+
+
+def test_four_steps_notes_every_answer_that_differs(tmp_path: Path) -> None:
+    demo = _load("four_steps").FourSteps(tmp_path)
+    demo.run("--version", expect=0, answer="synapse")
+    assert demo.different == []
+    demo.run("--version", expect=1, answer="synapse")
+    demo.run("--version", expect=0, answer="another answer")
+    assert [line.split(",")[0] for line in demo.different] == ["--version: exit status 0"] * 2
