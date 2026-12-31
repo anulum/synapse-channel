@@ -21,6 +21,7 @@ import pytest
 
 from synapse_channel.core.event_row_recovery import CORRUPT_EVENT_KIND, CorruptEventReason
 from synapse_channel.core.persistence import DeliveryReceiptTransition, EventStore, StoredEvent
+from synapse_channel.core.persistence_receipt_outbox import RETIRED_REASON_SUPERSEDED
 
 
 class _PostCommitResetFailure:
@@ -438,10 +439,18 @@ def test_delivery_receipt_pending_and_bounded_expiry_commit_together(tmp_path: P
     assert old is not None and old.state == "expired"
     assert new is not None and new.state == "pending"
     assert {item.notification_id for item in store.pending_delivery_notifications()} == {
-        f"delivery-receipt:{old_seq}:pending",
         f"delivery-receipt:{old_seq}:expired",
         f"delivery-receipt:{new_seq}:pending",
     }
+    superseded = store._conn.execute(
+        "SELECT delivered_at, retired_at, retired_reason "
+        "FROM delivery_receipt_outbox WHERE notification_id = ?",
+        (f"delivery-receipt:{old_seq}:pending",),
+    ).fetchone()
+    assert superseded is not None
+    assert superseded[0] is None
+    assert superseded[1] is not None
+    assert superseded[2] == RETIRED_REASON_SUPERSEDED
     store.close()
 
 

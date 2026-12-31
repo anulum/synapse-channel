@@ -52,9 +52,11 @@ from synapse_channel.core.mailbox_handover import (
     forward_frame,
     record_mailbox_handover,
 )
+from synapse_channel.core.persistence_receipt_outbox import RETIRED_REASON_MAILBOX_CLOSED
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.request_standing import has_standing
 from synapse_channel.core.verb_registry import VerbSpec
+from synapse_channel.core.waiter_identity import SEND_SIDECAR_SUFFIX
 
 if TYPE_CHECKING:
     from synapse_channel.core.acl import Target as AclTarget
@@ -145,6 +147,10 @@ async def _apply(
         # The run stopped early; the watermark covers only what was forwarded.
         covered = forwarded[-1]
     record_mailbox_handover(store, request, actor=sender, through_seq=covered, forwarded=forwarded)
+    store.retire_sender_delivery_notifications(
+        (request.source, f"{request.source}{SEND_SIDECAR_SUFFIX}"),
+        reason=RETIRED_REASON_MAILBOX_CLOSED,
+    )
     hub.mailbox_handovers.add(request.source, covered)
     hub.mailbox_pending.advance(request.source, covered, source=request.watermark_source)
     remaining = covered < through

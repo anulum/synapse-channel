@@ -375,7 +375,7 @@ that a vendor processed them.
 
 ::: synapse_channel.core.persistence_receipts.ReceiptTable
     options:
-      members: [commit_delivery_receipt_request, commit_delivery_receipt_transition, delivery_receipt_aggregate, pending_delivery_notifications, mark_delivery_notification_attempt]
+      members: [commit_delivery_receipt_request, commit_delivery_receipt_transition, delivery_receipt_aggregate, pending_delivery_notifications, mark_delivery_notification_attempt, retire_delivery_notification, retire_sender_delivery_notifications]
       show_source: false
 
 ## Read-only event log reads

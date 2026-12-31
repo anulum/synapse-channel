@@ -16,6 +16,7 @@ becoming a receipt, audit-projection, and wake-capability module.
 
 from __future__ import annotations
 
+import time
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -39,8 +40,17 @@ from synapse_channel.core.journal import (
 )
 from synapse_channel.core.pending_receipts import ReceiptEntry
 from synapse_channel.core.persistence import DeliveryReceiptTransition
+from synapse_channel.core.persistence_receipt_outbox import RETIRED_REASON_EPHEMERAL_SENDER
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.receipt_receiver_evidence import TRANSPORT_RESULTS, logical_capabilities
+from synapse_channel.core.waiter_identity import (
+    DEFAULT_UNDELIVERED_RECEIPT_TTL_SECONDS,
+    SEND_SIDECAR_SUFFIX,
+    is_ephemeral_send_name,
+    is_send_sidecar_name,
+    is_waiter,
+    seat_owner,
+)
 from synapse_channel.core.wake_capability import (
     WAKE_PASSIVE,
     WAKE_UNKNOWN,
@@ -359,7 +369,20 @@ async def commit_delivery_receipt_verdict(
         )
         if remembered_eviction != evicted:
             raise RuntimeError("pending receipt eviction changed during its durable commit")
+    await _deliver_verdict_notifications(hub, sender=sender, websocket=websocket, evicted=evicted)
+
+
+async def _deliver_verdict_notifications(
+    hub: DeliveryFeedbackContext,
+    *,
+    sender: str,
+    websocket: Any,
+    evicted: tuple[int, ReceiptEntry] | None,
+) -> None:
+    """Deliver the sender's verdict and attempt delivery for any evicted sender."""
     await deliver_pending_receipt_notifications(hub, sender=sender, websocket=websocket)
+    if evicted is not None and evicted[1].sender != sender:
+        await deliver_pending_receipt_notifications(hub, sender=evicted[1].sender)
 
 
 def _expired_receipt_transition(
@@ -434,21 +457,79 @@ async def deliver_pending_receipt_notifications(
     *,
     sender: str,
     websocket: Any | None = None,
+    min_created_at: float | None = None,
+    limit: int = 100,
 ) -> None:
-    """Attempt stable outbox frames for ``sender`` and retain failures for retry."""
+    """Attempt waiting outbox frames for ``sender`` and retire dead ephemeral notices."""
     if hub.journal is None:
         return
-    for pending in hub.journal.pending_delivery_notifications(sender=sender):
-        delivered = False
-        if websocket is not None:
-            try:
-                await hub.send_json(websocket, pending.frame)
-                delivered = True
-            except Exception:
-                delivered = False
-        else:
-            delivered = await hub.send_to_agent(sender, pending.frame)
+    effective_min_created = min_created_at
+    effective_limit = limit
+    if websocket is None and is_send_sidecar_name(sender):
+        if effective_min_created is None:
+            effective_min_created = time.time() - DEFAULT_UNDELIVERED_RECEIPT_TTL_SECONDS
+        effective_limit = min(effective_limit, 100)
+    pending_rows = hub.journal.pending_delivery_notifications(
+        sender=sender, limit=effective_limit, min_created_at=effective_min_created
+    )
+    for pending in pending_rows:
+        delivered = await _send_receipt_frame(
+            hub, sender=sender, websocket=websocket, frame=pending.frame
+        )
         hub.journal.mark_delivery_notification_attempt(pending.notification_id, delivered=delivered)
+        if not delivered and is_ephemeral_send_name(pending.sender):
+            hub.journal.retire_delivery_notification(
+                pending.notification_id, reason=RETIRED_REASON_EPHEMERAL_SENDER
+            )
+
+
+async def _send_receipt_frame(
+    hub: DeliveryFeedbackContext,
+    *,
+    sender: str,
+    websocket: Any | None,
+    frame: dict[str, Any],
+) -> bool:
+    """Deliver one receipt frame on ``websocket`` or to ``sender`` (with ``-tx`` seat fallback)."""
+    if websocket is not None:
+        try:
+            await hub.send_json(websocket, frame)
+            return True
+        except Exception:
+            return False
+    delivered = await hub.send_to_agent(sender, frame)
+    if not delivered and is_send_sidecar_name(sender):
+        return await hub.send_to_agent(seat_owner(sender), frame)
+    return delivered
+
+
+async def deliver_registration_receipt_notifications(
+    hub: DeliveryFeedbackContext,
+    *,
+    sender: str,
+    websocket: Any,
+    live_agents: Iterable[str] = (),
+) -> None:
+    """Replay waiting receipt notices on connect, plus bounded recent ``-tx`` notices for a seat."""
+    if is_ephemeral_send_name(sender):
+        if hub.journal is not None:
+            hub.journal.retire_sender_delivery_notifications(
+                (sender,), reason=RETIRED_REASON_EPHEMERAL_SENDER
+            )
+        return
+    await deliver_pending_receipt_notifications(hub, sender=sender, websocket=websocket)
+    if is_waiter(sender) or is_send_sidecar_name(sender):
+        return
+    tx_sender = f"{sender}{SEND_SIDECAR_SUFFIX}"
+    if tx_sender in set(live_agents):
+        return
+    await deliver_pending_receipt_notifications(
+        hub,
+        sender=tx_sender,
+        websocket=websocket,
+        min_created_at=time.time() - DEFAULT_UNDELIVERED_RECEIPT_TTL_SECONDS,
+        limit=100,
+    )
 
 
 async def send_and_track_delivery_receipt(

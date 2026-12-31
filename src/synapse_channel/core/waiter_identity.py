@@ -16,8 +16,13 @@ from synapse_channel.core.agent_liveness import waiter_owner as _core_waiter_own
 from synapse_channel.core.wake_capability import WAKE_PASSIVE, normalize_wake_capability
 
 __all__ = [
+    "DEFAULT_UNDELIVERED_RECEIPT_TTL_SECONDS",
+    "EPHEMERAL_SEND_PREFIX",
     "PANE_WAITER_SUFFIX",
+    "SEND_SIDECAR_SUFFIX",
     "WAITER_SUFFIX",
+    "is_ephemeral_send_name",
+    "is_send_sidecar_name",
     "is_waiter",
     "legacy_project_scoped_terminal_sidecar",
     "pane_waiter_name",
@@ -42,6 +47,25 @@ def waiter_owner(name: str) -> str:
 SEND_SIDECAR_SUFFIX = "-tx"
 """Suffix of the send-only sidecar a seat uses for one-shot sends."""
 
+EPHEMERAL_SEND_PREFIX = "send-"
+"""Prefix of an anonymous one-shot ``synapse send`` process identity."""
+
+DEFAULT_UNDELIVERED_RECEIPT_TTL_SECONDS = 7 * 86_400.0
+"""Default waiting bound (seven days) for undelivered delivery-receipt notices."""
+
+
+def is_send_sidecar_name(name: str) -> bool:
+    """Return whether ``name`` ends with the ``-tx`` send-sidecar suffix."""
+    return name.endswith(SEND_SIDECAR_SUFFIX) and len(name) > len(SEND_SIDECAR_SUFFIX)
+
+
+def is_ephemeral_send_name(name: str) -> bool:
+    """Return whether ``name`` is an anonymous one-shot ``send-<pid>`` identity."""
+    if not name.startswith(EPHEMERAL_SEND_PREFIX):
+        return False
+    suffix = name[len(EPHEMERAL_SEND_PREFIX) :]
+    return bool(suffix) and suffix.isascii() and suffix.isdigit()
+
 
 def seat_owner(name: str) -> str:
     """Return the seat a name speaks for: ``<seat>-tx`` and waiter sidecars map to the seat.
@@ -49,7 +73,7 @@ def seat_owner(name: str) -> str:
     A seat that sends through ``<seat>-tx`` and waits through ``<seat>-rx`` acts under its
     own name. Any other name is returned unchanged, as :func:`waiter_owner` leaves it.
     """
-    if name.endswith(SEND_SIDECAR_SUFFIX) and len(name) > len(SEND_SIDECAR_SUFFIX):
+    if is_send_sidecar_name(name):
         return name[: -len(SEND_SIDECAR_SUFFIX)]
     return waiter_owner(name)
 

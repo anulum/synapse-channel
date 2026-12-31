@@ -1296,10 +1296,15 @@ class SynapseHub(HubConfigView):
             # that was offline for an ACK or a prior transport failure receives
             # the same stable notification ids when it next proves this identity.
             from synapse_channel.core.handlers.delivery_feedback import (
-                deliver_pending_receipt_notifications,
+                deliver_registration_receipt_notifications,
             )
 
-            await deliver_pending_receipt_notifications(self, sender=sender, websocket=websocket)
+            await deliver_registration_receipt_notifications(
+                self,
+                sender=sender,
+                websocket=websocket,
+                live_agents=self.clients.agent_sockets,
+            )
             from synapse_channel.core.handlers.delivery_modes import (
                 deliver_pending_delivery_notifications,
             )

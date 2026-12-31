@@ -408,16 +408,40 @@ class EventStore:
 
     @inherit_documentation(ReceiptTable.pending_delivery_notifications)
     def pending_delivery_notifications(
-        self, *, sender: str | None = None, limit: int = 100
+        self,
+        *,
+        sender: str | None = None,
+        limit: int = 100,
+        min_created_at: float | None = None,
     ) -> tuple[PendingDeliveryNotification, ...]:
-        """Return undelivered receipt frames in stable insertion order."""
-        return self._families.receipts.pending_delivery_notifications(sender=sender, limit=limit)
+        """Return waiting receipt frames in oldest-first insertion order."""
+        return self._families.receipts.pending_delivery_notifications(
+            sender=sender, limit=limit, min_created_at=min_created_at
+        )
 
     @inherit_documentation(ReceiptTable.mark_delivery_notification_attempt)
     def mark_delivery_notification_attempt(self, notification_id: str, *, delivered: bool) -> None:
         """Record one sender-delivery attempt and settle it only on transport success."""
         return self._families.receipts.mark_delivery_notification_attempt(
             notification_id, delivered=delivered
+        )
+
+    @inherit_documentation(ReceiptTable.retire_delivery_notification)
+    def retire_delivery_notification(
+        self, notification_id: str, *, reason: str, now: float | None = None
+    ) -> bool:
+        """Retire one waiting delivery-receipt outbox row without marking it delivered."""
+        return self._families.receipts.retire_delivery_notification(
+            notification_id, reason=reason, now=now
+        )
+
+    @inherit_documentation(ReceiptTable.retire_sender_delivery_notifications)
+    def retire_sender_delivery_notifications(
+        self, senders: Iterable[str], *, reason: str, now: float | None = None
+    ) -> int:
+        """Retire all waiting delivery-receipt outbox rows addressed to ``senders``."""
+        return self._families.receipts.retire_sender_delivery_notifications(
+            senders, reason=reason, now=now
         )
 
     _json_object = staticmethod(encode_object)

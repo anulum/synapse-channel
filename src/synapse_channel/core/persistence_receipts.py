@@ -10,8 +10,9 @@
 from __future__ import annotations
 
 import logging
+import math
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from synapse_channel.core.persistence_connection import StoreConnection
@@ -28,6 +29,12 @@ from synapse_channel.core.persistence_receipt_codec import (
     encode_object,
     legacy_receipt_row,
     prepare_transition,
+)
+from synapse_channel.core.persistence_receipt_outbox import (
+    insert_outbox_row,
+    reconcile_receipt_outbox_on_open,
+    retire_notification_by_id,
+    retire_notifications_for_senders,
 )
 from synapse_channel.core.persistence_store_format import (
     receipt_backfill_watermark,
@@ -183,6 +190,7 @@ class ReceiptTable:
                 ),
                 projected,
             )
+        reconcile_receipt_outbox_on_open(self.storage.connection)
         return through_seq
 
     def commit_delivery_receipt_transition(
@@ -280,20 +288,15 @@ class ReceiptTable:
                 message_seq,
             ),
         )
-        self.storage.connection.execute(
-            (
-                "INSERT INTO delivery_receipt_outbox (notification_id, message_seq, "
-                "phase, sender, frame_json, attempts, delivered_at) VALUES (?, ?, ?, "
-                "?, ?, 0, "
-                "NULL)"
-            ),
-            (
-                notification_id,
-                message_seq,
-                kind.removeprefix("delivery_receipt_"),
-                sender,
-                encode_object(frame),
-            ),
+        insert_outbox_row(
+            self.storage.connection,
+            notification_id=notification_id,
+            message_seq=message_seq,
+            kind=kind,
+            sender=sender,
+            frame_json=encode_object(frame),
+            state=state,
+            stamp=stamp,
         )
         _advance_watermark_if_contiguous(self.storage.connection, event_seq)
 
@@ -328,27 +331,39 @@ class ReceiptTable:
         )
 
     def pending_delivery_notifications(
-        self, *, sender: str | None = None, limit: int = 100
+        self,
+        *,
+        sender: str | None = None,
+        limit: int = 100,
+        min_created_at: float | None = None,
     ) -> tuple[PendingDeliveryNotification, ...]:
-        """Return undelivered receipt frames in stable insertion order."""
+        """Return waiting receipt frames in oldest-first insertion order."""
         from synapse_channel.core.persistence import PendingDeliveryNotification
 
         if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1 or (limit > 10000):
             raise ValueError("delivery notification limit must be an integer from 1 through 10000")
+        if min_created_at is not None and (
+            isinstance(min_created_at, bool)
+            or not isinstance(min_created_at, (int, float))
+            or not math.isfinite(min_created_at)
+        ):
+            raise ValueError("min_created_at must be a finite number")
         query = (
             "SELECT notification_id, message_seq, phase, sender, frame_json, "
-            "attempts FROM delivery_receipt_outbox WHERE delivered_at IS "
-            "NULL"
+            "attempts FROM delivery_receipt_outbox "
+            "WHERE delivered_at IS NULL AND retired_at IS NULL"
         )
-        parameters: tuple[object, ...]
-        if sender is None:
-            query += " ORDER BY rowid LIMIT ?"
-            parameters = (limit,)
-        else:
-            query += " AND sender = ? ORDER BY rowid LIMIT ?"
-            parameters = (sender, limit)
+        parameters: list[object] = []
+        if sender is not None:
+            query += " AND sender = ?"
+            parameters.append(sender)
+        if min_created_at is not None:
+            query += " AND created_at > ?"
+            parameters.append(float(min_created_at))
+        query += " ORDER BY rowid LIMIT ?"
+        parameters.append(limit)
         with self.storage.lock:
-            rows = self.storage.connection.execute(query, parameters).fetchall()
+            rows = self.storage.connection.execute(query, tuple(parameters)).fetchall()
         result: list[PendingDeliveryNotification] = []
         for row in rows:
             frame = loads_document(str(row[4]))
@@ -373,8 +388,8 @@ class ReceiptTable:
                     (
                         "UPDATE delivery_receipt_outbox SET attempts = attempts + 1, "
                         "delivered_at = CASE WHEN ? THEN COALESCE(delivered_at, ?) ELSE "
-                        "delivered_at END WHERE notification_id = ? AND delivered_at IS "
-                        "NULL"
+                        "delivered_at END WHERE notification_id = ? "
+                        "AND delivered_at IS NULL AND retired_at IS NULL"
                     ),
                     (int(delivered), time.time(), notification_id),
                 )
@@ -387,3 +402,15 @@ class ReceiptTable:
                 raise
             finally:
                 self.storage.restore_normal(committed)
+
+    def retire_delivery_notification(
+        self, notification_id: str, *, reason: str, now: float | None = None
+    ) -> bool:
+        """Retire one waiting delivery-receipt outbox row without marking it delivered."""
+        return retire_notification_by_id(self.storage, notification_id, reason=reason, now=now)
+
+    def retire_sender_delivery_notifications(
+        self, senders: Iterable[str], *, reason: str, now: float | None = None
+    ) -> int:
+        """Retire all waiting delivery-receipt outbox rows addressed to ``senders``."""
+        return retire_notifications_for_senders(self.storage, senders, reason=reason, now=now)

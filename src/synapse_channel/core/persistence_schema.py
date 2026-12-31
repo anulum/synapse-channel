@@ -159,11 +159,33 @@ def create_receipt_schema(connection: Any) -> None:
         "frame_json TEXT NOT NULL, "
         "attempts INTEGER NOT NULL DEFAULT 0, "
         "delivered_at REAL, "
+        "created_at REAL, "
+        "retired_at REAL, "
+        "retired_reason TEXT, "
         "FOREIGN KEY(message_seq) REFERENCES delivery_receipts(message_seq))"
     )
+    outbox_columns = {
+        str(row[1]) for row in connection.execute("PRAGMA table_info(delivery_receipt_outbox)")
+    }
+    if "created_at" not in outbox_columns:
+        connection.execute("ALTER TABLE delivery_receipt_outbox ADD COLUMN created_at REAL")
+    if "retired_at" not in outbox_columns:
+        connection.execute("ALTER TABLE delivery_receipt_outbox ADD COLUMN retired_at REAL")
+    if "retired_reason" not in outbox_columns:
+        connection.execute("ALTER TABLE delivery_receipt_outbox ADD COLUMN retired_reason TEXT")
     connection.execute(
         "CREATE INDEX IF NOT EXISTS delivery_receipt_outbox_pending_idx "
         "ON delivery_receipt_outbox(sender, delivered_at)"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS delivery_receipt_outbox_waiting_idx "
+        "ON delivery_receipt_outbox(sender, created_at) "
+        "WHERE delivered_at IS NULL AND retired_at IS NULL"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS delivery_receipt_outbox_unseeded_idx "
+        "ON delivery_receipt_outbox(notification_id) "
+        "WHERE created_at IS NULL"
     )
 
 
