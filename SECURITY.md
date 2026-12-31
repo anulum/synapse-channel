@@ -1179,11 +1179,11 @@ default.
 To expose a containerised hub beyond the host, provide a shared secret
 (`--token`, delivered from a file or environment secret) and terminate TLS
 (`--tls-certfile`/`--tls-keyfile`, or a wss:// proxy); `--paranoid` makes both
-mandatory. This posture is an intentional, repeatedly reviewed design:
-external security audits of 0.98.27, 0.99.2, 0.99.3, and 0.99.4 each raised
-the in-container `0.0.0.0` default, and each closed with the same disposition —
-the fail-closed startup refusal is the control, and a container image binding
-loopback would only break port publishing without adding security.
+mandatory. This posture is intentional. Reviews of 0.98.27, 0.99.2, 0.99.3, and
+0.99.4, made by AI models, each raised the in-container `0.0.0.0` default, and
+each closed with the same disposition — the fail-closed startup refusal is the
+control, and a container image binding loopback would only break port publishing
+without adding security. No outside firm has audited this project yet.
 
 ### Release beside a live seat
 
