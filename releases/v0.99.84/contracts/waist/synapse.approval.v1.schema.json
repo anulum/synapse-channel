@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anulum.li/schemas/synapse/waist/synapse.approval.v1.schema.json",
+  "title": "synapse.approval.v1",
+  "description": "Signed human or operator approval bound to hub-rendered subject bytes, suite, nonce, and millisecond validity window.",
+  "type": "object",
+  "required": [
+    "contract",
+    "approver",
+    "subject_digest",
+    "decision",
+    "nonce",
+    "issued_at",
+    "expires_at",
+    "suite",
+    "signature"
+  ],
+  "properties": {
+    "contract": {
+      "const": "synapse.approval.v1"
+    },
+    "critical": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "approver": {
+      "type": "object",
+      "required": ["subject", "key_id"],
+      "properties": {
+        "subject": {
+          "type": "string",
+          "minLength": 1
+        },
+        "key_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": true
+    },
+    "subject_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "decision": {
+      "enum": ["approve", "reject"]
+    },
+    "nonce": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "issued_at": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "expires_at": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "suite": {
+      "enum": ["ed25519", "ed25519+ml-dsa-65/v1"]
+    },
+    "signature": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": true
+}
