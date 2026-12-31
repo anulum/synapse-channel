@@ -56,9 +56,9 @@ class FeedConsumerUnknown(ValueError):
 
 @dataclass(frozen=True)
 class RetentionPolicy:
-    """How much of the durable memory log and settled outboxes to keep.
+    """How much of the durable memory log and outboxes to keep.
 
-    The four knobs are independent and additive — a sweep applies whichever are
+    The five knobs are independent and additive — a sweep applies whichever are
     set. A policy with none set is a no-op (:attr:`is_noop`).
 
     Attributes
@@ -78,14 +78,21 @@ class RetentionPolicy:
         requires an archive report for this destructive recovery operation.
     settled_outbox_retention_seconds : float | None, default=None
         Prune settled ``operation_outbox`` and ``delivery_receipt_outbox`` rows
-        older than this many seconds while keeping ``events``, ``operations``,
-        and ``delivery_receipts`` intact. ``None`` leaves settled outboxes untouched.
+        (delivered or retired) older than this many seconds while keeping
+        ``events``, ``operations``, and ``delivery_receipts`` intact. ``None``
+        leaves settled outboxes untouched.
+    undelivered_receipt_ttl_seconds : float | None, default=None
+        Retire waiting ``delivery_receipt_outbox`` rows whose creation timestamp
+        is older than this many seconds as ``sender_inactive_ttl`` without
+        deleting ``events`` or ``delivery_receipts``. ``None`` leaves waiting
+        receipt notices untouched.
     """
 
     max_checkpoints_per_task: int | None = None
     finding_grace_seconds: float | None = None
     drop_corrupt_rows: bool = False
     settled_outbox_retention_seconds: float | None = None
+    undelivered_receipt_ttl_seconds: float | None = None
 
     def __post_init__(self) -> None:
         """Reject a policy that would corrupt replay or invert time."""
@@ -104,15 +111,29 @@ class RetentionPolicy:
             raise ValueError(
                 "settled_outbox_retention_seconds must be a non-negative finite number"
             )
+        if self.undelivered_receipt_ttl_seconds is not None and (
+            isinstance(self.undelivered_receipt_ttl_seconds, bool)
+            or not math.isfinite(self.undelivered_receipt_ttl_seconds)
+            or self.undelivered_receipt_ttl_seconds < 0
+        ):
+            raise ValueError("undelivered_receipt_ttl_seconds must be a non-negative finite number")
+
+    @property
+    def touches_events(self) -> bool:
+        """Return ``True`` when any event-log deletion knob is active."""
+        return (
+            self.max_checkpoints_per_task is not None
+            or self.finding_grace_seconds is not None
+            or self.drop_corrupt_rows
+        )
 
     @property
     def is_noop(self) -> bool:
         """Return ``True`` when no retention knob is set, so a sweep does nothing."""
         return (
-            self.max_checkpoints_per_task is None
-            and self.finding_grace_seconds is None
-            and not self.drop_corrupt_rows
+            not self.touches_events
             and self.settled_outbox_retention_seconds is None
+            and self.undelivered_receipt_ttl_seconds is None
         )
 
 
@@ -141,6 +162,9 @@ class CompactionResult:
         Number of settled ``operation_outbox`` rows pruned past the replay window.
     delivery_receipt_outbox_removed : int, default=0
         Number of settled ``delivery_receipt_outbox`` rows pruned past the replay window.
+    delivery_receipt_outbox_retired : int, default=0
+        Number of stale waiting ``delivery_receipt_outbox`` rows retired as
+        ``sender_inactive_ttl`` during the sweep.
     """
 
     checkpoints_removed: int
@@ -152,6 +176,7 @@ class CompactionResult:
     passed_feed_acks: tuple[tuple[str, int], ...] = ()
     operation_outbox_removed: int = 0
     delivery_receipt_outbox_removed: int = 0
+    delivery_receipt_outbox_retired: int = 0
 
     @property
     def total_removed(self) -> int:
@@ -245,28 +270,98 @@ def _resolve_feed_floor(
     return _feed_floor(acks, requested, past_feed_acks=past_feed_acks, released=released)
 
 
-def _compact_settled_outboxes(
+def _compact_outboxes(
     store: EventStore,
     policy: RetentionPolicy,
     *,
     ts: float,
     dry_run: bool,
-) -> tuple[int, int]:
-    """Prune settled outbox rows when the policy sets a retention window."""
+) -> tuple[int, int, int]:
+    """Retire stale waiting receipt notices and prune settled outbox rows."""
+    receipt_retired = (
+        store.retire_stale_receipt_outbox(
+            ttl_seconds=policy.undelivered_receipt_ttl_seconds,
+            now=ts,
+            dry_run=dry_run,
+        )
+        if policy.undelivered_receipt_ttl_seconds is not None
+        else 0
+    )
     if policy.settled_outbox_retention_seconds is None:
-        return 0, 0
-    return store.compact_settled_outboxes(
+        return 0, 0, receipt_retired
+    op_removed, receipt_removed = store.compact_settled_outboxes(
         retention_seconds=policy.settled_outbox_retention_seconds,
         now=ts,
         dry_run=dry_run,
     )
+    if dry_run and policy.settled_outbox_retention_seconds == 0:
+        receipt_removed += receipt_retired
+    return op_removed, receipt_removed, receipt_retired
+
+
+def _floor_validation_error(
+    policy: RetentionPolicy,
+    floor_seq: int | None,
+    *,
+    past_feed_acks: bool,
+    released: frozenset[str],
+) -> str | None:
+    """Return an error message when floor or feed-release arguments conflict."""
+    if past_feed_acks and released:
+        return "pass past_feed_acks or release_feed_consumers, not both"
+    if floor_seq is None and (policy.touches_events or past_feed_acks or released):
+        return "floor_seq is required when compacting events or releasing feed consumers"
+    return None
+
+
+def _collect_doomed_events(
+    store: EventStore,
+    policy: RetentionPolicy,
+    *,
+    floor: int,
+    ts: float,
+) -> tuple[list[int], list[int], list[int]]:
+    """Return ``(checkpoints, findings, corrupt_rows)`` sequences eligible for deletion."""
+    doomed_checkpoints = (
+        _superseded_checkpoints(store, floor=floor, keep=policy.max_checkpoints_per_task)
+        if policy.max_checkpoints_per_task is not None
+        else []
+    )
+    doomed_findings = (
+        _expired_findings(store, floor=floor, cutoff=ts - policy.finding_grace_seconds)
+        if policy.finding_grace_seconds is not None
+        else []
+    )
+    doomed_corrupt = (
+        [row.seq for row in store.corrupt_rows(through_seq=floor)]
+        if policy.drop_corrupt_rows
+        else []
+    )
+    return doomed_checkpoints, doomed_findings, doomed_corrupt
+
+
+def _resolve_compaction_floor(
+    store: EventStore,
+    floor_seq: int | None,
+    *,
+    past_feed_acks: bool,
+    released: frozenset[str],
+) -> tuple[int, int, tuple[tuple[str, int], ...], tuple[tuple[str, int], ...]]:
+    """Resolve feed-consumer holds for one sweep, or return zero for outbox-only sweeps."""
+    if floor_seq is None:
+        return 0, 0, (), ()
+    requested = int(floor_seq)
+    floor, held, passed = _resolve_feed_floor(
+        store, requested, past_feed_acks=past_feed_acks, released=released
+    )
+    return requested, floor, held, passed
 
 
 def compact(
     store: EventStore,
     policy: RetentionPolicy,
     *,
-    floor_seq: int,
+    floor_seq: int | None = None,
     now: float | None = None,
     dry_run: bool = False,
     past_feed_acks: bool = False,
@@ -280,12 +375,14 @@ def compact(
         The event log to compact in place.
     policy : RetentionPolicy
         Which retention knobs to apply; a no-op policy deletes nothing.
-    floor_seq : int
+    floor_seq : int | None, default=None
         Compaction only considers events with ``seq <= floor_seq``; nothing above
         it is touched. To preserve unread events, choose a floor at or below every
         consumer's durably ingested cursor. The function does not verify consumer
         progress. Use :meth:`~synapse_channel.core.persistence.EventStore.max_seq`
-        only when every consumer has durably ingested the whole log.
+        only when every consumer has durably ingested the whole log. May be
+        omitted (``None``) when only outbox retention knobs are active and no
+        feed-consumer override or release is requested.
     now : float | None, default=None
         Wall-clock time used to age out findings; the system clock is used when
         ``None``.
@@ -310,7 +407,9 @@ def compact(
     Raises
     ------
     ValueError
-        When ``past_feed_acks`` and ``release_feed_consumers`` are both given.
+        When ``past_feed_acks`` and ``release_feed_consumers`` are both given,
+        or when ``floor_seq`` is omitted for an event-deleting or feed-releasing
+        policy.
     FeedConsumerUnknown
         When a released name holds no acknowledgement in the journal's current
         instance; nothing is deleted.
@@ -322,33 +421,28 @@ def compact(
     consumer whose cursor lies below it that rows there may be gone. A dry run,
     and a sweep that removes nothing and passes no one, journals nothing.
     """
-    requested = int(floor_seq)
     released = frozenset(release_feed_consumers)
-    if past_feed_acks and released:
-        raise ValueError("pass past_feed_acks or release_feed_consumers, not both")
+    error = _floor_validation_error(
+        policy, floor_seq, past_feed_acks=past_feed_acks, released=released
+    )
+    if error is not None:
+        raise ValueError(error)
     if policy.is_noop:
-        return CompactionResult(checkpoints_removed=0, findings_removed=0, floor_seq=requested)
-    floor, held, passed = _resolve_feed_floor(
-        store, requested, past_feed_acks=past_feed_acks, released=released
+        return CompactionResult(
+            checkpoints_removed=0,
+            findings_removed=0,
+            floor_seq=0 if floor_seq is None else int(floor_seq),
+        )
+    requested, floor, held, passed = _resolve_compaction_floor(
+        store,
+        floor_seq,
+        past_feed_acks=past_feed_acks,
+        released=released,
     )
     ts = time.time() if now is None else float(now)
-
-    doomed_checkpoints: list[int] = []
-    if policy.max_checkpoints_per_task is not None:
-        doomed_checkpoints = _superseded_checkpoints(
-            store, floor=floor, keep=policy.max_checkpoints_per_task
-        )
-    doomed_findings: list[int] = []
-    if policy.finding_grace_seconds is not None:
-        doomed_findings = _expired_findings(
-            store, floor=floor, cutoff=ts - policy.finding_grace_seconds
-        )
-    doomed_corrupt = (
-        [row.seq for row in store.corrupt_rows(through_seq=floor)]
-        if policy.drop_corrupt_rows
-        else []
+    doomed_checkpoints, doomed_findings, doomed_corrupt = _collect_doomed_events(
+        store, policy, floor=floor, ts=ts
     )
-
     seqs = doomed_checkpoints + doomed_findings + doomed_corrupt
     if not dry_run and (seqs or passed):
         instance = store.journal_instance()
@@ -365,7 +459,7 @@ def compact(
         )
         if seqs:
             store.delete(seqs)
-    op_outbox_removed, receipt_outbox_removed = _compact_settled_outboxes(
+    op_outbox_removed, receipt_outbox_removed, receipt_outbox_retired = _compact_outboxes(
         store, policy, ts=ts, dry_run=dry_run
     )
     return CompactionResult(
@@ -378,4 +472,5 @@ def compact(
         passed_feed_acks=passed,
         operation_outbox_removed=op_outbox_removed,
         delivery_receipt_outbox_removed=receipt_outbox_removed,
+        delivery_receipt_outbox_retired=receipt_outbox_retired,
     )

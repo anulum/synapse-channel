@@ -18,6 +18,10 @@ from typing import Any
 
 from synapse_channel.core.mailbox_pending_layout import record_deleted_sequences
 from synapse_channel.core.persistence_connection import StoreConnection
+from synapse_channel.core.persistence_receipt_outbox import (
+    RETIRED_REASON_SENDER_INACTIVE_TTL,
+)
+from synapse_channel.core.waiter_identity import DEFAULT_UNDELIVERED_RECEIPT_TTL_SECONDS
 
 logger = logging.getLogger("synapse_channel.core.persistence")
 _PRESENT_CHUNK = 400
@@ -97,6 +101,74 @@ class EventMaintenance:
             self.storage.connection.commit()
             self.storage.connection.execute("VACUUM")
 
+    def retire_stale_receipt_outbox(
+        self,
+        *,
+        ttl_seconds: float = DEFAULT_UNDELIVERED_RECEIPT_TTL_SECONDS,
+        now: float | None = None,
+        dry_run: bool = False,
+    ) -> int:
+        """Retire waiting receipt notices older than ``ttl_seconds`` without deleting rows.
+
+        Marks waiting ``delivery_receipt_outbox`` rows (``delivered_at IS NULL``
+        and ``retired_at IS NULL``) whose ``created_at`` is at or before
+        ``now - ttl_seconds`` with ``retired_at = now`` and
+        ``retired_reason = 'sender_inactive_ttl'``. The append-only ``events``
+        table and ``delivery_receipts`` aggregates remain intact, and the
+        retired rows stay in ``delivery_receipt_outbox`` as tombstones until
+        :meth:`compact_settled_outboxes` prunes them past its retention window.
+
+        Parameters
+        ----------
+        ttl_seconds : float, default=DEFAULT_UNDELIVERED_RECEIPT_TTL_SECONDS
+            Age threshold in seconds; must be finite and non-negative.
+        now : float | None, default=None
+            Reference epoch timestamp in seconds; defaults to ``time.time()``.
+        dry_run : bool, default=False
+            Count eligible rows without modifying anything when ``True``.
+
+        Returns
+        -------
+        int
+            Number of waiting ``delivery_receipt_outbox`` rows retired (or
+            eligible when ``dry_run=True``).
+
+        Raises
+        ------
+        ValueError
+            If ``ttl_seconds`` is negative, boolean, or non-finite, or if
+            ``now`` is boolean or non-finite.
+        """
+        if error := _non_negative_seconds_error(ttl_seconds, "undelivered receipt TTL"):
+            raise ValueError(error)
+        if error := _reference_time_error(now, "undelivered receipt"):
+            raise ValueError(error)
+        reference = time.time() if now is None else float(now)
+        cutoff = reference - float(ttl_seconds)
+        where = (
+            "FROM delivery_receipt_outbox "
+            "WHERE delivered_at IS NULL AND retired_at IS NULL "
+            "AND COALESCE(created_at, ?) <= ?"
+        )
+        with self.storage.lock:
+            if dry_run:
+                return int(
+                    self.storage.connection.execute(
+                        f"SELECT COUNT(*) {where}", (reference, cutoff)
+                    ).fetchone()[0]
+                )
+            with self.storage.connection:
+                cursor = self.storage.connection.execute(
+                    (
+                        "UPDATE delivery_receipt_outbox "
+                        "SET retired_at = ?, retired_reason = ? "
+                        "WHERE delivered_at IS NULL AND retired_at IS NULL "
+                        "AND COALESCE(created_at, ?) <= ?"
+                    ),
+                    (reference, RETIRED_REASON_SENDER_INACTIVE_TTL, reference, cutoff),
+                )
+            return max(0, int(cursor.rowcount))
+
     def compact_settled_outboxes(
         self,
         *,
@@ -109,8 +181,10 @@ class EventMaintenance:
         Only already-settled rows are eligible: ``operation_outbox`` rows whose
         ``receipt_id IS NOT NULL`` and whose parent ``operations.committed_at``
         is at or before ``now - retention_seconds``, and ``delivery_receipt_outbox``
-        rows whose ``delivered_at IS NOT NULL`` and at or before that cutoff.
-        The append-only ``events`` table, ``operations`` replay table, and
+        rows whose settlement timestamp ``COALESCE(delivered_at, retired_at)``
+        is not null and at or before that cutoff. Newly retired tombstones
+        therefore survive for ``retention_seconds`` before pruning. The
+        append-only ``events`` table, ``operations`` replay table, and
         ``delivery_receipts`` aggregates remain intact.
 
         Parameters
@@ -133,19 +207,11 @@ class EventMaintenance:
             If ``retention_seconds`` is negative, boolean, or non-finite, or if
             ``now`` is boolean or non-finite.
         """
-        if (
-            isinstance(retention_seconds, bool)
-            or not isinstance(retention_seconds, (int, float))
-            or not math.isfinite(retention_seconds)
-            or retention_seconds < 0
-        ):
-            raise ValueError("settled outbox retention must be a non-negative finite number")
-        if now is None:
-            reference = time.time()
-        elif isinstance(now, bool) or not isinstance(now, (int, float)) or not math.isfinite(now):
-            raise ValueError("settled outbox reference timestamp must be a finite number")
-        else:
-            reference = float(now)
+        if error := _non_negative_seconds_error(retention_seconds, "settled outbox retention"):
+            raise ValueError(error)
+        if error := _reference_time_error(now, "settled outbox"):
+            raise ValueError(error)
+        reference = time.time() if now is None else float(now)
         cutoff = reference - float(retention_seconds)
         op_where = (
             "FROM operation_outbox WHERE receipt_id IS NOT NULL "
@@ -154,7 +220,9 @@ class EventMaintenance:
             "AND operations.committed_at <= ?)"
         )
         receipt_where = (
-            "FROM delivery_receipt_outbox WHERE delivered_at IS NOT NULL AND delivered_at <= ?"
+            "FROM delivery_receipt_outbox "
+            "WHERE COALESCE(delivered_at, retired_at) IS NOT NULL "
+            "AND COALESCE(delivered_at, retired_at) <= ?"
         )
         with self.storage.lock:
             if dry_run:
@@ -219,6 +287,27 @@ class EventMaintenance:
             if busy != 0 or (log >= 0 and checkpointed < log):
                 return None
             return tip_seq
+
+
+def _non_negative_seconds_error(value: float, label: str) -> str | None:
+    """Return an error string when ``value`` is not a finite non-negative number."""
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+        or value < 0
+    ):
+        return f"{label} must be a non-negative finite number"
+    return None
+
+
+def _reference_time_error(now: float | None, label: str) -> str | None:
+    """Return an error string when ``now`` is neither ``None`` nor a finite number."""
+    if now is None:
+        return None
+    if isinstance(now, bool) or not isinstance(now, (int, float)) or not math.isfinite(now):
+        return f"{label} reference timestamp must be a finite number"
+    return None
 
 
 def _max_event_seq(connection: Any) -> int:

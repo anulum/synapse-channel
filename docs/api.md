@@ -365,7 +365,7 @@ that a vendor processed them.
 
 ::: synapse_channel.core.persistence_event_maintenance.EventMaintenance
     options:
-      members: [delete, vacuum]
+      members: [delete, vacuum, retire_stale_receipt_outbox, compact_settled_outboxes]
       show_source: false
 
 ::: synapse_channel.core.persistence_operations.OperationTable

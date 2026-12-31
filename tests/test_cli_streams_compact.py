@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import time
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +30,7 @@ def _compact_ns(**overrides: Any) -> argparse.Namespace:
         "finding_grace_seconds": None,
         "drop_corrupt": False,
         "settled_outbox_seconds": None,
+        "undelivered_receipt_ttl_seconds": None,
         "floor_seq": None,
         "all": False,
         "past_feed_acks": False,
@@ -408,5 +410,200 @@ def test_cli_compact_settled_outbox_seconds_prunes_and_reports_counts(tmp_path: 
             reopened._conn.execute("SELECT COUNT(*) FROM delivery_receipt_outbox").fetchone()[0]
             == 0
         )
+    finally:
+        reopened.close()
+
+
+def test_cli_compact_undelivered_receipt_ttl_retires_and_reports_counts(tmp_path: Path) -> None:
+    """``synapse compact --undelivered-receipt-ttl-seconds`` retires old rows and reports counts."""
+    parsed = cli.build_parser().parse_args(
+        ["compact", "hub.db", "--all", "--undelivered-receipt-ttl-seconds", "604800"]
+    )
+    assert parsed.undelivered_receipt_ttl_seconds == 604_800.0
+
+    db = tmp_path / "ttl-outbox.db"
+    report = tmp_path / "ttl-outbox-report.html"
+    old_ts = 1_000.0
+    now = time.time()
+    store = EventStore(db)
+    try:
+        ids: dict[str, str] = {}
+        for label in ("old-waiting", "recent-waiting", "old-retired"):
+            msg_seq = store.commit_delivery_receipt_request(
+                chat={"sender": "P/a", "target": "P/b", "payload": label},
+                requested={
+                    "sender": "P/a",
+                    "target": "P/b",
+                    "message_id": 1,
+                    "client_msg_id": label,
+                },
+            )
+            ids[label] = store.commit_delivery_receipt_transition(
+                kind="delivery_receipt_immediate",
+                payload={
+                    "message_seq": msg_seq,
+                    "sender": "P/a",
+                    "target": "P/b",
+                    "message_id": 1,
+                    "delivered": True,
+                },
+                notification={"type": "delivery_receipt", "target": "P/a", "phase": "immediate"},
+                state="immediate_delivered",
+            )
+        store._conn.execute(
+            "UPDATE delivery_receipt_outbox SET created_at = ? WHERE notification_id = ?",
+            (old_ts, ids["old-waiting"]),
+        )
+        store._conn.execute(
+            "UPDATE delivery_receipt_outbox SET created_at = ? WHERE notification_id = ?",
+            (now, ids["recent-waiting"]),
+        )
+        store.retire_delivery_notification(
+            ids["old-retired"], reason="ephemeral_sender", now=old_ts
+        )
+        store._conn.commit()
+    finally:
+        store.close()
+
+    rejected = run_cli("compact", str(db), "--all", "--undelivered-receipt-ttl-seconds", "-5")
+    assert rejected.returncode == 2
+    assert "undelivered_receipt_ttl_seconds" in rejected.stderr
+
+    ran = run_cli(
+        "compact",
+        str(db),
+        "--all",
+        "--undelivered-receipt-ttl-seconds",
+        "604800",
+        "--settled-outbox-seconds",
+        "86400",
+        "--archive-report",
+        str(report),
+    )
+    assert ran.returncode == 0, ran.output
+    expected_phrase = (
+        "0 settled operation outbox row(s), 1 settled receipt outbox row(s), "
+        "retired 1 waiting receipt outbox row(s)"
+    )
+    assert expected_phrase in ran.stdout
+    html = report.read_text(encoding="utf-8")
+    assert expected_phrase in html
+
+    reopened = EventStore(db)
+    try:
+        rows = reopened._conn.execute(
+            "SELECT notification_id, retired_reason FROM delivery_receipt_outbox"
+        ).fetchall()
+        assert dict(rows) == {
+            ids["old-waiting"]: "sender_inactive_ttl",
+            ids["recent-waiting"]: None,
+        }
+        assert reopened._conn.execute("SELECT COUNT(*) FROM delivery_receipts").fetchone()[0] == 3
+    finally:
+        reopened.close()
+
+
+def test_cli_compact_outbox_only_runs_without_floor_and_event_flags_still_require_floor(
+    tmp_path: Path,
+) -> None:
+    """Outbox-only ``synapse compact`` needs no floor; event/feed options still require one."""
+    db = tmp_path / "outbox-no-floor.db"
+    old_ts = 1_000.0
+    now = time.time()
+    store = EventStore(db)
+    try:
+        store.append("checkpoint", {"task_id": "T1", "checkpoint": "c0"}, ts=1.0)
+        store.append("checkpoint", {"task_id": "T1", "checkpoint": "c1"}, ts=2.0)
+        ids: dict[str, str] = {}
+        for label in ("old-waiting", "recent-waiting", "old-retired"):
+            msg_seq = store.commit_delivery_receipt_request(
+                chat={"sender": "P/a", "target": "P/b", "payload": label},
+                requested={
+                    "sender": "P/a",
+                    "target": "P/b",
+                    "message_id": 1,
+                    "client_msg_id": label,
+                },
+            )
+            ids[label] = store.commit_delivery_receipt_transition(
+                kind="delivery_receipt_immediate",
+                payload={
+                    "message_seq": msg_seq,
+                    "sender": "P/a",
+                    "target": "P/b",
+                    "message_id": 1,
+                    "delivered": True,
+                },
+                notification={"type": "delivery_receipt", "target": "P/a", "phase": "immediate"},
+                state="immediate_delivered",
+            )
+        store._conn.execute(
+            "UPDATE delivery_receipt_outbox SET created_at = ? WHERE notification_id = ?",
+            (old_ts, ids["old-waiting"]),
+        )
+        store._conn.execute(
+            "UPDATE delivery_receipt_outbox SET created_at = ? WHERE notification_id = ?",
+            (now, ids["recent-waiting"]),
+        )
+        store.retire_delivery_notification(
+            ids["old-retired"], reason="ephemeral_sender", now=old_ts
+        )
+        store._conn.commit()
+    finally:
+        store.close()
+
+    # Combining outbox flags with an event knob or feed release still requires a floor.
+    needs_floor_event = run_cli(
+        "compact",
+        str(db),
+        "--settled-outbox-seconds",
+        "86400",
+        "--max-checkpoints-per-task",
+        "1",
+    )
+    assert needs_floor_event.returncode == 2
+    assert "needs a floor" in needs_floor_event.stderr
+
+    needs_floor_feed = run_cli(
+        "compact",
+        str(db),
+        "--settled-outbox-seconds",
+        "86400",
+        "--release-feed-consumer",
+        "ghost",
+    )
+    assert needs_floor_feed.returncode == 2
+    assert "needs a floor" in needs_floor_feed.stderr
+
+    # Outbox-only invocation runs without --floor-seq or --all and leaves events intact.
+    ran = run_cli(
+        "compact",
+        str(db),
+        "--undelivered-receipt-ttl-seconds",
+        "604800",
+        "--settled-outbox-seconds",
+        "86400",
+    )
+    assert ran.returncode == 0, ran.output
+    assert (
+        "compacted below seq 0: removed 0 checkpoint(s), 0 finding(s), 0 corrupt row(s), "
+        "0 settled operation outbox row(s), 1 settled receipt outbox row(s), "
+        "retired 1 waiting receipt outbox row(s)"
+    ) in ran.stdout
+
+    reopened = EventStore(db)
+    try:
+        checkpoints = [e for e in reopened.read_all() if e.kind == "checkpoint"]
+        assert len(checkpoints) == 2
+        assert not any(e.kind == "compaction_floor" for e in reopened.read_all())
+        rows = dict(
+            reopened._conn.execute(
+                "SELECT notification_id, retired_reason FROM delivery_receipt_outbox"
+            ).fetchall()
+        )
+        assert rows == {
+            ids["old-waiting"]: "sender_inactive_ttl",
+            ids["recent-waiting"]: None,
+        }
     finally:
         reopened.close()

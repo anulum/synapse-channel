@@ -613,3 +613,192 @@ def test_compact_settled_outboxes_commits_empty_sweep_and_rolls_back_on_error(
         store._conn.commit()
     finally:
         store.close()
+
+
+@pytest.mark.parametrize("bad_ttl", [True, -1.0, float("nan"), float("inf")])
+def test_undelivered_receipt_ttl_rejects_invalid_values(
+    tmp_path: Path, bad_ttl: float | bool
+) -> None:
+    """Invalid TTL durations and reference timestamps are refused cleanly."""
+    with pytest.raises(ValueError, match="undelivered_receipt_ttl_seconds"):
+        RetentionPolicy(undelivered_receipt_ttl_seconds=bad_ttl)
+    store = _store(tmp_path)
+    try:
+        with pytest.raises(ValueError, match="undelivered receipt TTL"):
+            store.retire_stale_receipt_outbox(ttl_seconds=bad_ttl)
+        with pytest.raises(ValueError, match="reference timestamp"):
+            store.retire_stale_receipt_outbox(ttl_seconds=604_800.0, now=float("nan"))
+        with pytest.raises(ValueError, match="reference timestamp"):
+            store.retire_stale_receipt_outbox(ttl_seconds=604_800.0, now=True)
+    finally:
+        store.close()
+
+
+def test_retire_stale_receipt_outbox_two_step_tombstone_and_pruning(
+    tmp_path: Path,
+) -> None:
+    """Stale waiting notices retire first, survive as tombstones, then prune past retention."""
+    store = _store(tmp_path)
+    now = 3_000_000.0
+    old_waiting_ts = now - 700_000.0
+    recent_waiting_ts = now - 3_600.0
+    old_settled_ts = now - 90_000.0
+    try:
+        ids: dict[str, str] = {}
+        for label in ("old-waiting", "recent-waiting", "old-retired", "old-delivered"):
+            msg_seq = store.commit_delivery_receipt_request(
+                chat={"sender": "P/a", "target": "P/b", "payload": label},
+                requested={
+                    "sender": "P/a",
+                    "target": "P/b",
+                    "message_id": 1,
+                    "client_msg_id": label,
+                },
+            )
+            ids[label] = store.commit_delivery_receipt_transition(
+                kind="delivery_receipt_immediate",
+                payload={
+                    "message_seq": msg_seq,
+                    "sender": "P/a",
+                    "target": "P/b",
+                    "message_id": 1,
+                    "delivered": True,
+                },
+                notification={"type": "delivery_receipt", "target": "P/a", "phase": "immediate"},
+                state="immediate_delivered",
+            )
+        store._conn.execute(
+            "UPDATE delivery_receipt_outbox SET created_at = ? WHERE notification_id = ?",
+            (old_waiting_ts, ids["old-waiting"]),
+        )
+        store._conn.execute(
+            "UPDATE delivery_receipt_outbox SET created_at = ? WHERE notification_id = ?",
+            (recent_waiting_ts, ids["recent-waiting"]),
+        )
+        store.retire_delivery_notification(
+            ids["old-retired"], reason="superseded", now=old_settled_ts
+        )
+        store.mark_delivery_notification_attempt(ids["old-delivered"], delivered=True)
+        store._conn.execute(
+            "UPDATE delivery_receipt_outbox SET delivered_at = ? WHERE notification_id = ?",
+            (old_settled_ts, ids["old-delivered"]),
+        )
+        store._conn.commit()
+
+        events_before = store.read_all()
+        policy = RetentionPolicy(
+            undelivered_receipt_ttl_seconds=604_800.0,
+            settled_outbox_retention_seconds=86_400.0,
+        )
+        assert policy.is_noop is False
+        assert RetentionPolicy(undelivered_receipt_ttl_seconds=604_800.0).is_noop is False
+
+        preview = compact(store, policy, floor_seq=store.max_seq(), now=now, dry_run=True)
+        assert preview.delivery_receipt_outbox_retired == 1
+        assert preview.delivery_receipt_outbox_removed == 2
+        assert preview.total_removed == 0
+        assert (
+            store._conn.execute("SELECT COUNT(*) FROM delivery_receipt_outbox").fetchone()[0] == 4
+        )
+
+        zero_preview = compact(
+            store,
+            RetentionPolicy(
+                undelivered_receipt_ttl_seconds=604_800.0,
+                settled_outbox_retention_seconds=0.0,
+            ),
+            floor_seq=store.max_seq(),
+            now=now,
+            dry_run=True,
+        )
+        assert zero_preview.delivery_receipt_outbox_retired == 1
+        assert zero_preview.delivery_receipt_outbox_removed == 3
+
+        applied = compact(store, policy, floor_seq=store.max_seq(), now=now)
+        assert applied.delivery_receipt_outbox_retired == 1
+        assert applied.delivery_receipt_outbox_removed == 2
+        assert applied.total_removed == 0
+        assert store.read_all() == events_before
+        assert store._conn.execute("SELECT COUNT(*) FROM delivery_receipts").fetchone()[0] == 4
+
+        rows = store._conn.execute(
+            "SELECT notification_id, retired_at, retired_reason "
+            "FROM delivery_receipt_outbox ORDER BY notification_id"
+        ).fetchall()
+        by_id = {row[0]: (row[1], row[2]) for row in rows}
+        assert set(by_id) == {ids["old-waiting"], ids["recent-waiting"]}
+        assert by_id[ids["old-waiting"]] == (now, "sender_inactive_ttl")
+        assert by_id[ids["recent-waiting"]] == (None, None)
+        assert [row.notification_id for row in store.pending_delivery_notifications()] == [
+            ids["recent-waiting"]
+        ]
+
+        # After 24 hours, settled-outbox pruning removes the tombstone while keeping recent waiting.
+        later = compact(
+            store,
+            RetentionPolicy(settled_outbox_retention_seconds=86_400.0),
+            floor_seq=store.max_seq(),
+            now=now + 86_400.0,
+        )
+        assert later.delivery_receipt_outbox_retired == 0
+        assert later.delivery_receipt_outbox_removed == 1
+        remaining = [
+            row[0]
+            for row in store._conn.execute(
+                "SELECT notification_id FROM delivery_receipt_outbox"
+            ).fetchall()
+        ]
+        assert remaining == [ids["recent-waiting"]]
+    finally:
+        store.close()
+
+
+def test_outbox_only_compaction_runs_without_floor_seq(tmp_path: Path) -> None:
+    """Outbox-only ``compact()`` accepts omitted ``floor_seq``; event policies still require it."""
+    now = 1_000_000.0
+    old_ts = now - 800_000.0
+    store = _store(tmp_path)
+    try:
+        _checkpoint(store, "T1", ts=1.0)
+        _checkpoint(store, "T1", ts=2.0)
+        msg_seq = store.commit_delivery_receipt_request(
+            chat={"sender": "P/a", "target": "P/b", "payload": "old"},
+            requested={"sender": "P/a", "target": "P/b", "message_id": 1},
+        )
+        old_id = store.commit_delivery_receipt_transition(
+            kind="delivery_receipt_immediate",
+            payload={
+                "message_seq": msg_seq,
+                "sender": "P/a",
+                "target": "P/b",
+                "message_id": 1,
+                "delivered": True,
+            },
+            notification={"type": "delivery_receipt", "target": "P/a", "phase": "immediate"},
+            state="immediate_delivered",
+        )
+        store._conn.execute(
+            "UPDATE delivery_receipt_outbox SET created_at = ? WHERE notification_id = ?",
+            (old_ts, old_id),
+        )
+        store._conn.commit()
+        events_before = store.read_all()
+
+        with pytest.raises(ValueError, match="floor_seq is required"):
+            compact(store, RetentionPolicy(max_checkpoints_per_task=1))
+        with pytest.raises(ValueError, match="floor_seq is required"):
+            compact(
+                store,
+                RetentionPolicy(settled_outbox_retention_seconds=86_400.0),
+                past_feed_acks=True,
+            )
+
+        outbox_policy = RetentionPolicy(undelivered_receipt_ttl_seconds=604_800.0)
+        assert outbox_policy.touches_events is False
+        result = compact(store, outbox_policy, now=now)
+        assert result.floor_seq == 0
+        assert result.total_removed == 0
+        assert result.delivery_receipt_outbox_retired == 1
+        assert store.read_all() == events_before
+    finally:
+        store.close()

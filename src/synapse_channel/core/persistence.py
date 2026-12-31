@@ -89,6 +89,7 @@ from synapse_channel.core.persistence_store_format import (
     read_journal_instance,
     record_receipt_backfill_watermark,
 )
+from synapse_channel.core.waiter_identity import DEFAULT_UNDELIVERED_RECEIPT_TTL_SECONDS
 
 BUSY_TIMEOUT_MS = 5000
 logger = logging.getLogger(__name__)
@@ -661,6 +662,21 @@ class EventStore:
     def vacuum(self) -> None:
         """Reclaim free pages left by deletes, shrinking the database file on disk."""
         return self._families.maintenance.vacuum()
+
+    @inherit_documentation(EventMaintenance.retire_stale_receipt_outbox)
+    def retire_stale_receipt_outbox(
+        self,
+        *,
+        ttl_seconds: float = DEFAULT_UNDELIVERED_RECEIPT_TTL_SECONDS,
+        now: float | None = None,
+        dry_run: bool = False,
+    ) -> int:
+        """Retire waiting receipt notices past ``ttl_seconds`` without deleting rows."""
+        return self._families.maintenance.retire_stale_receipt_outbox(
+            ttl_seconds=ttl_seconds,
+            now=now,
+            dry_run=dry_run,
+        )
 
     @inherit_documentation(EventMaintenance.compact_settled_outboxes)
     def compact_settled_outboxes(

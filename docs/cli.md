@@ -2784,9 +2784,14 @@ and `--no-predictive-stall` disables it. This is local board evidence, not a
 claim that a worker process has failed.
 
 `synapse compact` is an offline maintenance command for the SQLite event store
-created by `synapse hub --db`. It needs either `--floor-seq <seq>` (the lowest
-sequence every read-side consumer has ingested) or `--all` (only when the whole
-log is settled). A feed consumer that has acknowledged rows (`synapse feed ack`)
+created by `synapse hub --db`. Any run that removes event-log rows
+(`--max-checkpoints-per-task`, `--finding-grace-seconds`, `--drop-corrupt`) or
+releases feed consumers (`--past-feed-acks`, `--release-feed-consumer`) needs
+either `--floor-seq <seq>` (the lowest sequence every read-side consumer has
+ingested) or `--all` (only when the whole log is settled). When only outbox
+options (`--settled-outbox-seconds` and/or `--undelivered-receipt-ttl-seconds`)
+are given, no event row is touched and the floor may be omitted. A feed
+consumer that has acknowledged rows (`synapse feed ack`)
 holds the floor at its highest acknowledgement: the command applies the lower
 floor and prints the consumers that held it. `--release-feed-consumer NAME`
 (repeatable) leaves one consumer, such as one that is gone, out of the floor in
@@ -2797,10 +2802,17 @@ consumers passed. A run that removes a row, or passes a consumer,
 journals the floor it applied, and a feed page whose cursor lies below that floor
 reports the gap. `--archive-report PATH` writes an owner-only static HTML report
 from the pre-compaction event snapshot, then records the actual checkpoint,
-finding, corrupt-row, and settled-outbox removal counts from the compaction run.
+finding, corrupt-row, settled-outbox removal, and waiting-receipt retirement
+counts from the compaction run.
+`--undelivered-receipt-ttl-seconds S` retires waiting `delivery_receipt_outbox`
+rows whose creation timestamp is older than `S` seconds (for example `604800`
+for seven days) by stamping `retired_at` and `retired_reason = sender_inactive_ttl`
+without deleting `events` or `delivery_receipts`; newly retired rows stay as
+tombstones until `--settled-outbox-seconds` prunes them.
 `--settled-outbox-seconds S` removes already-settled `operation_outbox` and
-`delivery_receipt_outbox` rows older than `S` seconds while keeping pending
-outbox rows, `events`, `operations`, and `delivery_receipts` intact. A malformed stored row is read as
+`delivery_receipt_outbox` rows (delivered or retired) whose settlement timestamp
+is older than `S` seconds while keeping active pending outbox rows, `events`,
+`operations`, and `delivery_receipts` intact. A malformed stored row is read as
 a safe `corrupt_event` marker containing its sequence, validation reasons, and a
 SHA-256 payload digest — never the raw stored payload. A hub recovered around any
 such row reports degraded health and refuses every mutation while keeping
@@ -5439,7 +5451,8 @@ option has no value unless you give one.
 | `work-state build` | `--tool-result` | `none` | Report of a tool; repeat it for each. |
 | `work-state build` | `--verified` | `none` | Subject and text of a statement that the receiver can check again; repeat it for each. |
 | `compact` | `--finding-grace-seconds` | `none` | Remove findings whose validity ended more than this many seconds ago. |
-| `compact` | `--settled-outbox-seconds` | `none` | Remove settled operation and delivery-receipt outbox rows older than this many seconds. |
+| `compact` | `--settled-outbox-seconds` | `none` | Remove settled (delivered or retired) operation and delivery-receipt outbox rows older than this many seconds. |
+| `compact` | `--undelivered-receipt-ttl-seconds` | `none` | Retire waiting delivery-receipt outbox rows older than this many seconds without deleting events. |
 | `compact` | `--vacuum` | off | Give the freed pages back to the disk. It writes the whole database file again. |
 | `federation relay` | `--peer-token` | `none` | Token of a secured peer hub. |
 | `bundle export` | `--suite` | `ed25519` | Signature suite, `ed25519` or `ed25519+ml-dsa-65/v1`. |

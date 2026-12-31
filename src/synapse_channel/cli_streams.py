@@ -144,6 +144,38 @@ def _cmd_ingest(args: argparse.Namespace) -> int:
     return 0
 
 
+def _outbox_only_request(args: argparse.Namespace) -> bool:
+    """Return whether ``args`` asks solely for outbox maintenance with no event or feed flags."""
+    has_outbox_knob = (
+        getattr(args, "settled_outbox_seconds", None) is not None
+        or getattr(args, "undelivered_receipt_ttl_seconds", None) is not None
+    )
+    touches_events_or_feed = (
+        args.max_checkpoints_per_task is not None
+        or args.finding_grace_seconds is not None
+        or bool(args.drop_corrupt)
+        or bool(args.past_feed_acks)
+        or bool(args.release_feed_consumer)
+    )
+    return has_outbox_knob and not touches_events_or_feed
+
+
+def _select_cli_floor(args: argparse.Namespace, store: EventStore) -> tuple[int | None, bool]:
+    """Resolve the CLI compaction floor; returns ``(floor, ok)``."""
+    if args.all:
+        return store.max_seq(), True
+    if args.floor_seq is not None:
+        return max(0, int(args.floor_seq)), True
+    if _outbox_only_request(args):
+        return None, True
+    print(
+        "compact needs a floor: pass --floor-seq <seq> (the lowest sequence every "
+        "memory consumer has ingested) or --all to treat the whole log as settled.",
+        file=sys.stderr,
+    )
+    return None, False
+
+
 def _cmd_compact(args: argparse.Namespace) -> int:
     """Apply a retention policy to a hub event store, bounding the durable log.
 
@@ -158,7 +190,10 @@ def _cmd_compact(args: argparse.Namespace) -> int:
     passed are journalled. A consumer
     that only keeps a sequence cursor is not registered, so the caller still
     establishes that it has ingested the floor. Pass it with ``--floor-seq``, or
-    ``--all`` to treat the whole log as settled when no read-side consumer lags.
+    ``--all`` to treat the whole log as settled when no read-side consumer lags;
+    when only outbox options (``--settled-outbox-seconds`` and/or
+    ``--undelivered-receipt-ttl-seconds``) are given, no event row is touched and
+    the floor may be omitted.
     The floor applied is journalled for the feed to report. ``--vacuum``
     reclaims the freed disk pages afterwards. Quarantined rows are removed only
     with ``--drop-corrupt`` and a mandatory ``--archive-report``.
@@ -182,16 +217,8 @@ def _cmd_compact(args: argparse.Namespace) -> int:
         print(f"compact: cannot open event store: {exc}", file=sys.stderr)
         return 2
     try:
-        if args.all:
-            floor = store.max_seq()
-        elif args.floor_seq is not None:
-            floor = max(0, int(args.floor_seq))
-        else:
-            print(
-                "compact needs a floor: pass --floor-seq <seq> (the lowest sequence every "
-                "memory consumer has ingested) or --all to treat the whole log as settled.",
-                file=sys.stderr,
-            )
+        floor, floor_ok = _select_cli_floor(args, store)
+        if not floor_ok:
             return 2
         policy = _build_retention_policy(args)
         if policy is None:
@@ -220,6 +247,7 @@ def _build_retention_policy(args: argparse.Namespace) -> RetentionPolicy | None:
             finding_grace_seconds=args.finding_grace_seconds,
             drop_corrupt_rows=bool(args.drop_corrupt),
             settled_outbox_retention_seconds=getattr(args, "settled_outbox_seconds", None),
+            undelivered_receipt_ttl_seconds=getattr(args, "undelivered_receipt_ttl_seconds", None),
         )
     except ValueError as exc:
         print(f"invalid retention policy: {exc}", file=sys.stderr)
@@ -228,7 +256,7 @@ def _build_retention_policy(args: argparse.Namespace) -> RetentionPolicy | None:
         print(
             "compact needs a retention knob: --max-checkpoints-per-task N and/or "
             "--finding-grace-seconds S and/or --drop-corrupt and/or "
-            "--settled-outbox-seconds S.",
+            "--settled-outbox-seconds S and/or --undelivered-receipt-ttl-seconds S.",
             file=sys.stderr,
         )
         return None
@@ -239,7 +267,7 @@ def _compact_with_archive(
     args: argparse.Namespace,
     store: EventStore,
     policy: RetentionPolicy,
-    floor: int,
+    floor: int | None,
     archive_events: list[StoredEvent],
     feed: dict[str, Any],
 ) -> CompactionResult | None:
@@ -261,7 +289,7 @@ def _archive_then_compact(
     args: argparse.Namespace,
     store: EventStore,
     policy: RetentionPolicy,
-    floor: int,
+    floor: int | None,
     archive_events: list[StoredEvent],
     feed: dict[str, Any],
 ) -> CompactionResult | None:
@@ -308,7 +336,9 @@ def _report_compaction(
         f"{result.findings_removed} finding(s), "
         f"{result.corrupt_rows_removed} corrupt row(s), "
         f"{result.operation_outbox_removed} settled operation outbox row(s), "
-        f"{result.delivery_receipt_outbox_removed} settled receipt outbox row(s){vacuum_note}"
+        f"{result.delivery_receipt_outbox_removed} settled receipt outbox row(s), "
+        f"retired {result.delivery_receipt_outbox_retired} waiting receipt outbox row(s)"
+        f"{vacuum_note}"
     )
     if result.held_by_feed_acks:
         holders = ", ".join(f"{name} at {acked}" for name, acked in result.held_by_feed_acks)
@@ -458,6 +488,16 @@ def _add_compact_parser(subparsers: _SubParsers) -> None:
         default=None,
         metavar="S",
         help="Remove settled operation and delivery-receipt outbox rows older than S seconds.",
+    )
+    compact_parser.add_argument(
+        "--undelivered-receipt-ttl-seconds",
+        type=float,
+        default=None,
+        metavar="S",
+        help=(
+            "Retire waiting delivery-receipt notices older than S seconds "
+            "(such as 604800 for seven days) without deleting events."
+        ),
     )
     _add_compact_floor_arguments(compact_parser)
     compact_parser.set_defaults(func=_cmd_compact)
