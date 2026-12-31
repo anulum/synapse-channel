@@ -182,6 +182,20 @@ repos:
         stages: [pre-commit]
         files: ^(src|tests)/.*\.py$
         pass_filenames: false
+      - id: package-shape
+        name: string enums are in their table and the split modules stay small
+        entry: python -m pytest -q -p no:cacheprovider --no-cov tests/test_python_version_contract.py tests/test_mcp_refactor_structure.py
+        language: system
+        stages: [pre-commit]
+        files: ^(src/.*\.py|tests/test_(python_version_contract|mcp_refactor_structure)\.py)$
+        pass_filenames: false
+      - id: pre-push-api-breaks
+        name: every public interface break is declared before push
+        entry: python tools/check_api_breaks.py --base origin/main --default-branch origin/main
+        language: system
+        stages: [pre-push]
+        always_run: true
+        pass_filenames: false
       - id: pre-push-capability-manifest
         name: capability snapshot is current before push
         entry: python tools/capability_manifest.py --check

@@ -86,7 +86,8 @@ remain unchanged.
    before you commit.
 
    The installed pre-push hooks are deliberately lightweight. They check the
-   generated capability snapshot, commit-trailer history, and version surfaces
+   generated capability snapshot, commit-trailer history, version surfaces and
+   that the news fragments name every public interface break since `origin/main`,
    in seconds. They do not run pytest, coverage, or `tools/preflight.sh`; CI owns
    exhaustive tests for ordinary pushes. Run the exhaustive script locally only
    when the current task explicitly reserves resources for it or for an
@@ -576,7 +577,8 @@ installed authority, migration exclusion or recovery custody.
   tree and the ledger disagree, so adding one is a deliberate, reviewed edit.
   The `coverage-exclusion-ledger` pre-commit hook runs that test whenever a
   commit changes a Python file under `src/` or `tests/`, so the disagreement is
-  refused at the commit, not first in CI.
+  refused at the commit, not first in CI. The `package-shape` hook does the same
+  for the table of string enums and for the size of the split MCP modules.
   Unconditional skips and xfails are not accepted.
 - **Types.** `mypy` runs in strict mode and must pass with no new ignores.
   `pyright` is the second type checker: CI runs it in standard mode over `src/`

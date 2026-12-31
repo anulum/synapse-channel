@@ -9,12 +9,16 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / ".pre-commit-config.yaml"
 
 _EXPECTED_HOOKS = {
+    "pre-push-api-breaks": (
+        "python tools/check_api_breaks.py --base origin/main --default-branch origin/main"
+    ),
     "pre-push-capability-manifest": "python tools/capability_manifest.py --check",
     "pre-push-commit-trailers": "python tools/check_commit_trailers.py",
     "pre-push-invariant-conformance": "python tools/invariant_conformance.py --check",
@@ -64,6 +68,25 @@ def test_pre_push_hooks_are_installed_and_fixed_scope() -> None:
     assert "entry: python tools/capability_manifest.py --check" in capability
     assert "always_run: true" in capability
     assert "pass_filenames: false" in capability
+
+
+def test_the_shape_of_the_package_is_checked_at_the_commit() -> None:
+    """A new string enum or a grown module fails at the commit, not first in the hosted run."""
+    block = _hook_block(CONFIG.read_text(encoding="utf-8"), "package-shape")
+    entry = next(line for line in block.splitlines() if line.strip().startswith("entry:"))
+    tests = [word for word in entry.split() if word.startswith("tests/")]
+
+    assert "stages: [pre-commit]" in block
+    assert "pass_filenames: false" in block
+    assert tests == [
+        "tests/test_python_version_contract.py",
+        "tests/test_mcp_refactor_structure.py",
+    ]
+    pattern = re.compile(block.split("files: ", 1)[1].splitlines()[0])
+    for path in (*tests, "src/synapse_channel/core/wake_marks.py"):
+        assert (ROOT / path).is_file()
+        assert pattern.search(path)
+    assert not pattern.search("docs/index.md")
 
 
 def test_pre_push_hooks_cannot_smuggle_in_exhaustive_checks() -> None:
