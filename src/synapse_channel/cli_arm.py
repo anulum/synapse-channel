@@ -51,6 +51,12 @@ NO_RESTART_EXIT_CODE = 78
 IDENTITY_RECOVERY_EXIT_CODE = NO_RESTART_EXIT_CODE
 """Backward-readable name for the identity-repair form of intentional disarm."""
 
+_MAX_WAKES_HELP = (
+    "End after N wakes. Without it the waiter prints a message and stays connected. "
+    "A coding client that is woken when a background command ends needs 1, which is what "
+    "`syn-wait` uses."
+)
+
 
 def pid_alive(pid: int) -> bool:
     """Return whether a process with ``pid`` exists (signal 0 probe).
@@ -457,7 +463,7 @@ def add_parser(subparsers: _SubParsers) -> None:
         "--max-wakes",
         type=int,
         default=None,
-        help="Stop after N wakes; primarily useful for smoke tests and scripts.",
+        help=_MAX_WAKES_HELP,
     )
     arm.add_argument(
         "--token",

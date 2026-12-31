@@ -1024,7 +1024,7 @@ are installed too.
 | Command | What it does | The detail it gets right |
 | --- | --- | --- |
 | `syn name` | Resolve and print this terminal's identity. | Same resolution order every `syn` command uses — what it prints is what you coordinate as. |
-| `syn arm` | Keep a persistent directed-only waiter armed. | Connects as the `-rx` sidecar (never steals the sender name); announces exactly whose messages it wakes on; stays armed across many wakes. |
+| `syn arm` | Keep a persistent directed-only waiter armed. | Connects as the `-rx` sidecar (never steals the sender name); announces exactly whose messages it wakes on; stays armed across many wakes, so a client that is woken when a background command ends needs `syn-wait` instead. |
 | `syn-wait` | The wake primitive: wait for one directed message, print it, exit. | Defaults to `--max-wakes 1` so a harness that re-invokes on background-task exit is actually woken; self-healing reconnect means a hub restart re-arms transparently and only a real wake ends the wait. |
 | `syn say` | Send to one, several, or all. | Sends as the owner identity even when a waiter holds the `-rx` name. |
 | `syn ask` | Send and wait for replies. | Requires an online recipient — a question never silently addresses nobody. |

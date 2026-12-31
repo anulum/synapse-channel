@@ -1652,6 +1652,12 @@ normally connected waiter can refresh its 24-hour registration. Rejected
 advertisements, disconnections or delayed supervision can still leave it
 unavailable; persistent registration is not provider-readiness evidence.
 
+`synapse arm` prints a message and stays connected. That suits a permanent waiter,
+such as the unit that `arm install` writes. A coding client that starts a background
+command and is woken when the command ends is not woken by it: the messages stand in
+the command's output and nobody reads them. Start `syn-wait` there, or
+`synapse arm --max-wakes 1`, and start it again after each wake.
+
 `synapse arm` states its binding out loud before it holds the socket: the first line
 names exactly whose messages it wakes on (`waiting for messages to <identity>`), and
 when the shell environment carries a different `SYN_IDENTITY` it says so on a second
