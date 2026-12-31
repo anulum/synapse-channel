@@ -85,8 +85,8 @@ wheels = [{ url = "https://files.pythonhosted.org/packages/d4/2b/04b8a15f3a1c77b
 
 [[packages]]
 name = "attrs"
-version = "26.1.0"
-wheels = [{ url = "https://files.pythonhosted.org/packages/64/b4/17d4b0b2a2dc85a6df63d1157e028ed19f90d4cd97c36717afef2bc2f395/attrs-26.1.0-py3-none-any.whl", upload-time = 2026-03-19T14:22:23Z, size = 67548, hashes = { sha256 = "c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309" } }]
+version = "26.2.0"
+wheels = [{ url = "https://files.pythonhosted.org/packages/92/bc/6d77147126e7a81d55e070bd81afc89fdfaf515864afa20c1c63c4b9188b/attrs-26.2.0-py3-none-any.whl", upload-time = 2026-12-31T16:03:04Z, size = 70706, hashes = { sha256 = "8ce5fc34601b12750c76ec11f80e940ae90a292b2f881d7f20a2a5a7a6a5f410" } }]
 
 [[packages]]
 name = "cffi"
