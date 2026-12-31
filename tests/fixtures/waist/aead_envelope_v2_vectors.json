@@ -1,0 +1,124 @@
+{
+  "contract": "anulum.aead-envelope.v2",
+  "keyring": {
+    "service": "director-ai-cloud",
+    "purpose": "request-payload",
+    "entries": [
+      {
+        "kid": "waist-k1",
+        "state": "current",
+        "material_hex": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+      },
+      {
+        "kid": "waist-k2",
+        "state": "previous",
+        "material_hex": "303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f"
+      }
+    ]
+  },
+  "vectors": [
+    {
+      "id": "accepted",
+      "form_valid": true,
+      "core_outcome": "accept",
+      "envelope": "v2:waist-k1:AQIDBAUGBwgJCgsMdmuUgylSJKFnpvZSvlbsiwQ52FiSd80SZZ0oFcd2cx_DPrLtJnw1ZBIX",
+      "context": {
+        "service": "director-ai-cloud",
+        "purpose": "request-payload",
+        "tenant_id": "acct_waist_01",
+        "entity_id": "/v1/inference"
+      },
+      "aad_hex": "414e554c554d3a414541442d454e56454c4f50453a763200000000116469726563746f722d61692d636c6f75640000000f726571756573742d7061796c6f61640000000d616363745f77616973745f30310000000d2f76312f696e666572656e63650000000877616973742d6b3102",
+      "aad_sha256": "38c6bea6fccc37028bde6683741714566c9ab2e4f02b32ea82d0ddf64d1be7c4",
+      "expected_plaintext_hex": "7b2273616d706c65223a2277616973742d616561642d7632227d"
+    },
+    {
+      "id": "changed-tag",
+      "form_valid": true,
+      "core_outcome": "refuse_seal",
+      "envelope": "v2:waist-k1:AQIDBAUGBwgJCgsMdmuUgylSJKFnpvZSvlbsiwQ52FiSd80SZZ0oFcd2cx_DPrLtJnw1ZBIW",
+      "context": {
+        "service": "director-ai-cloud",
+        "purpose": "request-payload",
+        "tenant_id": "acct_waist_01",
+        "entity_id": "/v1/inference"
+      },
+      "aad_sha256": "38c6bea6fccc37028bde6683741714566c9ab2e4f02b32ea82d0ddf64d1be7c4"
+    },
+    {
+      "id": "changed-header-wire-fields",
+      "form_valid": false,
+      "core_outcome": "refuse_form",
+      "envelope": "v2:waist-k1:extra:AQIDBAUGBwgJCgsMdmuUgylSJKFnpvZSvlbsiwQ52FiSd80SZZ0oFcd2cx_DPrLtJnw1ZBIX",
+      "context": {
+        "service": "director-ai-cloud",
+        "purpose": "request-payload",
+        "tenant_id": "acct_waist_01",
+        "entity_id": "/v1/inference"
+      }
+    },
+    {
+      "id": "changed-header-kid-in-ring",
+      "form_valid": true,
+      "core_outcome": "refuse_seal",
+      "envelope": "v2:waist-k2:AQIDBAUGBwgJCgsMdmuUgylSJKFnpvZSvlbsiwQ52FiSd80SZZ0oFcd2cx_DPrLtJnw1ZBIX",
+      "context": {
+        "service": "director-ai-cloud",
+        "purpose": "request-payload",
+        "tenant_id": "acct_waist_01",
+        "entity_id": "/v1/inference"
+      },
+      "aad_sha256": "7f59dd1365f67e604bc844bc927e3d1b47ee5c8416146d1bce39ebd531542d1e"
+    },
+    {
+      "id": "changed-header-purpose-aad",
+      "form_valid": true,
+      "core_outcome": "refuse_ring",
+      "envelope": "v2:waist-k1:AQIDBAUGBwgJCgsMdmuUgylSJKFnpvZSvlbsiwQ52FiSd80SZZ0oFcd2cx_DPrLtJnw1ZBIX",
+      "context": {
+        "service": "director-ai-cloud",
+        "purpose": "alternate-purpose",
+        "tenant_id": "acct_waist_01",
+        "entity_id": "/v1/inference"
+      },
+      "aad_sha256": "648c19f5dd3daf20b09fd65548b1ad90f90902c668e4e1f15edcc3bf045c96fb"
+    },
+    {
+      "id": "wrong-key-id",
+      "form_valid": true,
+      "core_outcome": "refuse_ring",
+      "envelope": "v2:unknown-kid-99:AQIDBAUGBwgJCgsMdmuUgylSJKFnpvZSvlbsiwQ52FiSd80SZZ0oFcd2cx_DPrLtJnw1ZBIX",
+      "context": {
+        "service": "director-ai-cloud",
+        "purpose": "request-payload",
+        "tenant_id": "acct_waist_01",
+        "entity_id": "/v1/inference"
+      },
+      "aad_sha256": "dcd7555fb4edc0f26336a06bc38f577bad746042695691087302c338bd648a11"
+    },
+    {
+      "id": "short-nonce-24b",
+      "form_valid": false,
+      "core_outcome": "refuse_form",
+      "envelope": "v2:waist-k1:AAECAwQFBgcICQoLDA0ODxAREhMUFRYX",
+      "context": {
+        "service": "director-ai-cloud",
+        "purpose": "request-payload",
+        "tenant_id": "acct_waist_01",
+        "entity_id": "/v1/inference"
+      }
+    },
+    {
+      "id": "unknown-version-v3",
+      "form_valid": false,
+      "core_outcome": "refuse_form",
+      "envelope": "v3:waist-k1:AQIDBAUGBwgJCgsMdmuUgylSJKFnpvZSvlbsiwQ52FiSd80SZZ0oFcd2cx_DPrLtJnw1ZBIX",
+      "context": {
+        "service": "director-ai-cloud",
+        "purpose": "request-payload",
+        "tenant_id": "acct_waist_01",
+        "entity_id": "/v1/inference"
+      }
+    }
+  ]
+}
