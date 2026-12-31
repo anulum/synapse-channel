@@ -671,7 +671,7 @@ installed authority, migration exclusion or recovery custody.
   check locally.
 - **Container build recipes.** CI and local preflight run `tools/run_hadolint.sh`
   over the tracked Dockerfiles and Containerfiles, including the fuzz builder.
-  Install Hadolint 2.19.0 to run the same check locally.
+  Install Hadolint 2.20.0 to run the same check locally.
 - **Configuration and Markdown.** The same pre-commit hooks run yamllint,
   Markdownlint and Taplo locally and on the tracked tree in CI. Run them on
   demand with `pre-commit run <hook> --all-files` using the IDs `yamllint`,
