@@ -121,9 +121,63 @@ class ClaimIntent:
             and expiry > now
         )
 
+    def replaced_paths(self, claim: dict[str, Any], *, now: float) -> tuple[str, ...]:
+        """Name the paths whose file is the only difference to a live lease.
+
+        A planned file that has been written since the grant, or one that an editor
+        replaced as a whole, is another filesystem object under the same path. The
+        lease is then still held, but it does not prove the object that lies there.
+        A file that is gone stays an unknown outcome, and so does a record in which a
+        path does not name its object.
+
+        Parameters
+        ----------
+        claim : dict[str, Any]
+            Active-claim record returned by the trusted hub.
+        now : float
+            Conservative current timestamp used to refuse expired leases.
+
+        Returns
+        -------
+        tuple[str, ...]
+            Paths with another object, in the order of the scope; empty when the
+            record matches exactly or differs in anything else.
+        """
+        held = claim.get("path_identity")
+        asked_rows = _object_rows(self.path_identity, len(self.paths))
+        held_rows = _object_rows(held, len(self.paths))
+        if asked_rows is None or held_rows is None:
+            return ()
+        rows = list(zip(asked_rows, held_rows, strict=True))
+        adjusted = [old | {"object_id": new["object_id"]} for new, old in rows]
+        if not self.matches(
+            claim | {"path_identity": {**claim["path_identity"], "paths": adjusted}}, now=now
+        ):
+            return ()
+        changed = [
+            (path, new["object_id"])
+            for path, (new, old) in zip(self.paths, rows, strict=True)
+            if new["object_id"] != old["object_id"]
+        ]
+        return tuple(path for path, _ in changed) if all(key for _, key in changed) else ()
+
+
+def _object_rows(identity: object, count: int) -> list[dict[str, Any]] | None:
+    """Return one row for each path when every row names its object, else nothing."""
+    rows = identity.get("paths") if isinstance(identity, dict) else None
+    if not isinstance(rows, list) or len(rows) != count:
+        return None
+    if not all(isinstance(row, dict) and isinstance(row.get("object_id"), str) for row in rows):
+        return None
+    return rows
+
 
 async def confirm_claim(
-    agent: SynapseAgent, await_reply: ReplyAwaiter, intent: ClaimIntent
+    agent: SynapseAgent,
+    await_reply: ReplyAwaiter,
+    intent: ClaimIntent,
+    *,
+    on_replaced: Callable[[tuple[str, ...]], None] | None = None,
 ) -> bool:
     """Read one correlated snapshot and persist only an exact live lease fence.
 
@@ -135,6 +189,9 @@ async def confirm_claim(
         Bounded transport correlator; registers before sending the request.
     intent : ClaimIntent
         Exact resolved scope to confirm without claiming or renewing it.
+    on_replaced : Callable[[tuple[str, ...]], None] | None, default=None
+        Told the paths whose file was created or replaced since the grant, when
+        nothing else keeps the lease from being confirmed.
 
     Returns
     -------
@@ -170,7 +227,13 @@ async def confirm_claim(
         for claim in claims
         if isinstance(claim, dict) and claim.get("task_id") == intent.task_id
     ]
-    if len(matching) != 1 or not intent.matches(matching[0], now=max(time.time(), generated_at)):
+    if len(matching) != 1:
+        return False
+    now = max(time.time(), generated_at)
+    if not intent.matches(matching[0], now=now):
+        replaced = intent.replaced_paths(matching[0], now=now)
+        if replaced and on_replaced is not None:
+            on_replaced(replaced)
         return False
     epoch = int(matching[0]["epoch"])
     return agent.lease_memory.remember_verified(agent.hub_id, intent.task_id, epoch)

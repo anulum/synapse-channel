@@ -26,6 +26,20 @@ from synapse_channel.core.protocol import MessageType
 from synapse_channel.terminal_text import terminal_text
 
 
+def _unconfirmed(task_id: str, replaced: list[str]) -> str:
+    """Say why no live lease was confirmed, and what the caller can do about it."""
+    if replaced:
+        return (
+            f"claim '{task_id}' is still yours, but the file at "
+            f"{terminal_text(', '.join(replaced))} was created or replaced since it was "
+            "granted; repeat git-claim without --confirm-only to renew it before working"
+        )
+    return (
+        f"claim outcome unknown for '{task_id}': no confirmed live lease; "
+        "use git-claim --confirm-only with the same identity and scope before working"
+    )
+
+
 async def claim_outcome(
     *,
     uri: str,
@@ -121,7 +135,8 @@ async def claim_outcome(
                 reason = terminal_text(reply.get("payload") or "claim denied")
                 print(f"claim denied for '{intent.task_id}': {reason}")
                 return 1, False
-        if await confirm_claim(agent, await_reply, intent):
+        replaced: list[str] = []
+        if await confirm_claim(agent, await_reply, intent, on_replaced=replaced.extend):
             return 0, True
         print(
             explain_silent_outcome(
@@ -129,10 +144,7 @@ async def claim_outcome(
                 uri,
                 close_code=agent.last_close_code,
                 close_reason=agent.last_close_reason,
-                fallback=(
-                    f"claim outcome unknown for '{intent.task_id}': no confirmed live lease; "
-                    "use git-claim --confirm-only with the same identity and scope before working"
-                ),
+                fallback=_unconfirmed(intent.task_id, replaced),
             )
         )
         return 3, False

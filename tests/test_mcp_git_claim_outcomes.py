@@ -9,9 +9,12 @@
 
 from __future__ import annotations
 
+import os
+import sys
 from pathlib import Path
 
 import pytest
+from mcp import Client, StdioServerParameters
 from mcp.types import CallToolResult
 
 from claim_outcome_helpers import ClaimProxy, claim_proxy
@@ -52,6 +55,34 @@ async def test_mcp_recovers_lost_grant_then_confirms_without_renewal(
                 assert "with receipt" in await handle.bridge.release("T")
             finally:
                 await handle.close()
+
+
+async def test_mcp_names_a_planned_file_that_was_written_since(tmp_path: Path) -> None:
+    """The served tool says that the claim is still held, and a repeated claim covers the file."""
+    repo = git_repo(tmp_path / "repo")
+    async with running_hub() as (_hub, uri):
+        params = StdioServerParameters(
+            command=sys.executable,
+            args=["-m", "synapse_channel.cli", "mcp", "--uri", uri, "--name", "me"],
+            env={**os.environ, "XDG_DATA_HOME": str(tmp_path / "data"), "SYN_PROJECT": ""},
+            cwd=repo,
+        )
+        async with Client(params) as client:
+
+            async def claim(*, confirm_only: bool) -> str:
+                return str(
+                    await client.call_tool(
+                        "synapse_git_claim",
+                        {"task_id": "T", "paths": ["new.py"], "confirm_only": confirm_only},
+                    )
+                )
+
+            assert "claim granted" in await claim(confirm_only=False)
+            (repo / "new.py").write_text("value = 1\n", encoding="utf-8")
+            told = await claim(confirm_only=True)
+            assert "is still yours, but the file at new.py was created" in told
+            assert "claim granted" in await claim(confirm_only=False)
+            assert "claim confirmed" in await claim(confirm_only=True)
 
 
 async def test_mcp_no_response_remains_unknown(

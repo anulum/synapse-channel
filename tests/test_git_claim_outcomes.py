@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from claim_outcome_helpers import ClaimProxy, claim_proxy
-from cli_e2e_helpers import git_repo, run_cli
+from cli_e2e_helpers import CliResult, git_repo, run_cli
 from hang_guard import HUB_ANSWER_SECONDS
 from hub_e2e_helpers import free_port, running_hub
 from synapse_channel.git.gitclaim import run_git_claim
@@ -122,6 +122,39 @@ async def test_confirmation_of_absent_lease_stays_unknown(
         assert not hub.state.claims
     assert result == 3
     assert "outcome unknown" in capsys.readouterr().out
+
+
+async def test_a_planned_file_that_was_written_since_is_named_and_renewed(tmp_path: Path) -> None:
+    """The author hears that the claim is theirs, and a repeated claim covers the file."""
+    repo = git_repo(tmp_path / "repo")
+    env = {"XDG_DATA_HOME": str(tmp_path / "data"), "SYN_PROJECT": "", "SYN_IDENTITY": ""}
+    args = ("git-claim", "T", "--paths", "a.py", "--paths", "new.py", "--name", "me")
+
+    async with running_hub() as (hub, uri):
+
+        async def claim(*more: str) -> CliResult:
+            return await asyncio.to_thread(
+                run_cli, *args, "--auto-release-on", "manual", *more, uri=uri, cwd=repo, env=env
+            )
+
+        assert (await claim()).returncode == 0
+        assert (await claim("--confirm-only")).returncode == 0
+        (repo / "new.py").write_text("value = 1\n", encoding="utf-8")
+        held = hub.state.claims["T"].as_dict()
+
+        told = await claim("--confirm-only")
+        assert told.returncode == 3
+        assert "claim 'T' is still yours, but the file at new.py was created" in told.output
+        assert "a.py" not in told.output
+        assert hub.state.claims["T"].as_dict() == held
+
+        assert (await claim()).returncode == 0
+        assert (await claim("--confirm-only")).returncode == 0
+
+        (repo / "new.py").unlink()
+        gone = await claim("--confirm-only")
+        assert gone.returncode == 3
+        assert "claim outcome unknown for 'T'" in gone.output
 
 
 async def test_default_deadline_accepts_grant_later_than_old_two_seconds(

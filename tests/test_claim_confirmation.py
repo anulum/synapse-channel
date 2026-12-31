@@ -20,6 +20,7 @@ from cli_e2e_helpers import git_repo
 from hang_guard import HUB_ANSWER_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.client.agent import SynapseAgent
+from synapse_channel.client.claim_confirmation import ClaimIntent
 from synapse_channel.git.gitclaim import run_git_claim
 
 
@@ -160,3 +161,64 @@ async def test_unwritable_fence_storage_keeps_recovery_unknown(
             )
         assert result == 3
         assert hub.state.claims["T"].epoch == 1
+
+
+def _identity(*objects: str | None) -> dict[str, object]:
+    """Return the identity of the paths ``0.py``, ``1.py`` … with these objects."""
+    rows = [
+        {"git_path": f"{n}.py", "filesystem_path": f"{n}.py", "object_id": key, "object_scope": ""}
+        for n, key in enumerate(objects)
+    ]
+    return {"version": 1, "worktree_path": "/work", "paths": rows}
+
+
+def _live(**changed: object) -> dict[str, Any]:
+    """Return a live claim on two paths, the second one planned, with changed fields."""
+    return {
+        "task_id": "T",
+        "owner": "me",
+        "worktree": "/work",
+        "paths": ["0.py", "1.py"],
+        "path_identity": _identity("1:10", ""),
+        "git": None,
+        "epoch": 1,
+        "status": "claimed",
+        "lease_expires_at": 100.0,
+        **changed,
+    }
+
+
+@pytest.mark.parametrize(
+    ("objects", "claim", "named"),
+    [
+        (("1:10", "1:11"), _live(), ("1.py",)),
+        (("1:20", "1:11"), _live(), ("0.py", "1.py")),
+        (("1:10", ""), _live(), ()),
+        (("1:10", "1:11"), _live(owner="other"), ()),
+        (("1:10", "1:11"), _live(epoch=0), ()),
+        (("1:10", "1:11"), _live(lease_expires_at=1.0), ()),
+        (("1:10", "1:11"), _live(path_identity=_identity("1:10")), ()),
+        (("1:10", "1:11"), _live(path_identity={**_identity("1:10", ""), "version": 2}), ()),
+        (("1:10", "1:11"), _live(path_identity={"paths": ["0.py", "1.py"]}), ()),
+        (("1:10", "1:11"), _live(path_identity=None), ()),
+        (("", ""), _live(), ()),
+        (("", "1:11"), _live(), ()),
+        (("1:10", "1:11"), _live(path_identity=_identity("1:10", None)), ()),
+        (("1:10", ""), _live(path_identity=_identity("1:10", None)), ()),
+        (("1:10", "1:11"), _live(paths=["0.py"]), ()),
+    ],
+)
+def test_only_a_replaced_file_under_a_live_lease_is_named(
+    objects: tuple[str, str], claim: dict[str, Any], named: tuple[str, ...]
+) -> None:
+    """Any other difference stays an unknown outcome without a kinder word."""
+    intent = ClaimIntent("T", "me", "/work", ("0.py", "1.py"), _identity(*objects), None)
+    assert intent.replaced_paths(claim, now=50.0) == named
+    exact = _identity(*objects) == claim["path_identity"]
+    assert intent.matches(claim, now=50.0) is exact
+
+
+def test_a_scope_without_an_identity_names_no_file() -> None:
+    """A legacy scope carries no objects that could have changed."""
+    intent = ClaimIntent("T", "me", "/work", ("0.py", "1.py"), None, None)
+    assert intent.replaced_paths(_live(), now=50.0) == ()

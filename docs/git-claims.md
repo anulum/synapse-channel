@@ -57,6 +57,13 @@ release/checkpoint/hook process. Unavailable fence storage leaves recovery
 unknown. Missing,
 mismatched, expired, ambiguous or unavailable state remains **unknown**.
 
+A planned file that you have written since the grant, or a file that an editor
+replaced as a whole, is another object under the same path. When that is the only
+difference, the command still ends with exit `3`, says that the claim is still
+yours and names the path. Repeat the claim without `--confirm-only`: it renews your
+own lease with the file that lies there now. A claimed file that is gone stays an
+unknown outcome.
+
 MCP `synapse_git_claim` exposes equivalent `reply_timeout` (default `30.0`) and
 `confirm_only` (default `false`) arguments. Its text distinguishes `claim granted`,
 `claim confirmed`, `claim denied` and `claim outcome unknown`; the last is an MCP

@@ -74,6 +74,20 @@ def replayed_release_receipt(
     return confirmed, "matching_release_receipt"
 
 
+def _unconfirmed(task_id: str, replaced: list[str]) -> str:
+    """Say why no live lease was confirmed, and what the caller can do about it."""
+    if replaced:
+        return (
+            f"claim '{task_id}' is still yours, but the file at {', '.join(replaced)} "
+            "was created or replaced since it was granted. "
+            "Repeat the claim without confirm_only to renew it before working."
+        )
+    return (
+        f"claim outcome unknown: '{task_id}'; no confirmed live lease. "
+        "Use confirm_only=true with the same identity and scope before working."
+    )
+
+
 class McpClaimActions:
     """Own MCP task/Git claims and receipt-validated releases.
 
@@ -280,16 +294,16 @@ class McpClaimActions:
         )
         if reply is None:
             if git is not None:
-                if await confirm_claim(self.agent, await_claim_reply, intent):
+                replaced: list[str] = []
+                if await confirm_claim(
+                    self.agent, await_claim_reply, intent, on_replaced=replaced.extend
+                ):
                     return mutation.finished(
                         f"claim confirmed: '{task_id}' ({where}; live lease, no mutation replay)",
                         "fresh_exact_live_lease",
                         external_effect=OutcomeState.CONFIRMED_DONE,
                     )
-                return mutation.unknown(
-                    f"claim outcome unknown: '{task_id}'; no confirmed live lease. "
-                    "Use confirm_only=true with the same identity and scope before working."
-                )
+                return mutation.unknown(_unconfirmed(task_id, replaced))
             return mutation.unknown(f"claim '{task_id}': no response from the hub")
         if reply.get("type") == MessageType.CLAIM_GRANTED:
             return mutation.finished(f"claim granted: '{task_id}' ({where})")
