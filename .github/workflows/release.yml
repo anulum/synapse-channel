@@ -26,6 +26,7 @@ jobs:
     # this job. The tag is derived from the published commit below instead.
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       actions: write
       contents: write

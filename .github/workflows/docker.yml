@@ -65,6 +65,7 @@ jobs:
   image:
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: read
       # The image's vulnerability findings go to code scanning on pushes.
@@ -154,6 +155,7 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v'))
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     outputs:
@@ -188,6 +190,7 @@ jobs:
     needs: release-state
     if: needs.release-state.outputs.state == 'new'
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       actions: read
       artifact-metadata: write
@@ -400,6 +403,7 @@ jobs:
     # tag on two registry generations; the API path is covered by the tool's tests.
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     strategy:
@@ -466,6 +470,7 @@ jobs:
     # (`synapse health`) to pass. Proves the compose file and the image's default
     # hub command still start a reachable hub, not only that the image builds.
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:

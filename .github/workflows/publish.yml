@@ -39,6 +39,7 @@ jobs:
     # same importable package with no partial test tree — publication blocks on it.
     needs: build-release
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -82,6 +83,7 @@ jobs:
   publish:
     needs: [build-release, integrity]
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     environment: pypi
     permissions:
       actions: read

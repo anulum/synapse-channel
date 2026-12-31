@@ -23,6 +23,7 @@ jobs:
   build:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -196,6 +197,7 @@ jobs:
     # signed, so a payload that does not reproduce is never published.
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -293,6 +295,7 @@ jobs:
     needs: [build, reproduce, compare]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       actions: read
       artifact-metadata: write
