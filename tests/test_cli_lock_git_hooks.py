@@ -34,7 +34,7 @@ from synapse_channel.core.auth import TokenAuthenticator
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
-from test_cli_lock_process import _assert_absent
+from test_cli_lock_process import _assert_reaped
 
 _PUBLISH_PID = (
     "pid_file = sys.argv[1]; "
@@ -368,7 +368,7 @@ async def test_runner_shutdown_during_process_cleanup_does_not_hang(
             )
             assert await asyncio.wait_for(process.wait(), timeout=HANG_GUARD_SECONDS) == 0
             assert "shutdown-mutex" not in hub.state.claims
-            _assert_absent(int(pid_path.read_text()))
+            _assert_reaped(int(pid_path.read_text()))
 
 
 @pytest.mark.asyncio
@@ -536,7 +536,7 @@ async def test_runner_shutdown_retries_cancelled_release_cleanup(
             assert await asyncio.wait_for(process.wait(), timeout=HANG_GUARD_SECONDS) == 0
         assert finished.read_text(encoding="utf-8") == "finished"
         assert hub.state.claims["release-shutdown-mutex"].owner == "release-shutdown-owner"
-        _assert_absent(int(ready.read_text(encoding="utf-8")))
+        _assert_reaped(int(ready.read_text(encoding="utf-8")))
 
 
 @pytest.mark.asyncio
@@ -589,7 +589,7 @@ async def test_cancelled_command_is_reaped_before_mutex_release(
                 os.kill(pid, 0)
             with pytest.raises(asyncio.CancelledError):
                 await asyncio.wait_for(task, timeout=HANG_GUARD_SECONDS)
-            _assert_absent(pid)
+            _assert_reaped(pid)
             assert "cancel-mutex" not in hub.state.claims
 
 

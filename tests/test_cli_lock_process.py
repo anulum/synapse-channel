@@ -54,31 +54,6 @@ _LEAVE_A_DESCENDANT_AND_END = (
 
 
 def _assert_reaped(pid: int) -> None:
-    """The recorded child is no longer a live process.
-
-    ``os.kill(pid, 0)`` is the POSIX existence probe. Windows rejects signal 0
-    whether or not the process exists, so the probe there reads the exit status.
-    """
-    if sys.platform != "win32":
-        with pytest.raises(ProcessLookupError):
-            os.kill(pid, 0)
-        return
-    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-    kernel.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
-    kernel.OpenProcess.restype = ctypes.c_void_p
-    kernel.GetExitCodeProcess.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
-    kernel.GetExitCodeProcess.restype = ctypes.c_int
-    kernel.CloseHandle.argtypes = [ctypes.c_void_p]
-    kernel.CloseHandle.restype = ctypes.c_int
-    handle = kernel.OpenProcess(0x1000, False, pid)
-    assert handle
-    status = ctypes.c_uint32()
-    assert kernel.GetExitCodeProcess(handle, ctypes.byref(status))
-    kernel.CloseHandle(handle)
-    assert status.value != 259
-
-
-def _assert_absent(pid: int) -> None:
     """The process id no longer names a live process.
 
     A Windows process that has already been reaped cannot be opened, and that
