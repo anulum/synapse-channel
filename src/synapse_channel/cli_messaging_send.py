@@ -378,7 +378,7 @@ async def _send(
             and data.get("sender") == SENDER_HUB
             and data.get("target") == sender_name
             and data.get("client_msg_id") == client_msg_id
-            and data.get("message_target") == target
+            and data.get("message_target") in (target, waiter_owner(target))
             and isinstance(data.get("delivered"), bool)
         ):
             receipts.append(data)

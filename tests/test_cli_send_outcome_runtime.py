@@ -298,3 +298,18 @@ async def test_repeated_target_flags_deliver_to_every_named_recipient(tmp_path: 
                 assert chats[0].payload["target"] == "RECIPIENT-A,RECIPIENT-B"
             finally:
                 await close_agents(first, second)
+
+
+@pytest.mark.parametrize("receiver", ["P/seat-rx", "P/seat-pane-rx"])
+async def test_mail_to_a_receiver_name_is_confirmed_under_its_seat(receiver: str) -> None:
+    """The hub renames such a target to the seat; the sender still knows its receipt."""
+    async with running_hub(SynapseHub()) as (_hub, uri):
+        waiter = await connect_agent(receiver, uri)
+        try:
+            args = ("send", "to-a-receiver", "--name", "SENDER", "--target", receiver)
+            sent = await asyncio.to_thread(run_cli, *args, "--require-recipient", uri=uri)
+        finally:
+            await close_agents(waiter)
+
+    assert sent.returncode == 0, sent.output
+    assert "delivered to P/seat" in sent.stdout
