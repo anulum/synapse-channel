@@ -97,6 +97,7 @@ _STRING_ENUMS = (
 """Enums that preserve qualified member text from older releases."""
 
 _VALUE_TEXT_ENUMS = (
+    ("synapse_channel.core.wake_marks", "WakeMark", "NOTICE", "notice"),
     ("synapse_channel.guardrail_policy", "Action", "SANITIZE", "sanitize"),
     ("synapse_channel.participants.routing_pace", "PaceBand", "NORMAL", "normal"),
     ("synapse_channel.participants.routing_policy", "AccountKind", "HOSTED_API", "hosted_api"),
