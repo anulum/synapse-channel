@@ -23,13 +23,16 @@ The base is the push's previous tip, or ``HEAD^`` for a pull request's merge
 commit. An all-zero base (a newly created branch) is anchored at the merge base
 with the default branch. The base's sources are read with ``git archive``, so the
 repository is never written. A base that cannot be resolved, or a side that
-cannot be loaded, fails closed. Exit status: 0 when every break is declared, 1 when one is
-not, 2 when the comparison could not be made.
+cannot be loaded, fails closed. So does a griffe other than the one in the development
+lock, because another version finds other breaks in the same code. Exit status: 0
+when every break is declared, 1 when one is not, 2 when the comparison could not be
+made.
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
 import io
 import re
 import subprocess
@@ -52,10 +55,14 @@ FRAGMENTS = "changelog.d"
 DECLARING_FRAGMENTS = (".changed.md", ".removed.md")
 """The fragment name endings whose text can declare a break."""
 
+LOCK = Path(__file__).resolve().parents[1] / ".github/requirements/requirements-dev.txt"
+"""The development lock, which names the griffe that CI compares with."""
+
 UNRELEASED = "Unreleased"
 """The heading of the changes that no version has yet."""
 
 _RELEASE_HEADING = re.compile(r"^## \[(?P<name>[^\]]*)\]?")
+_LOCKED_GRIFFE = re.compile(r"^griffelib==([^\s\\;]+)", re.MULTILINE)
 _SECTION_HEADING = re.compile(r"^### (?P<name>.+?)\s*$")
 
 
@@ -83,6 +90,39 @@ class ApiBreak:
     kind: str
     old: str
     new: str
+
+
+def require_locked_griffe(lock: Path) -> str:
+    """Return the version of griffe that runs, or refuse one that the lock does not name.
+
+    Parameters
+    ----------
+    lock : Path
+        A requirements file that pins ``griffelib``.
+
+    Returns
+    -------
+    str
+        The version that is both installed and locked.
+
+    Raises
+    ------
+    ApiBreakRefusal
+        When the file cannot be read or pins no griffe, or another one is installed.
+    """
+    try:
+        pinned = _LOCKED_GRIFFE.search(lock.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError) as error:
+        raise ApiBreakRefusal(f"the lock cannot be read: {error}") from error
+    if pinned is None:
+        raise ApiBreakRefusal(f"{lock} pins no griffelib")
+    running = importlib.metadata.version("griffelib")
+    if running != pinned[1]:
+        raise ApiBreakRefusal(
+            f"griffelib {running} is installed and {pinned[1]} is locked; put the project's "
+            "development environment first on PATH"
+        )
+    return running
 
 
 def declaring_text(changelog: str, name: str = UNRELEASED) -> str:
@@ -383,7 +423,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--package", default="synapse_channel")
     parser.add_argument("--search", default="src")
     parser.add_argument("--root", type=Path, default=Path.cwd())
+    parser.add_argument("--lock", type=Path, default=LOCK, help="The file that pins griffelib.")
     args = parser.parse_args(argv)
+    try:
+        require_locked_griffe(args.lock)
+    except ApiBreakRefusal as error:
+        print(f"api-breaks: refused: {error}", file=sys.stderr)
+        return EXIT_REFUSED
     return check(args.root, args.base, args.default_branch, args.package, args.search)
 
 

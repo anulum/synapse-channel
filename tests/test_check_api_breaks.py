@@ -16,6 +16,7 @@ a base, package or fragment that cannot be read refuses with status 2.
 
 from __future__ import annotations
 
+import importlib.metadata
 import os
 import re
 import subprocess
@@ -74,6 +75,13 @@ def _repository(tmp_path: Path, changelog: str, source: str = CHANGED_SOURCE) ->
 def _run(root: Path, base: str, default_branch: str = "main") -> int:
     """Run the gate on ``pkg`` and return its exit status."""
     return gate.check(root, base, default_branch, "pkg", "src")
+
+
+def _lock(tmp_path: Path, content: str) -> Path:
+    """Write a requirements file and return its path."""
+    path = tmp_path / "lock.txt"
+    path.write_text(content, encoding="utf-8")
+    return path
 
 
 def _unreleased(section: str, entry: str) -> str:
@@ -348,8 +356,29 @@ def test_a_missing_changelog_refuses(tmp_path: Path) -> None:
 
 def test_main_reads_the_command_line(tmp_path: Path) -> None:
     root, base = _repository(tmp_path, "# Changelog\n\n## [Unreleased]\n")
-    argv = ["--base", base, "--default-branch", "main", "--package", "pkg"]
+    lock = _lock(tmp_path, f"griffelib=={importlib.metadata.version('griffelib')} \\\n")
+    argv = ["--base", base, "--default-branch", "main", "--package", "pkg", "--lock", str(lock)]
     assert gate.main([*argv, "--search", "src", "--root", str(root)]) == gate.EXIT_UNDECLARED
+
+
+@pytest.mark.parametrize(
+    ("content", "reason"),
+    [
+        ("griffelib==0.0.1 \\\n", "0.0.1 is locked"),
+        ("not-griffelib==2.5.0 \\\n", "pins no griffelib"),
+        (None, "the lock cannot be read"),
+    ],
+    ids=["another", "none", "missing"],
+)
+def test_a_griffe_that_the_lock_does_not_name_refuses(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], content: str | None, reason: str
+) -> None:
+    root, base = _repository(tmp_path, "# Changelog\n", BASE_SOURCE)
+    lock = tmp_path / "lock.txt" if content is None else _lock(tmp_path, content)
+    argv = ["--base", base, "--package", "pkg", "--root", str(root), "--lock", str(lock)]
+    assert gate.main(argv) == gate.EXIT_REFUSED
+    shown = capsys.readouterr()
+    assert (reason in shown.err, shown.out) == (True, "")
 
 
 def test_the_lint_job_runs_the_gate_against_the_push_base() -> None:

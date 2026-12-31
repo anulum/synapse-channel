@@ -710,7 +710,9 @@ installed authority, migration exclusion or recovery custody.
   what a caller must change. The commit that prepares a release moves the
   fragments into the section of its version; the same text counts there until
   the version has its tag. Run it locally with
-  `python tools/check_api_breaks.py --base origin/main`.
+  `python tools/check_api_breaks.py --base origin/main`. It refuses to compare with
+  another griffe than the one in the development lock, so put that environment
+  first on `PATH`, for a push too.
 - **Semgrep.** `tools/semgrep/synapse.yml` holds invariants the code keeps:
   no shell, no `eval`, no pickle-style loading, no switched-off TLS
   verification and the rest listed there. A new rule comes with `ruleid:` and
