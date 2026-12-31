@@ -10,7 +10,7 @@
 
 Strong release provenance records *which* artifact was built; it does not prove
 the artifact works. A sdist that ships ``test_*.py`` modules without their
-helpers (external review finding 7), or that omits a package module the wheel
+helpers (review finding 7), or that omits a package module the wheel
 carries, passes every provenance step and still installs a broken tree.
 
 This check is the artifact-content half of the release integrity gate: it
