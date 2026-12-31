@@ -565,7 +565,7 @@ The official MCP Registry's published versions are immutable. On 2026-12-28,
 an exact-name registry query reported `0.99.81` as active and latest, and PyPI
 served the wheel and the source archive of the same version. This is a dated
 publication snapshot, not qualification of later local commits. In-tree metadata
-names `0.99.83`; validate the exact cut and artifact separately.
+names `0.99.84`; validate the exact cut and artifact separately.
 Registry metadata does not automatically follow PyPI or this repository, so
 every release remains incomplete until the registry query returns the cut
 version. Check live publication rather than inferring it from local metadata.

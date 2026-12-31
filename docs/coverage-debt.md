@@ -8,16 +8,16 @@ Contact: www.anulum.li | protoscience@anulum.li
 SYNAPSE CHANNEL — files below 100 % real coverage
 -->
 
-# SYNAPSE CHANNEL main at 67b503bc: files below 100 % real coverage
+# SYNAPSE CHANNEL main at 66b2cbda: files below 100 % real coverage
 
 This page lists every file of SYNAPSE CHANNEL main below 100 % real coverage, as measured by the hosted coverage report.
 
-- **Source:** `67b503bc8555b5015daaf4619cf9cf5887d43887`.
-- **Measured by:** the hosted combined Linux and Windows coverage report. [CI run 52689529373](https://github.com/anulum/synapse-channel/actions/runs/52689529373)
-- **Report SHA-256:** `6b4de20cb207fd25d42b988fb7f1eb6e66cc7d02817cdefb29bfe18b7e056441` for `coverage.json`.
-- **Totals:** 99.95278 % covered.
-  - Statements: 124649, of which 56 are missing.
-  - Branches: 34204, of which 19 are missing and 5 are partial.
+- **Source:** `66b2cbdaad47a6ff32a0a9c41d72bf9c77692bec`.
+- **Measured by:** the hosted combined Linux and Windows coverage report. [CI run 52941077957](https://github.com/anulum/synapse-channel/actions/runs/52941077957)
+- **Report SHA-256:** `360462bf0b295b1c8bcc145b493cde9988a5196a3a0617ebb7ec9aebaeadec27` for `coverage.json`.
+- **Totals:** 99.95282 % covered.
+  - Statements: 124767, of which 56 are missing.
+  - Branches: 34226, of which 19 are missing and 5 are partial.
 - **Files below 100 %:** 7.
 
 Each publication updates this list from the complete hosted report. The

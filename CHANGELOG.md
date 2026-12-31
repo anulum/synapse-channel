@@ -24,6 +24,91 @@ writes them here as the new version's section.
 
 <!-- towncrier release notes start -->
 
+## [0.99.84] - 2026-12-31
+
+Synapse Channel 0.99.84 repairs what a journal says about leases and brings lost mail to
+its seat. A lease that runs out under a running hub leaves a row in the journal, so a
+reader no longer takes an ended claim for an open one. A message for the send-only name
+of a seat, `<seat>-tx`, reaches that seat instead of a mailbox that nobody reads. A
+sender can mark a message as a report that expects nothing, on the command line and
+through the MCP server. Restored tmux panes know their own session again.
+`synapse compact` can remove outbox rows that were settled long ago and keeps every
+event. A few internal names behind the lease rows are gone; they stand under Removed.
+The stored files keep their format.
+
+### Added
+
+- **A sender can say that a message expects nothing.** `synapse send --notice` marks a
+  report beside `--expect-ack`, which marks a request. With
+  `SYNAPSE_WAKE_OBSERVATIONS_DIR` set, `synapse wait` and `synapse arm` write one
+  owner-only row for each wake with the numbers, senders and marks of its messages,
+  never their text, so an operator can count the wakes that brought notices alone.
+  Delivery and wakes stay as they were.
+- **The message tool of the MCP server says what its sender expects.** `synapse_send`
+  takes `expects`: `reply` marks a request as `synapse send --expect-ack` does, and
+  `nothing` a report as `--notice` does. Without it a message carries no mark, as
+  before.
+
+### Changed
+
+- **A tight allowance no longer lowers the effort of work with a stated risk.**
+  `synapse models recommend --risk high` could name one step less than the task class
+  sets for that risk when little allowance was left. The effort of the class is the
+  least now whenever a risk is stated. Without a risk the default effort still moves
+  one step down, and plenty of allowance still raises it.
+
+### Removed
+
+- **Internals behind the row of an ended lease.** These are gone:
+  `synapse_channel.core.state.SynapseState.pop_due_leases`,
+  `synapse_channel.core.state.SynapseState.clear_lapse_holds`,
+  `synapse_channel.core.state.SynapseState.hold_lapse`,
+  `synapse_channel.core.state.SynapseState.requeue_lease` and
+  `synapse_channel.core.state_leases.LeaseIndex.held`. The state drops an ended lease by
+  itself now: read `SynapseState.unrecorded_lapses()`, and call
+  `SynapseState.forget_lapse()` once the release is written.
+  `synapse_channel.core.lease_lapse.lapse_already_journaled` takes such an entry instead
+  of a `TaskClaim`. `synapse_channel.cli_messaging_send._send` takes `mark` in place of
+  `expect_ack`: pass `synapse_channel.core.wake_marks.ACK_FIELD` for a request.
+
+### Fixed
+
+- **A lease that runs out is written into the journal.** The hub was meant to write a
+  release with the cause `lease_lapsed` before it forgets such a claim, but it compared
+  the end of the lease with its monotonic clock, so on a real host no lease was ever
+  due and the claim left without a row. The hub asks the clock by which the leases end
+  now. A claim still ends at once for everybody; its row follows with the next frame that
+  the hub reads, and always before the next claim of the same task. A replay no longer
+  lets such a row end a later claim. The search for an earlier row of the same lease
+  reads the newest releases instead of all of them. A lease that ran out while no hub
+  was running, or in a journal written before, has no row: it has ended when its
+  `lease_expires_at` has passed.
+- **Restored tmux panes keep their own `TMUX` and `TMUX_PANE`, and `synapse label` keeps a
+  stored group across same-project updates when no profile file exists.** `synapse
+  worker-session --restore` starts the pane behind `env -i` so server-level redirects cannot
+  leak in, which also dropped the new pane's own `TMUX` and `TMUX_PANE`; the launch command
+  now passes the newly created pane's `TMUX` and `TMUX_PANE` across `env -i` without copying
+  the restorer's outer tmux environment, so `synapse label` works inside restored panes
+  without `--session` and `seat-hold` records the pane identifier. In `synapse label`,
+  re-declaring `--identity` for the same project when no profile file exists now keeps the
+  group and abbreviation already stored on the session, while an existing profile file that
+  omits the project or a switch to a different unlisted project clears them.
+- **Send-sidecar mail routing and settled-outbox compaction.** Mail addressed to an
+  ephemeral `-tx` send sidecar (`<seat>-tx`, `<project>-tx`, or `<project>/<role>-tx`)
+  now routes to its owning mailbox in reads, directed wakes, and pending counts; send
+  sidecars no longer accrue standalone rows in `mailbox_pending_counts`, map to their
+  owning seat during presence snapshots, and have pre-existing `-tx` counter rows pruned
+  on open while refreshing affected owner counts without a full re-walk. `synapse compact
+  --settled-outbox-seconds S`, `RetentionPolicy.settled_outbox_retention_seconds`, and
+  `EventStore.compact_settled_outboxes` prune already-settled `operation_outbox` and
+  `delivery_receipt_outbox` rows older than the replay window and report both removal
+  counts while leaving pending outbox rows, `events`, `operations`, and `delivery_receipts`
+  intact.
+- **`synapse send` confirms mail to a receiver name.** A message to `<seat>-rx` or
+  `<seat>-pane-rx` reached the seat, but the command ended with `delivery unknown` and exit
+  status 3, because the hub names the seat in its receipt. The command accepts the receipt
+  under both names now.
+
 ## [0.99.83] - 2026-12-30
 
 Synapse Channel 0.99.83 closes gaps around approvals, credentials and Git. An author can
