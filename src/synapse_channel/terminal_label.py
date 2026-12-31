@@ -174,8 +174,8 @@ def default_profile_path() -> Path:
     return Path(base) / "synapse" / PROFILE_FILENAME
 
 
-def load_profile(path: Path | None = None) -> tuple[Group, ...]:
-    """Read the groups of the profile file; a missing file gives no groups.
+def read_profile(path: Path | None = None) -> tuple[Group, ...] | None:
+    """Read the groups of the profile file, or return ``None`` when no file exists.
 
     The file is JSON: ``{"groups": {"<full name>": {"abbreviation": "…",
     "projects": ["…"]}}}``. ``abbreviation`` may be left out and is then derived.
@@ -187,8 +187,9 @@ def load_profile(path: Path | None = None) -> tuple[Group, ...]:
 
     Returns
     -------
-    tuple[Group, ...]
-        The groups; none when the file is missing.
+    tuple[Group, ...] | None
+        The groups when the profile file exists (possibly empty), or ``None``
+        when no profile file exists at the target path.
 
     Raises
     ------
@@ -199,7 +200,7 @@ def load_profile(path: Path | None = None) -> tuple[Group, ...]:
     try:
         text = source.read_text(encoding="utf-8")
     except FileNotFoundError:
-        return ()
+        return None
     except (OSError, UnicodeDecodeError) as exc:
         raise ProfileError(f"cannot read {source}: {exc}") from exc
     try:
@@ -227,6 +228,28 @@ def load_profile(path: Path | None = None) -> tuple[Group, ...]:
             )
         )
     return tuple(found)
+
+
+def load_profile(path: Path | None = None) -> tuple[Group, ...]:
+    """Read the groups of the profile file; a missing file gives no groups.
+
+    The file is JSON: ``{"groups": {"<full name>": {"abbreviation": "…",
+    "projects": ["…"]}}}``. ``abbreviation`` may be left out and is then derived.
+    Propagates :class:`ProfileError` from :func:`read_profile` when the file
+    exists but cannot be read as that shape.
+
+    Parameters
+    ----------
+    path : Path | None, default=None
+        Profile file; ``None`` uses the default path.
+
+    Returns
+    -------
+    tuple[Group, ...]
+        The groups; none when the file is missing.
+    """
+    loaded = read_profile(path)
+    return () if loaded is None else loaded
 
 
 def seat_of(connection_name: str) -> str:

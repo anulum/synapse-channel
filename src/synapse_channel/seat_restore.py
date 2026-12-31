@@ -36,9 +36,12 @@ redirected ``SYN_HOME`` or ``XDG_STATE_HOME``. So the pane's command is
 ``env -i`` followed by a fixed list of names (:data:`ENV_PASSED`, any
 ``LC_*``, and the paths in :data:`ENV_PATHS` when they are absolute and outside
 every git work tree and coordination tree), with values taken from this
-process's environment, never from the server. ``SYN_IDENTITY`` and
-``SYN_PROJECT`` name the seat. The hub token never travels in the environment
-or on a command line: the holder reads it from ``--token-file``.
+process's environment, never from the server. Caller ``TMUX`` and ``TMUX_PANE``
+are never copied; the tmux launch command forwards the newly created pane's own
+``TMUX`` and ``TMUX_PANE`` across ``env -i`` so the holder and ``synapse label``
+know their own pane. ``SYN_IDENTITY`` and ``SYN_PROJECT`` name the seat. The hub
+token never travels in the environment or on a command line: the holder reads it
+from ``--token-file``.
 """
 
 from __future__ import annotations
@@ -166,8 +169,10 @@ def pane_environment(environ: Mapping[str, str], identity: str) -> list[str]:
     """Return the ``NAME=value`` words the pane's ``env -i`` sets, in a fixed order.
 
     The listed part of ``environ`` (:func:`allowed_environ`), the seat's
-    ``SYN_IDENTITY`` and ``SYN_PROJECT``, and :data:`PANE_SETTINGS`. A hub token
-    is never among them.
+    ``SYN_IDENTITY`` and ``SYN_PROJECT``, and :data:`PANE_SETTINGS`. Caller
+    ``TMUX`` and ``TMUX_PANE`` values are omitted here; the tmux launch command
+    forwards the new pane's own ``TMUX`` and ``TMUX_PANE`` across ``env -i``.
+    A hub token is never among them.
     """
     env, _dropped = allowed_environ(environ)
     project = environ.get("SYN_PROJECT", "").strip() or identity.partition("/")[0]

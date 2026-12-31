@@ -30,6 +30,7 @@ from typing import Any
 import pytest
 
 import synapse_channel
+from cli_e2e_helpers import run_cli
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from stepping_clock import SteppingClock
@@ -69,6 +70,7 @@ from synapse_channel.seat_restore import (
     wait_for_marker,
 )
 from synapse_channel.session_ledger_collect import children, descendants, read_procs
+from synapse_channel.terminal_label_tmux import stored_details
 
 NONCE = "nonce-0002"
 
@@ -517,11 +519,21 @@ def _has_session(tmux_bin: str, session: str) -> bool:
     return found.returncode == 0
 
 
-async def _restore(tmp_path: Path, tmux_bin: str, uri: str, ready: list[Sequence[str]]) -> int:
+async def _restore(
+    tmp_path: Path,
+    tmux_bin: str,
+    uri: str,
+    ready: list[Sequence[str]],
+    *,
+    extra_env: dict[str, str] | None = None,
+) -> int:
     def after_ready(pane: Sequence[str]) -> int:
         ready.append(pane)
         return 0
 
+    pane_env = {"XDG_RUNTIME_DIR": str(tmp_path)}
+    if extra_env:
+        pane_env.update(extra_env)
     return await asyncio.to_thread(
         start_restored_seat,
         identity="T/seat",
@@ -533,7 +545,7 @@ async def _restore(tmp_path: Path, tmux_bin: str, uri: str, ready: list[Sequence
         token_file=None,
         tmux_bin=tmux_bin,
         synapse_bin=_synapse_wrapper(tmp_path),
-        env={"XDG_RUNTIME_DIR": str(tmp_path)},
+        env=pane_env,
         after_ready=after_ready,
     )
 
@@ -758,5 +770,54 @@ async def test_a_pane_restored_into_a_server_with_redirects_gets_none_of_them(
             agent = await asyncio.to_thread(_agent_environ, private_tmux, "synapse-T_seat", "sleep")
             assert "SYN_HOME" not in agent and "XDG_STATE_HOME" not in agent
             assert agent["SYN_IDENTITY"] == "T/seat" and agent["SYNAPSE_AUTO_CONNECT"] == "0"
+        finally:
+            subprocess.run([private_tmux, "kill-session", "-t", "=synapse-T_seat"], check=False)
+
+
+async def test_a_restored_pane_gets_its_own_tmux_and_can_label_itself(
+    private_tmux: str, tmp_path: Path
+) -> None:
+    """A restored pane receives its own TMUX/TMUX_PANE across env -i and labels itself."""
+    ready: list[Sequence[str]] = []
+    caller_tmux = "/tmp/caller-outer-tmux,99999,0"
+    caller_pane = "%999"
+    async with running_hub() as (_hub, uri):
+        code = await _restore(
+            tmp_path,
+            private_tmux,
+            uri,
+            ready,
+            extra_env={"TMUX": caller_tmux, "TMUX_PANE": caller_pane},
+        )
+        assert code == 0 and len(ready) == 1
+        try:
+            agent = await asyncio.to_thread(_agent_environ, private_tmux, "synapse-T_seat", "sleep")
+            expected_pane = subprocess.run(
+                [private_tmux, "display-message", "-p", "-t", "=synapse-T_seat:", "#{pane_id}"],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.strip()
+            assert agent.get("TMUX") and agent["TMUX"] != caller_tmux
+            assert agent.get("TMUX_PANE") == expected_pane and expected_pane != caller_pane
+
+            labelled = await asyncio.to_thread(
+                run_cli,
+                "label",
+                f"--tmux-bin={private_tmux}",
+                "--focus=restored",
+                env={
+                    "TMUX": agent["TMUX"],
+                    "TMUX_PANE": agent["TMUX_PANE"],
+                    "SYN_IDENTITY": agent["SYN_IDENTITY"],
+                    "SYN_TERMINAL_IDENTITY": "",
+                    "SYNAPSE_TERMINAL_LABEL": "",
+                    "XDG_CONFIG_HOME": str(tmp_path / "no-profile"),
+                },
+            )
+            assert labelled.returncode == 0, labelled.output
+            assert labelled.stdout == "label and 4 status line(s) set\n"
+            details = stored_details(private_tmux, "synapse-T_seat", runner=subprocess.run)
+            assert details.seat == "T/seat" and details.focus == "restored"
         finally:
             subprocess.run([private_tmux, "kill-session", "-t", "=synapse-T_seat"], check=False)

@@ -35,7 +35,7 @@ from synapse_channel.terminal_label import (
     TerminalDetails,
     detail_fields,
     details_for,
-    load_profile,
+    read_profile,
     tab_label,
 )
 from synapse_channel.terminal_label_tmux import (
@@ -59,12 +59,18 @@ def _details(args: argparse.Namespace, session: str | None) -> TerminalDetails:
     ambient = os.environ.get("SYN_IDENTITY", "") if details.seat == NOT_DECLARED else ""
     identity = args.identity or ambient
     if identity and not args.refresh:
-        derived = details_for(identity, load_profile(Path(args.profile) if args.profile else None))
+        groups = read_profile(Path(args.profile) if args.profile else None)
+        derived = details_for(identity, () if groups is None else groups)
+        keep_group = (
+            groups is None and details.group != NOT_DECLARED and derived.project == details.project
+        )
         details = replace(
             details,
-            group=derived.group,
-            abbreviation=derived.abbreviation,
-            abbreviation_derived=derived.abbreviation_derived,
+            group=details.group if keep_group else derived.group,
+            abbreviation=details.abbreviation if keep_group else derived.abbreviation,
+            abbreviation_derived=(
+                details.abbreviation_derived if keep_group else derived.abbreviation_derived
+            ),
             project=derived.project,
             seat=derived.seat,
         )

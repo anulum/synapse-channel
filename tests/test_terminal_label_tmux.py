@@ -783,6 +783,106 @@ def test_the_command_labels_shows_adds_details_and_restores(
     assert server.options(name) == before
 
 
+def test_identity_without_profile_keeps_stored_group_and_unlisted_profile_clears_it(
+    server: Server, tmp_path: Path
+) -> None:
+    """Missing profile keeps stored group on same project; existing omitting profile clears it."""
+    name = server.session("work")
+    listed = tmp_path / "listed.json"
+    listed.write_text(
+        json.dumps(
+            {"groups": {_GROUP: {"abbreviation": "ACAACS", "projects": ["SYNAPSE-CHANNEL"]}}}
+        ),
+        encoding="utf-8",
+    )
+    other_only = tmp_path / "other.json"
+    other_only.write_text(
+        json.dumps({"groups": {"OTHER-GROUP": {"abbreviation": "OTH", "projects": ["OTHER"]}}}),
+        encoding="utf-8",
+    )
+    default_other_xdg = tmp_path / "xdg-other"
+    default_other = default_other_xdg / "synapse" / "terminal_label_profile.json"
+    default_other.parent.mkdir(parents=True)
+    default_other.write_text(other_only.read_text(encoding="utf-8"), encoding="utf-8")
+
+    missing_env = {
+        "SYNAPSE_TERMINAL_LABEL": "",
+        "XDG_CONFIG_HOME": str(tmp_path / "no-profile"),
+    }
+    base = ("label", f"--session={name}", f"--tmux-bin={server.tmux_bin}")
+
+    # 1. Seed group from an explicit profile listing SYNAPSE-CHANNEL (without focus yet).
+    seeded = run_cli(
+        *base, f"--profile={listed}", "--identity=SYNAPSE-CHANNEL/claude-7f3a", env=missing_env
+    )
+    assert seeded.returncode == 0, seeded.output
+    assert server.option(name, "set-titles-string") == "ACAACS"
+
+    # 2. Re-label same project with no profile file -> stored group is kept.
+    kept_run = run_cli(
+        *base, "--identity=SYNAPSE-CHANNEL/claude-7f3a-rx", "--focus=handoff", env=missing_env
+    )
+    assert kept_run.returncode == 0, kept_run.output
+    kept = stored_details(server.tmux_bin, name, runner=subprocess.run)
+    assert (kept.group, kept.abbreviation, kept.project, kept.focus) == (
+        _GROUP,
+        "ACAACS",
+        "SYNAPSE-CHANNEL",
+        "handoff",
+    )
+    assert server.option(name, "set-titles-string") == "ACAACS · SYNAPSE-CHANNEL"
+
+    # 3. Explicit profile file exists and omits SYNAPSE-CHANNEL -> group is cleared.
+    cleared_explicit = run_cli(
+        *base,
+        f"--profile={other_only}",
+        "--identity=SYNAPSE-CHANNEL/claude-7f3a",
+        env=missing_env,
+    )
+    assert cleared_explicit.returncode == 0, cleared_explicit.output
+    cleared = stored_details(server.tmux_bin, name, runner=subprocess.run)
+    assert (cleared.group, cleared.abbreviation, cleared.project) == (
+        NOT_DECLARED,
+        NOT_DECLARED,
+        "SYNAPSE-CHANNEL",
+    )
+    assert server.option(name, "set-titles-string") == "SYNAPSE-CHANNEL"
+
+    # 4. Re-seed, then omit --profile when default XDG profile omits the project -> cleared.
+    assert (
+        run_cli(
+            *base, f"--profile={listed}", "--identity=SYNAPSE-CHANNEL/claude-7f3a", env=missing_env
+        ).returncode
+        == 0
+    )
+    assert server.option(name, "set-titles-string") == "ACAACS · SYNAPSE-CHANNEL"
+    cleared_default = run_cli(
+        *base,
+        "--identity=SYNAPSE-CHANNEL/claude-7f3a",
+        env={"SYNAPSE_TERMINAL_LABEL": "", "XDG_CONFIG_HOME": str(default_other_xdg)},
+    )
+    assert cleared_default.returncode == 0, cleared_default.output
+    assert stored_details(server.tmux_bin, name, runner=subprocess.run).group == NOT_DECLARED
+    assert server.option(name, "set-titles-string") == "SYNAPSE-CHANNEL"
+
+    # 5. Re-seed, then switch to another unlisted project with no profile -> group is cleared.
+    assert (
+        run_cli(
+            *base, f"--profile={listed}", "--identity=SYNAPSE-CHANNEL/claude-7f3a", env=missing_env
+        ).returncode
+        == 0
+    )
+    switched = run_cli(*base, "--identity=OTHER/claude-7f3a", env=missing_env)
+    assert switched.returncode == 0, switched.output
+    after_switch = stored_details(server.tmux_bin, name, runner=subprocess.run)
+    assert (after_switch.group, after_switch.abbreviation, after_switch.project) == (
+        NOT_DECLARED,
+        NOT_DECLARED,
+        "OTHER",
+    )
+    assert server.option(name, "set-titles-string") == "OTHER"
+
+
 def test_label_profile_reports_an_overdepth_document(
     server: Server, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

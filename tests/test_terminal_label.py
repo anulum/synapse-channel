@@ -27,6 +27,7 @@ from synapse_channel.terminal_label import (
     details_for,
     inert,
     load_profile,
+    read_profile,
     seat_of,
     status_lines,
     tab_label,
@@ -212,6 +213,10 @@ def test_the_profile_gives_groups_with_declared_or_derived_abbreviations(tmp_pat
         Group("BARE", "B", True, ()),
     )
     assert load_profile(tmp_path / "absent.json") == ()
+    assert read_profile(tmp_path / "absent.json") is None
+    empty = tmp_path / "empty.json"
+    empty.write_text('{"groups": {}}', encoding="utf-8")
+    assert read_profile(empty) == ()
 
 
 @pytest.mark.parametrize(

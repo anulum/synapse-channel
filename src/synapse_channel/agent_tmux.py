@@ -395,6 +395,22 @@ def _bounded_native_command(
         raise ComposerError("native startup control command did not complete") from exc
 
 
+_CLEAN_PANE_EXEC = 'exec env -i ${TMUX:+"TMUX=$TMUX"} ${TMUX_PANE:+"TMUX_PANE=$TMUX_PANE"} "$@"'
+
+
+def _pane_launch_command(provider_env: Sequence[str], managed: Sequence[str]) -> str:
+    """Return the shell command passed to ``tmux new-session`` for a managed pane.
+
+    When ``managed`` starts with ``env -i`` (a restored seat behind its holder),
+    a single-quoted ``sh -c`` wrapper forwards the newly created pane's own
+    ``TMUX`` and ``TMUX_PANE`` across ``env -i`` safely under every login shell
+    (including ``fish``) without copying the restorer's outer tmux environment.
+    """
+    if tuple(managed[:2]) == ("env", "-i"):
+        return shlex.join(["env", *provider_env, "sh", "-c", _CLEAN_PANE_EXEC, "sh", *managed[2:]])
+    return shlex.join(["env", *provider_env, *managed])
+
+
 def _launch_tmux_session(
     config: AgentTmuxConfig,
     target: str,
@@ -403,7 +419,7 @@ def _launch_tmux_session(
     runner: CommandRunner,
 ) -> CompletedProcess[str]:
     """Create one new managed session under the caller's selected target."""
-    command = shlex.join(["env", *provider_env, *_managed_agent_command(config)])
+    command = _pane_launch_command(provider_env, _managed_agent_command(config))
     start_own_server(config.tmux_bin, runner=runner)
     return runner(
         [

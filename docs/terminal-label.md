@@ -85,7 +85,15 @@ A group without an `abbreviation` gets a derived one: the initials of its
 words, keeping a first word of at most four letters whole
 (`ACME-RESEARCH-AND-TOOLS` gives `ACME-RAT`). The status line marks it
 `derived`. Without a profile, or for a project no group lists, the group is
-`not declared` and the tab label starts with the project.
+`not declared` and the tab label starts with the project. When a later call
+passes `--identity` for the same project and no profile file exists, any group
+already stored on the session is kept; if a profile file exists and omits the
+project, or if `--identity` switches to another unlisted project, the group is
+cleared to `not declared`.
+
+Seats restored with `synapse worker-session --restore` inherit the new pane's
+own `TMUX` and `TMUX_PANE` across the clean pane environment, so `synapse label`
+resolves the session without `--session`.
 
 A profile file that exists but cannot be read as this shape is an error (exit
 status 2), not an empty profile. The same error applies to JSON nested
