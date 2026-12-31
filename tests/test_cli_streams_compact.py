@@ -14,7 +14,9 @@ from typing import Any
 
 import pytest
 
+from cli_e2e_helpers import run_cli
 from synapse_channel import cli, cli_streams
+from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import EventStore
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -26,6 +28,7 @@ def _compact_ns(**overrides: Any) -> argparse.Namespace:
         "max_checkpoints_per_task": None,
         "finding_grace_seconds": None,
         "drop_corrupt": False,
+        "settled_outbox_seconds": None,
         "floor_seq": None,
         "all": False,
         "past_feed_acks": False,
@@ -320,3 +323,90 @@ def test_cmd_compact_archives_digest_before_removing_settled_corrupt_row(
     assert [e.kind for e in reopened.read_all()] == ["compaction_floor"]
     assert reopened.corrupt_rows() == ()
     reopened.close()
+
+
+def test_cli_compact_settled_outbox_seconds_prunes_and_reports_counts(tmp_path: Path) -> None:
+    """``synapse compact --settled-outbox-seconds`` prunes old settled rows and reports counts."""
+    db = tmp_path / "outbox.db"
+    report = tmp_path / "outbox-report.html"
+    old_ts = 1_000.0
+    store = EventStore(db)
+    try:
+        old_op = store.commit_operation(
+            operation_key="P/s\x00claim\x00cli-old",
+            request_digest="d" * 64,
+            response={"accepted": True, "id": "cli-old"},
+            events=((EventKind.CLAIM, {"task_id": "T-cli", "owner": "P/s"}),),
+            intent={"family": "claim", "id": "cli-old"},
+        )
+        store.mark_operation_intent_delivered(old_op.operation.operation_key, "local:cli-old")
+        pending_op = store.commit_operation(
+            operation_key="P/s\x00claim\x00cli-pending",
+            request_digest="e" * 64,
+            response={"accepted": True, "id": "cli-pending"},
+            events=((EventKind.CLAIM, {"task_id": "T-cli-p", "owner": "P/s"}),),
+            intent={"family": "claim", "id": "cli-pending"},
+        )
+        store._conn.execute(
+            "UPDATE operations SET committed_at = ? WHERE operation_key IN (?, ?)",
+            (old_ts, old_op.operation.operation_key, pending_op.operation.operation_key),
+        )
+        store._conn.commit()
+        msg_seq = store.commit_delivery_receipt_request(
+            chat={"sender": "P/a", "target": "P/b", "payload": "cli-receipt"},
+            requested={
+                "sender": "P/a",
+                "target": "P/b",
+                "message_id": 1,
+                "client_msg_id": "cli-receipt",
+            },
+        )
+        notif_id = store.commit_delivery_receipt_transition(
+            kind="delivery_receipt_immediate",
+            payload={
+                "message_seq": msg_seq,
+                "sender": "P/a",
+                "target": "P/b",
+                "message_id": 1,
+                "delivered": True,
+            },
+            notification={"type": "delivery_receipt", "target": "P/a", "phase": "immediate"},
+            state="immediate_delivered",
+        )
+        store.mark_delivery_notification_attempt(notif_id, delivered=True)
+        store._conn.execute(
+            "UPDATE delivery_receipt_outbox SET delivered_at = ? WHERE notification_id = ?",
+            (old_ts, notif_id),
+        )
+        store._conn.commit()
+    finally:
+        store.close()
+
+    rejected = run_cli("compact", str(db), "--all", "--settled-outbox-seconds", "-5")
+    assert rejected.returncode == 2
+    assert "settled_outbox_retention_seconds" in rejected.stderr
+
+    ran = run_cli(
+        "compact",
+        str(db),
+        "--all",
+        "--settled-outbox-seconds",
+        "86400",
+        "--archive-report",
+        str(report),
+    )
+    assert ran.returncode == 0, ran.output
+    assert "1 settled operation outbox row(s), 1 settled receipt outbox row(s)" in ran.stdout
+    html = report.read_text(encoding="utf-8")
+    assert "1 settled operation outbox row(s), 1 settled receipt outbox row(s)" in html
+
+    reopened = EventStore(db)
+    try:
+        assert reopened.pending_operation_outbox_count() == 1
+        assert reopened._conn.execute("SELECT COUNT(*) FROM operation_outbox").fetchone()[0] == 1
+        assert (
+            reopened._conn.execute("SELECT COUNT(*) FROM delivery_receipt_outbox").fetchone()[0]
+            == 0
+        )
+    finally:
+        reopened.close()

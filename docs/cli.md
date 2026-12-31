@@ -2796,8 +2796,11 @@ deleted. `--past-feed-acks` compacts past every consumer. Both print the
 consumers passed. A run that removes a row, or passes a consumer,
 journals the floor it applied, and a feed page whose cursor lies below that floor
 reports the gap. `--archive-report PATH` writes an owner-only static HTML report
-from the pre-compaction event snapshot, then records the actual checkpoint and
-finding removal counts from the compaction run. A malformed stored row is read as
+from the pre-compaction event snapshot, then records the actual checkpoint,
+finding, corrupt-row, and settled-outbox removal counts from the compaction run.
+`--settled-outbox-seconds S` removes already-settled `operation_outbox` and
+`delivery_receipt_outbox` rows older than `S` seconds while keeping pending
+outbox rows, `events`, `operations`, and `delivery_receipts` intact. A malformed stored row is read as
 a safe `corrupt_event` marker containing its sequence, validation reasons, and a
 SHA-256 payload digest — never the raw stored payload. A hub recovered around any
 such row reports degraded health and refuses every mutation while keeping
@@ -5436,6 +5439,7 @@ option has no value unless you give one.
 | `work-state build` | `--tool-result` | `none` | Report of a tool; repeat it for each. |
 | `work-state build` | `--verified` | `none` | Subject and text of a statement that the receiver can check again; repeat it for each. |
 | `compact` | `--finding-grace-seconds` | `none` | Remove findings whose validity ended more than this many seconds ago. |
+| `compact` | `--settled-outbox-seconds` | `none` | Remove settled operation and delivery-receipt outbox rows older than this many seconds. |
 | `compact` | `--vacuum` | off | Give the freed pages back to the disk. It writes the whole database file again. |
 | `federation relay` | `--peer-token` | `none` | Token of a secured peer hub. |
 | `bundle export` | `--suite` | `ed25519` | Signature suite, `ed25519` or `ed25519+ml-dsa-65/v1`. |

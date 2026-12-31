@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import json
 import logging
+import math
+import time
 from collections.abc import Iterable
 from typing import Any
 
@@ -19,6 +21,8 @@ from synapse_channel.core.persistence_connection import StoreConnection
 
 logger = logging.getLogger("synapse_channel.core.persistence")
 _PRESENT_CHUNK = 400
+DEFAULT_SETTLED_OUTBOX_RETENTION_SECONDS = 86_400.0
+"""Default replay window (24 hours) before settled outbox rows are eligible for compaction."""
 
 
 class EventMaintenance:
@@ -92,6 +96,85 @@ class EventMaintenance:
         with self.storage.lock:
             self.storage.connection.commit()
             self.storage.connection.execute("VACUUM")
+
+    def compact_settled_outboxes(
+        self,
+        *,
+        retention_seconds: float = DEFAULT_SETTLED_OUTBOX_RETENTION_SECONDS,
+        now: float | None = None,
+        dry_run: bool = False,
+    ) -> tuple[int, int]:
+        """Prune settled outbox rows older than ``retention_seconds`` without touching ``events``.
+
+        Only already-settled rows are eligible: ``operation_outbox`` rows whose
+        ``receipt_id IS NOT NULL`` and whose parent ``operations.committed_at``
+        is at or before ``now - retention_seconds``, and ``delivery_receipt_outbox``
+        rows whose ``delivered_at IS NOT NULL`` and at or before that cutoff.
+        The append-only ``events`` table, ``operations`` replay table, and
+        ``delivery_receipts`` aggregates remain intact.
+
+        Parameters
+        ----------
+        retention_seconds : float, default=DEFAULT_SETTLED_OUTBOX_RETENTION_SECONDS
+            Age threshold in seconds; must be finite and non-negative.
+        now : float | None, default=None
+            Reference epoch timestamp in seconds; defaults to ``time.time()``.
+        dry_run : bool, default=False
+            Count eligible rows without deleting anything when ``True``.
+
+        Returns
+        -------
+        tuple[int, int]
+            ``(operation_outbox_removed, delivery_receipt_outbox_removed)``.
+
+        Raises
+        ------
+        ValueError
+            If ``retention_seconds`` is negative, boolean, or non-finite, or if
+            ``now`` is boolean or non-finite.
+        """
+        if (
+            isinstance(retention_seconds, bool)
+            or not isinstance(retention_seconds, (int, float))
+            or not math.isfinite(retention_seconds)
+            or retention_seconds < 0
+        ):
+            raise ValueError("settled outbox retention must be a non-negative finite number")
+        if now is None:
+            reference = time.time()
+        elif isinstance(now, bool) or not isinstance(now, (int, float)) or not math.isfinite(now):
+            raise ValueError("settled outbox reference timestamp must be a finite number")
+        else:
+            reference = float(now)
+        cutoff = reference - float(retention_seconds)
+        op_where = (
+            "FROM operation_outbox WHERE receipt_id IS NOT NULL "
+            "AND EXISTS (SELECT 1 FROM operations "
+            "WHERE operations.operation_key = operation_outbox.operation_key "
+            "AND operations.committed_at <= ?)"
+        )
+        receipt_where = (
+            "FROM delivery_receipt_outbox WHERE delivered_at IS NOT NULL AND delivered_at <= ?"
+        )
+        with self.storage.lock:
+            if dry_run:
+                op_count = int(
+                    self.storage.connection.execute(
+                        f"SELECT COUNT(*) {op_where}", (cutoff,)
+                    ).fetchone()[0]
+                )
+                receipt_count = int(
+                    self.storage.connection.execute(
+                        f"SELECT COUNT(*) {receipt_where}", (cutoff,)
+                    ).fetchone()[0]
+                )
+                return op_count, receipt_count
+            with self.storage.connection:
+                op_cursor = self.storage.connection.execute(f"DELETE {op_where}", (cutoff,))
+                receipt_cursor = self.storage.connection.execute(
+                    f"DELETE {receipt_where}", (cutoff,)
+                )
+            return max(0, int(op_cursor.rowcount)), max(0, int(receipt_cursor.rowcount))
 
     def sync_durable_tip(self, *, path: str, wait: bool = True) -> int | None:
         """Flush committed WAL frames to the main database file and return durable ``max_seq``.

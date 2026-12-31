@@ -844,15 +844,52 @@ def is_recipient(target: str, name: str, roles: Iterable[str] = ()) -> bool:
     project = name.split("/", 1)[0]
     role_names = tuple(roles)
     return any(
-        fnmatch.fnmatchcase(name, part)
-        or fnmatch.fnmatchcase(project, part)
-        or any(fnmatch.fnmatchcase(role, part) for role in role_names)
+        fnmatch.fnmatchcase(name, candidate)
+        or fnmatch.fnmatchcase(project, candidate)
+        or any(fnmatch.fnmatchcase(role, candidate) for role in role_names)
         for part in target_parts(cleaned)
+        for candidate in _target_candidates(part)
     )
 
 
 GLOB_CHARACTERS = frozenset("*?[")
 """The characters that make a target part a glob for :func:`fnmatch.fnmatchcase`."""
+
+SEND_TARGET_SUFFIX = "-tx"
+"""Suffix of the ephemeral send-only sidecar routed to its owning seat."""
+
+
+def send_target_part(part: str) -> str:
+    """Map a literal local ``<name>-tx`` target part to ``<name>``; leave others unchanged.
+
+    Parameters
+    ----------
+    part : str
+        One stripped, non-blank part of a comma-separated target.
+
+    Returns
+    -------
+    str
+        The owning seat or bare project name when ``part`` is a literal local
+        ``-tx`` sidecar address, otherwise ``part`` unchanged.
+    """
+    if (
+        len(part) <= len(SEND_TARGET_SUFFIX)
+        or not part.endswith(SEND_TARGET_SUFFIX)
+        or "@" in part
+        or GLOB_CHARACTERS.intersection(part)
+    ):
+        return part
+    owner = part[: -len(SEND_TARGET_SUFFIX)]
+    if not owner or owner.endswith("/") or owner != owner.strip():
+        return part
+    return owner
+
+
+def _target_candidates(part: str) -> tuple[str, ...]:
+    """Return ``part`` plus its owning name when ``part`` is a literal ``-tx`` target."""
+    owner = send_target_part(part)
+    return (part, owner) if owner != part else (part,)
 
 
 def _has_literal_project_segment(part: str) -> bool:
@@ -924,10 +961,11 @@ def is_directed(target: str, name: str, roles: Iterable[str] = ()) -> bool:
     return any(
         _has_literal_project_segment(part)
         and (
-            fnmatch.fnmatchcase(name, part)
-            or any(fnmatch.fnmatchcase(role, part) for role in role_names)
+            fnmatch.fnmatchcase(name, candidate)
+            or any(fnmatch.fnmatchcase(role, candidate) for role in role_names)
         )
         for part in (raw.strip() for raw in cleaned.split(",") if raw.strip())
+        for candidate in _target_candidates(part)
     )
 
 

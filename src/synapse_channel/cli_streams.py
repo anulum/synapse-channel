@@ -193,21 +193,8 @@ def _cmd_compact(args: argparse.Namespace) -> int:
                 file=sys.stderr,
             )
             return 2
-        try:
-            policy = RetentionPolicy(
-                max_checkpoints_per_task=args.max_checkpoints_per_task,
-                finding_grace_seconds=args.finding_grace_seconds,
-                drop_corrupt_rows=bool(args.drop_corrupt),
-            )
-        except ValueError as exc:
-            print(f"invalid retention policy: {exc}", file=sys.stderr)
-            return 2
-        if policy.is_noop:
-            print(
-                "compact needs a retention knob: --max-checkpoints-per-task N and/or "
-                "--finding-grace-seconds S and/or --drop-corrupt.",
-                file=sys.stderr,
-            )
+        policy = _build_retention_policy(args)
+        if policy is None:
             return 2
         archive_events = store.read_all() if args.archive_report else []
         feed = {
@@ -223,6 +210,29 @@ def _cmd_compact(args: argparse.Namespace) -> int:
         store.close()
     _report_compaction(args, archive_events, result)
     return 0
+
+
+def _build_retention_policy(args: argparse.Namespace) -> RetentionPolicy | None:
+    """Validate and return the retention policy from CLI arguments, or ``None`` on error."""
+    try:
+        policy = RetentionPolicy(
+            max_checkpoints_per_task=args.max_checkpoints_per_task,
+            finding_grace_seconds=args.finding_grace_seconds,
+            drop_corrupt_rows=bool(args.drop_corrupt),
+            settled_outbox_retention_seconds=getattr(args, "settled_outbox_seconds", None),
+        )
+    except ValueError as exc:
+        print(f"invalid retention policy: {exc}", file=sys.stderr)
+        return None
+    if policy.is_noop:
+        print(
+            "compact needs a retention knob: --max-checkpoints-per-task N and/or "
+            "--finding-grace-seconds S and/or --drop-corrupt and/or "
+            "--settled-outbox-seconds S.",
+            file=sys.stderr,
+        )
+        return None
+    return policy
 
 
 def _compact_with_archive(
@@ -296,7 +306,9 @@ def _report_compaction(
         f"compacted below seq {result.floor_seq}: removed "
         f"{result.checkpoints_removed} checkpoint(s), "
         f"{result.findings_removed} finding(s), "
-        f"{result.corrupt_rows_removed} corrupt row(s){vacuum_note}"
+        f"{result.corrupt_rows_removed} corrupt row(s), "
+        f"{result.operation_outbox_removed} settled operation outbox row(s), "
+        f"{result.delivery_receipt_outbox_removed} settled receipt outbox row(s){vacuum_note}"
     )
     if result.held_by_feed_acks:
         holders = ", ".join(f"{name} at {acked}" for name, acked in result.held_by_feed_acks)
@@ -439,6 +451,13 @@ def _add_compact_parser(subparsers: _SubParsers) -> None:
             "Explicitly remove quarantined rows at or below the settled floor; "
             "requires --archive-report."
         ),
+    )
+    compact_parser.add_argument(
+        "--settled-outbox-seconds",
+        type=float,
+        default=None,
+        metavar="S",
+        help="Remove settled operation and delivery-receipt outbox rows older than S seconds.",
     )
     _add_compact_floor_arguments(compact_parser)
     compact_parser.set_defaults(func=_cmd_compact)

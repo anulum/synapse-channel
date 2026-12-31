@@ -48,7 +48,8 @@ from synapse_channel.core.persistence_sqlcipher import (
     migrate_plaintext_to_sqlcipher,
     sqlcipher_available,
 )
-from synapse_channel.core.role_mailbox import addresses_role, mailbox_role
+from synapse_channel.core.protocol import is_directed, is_recipient, send_target_part
+from synapse_channel.core.role_mailbox import addresses_role, mailbox_role, pending_in_mailbox
 
 _IDENTITIES = ("P/ann", "P/bob", "Q/dee", "P", "role:P/reviewer")
 _TARGETS = (
@@ -927,5 +928,164 @@ def test_a_waiter_counter_is_pruned_once_and_a_restart_does_not_write_it_back(
         assert sidecar not in _counter_names(again)
         assert pane not in _counter_names(again)
         assert layout_version(again.storage.connection) == 1
+    finally:
+        again.close()
+
+
+def test_mail_to_send_sidecars_routes_to_owning_mailbox_in_reads_and_counts(
+    tmp_path: Path,
+) -> None:
+    """Mail to ``<seat>-tx``, ``<project>-tx``, and ``<role>-tx`` routes to its owner."""
+    assert send_target_part("P/agent-1-tx") == "P/agent-1"
+    assert send_target_part("P-tx") == "P"
+    assert send_target_part("-tx") == "-tx"
+    assert send_target_part("P/-tx") == "P/-tx"
+    assert send_target_part("P/agent-1 -tx") == "P/agent-1 -tx"
+    assert send_target_part("P/agent-1-tx@hub2") == "P/agent-1-tx@hub2"
+    assert send_target_part("P/agent-*-tx") == "P/agent-*-tx"
+
+    assert is_recipient("P/agent-1-tx", "P/agent-1")
+    assert not is_recipient("P/agent-1-tx", "P/agent-2")
+    assert is_recipient("P-tx", "P/agent-1")
+    assert is_directed("P/agent-1-tx", "P/agent-1")
+    assert not is_directed("P-tx", "P/agent-1")
+    assert is_directed("P-tx", "P")
+    assert addresses_role("P/coord-tx", "P/coord")
+    assert is_recipient("P/coord-tx", "P/agent-1", roles=("P/coord",))
+    assert is_directed("P/coord-tx", "P/agent-1", roles=("P/coord",))
+    assert pending_in_mailbox({"sender": "PEER", "target": "P/agent-1-tx"}, "P/agent-1")
+    assert pending_in_mailbox({"sender": "PEER", "target": "P/coord-tx"}, "role:P/coord")
+
+    path = tmp_path / "tx_routing.db"
+    owner = "P/agent-1"
+    tx = f"{owner}-tx"
+    role = "P/coord"
+    role_key = f"role:{role}"
+    role_tx = f"{role_key}-tx"
+    store = EventStore(path)
+    try:
+        seq_proj = _chat(store, sender="PEER", target="P-tx")
+        seq_seat = _chat(store, sender="PEER", target=tx)
+        seq_dedup = _chat(store, sender="PEER", target=f"{owner},{tx}")
+        seq_glob_dedup = _chat(store, sender="PEER", target=f"P/agent-?,{tx}")
+        seq_role = _chat(store, sender="PEER", target=f"{role}-tx")
+        seq_rx_tx = _chat(store, sender="PEER", target=f"{owner}-rx-tx")
+        assert seq_rx_tx > 0
+
+        tracker = MailboxPendingTracker(store)
+        tracker.learn_roles((role, f"{owner}-tx"))
+        tracker.advance(tx, seq_seat, source="test")
+        counts = tracker.snapshot((tx,), lambda _name: ())
+        assert counts is not None
+        assert tx not in counts
+        assert role_tx not in counts
+        assert "P-tx" not in counts
+        assert counts[owner] == 4  # seq_proj, seq_seat, seq_dedup (once), seq_glob_dedup (once)
+        assert counts[role_key] == 1
+        assert tracker.pending_count(tx) == 0
+        assert tracker.pending_count(role_tx) == 0
+        assert count_between(store.storage.connection, tx, 1, None) == 0
+        assert tx not in _counter_names(store)
+        assert role_tx not in _counter_names(store)
+        assert "P-tx" not in _counter_names(store)
+
+        # Reads match counts: pending_chats returns every routed -tx message for the seat & role.
+        seat_chats, _ = tracker.pending_chats(owner, through_seq=store.max_seq(), limit=20)
+        assert [event.seq for event in seat_chats] == [
+            seq_proj,
+            seq_seat,
+            seq_dedup,
+            seq_glob_dedup,
+        ]
+        role_chats, _ = tracker.pending_chats(role_key, through_seq=store.max_seq(), limit=20)
+        assert [event.seq for event in role_chats] == [seq_role]
+
+        # Live append & delete targeting <seat>-tx update the owner's stored counter in place.
+        seq_live = _chat(store, sender="PEER", target=tx)
+        tracker.observe_chat(seq_live, {"sender": "PEER", "target": tx})
+        assert tracker.pending_count(owner) == 5
+        assert store.delete((seq_live,)) == 1
+
+        # Acknowledging drains the routed -tx mail cleanly.
+        assert tracker.acknowledge(owner, seq_glob_dedup)
+        assert tracker.pending_count(owner) == 0
+        assert tracker.acknowledge(owner, seq_role, roles=(role,))
+        assert tracker.pending_count(role_key) == 0
+    finally:
+        store.close()
+
+
+def test_stale_tx_counters_prune_refresh_owner_counts_and_restart_writes_nothing(
+    tmp_path: Path,
+) -> None:
+    """Upgrading a store prunes stale ``-tx`` counters, refreshes owners, and stays quiet."""
+    path = tmp_path / "legacy_tx_upgrade.db"
+    owner = "P/agent-1"
+    tx = f"{owner}-tx"
+    owner_no_tx_counter = "P/agent-2"
+    role = "P/coord"
+    role_key = f"role:{role}"
+    role_tx = f"{role_key}-tx"
+    store = EventStore(path)
+    try:
+        _chat(store, sender="PEER", target=owner)
+        _chat(store, sender="PEER", target=tx)
+        _chat(store, sender="PEER", target="P-tx")
+        _chat(store, sender="PEER", target=f"{role}-tx")
+        seq_no_counter = _chat(store, sender="PEER", target=f"{owner_no_tx_counter}-tx")
+        _chat(store, sender="PEER", target="P/agent-?-tx")
+        tracker = MailboxPendingTracker(store)
+        tracker.learn_roles((role,))
+        tracker.snapshot((owner, owner_no_tx_counter), lambda _name: (role,))
+    finally:
+        store.close()
+
+    # Simulate a pre-upgrade hub.db where owner counters omitted -tx hits, P/agent-2-tx
+    # has hits without any -tx counter row, and stale -tx rows exist elsewhere.
+    raw = sqlite3.connect(path)
+    raw.execute(
+        "UPDATE mailbox_pending_counts SET pending = 1 WHERE identity = ?",
+        (owner,),
+    )
+    raw.execute(
+        "UPDATE mailbox_pending_counts SET pending = 0 WHERE identity IN (?, ?)",
+        (owner_no_tx_counter, role_key),
+    )
+    raw.execute(
+        "INSERT OR REPLACE INTO mailbox_pending_counts (identity, pending, watermark) "
+        "VALUES (?, 42, 0), (?, 7, 0), (?, 19, 0), (?, 5, 0), (?, 2, 0)",
+        (tx, "P-tx", role_tx, f"{owner}-rx-tx", "P/ghost-tx"),
+    )
+    raw.commit()
+    raw.close()
+
+    opened = EventStore(path)
+    try:
+        tracker = MailboxPendingTracker(opened)
+        names = _counter_names(opened)
+        assert tx not in names
+        assert "P-tx" not in names
+        assert role_tx not in names
+        assert f"{owner}-rx-tx" not in names
+        assert owner in names
+        assert tracker.pending_count(owner) == 3  # owner + tx + P-tx
+        assert tracker.pending_count(owner_no_tx_counter) == 2  # P/agent-2-tx + P-tx
+        assert tracker.pending_count(role_key) == 1
+        assert layout_version(opened.storage.connection) == 1
+    finally:
+        opened.close()
+
+    # Second open (restart) must perform zero writes, and acknowledging P/agent-2 drains cleanly.
+    again = EventStore(path)
+    try:
+        before = again.storage.connection.total_changes
+        tracker = MailboxPendingTracker(again)
+        assert again.storage.connection.total_changes == before
+        assert tracker.pending_count(owner) == 3
+        assert tracker.pending_count(owner_no_tx_counter) == 2
+        assert tracker.pending_count(role_key) == 1
+        assert layout_version(again.storage.connection) == 1
+        assert tracker.acknowledge(owner_no_tx_counter, seq_no_counter)
+        assert tracker.pending_count(owner_no_tx_counter) == 0
     finally:
         again.close()

@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 from pathlib import Path
 
 import pytest
@@ -357,3 +358,258 @@ def test_result_reports_the_honoured_floor(tmp_path: Path) -> None:
     result = compact(store, RetentionPolicy(max_checkpoints_per_task=1), floor_seq=7)
     store.close()
     assert result.floor_seq == 7
+
+
+# -- settled outbox compaction ------------------------------------------------
+
+
+@pytest.mark.parametrize("bad_retention", [True, -1.0, float("nan"), float("inf")])
+def test_settled_outbox_retention_rejects_invalid_values(
+    tmp_path: Path, bad_retention: float | bool
+) -> None:
+    with pytest.raises(ValueError, match="settled_outbox_retention_seconds"):
+        RetentionPolicy(settled_outbox_retention_seconds=bad_retention)
+    store = _store(tmp_path)
+    try:
+        with pytest.raises(ValueError, match="settled outbox retention"):
+            store.compact_settled_outboxes(retention_seconds=bad_retention)
+        with pytest.raises(ValueError, match="reference timestamp"):
+            store.compact_settled_outboxes(retention_seconds=86_400.0, now=float("nan"))
+        with pytest.raises(ValueError, match="reference timestamp"):
+            store.compact_settled_outboxes(retention_seconds=86_400.0, now=True)
+    finally:
+        store.close()
+
+
+def test_compact_prunes_only_old_settled_outboxes_and_keeps_events_and_replay_intact(
+    tmp_path: Path,
+) -> None:
+    """Settled outbox rows past 24h are pruned; events, operations, and pending rows stay."""
+    store = _store(tmp_path)
+    now = 2_000_000.0
+    old_ts = now - 90_000.0
+    recent_ts = now - 3_600.0
+    try:
+        old_op = store.commit_operation(
+            operation_key="P/s\x00claim\x00old",
+            request_digest="a" * 64,
+            response={"accepted": True, "id": "old"},
+            events=((EventKind.CLAIM, {"task_id": "T-old", "owner": "P/s"}),),
+            intent={"family": "claim", "id": "old"},
+        )
+        store.mark_operation_intent_delivered(old_op.operation.operation_key, "local:old")
+        recent_op = store.commit_operation(
+            operation_key="P/s\x00claim\x00recent",
+            request_digest="b" * 64,
+            response={"accepted": True, "id": "recent"},
+            events=((EventKind.CLAIM, {"task_id": "T-recent", "owner": "P/s"}),),
+            intent={"family": "claim", "id": "recent"},
+        )
+        store.mark_operation_intent_delivered(recent_op.operation.operation_key, "local:recent")
+        pending_op = store.commit_operation(
+            operation_key="P/s\x00claim\x00pending",
+            request_digest="c" * 64,
+            response={"accepted": True, "id": "pending"},
+            events=((EventKind.CLAIM, {"task_id": "T-pending", "owner": "P/s"}),),
+            intent={"family": "claim", "id": "pending"},
+        )
+        store._conn.execute(
+            "UPDATE operations SET committed_at = ? WHERE operation_key IN (?, ?)",
+            (old_ts, old_op.operation.operation_key, pending_op.operation.operation_key),
+        )
+        store._conn.execute(
+            "UPDATE operations SET committed_at = ? WHERE operation_key = ?",
+            (recent_ts, recent_op.operation.operation_key),
+        )
+        store._conn.commit()
+
+        # Delivery receipt outbox: one old settled, one recent settled, one pending.
+        for label, delivered_at in (
+            ("old-delivered", old_ts),
+            ("recent-delivered", recent_ts),
+            ("still-pending", None),
+        ):
+            msg_seq = store.commit_delivery_receipt_request(
+                chat={"sender": "P/a", "target": "P/b", "payload": label},
+                requested={
+                    "sender": "P/a",
+                    "target": "P/b",
+                    "message_id": 1,
+                    "client_msg_id": label,
+                },
+            )
+            notif_id = store.commit_delivery_receipt_transition(
+                kind="delivery_receipt_immediate",
+                payload={
+                    "message_seq": msg_seq,
+                    "sender": "P/a",
+                    "target": "P/b",
+                    "message_id": 1,
+                    "delivered": True,
+                },
+                notification={"type": "delivery_receipt", "target": "P/a", "phase": "immediate"},
+                state="immediate_delivered",
+            )
+            if delivered_at is not None:
+                store.mark_delivery_notification_attempt(notif_id, delivered=True)
+                store._conn.execute(
+                    "UPDATE delivery_receipt_outbox SET delivered_at = ? WHERE notification_id = ?",
+                    (delivered_at, notif_id),
+                )
+                store._conn.commit()
+
+        events_before = store.read_all()
+        policy = RetentionPolicy(settled_outbox_retention_seconds=86_400.0)
+        assert policy.is_noop is False
+
+        preview = compact(store, policy, floor_seq=store.max_seq(), now=now, dry_run=True)
+        assert preview.operation_outbox_removed == 1
+        assert preview.delivery_receipt_outbox_removed == 1
+        assert preview.settled_outboxes_removed == 2
+        assert preview.total_removed == 0
+        assert store._conn.execute("SELECT COUNT(*) FROM operation_outbox").fetchone()[0] == 3
+        assert (
+            store._conn.execute("SELECT COUNT(*) FROM delivery_receipt_outbox").fetchone()[0] == 3
+        )
+
+        applied = compact(store, policy, floor_seq=store.max_seq(), now=now)
+        assert applied.operation_outbox_removed == 1
+        assert applied.delivery_receipt_outbox_removed == 1
+        assert applied.settled_outboxes_removed == 2
+        assert applied.total_removed == 0
+
+        # No compaction_floor event was written and 100% of events remain intact.
+        assert store.read_all() == events_before
+        assert store.pending_operation_outbox_count() == 1
+        assert len(store.pending_delivery_notifications()) == 1
+
+        remaining_ops = {
+            row[0]
+            for row in store._conn.execute("SELECT operation_key FROM operation_outbox").fetchall()
+        }
+        assert remaining_ops == {
+            recent_op.operation.operation_key,
+            pending_op.operation.operation_key,
+        }
+        assert (
+            store._conn.execute("SELECT COUNT(*) FROM delivery_receipt_outbox").fetchone()[0] == 2
+        )
+        assert store._conn.execute("SELECT COUNT(*) FROM delivery_receipts").fetchone()[0] == 3
+
+        # Duplicate replay of the pruned operation still succeeds via the intact operations table.
+        replayed = store.commit_operation(
+            operation_key=old_op.operation.operation_key,
+            request_digest="a" * 64,
+            response={"accepted": False},
+            events=((EventKind.CLAIM, {"task_id": "ignored", "owner": "P/s"}),),
+            intent={"family": "claim"},
+        )
+        assert replayed.outcome == "replayed"
+        assert replayed.operation.response == {"accepted": True, "id": "old"}
+
+        # A second sweep at the same clock removes nothing.
+        assert store.compact_settled_outboxes(retention_seconds=86_400.0, now=now) == (0, 0)
+
+        # Single-table sweeps (operation-only, then receipt-only) and default wall-clock path.
+        store._conn.execute(
+            "UPDATE operations SET committed_at = ? WHERE operation_key = ?",
+            (old_ts, recent_op.operation.operation_key),
+        )
+        store._conn.commit()
+        assert store.compact_settled_outboxes(retention_seconds=86_400.0, now=now) == (1, 0)
+
+        store._conn.execute(
+            "UPDATE delivery_receipt_outbox SET delivered_at = ? WHERE delivered_at = ?",
+            (old_ts, recent_ts),
+        )
+        store._conn.commit()
+        assert store.compact_settled_outboxes(retention_seconds=86_400.0, now=now) == (0, 1)
+
+        # Default clock (now=None) sees no remaining settled rows.
+        assert store.compact_settled_outboxes(retention_seconds=86_400.0) == (0, 0)
+    finally:
+        store.close()
+
+
+def test_compact_settled_outboxes_commits_empty_sweep_and_rolls_back_on_error(
+    tmp_path: Path,
+) -> None:
+    """An empty sweep releases the SQLite lock, and a mid-sweep error rolls back cleanly."""
+    store = _store(tmp_path)
+    now = 2_000_000.0
+    old_ts = now - 90_000.0
+    try:
+        # 1. Empty sweep must commit so another connection can write immediately.
+        assert store.compact_settled_outboxes(retention_seconds=0.0, now=now) == (0, 0)
+        assert store._conn.in_transaction is False
+        other = sqlite3.connect(store.path, timeout=0.0)
+        try:
+            other.execute("BEGIN IMMEDIATE")
+            other.execute("COMMIT")
+        finally:
+            other.close()
+
+        # 2. Failure on the second DELETE must roll back the first DELETE and release the lock.
+        op = store.commit_operation(
+            operation_key="P/s\x00claim\x00rollback",
+            request_digest="f" * 64,
+            response={"accepted": True, "id": "rollback"},
+            events=((EventKind.CLAIM, {"task_id": "T-rb", "owner": "P/s"}),),
+            intent={"family": "claim", "id": "rollback"},
+        )
+        store.mark_operation_intent_delivered(op.operation.operation_key, "local:rb")
+        store._conn.execute(
+            "UPDATE operations SET committed_at = ? WHERE operation_key = ?",
+            (old_ts, op.operation.operation_key),
+        )
+        store._conn.commit()
+        msg_seq = store.commit_delivery_receipt_request(
+            chat={"sender": "P/a", "target": "P/b", "payload": "rb"},
+            requested={
+                "sender": "P/a",
+                "target": "P/b",
+                "message_id": 1,
+                "client_msg_id": "rb",
+            },
+        )
+        notif_id = store.commit_delivery_receipt_transition(
+            kind="delivery_receipt_immediate",
+            payload={
+                "message_seq": msg_seq,
+                "sender": "P/a",
+                "target": "P/b",
+                "message_id": 1,
+                "delivered": True,
+            },
+            notification={"type": "delivery_receipt", "target": "P/a", "phase": "immediate"},
+            state="immediate_delivered",
+        )
+        store.mark_delivery_notification_attempt(notif_id, delivered=True)
+        store._conn.execute(
+            "UPDATE delivery_receipt_outbox SET delivered_at = ? WHERE notification_id = ?",
+            (old_ts, notif_id),
+        )
+        store._conn.execute(
+            "CREATE TRIGGER fail_receipt_delete BEFORE DELETE ON delivery_receipt_outbox "
+            "BEGIN SELECT RAISE(ABORT, 'simulated failure'); END"
+        )
+        store._conn.commit()
+
+        with pytest.raises(sqlite3.IntegrityError, match="simulated failure"):
+            store.compact_settled_outboxes(retention_seconds=86_400.0, now=now)
+
+        assert store._conn.in_transaction is False
+        assert store._conn.execute("SELECT COUNT(*) FROM operation_outbox").fetchone()[0] == 1
+        assert (
+            store._conn.execute("SELECT COUNT(*) FROM delivery_receipt_outbox").fetchone()[0] == 1
+        )
+        peer = sqlite3.connect(store.path, timeout=0.0)
+        try:
+            peer.execute("BEGIN IMMEDIATE")
+            peer.execute("COMMIT")
+        finally:
+            peer.close()
+        store._conn.execute("DROP TRIGGER fail_receipt_delete")
+        store._conn.commit()
+    finally:
+        store.close()

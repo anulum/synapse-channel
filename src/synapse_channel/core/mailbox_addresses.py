@@ -23,7 +23,9 @@ from typing import Any
 from synapse_channel.core.agent_liveness import waiter_owner
 from synapse_channel.core.dead_letters import is_directed_target
 from synapse_channel.core.hub_address import is_hub_qualified_name
+from synapse_channel.core.protocol import send_target_part
 from synapse_channel.core.role_mailbox import mailbox_role
+from synapse_channel.core.waiter_identity import SEND_SIDECAR_SUFFIX
 
 
 def is_waiter_sidecar(identity: str) -> bool:
@@ -33,6 +35,21 @@ def is_waiter_sidecar(identity: str) -> bool:
     equal to itself under the owner rule, so it is not one of these.
     """
     return waiter_owner(identity) != identity
+
+
+def is_send_sidecar(identity: str) -> bool:
+    """Return whether ``identity`` is a send-only ``-tx`` sidecar and not a mailbox.
+
+    Both personal ``<seat>-tx`` and role-prefixed ``role:<seat>-tx`` keys are
+    ephemeral sender identities whose mail routes to the owning mailbox.
+    """
+    candidate = mailbox_role(identity) or identity
+    return candidate.endswith(SEND_SIDECAR_SUFFIX) and len(candidate) > len(SEND_SIDECAR_SUFFIX)
+
+
+def is_non_mailbox_sidecar(identity: str) -> bool:
+    """Return whether ``identity`` is a receive-only waiter or send-only ``-tx`` sidecar."""
+    return is_waiter_sidecar(identity) or is_send_sidecar(identity)
 
 
 def counts_at_all(payload: dict[str, Any]) -> bool:
@@ -52,11 +69,13 @@ def identity_addresses(payload: dict[str, Any]) -> tuple[str, ...]:
     if not counts_at_all(payload):
         return ()
     return tuple(
-        address
-        for address in parts(str(payload.get("target") or "all"))
-        if not is_glob(address)
-        and not is_hub_qualified_name(address)
-        and not is_waiter_sidecar(address)
+        dict.fromkeys(
+            owner
+            for address in parts(str(payload.get("target") or "all"))
+            if not is_glob(address)
+            and not is_hub_qualified_name(address)
+            and not is_non_mailbox_sidecar(owner := send_target_part(address))
+        )
     )
 
 
@@ -65,11 +84,12 @@ def mention_names(target: str) -> tuple[str, ...]:
 
     These are the parts the tracker remembers as mailboxes, whether or not the
     chat counts: a part that is not ``all``, not a glob and not hub-qualified.
-    A channel chat and an audience target name mailboxes too.
+    A channel chat and an audience target name mailboxes too. Literal ``-tx``
+    send-sidecar targets map to their owning mailbox.
     """
     return tuple(
         dict.fromkeys(
-            part
+            send_target_part(part)
             for part in parts(target)
             if part != "all" and not is_glob(part) and not is_hub_qualified_name(part)
         )
@@ -78,15 +98,20 @@ def mention_names(target: str) -> tuple[str, ...]:
 
 def exact_addresses(identity: str) -> tuple[str, ...]:
     """Return the exact hit addresses that reach ``identity``."""
-    if is_waiter_sidecar(identity):
+    if is_non_mailbox_sidecar(identity):
         return ()
     role = mailbox_role(identity)
     if role is not None:
-        return (role,)
+        return (role, f"{role}{SEND_SIDECAR_SUFFIX}")
     project = identity.split("/", 1)[0]
     if project == identity:
-        return (identity,)
-    return (identity, project)
+        return (identity, f"{identity}{SEND_SIDECAR_SUFFIX}")
+    return (
+        identity,
+        f"{identity}{SEND_SIDECAR_SUFFIX}",
+        project,
+        f"{project}{SEND_SIDECAR_SUFFIX}",
+    )
 
 
 def is_glob(address: str) -> bool:
@@ -101,10 +126,16 @@ def any_reaches(addresses: tuple[str, ...], identity: str) -> bool:
 
 def reaches(address: str, identity: str) -> bool:
     """Return whether one stored target part reaches one mailbox, as the scan did."""
-    if is_waiter_sidecar(identity):
+    if is_non_mailbox_sidecar(identity):
         return False
+    owner_address = send_target_part(address)
     role = mailbox_role(identity)
     if role is not None:
-        return fnmatchcase(role, address)
+        return fnmatchcase(role, address) or fnmatchcase(role, owner_address)
     project = identity.split("/", 1)[0]
-    return fnmatchcase(identity, address) or fnmatchcase(project, address)
+    return (
+        fnmatchcase(identity, address)
+        or fnmatchcase(project, address)
+        or fnmatchcase(identity, owner_address)
+        or fnmatchcase(project, owner_address)
+    )

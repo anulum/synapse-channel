@@ -39,6 +39,7 @@ The policy is declarative (:class:`RetentionPolicy`) and the sweep
 
 from __future__ import annotations
 
+import math
 import time
 from collections import defaultdict
 from collections.abc import Collection
@@ -55,10 +56,10 @@ class FeedConsumerUnknown(ValueError):
 
 @dataclass(frozen=True)
 class RetentionPolicy:
-    """How much of the durable memory log to keep.
+    """How much of the durable memory log and settled outboxes to keep.
 
-    The three knobs are independent and additive — a sweep applies whichever are
-    set. A policy with neither set is a no-op (:attr:`is_noop`).
+    The four knobs are independent and additive — a sweep applies whichever are
+    set. A policy with none set is a no-op (:attr:`is_noop`).
 
     Attributes
     ----------
@@ -75,11 +76,16 @@ class RetentionPolicy:
     drop_corrupt_rows : bool, default=False
         Explicitly delete quarantined rows at or below the settled floor. The CLI
         requires an archive report for this destructive recovery operation.
+    settled_outbox_retention_seconds : float | None, default=None
+        Prune settled ``operation_outbox`` and ``delivery_receipt_outbox`` rows
+        older than this many seconds while keeping ``events``, ``operations``,
+        and ``delivery_receipts`` intact. ``None`` leaves settled outboxes untouched.
     """
 
     max_checkpoints_per_task: int | None = None
     finding_grace_seconds: float | None = None
     drop_corrupt_rows: bool = False
+    settled_outbox_retention_seconds: float | None = None
 
     def __post_init__(self) -> None:
         """Reject a policy that would corrupt replay or invert time."""
@@ -90,14 +96,23 @@ class RetentionPolicy:
             )
         if self.finding_grace_seconds is not None and self.finding_grace_seconds < 0:
             raise ValueError("finding_grace_seconds must not be negative")
+        if self.settled_outbox_retention_seconds is not None and (
+            isinstance(self.settled_outbox_retention_seconds, bool)
+            or not math.isfinite(self.settled_outbox_retention_seconds)
+            or self.settled_outbox_retention_seconds < 0
+        ):
+            raise ValueError(
+                "settled_outbox_retention_seconds must be a non-negative finite number"
+            )
 
     @property
     def is_noop(self) -> bool:
-        """Return ``True`` when neither retention knob is set, so a sweep does nothing."""
+        """Return ``True`` when no retention knob is set, so a sweep does nothing."""
         return (
             self.max_checkpoints_per_task is None
             and self.finding_grace_seconds is None
             and not self.drop_corrupt_rows
+            and self.settled_outbox_retention_seconds is None
         )
 
 
@@ -122,6 +137,10 @@ class CompactionResult:
         floor; the lowest of them is ``floor_seq``.
     passed_feed_acks : tuple[tuple[str, int], ...], default=()
         Registered feed consumers an explicit override or release compacted past.
+    operation_outbox_removed : int, default=0
+        Number of settled ``operation_outbox`` rows pruned past the replay window.
+    delivery_receipt_outbox_removed : int, default=0
+        Number of settled ``delivery_receipt_outbox`` rows pruned past the replay window.
     """
 
     checkpoints_removed: int
@@ -131,11 +150,18 @@ class CompactionResult:
     requested_floor_seq: int | None = None
     held_by_feed_acks: tuple[tuple[str, int], ...] = ()
     passed_feed_acks: tuple[tuple[str, int], ...] = ()
+    operation_outbox_removed: int = 0
+    delivery_receipt_outbox_removed: int = 0
 
     @property
     def total_removed(self) -> int:
         """Return the total number of events the sweep deleted."""
         return self.checkpoints_removed + self.findings_removed + self.corrupt_rows_removed
+
+    @property
+    def settled_outboxes_removed(self) -> int:
+        """Return the total number of settled outbox rows the sweep pruned."""
+        return self.operation_outbox_removed + self.delivery_receipt_outbox_removed
 
 
 def _superseded_checkpoints(store: EventStore, *, floor: int, keep: int) -> list[int]:
@@ -217,6 +243,23 @@ def _resolve_feed_floor(
     if unknown:
         raise FeedConsumerUnknown(f"not a registered feed consumer: {', '.join(unknown)}")
     return _feed_floor(acks, requested, past_feed_acks=past_feed_acks, released=released)
+
+
+def _compact_settled_outboxes(
+    store: EventStore,
+    policy: RetentionPolicy,
+    *,
+    ts: float,
+    dry_run: bool,
+) -> tuple[int, int]:
+    """Prune settled outbox rows when the policy sets a retention window."""
+    if policy.settled_outbox_retention_seconds is None:
+        return 0, 0
+    return store.compact_settled_outboxes(
+        retention_seconds=policy.settled_outbox_retention_seconds,
+        now=ts,
+        dry_run=dry_run,
+    )
 
 
 def compact(
@@ -322,6 +365,9 @@ def compact(
         )
         if seqs:
             store.delete(seqs)
+    op_outbox_removed, receipt_outbox_removed = _compact_settled_outboxes(
+        store, policy, ts=ts, dry_run=dry_run
+    )
     return CompactionResult(
         checkpoints_removed=len(doomed_checkpoints),
         findings_removed=len(doomed_findings),
@@ -330,4 +376,6 @@ def compact(
         requested_floor_seq=None if floor == requested else requested,
         held_by_feed_acks=held,
         passed_feed_acks=passed,
+        operation_outbox_removed=op_outbox_removed,
+        delivery_receipt_outbox_removed=receipt_outbox_removed,
     )

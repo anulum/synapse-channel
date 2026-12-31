@@ -26,7 +26,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from synapse_channel.core.dead_letters import is_directed_target
-from synapse_channel.core.protocol import is_recipient
+from synapse_channel.core.protocol import is_recipient, send_target_part
 
 ROLE_MAILBOX_PREFIX = "role:"
 """Prefix of a role's mailbox key; reserved, so no connection may use it as a name."""
@@ -143,7 +143,7 @@ def addresses_role(target: str, role: str) -> bool:
     if not role or not is_directed_target(target):
         return False
     return any(
-        fnmatch.fnmatchcase(role, part)
+        fnmatch.fnmatchcase(role, part) or fnmatch.fnmatchcase(role, send_target_part(part))
         for part in (raw.strip() for raw in target.split(","))
         if part
     )

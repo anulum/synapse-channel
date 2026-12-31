@@ -319,7 +319,9 @@ def render_archive_report(
         f"<dt>{'Compaction result' if options.compaction_completed else 'Planned compaction'}</dt>"
         f"<dd>removed {result.checkpoints_removed} checkpoint(s), "
         f"{result.findings_removed} finding(s), "
-        f"{result.corrupt_rows_removed} corrupt row(s)</dd>"
+        f"{result.corrupt_rows_removed} corrupt row(s), "
+        f"{result.operation_outbox_removed} settled operation outbox row(s), "
+        f"{result.delivery_receipt_outbox_removed} settled receipt outbox row(s)</dd>"
         "</dl>"
     )
     body += _render_section(

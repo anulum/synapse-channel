@@ -53,7 +53,9 @@ A directed message sent with `synapse send --expect-ack` asks for a reply.
 The queue tracks it from its chat event and positive delivery receipt until one
 of the receipt's live recipients sends a directed chat back to the sender. Names
 are compared by the seat they speak for, so `<seat>-tx` and waiter sidecars count
-as the seat. A request still unanswered after `--ack-minutes` (30 by default)
+as the seat. Directed mail addressed to `<seat>-tx`, `<project>-tx`, or
+`<project>/<role>-tx` likewise reaches that owning mailbox in reads and pending
+counts. A request still unanswered after `--ack-minutes` (30 by default)
 becomes an `unacked_request` warning to escalate to the recipient's group
 manager. After `--ack-escalate-hours` (2 by default) it turns critical, to
 escalate to the CEO. A late reply resolves it. A request that was never delivered

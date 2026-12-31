@@ -66,7 +66,10 @@ from synapse_channel.core.persistence_connection import (
     restrict_file,
 )
 from synapse_channel.core.persistence_event_authentication import EventAuthentication
-from synapse_channel.core.persistence_event_maintenance import EventMaintenance
+from synapse_channel.core.persistence_event_maintenance import (
+    DEFAULT_SETTLED_OUTBOX_RETENTION_SECONDS,
+    EventMaintenance,
+)
 from synapse_channel.core.persistence_event_reads import EventReader
 from synapse_channel.core.persistence_events import EventWriter
 from synapse_channel.core.persistence_operations import OperationTable, decode_operation
@@ -634,6 +637,21 @@ class EventStore:
     def vacuum(self) -> None:
         """Reclaim free pages left by deletes, shrinking the database file on disk."""
         return self._families.maintenance.vacuum()
+
+    @inherit_documentation(EventMaintenance.compact_settled_outboxes)
+    def compact_settled_outboxes(
+        self,
+        *,
+        retention_seconds: float = DEFAULT_SETTLED_OUTBOX_RETENTION_SECONDS,
+        now: float | None = None,
+        dry_run: bool = False,
+    ) -> tuple[int, int]:
+        """Prune settled outbox rows past ``retention_seconds`` without touching ``events``."""
+        return self._families.maintenance.compact_settled_outboxes(
+            retention_seconds=retention_seconds,
+            now=now,
+            dry_run=dry_run,
+        )
 
     @inherit_documentation(EventMaintenance.sync_durable_tip)
     def sync_durable_tip(self, *, wait: bool = True) -> int | None:

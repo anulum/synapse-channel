@@ -26,7 +26,7 @@ from synapse_channel.core.mailbox_addresses import (
     any_reaches,
     counts_at_all,
     is_glob,
-    is_waiter_sidecar,
+    is_non_mailbox_sidecar,
     parts,
     reaches,
 )
@@ -36,7 +36,7 @@ from synapse_channel.core.mailbox_layout_schema import (
     _advance_layout_extent,
     _refresh_layout_extent,
 )
-from synapse_channel.core.protocol import loads_document
+from synapse_channel.core.protocol import loads_document, send_target_part
 
 _CHAT = "chat"
 _WATERMARK = "mailbox_watermark"
@@ -148,11 +148,12 @@ def _reachable_counters(connection: Any, addresses: tuple[str, ...]) -> list[tup
         return list(connection.execute(_EVERY_COUNTER))
     found: dict[str, tuple[Any, ...]] = {}
     for address in addresses:
-        rows = connection.execute(
-            _NAME_OR_PROJECT_COUNTERS, (address, f"{address}/", f"{address}0")
-        )
-        for row in rows:
-            found.setdefault(str(row[0]), tuple(row))
+        for candidate in dict.fromkeys((address, send_target_part(address))):
+            rows = connection.execute(
+                _NAME_OR_PROJECT_COUNTERS, (candidate, f"{candidate}/", f"{candidate}0")
+            )
+            for row in rows:
+                found.setdefault(str(row[0]), tuple(row))
     for row in connection.execute(_ROLE_COUNTERS):
         found.setdefault(str(row[0]), tuple(row))
     return list(found.values())
@@ -163,7 +164,7 @@ def _record_watermark(connection: Any, seq: int, payload: str) -> None:
     if body is None:
         return
     identity = str(body.get("identity") or "").strip()
-    if not identity or is_waiter_sidecar(identity):
+    if not identity or is_non_mailbox_sidecar(identity):
         return
     capped = _capped_through(body, seq)
     if capped is None:

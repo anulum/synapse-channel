@@ -24,10 +24,9 @@ from collections.abc import Callable, Iterable, Mapping
 from operator import itemgetter
 from typing import Any, cast
 
-from synapse_channel.core.agent_liveness import waiter_owner
 from synapse_channel.core.hub_address import is_hub_qualified_name
 from synapse_channel.core.journal import EventKind, record_mailbox_watermark, record_role_binding
-from synapse_channel.core.mailbox_addresses import is_waiter_sidecar
+from synapse_channel.core.mailbox_addresses import is_non_mailbox_sidecar
 from synapse_channel.core.mailbox_pending_layout import (
     count_after,
     count_between,
@@ -39,11 +38,13 @@ from synapse_channel.core.mailbox_pending_layout import (
 )
 from synapse_channel.core.numeric_coercion import safe_int
 from synapse_channel.core.persistence import EventStore, StoredEvent
+from synapse_channel.core.protocol import send_target_part
 from synapse_channel.core.role_mailbox import (
     mailbox_role,
     pending_in_mailbox,
     role_mailbox_key,
 )
+from synapse_channel.core.waiter_identity import seat_owner
 
 DEFAULT_MAX_MAILBOX_IDENTITIES = 512
 """Bounded mailboxes (personal and role) retained in one hub's pending-count projection."""
@@ -180,7 +181,7 @@ class MailboxPendingTracker:
             fresh = key not in self._known and key not in self._retired_role_watermarks
             carried = self._adopt_plain_name(role)
             self._remember(key)
-            if fresh and carried:
+            if fresh and carried and key in self._known:
                 self._watermarks[key] = carried
         return normalised
 
@@ -307,7 +308,7 @@ class MailboxPendingTracker:
     def pending_count(self, identity: str) -> int:
         """Return the pending count of one mailbox, projecting it when it is cold."""
         name = identity.strip()
-        if self.store is None or not name or is_waiter_sidecar(name):
+        if self.store is None or not name or is_non_mailbox_sidecar(name):
             return 0
         self._remember(name)
         self._refresh_counts((name,))
@@ -516,7 +517,7 @@ class MailboxPendingTracker:
         role that returns does not replay mail a holder already acknowledged.
         """
         name = identity.strip()
-        if not name or is_waiter_sidecar(name):
+        if not name or is_non_mailbox_sidecar(name):
             return
         if name in self._known:
             self._known.move_to_end(name)
@@ -577,8 +578,8 @@ class MailboxPendingTracker:
 
     @staticmethod
     def _logical_identity(connection: str) -> str:
-        """Map a receive-only sidecar name to the identity whose mailbox it serves."""
-        return waiter_owner(connection)
+        """Map a waiter or send-only ``-tx`` sidecar name to the seat whose mailbox it serves."""
+        return seat_owner(connection)
 
     def _target_identities(self, target: str) -> tuple[str, ...]:
         """Return the mailboxes the exact parts of a target name.
@@ -599,9 +600,10 @@ class MailboxPendingTracker:
         )
 
     def _mailbox_of_part(self, part: str) -> str:
-        """Return the role key for a part naming a retained role, else the part."""
-        key = role_mailbox_key(part)
-        return key if key in self._known else part
+        """Return the role key for a part naming a retained role, else the owning name."""
+        owner = send_target_part(part)
+        key = role_mailbox_key(owner)
+        return key if key in self._known else owner
 
     def _count_window(self, identity: str, *, min_seq: int, max_seq: int | None) -> int:
         """Count matching directed chats from the address index."""
