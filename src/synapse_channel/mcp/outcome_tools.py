@@ -15,6 +15,7 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp.types import CallToolResult, TextContent
 
+from synapse_channel.core.wake_marks import SenderExpects
 from synapse_channel.execution_outcome import OutcomeState
 from synapse_channel.mcp.bridge import SynapseHubBridge
 from synapse_channel.mcp.outcome import McpMutation, McpOutcomeFailure, OutcomeText
@@ -111,9 +112,15 @@ def _register_plan_tools(server: MCPServer, bridge: SynapseHubBridge) -> None:
     """Register message submission, handoff and shared-plan mutations."""
 
     @server.tool(structured_output=False)
-    async def synapse_send(target: str, message: str) -> CallToolResult:
-        """Send a chat message to an agent, a group, or everyone (``all``)."""
-        return await invoke(bridge.send(target, message))
+    async def synapse_send(
+        target: str, message: str, expects: SenderExpects | None = None
+    ) -> CallToolResult:
+        """Send a chat message to an agent, a group, or everyone (``all``).
+
+        Set ``expects`` to ``reply`` for a request that needs an answer, and to
+        ``nothing`` for a report that asks nothing of the receiver.
+        """
+        return await invoke(bridge.send(target, message, expects=expects))
 
     @server.tool(structured_output=False)
     async def synapse_handoff(task_id: str, to_agent: str) -> CallToolResult:

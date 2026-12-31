@@ -31,6 +31,18 @@ PRIORITY_FIELD: Final = "priority"
 """Field of a chat message that wakes waiters which skip routine broadcasts."""
 
 
+class SenderExpects(StrEnum):
+    """What a sender can say that it needs from the receiver of a message."""
+
+    REPLY = "reply"
+    NOTHING = "nothing"
+
+    @property
+    def field(self) -> str:
+        """Return the field of the chat message that says so."""
+        return ACK_FIELD if self is SenderExpects.REPLY else NOTICE_FIELD
+
+
 class WakeMark(StrEnum):
     """What one message says about the attention it needs."""
 

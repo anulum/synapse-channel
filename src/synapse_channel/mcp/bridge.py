@@ -15,9 +15,10 @@ from typing import Any
 
 from synapse_channel.client.agent import DEFAULT_HUB_URI, SynapseAgent
 from synapse_channel.client.claim_confirmation import DEFAULT_CLAIM_REPLY_TIMEOUT
-from synapse_channel.execution_outcome import OutcomeState
+from synapse_channel.core.wake_marks import SenderExpects
 from synapse_channel.mcp import app_task_actions
 from synapse_channel.mcp.advisory_actions import McpAdvisoryActions
+from synapse_channel.mcp.chat_actions import submit_chat
 from synapse_channel.mcp.claim_actions import McpClaimActions
 from synapse_channel.mcp.entitlement_actions import read_entitlement_overview
 from synapse_channel.mcp.guardrail_actions import record_guardrail
@@ -28,7 +29,7 @@ from synapse_channel.mcp.inbox import (
     McpFeedInbox as McpFeedInbox,
 )
 from synapse_channel.mcp.inbox_queries import _McpInboxQueries
-from synapse_channel.mcp.outcome import McpMutation, McpOutcomeFailure, local_result
+from synapse_channel.mcp.outcome import local_result
 from synapse_channel.mcp.plan_actions import McpPlanActions
 from synapse_channel.mcp.reply_exchange import (
     DEFAULT_REQUEST_TIMEOUT as DEFAULT_REQUEST_TIMEOUT,
@@ -193,33 +194,9 @@ class SynapseHubBridge(_McpInboxQueries):
             confidence=confidence,
         )
 
-    async def send(self, target: str, message: str) -> str:
-        """Submit one chat on a connected socket without awaiting a receipt.
-
-        Parameters
-        ----------
-        target : str
-            Recipient agent name, a group glob, or ``"all"``.
-        message : str
-            Message body.
-
-        Returns
-        -------
-        str
-            Local socket-submission text, not admission or delivery confirmation.
-
-        Raises
-        ------
-        ValueError
-            When no hub connection remains; transport failures also propagate.
-        """
-        mutation = McpMutation()
-        if self.agent.connection is None:
-            raise McpOutcomeFailure(mutation.not_started("hub connection unavailable").outcome)
-        await mutation.sender(lambda: self.agent.chat(message, target=target))()
-        return mutation.result(
-            f"sent to {target}", OutcomeState.STARTED, "chat_submission_returned"
-        )
+    async def send(self, target: str, message: str, expects: SenderExpects | None = None) -> str:
+        """Submit one chat with what its sender expects, without awaiting a receipt."""
+        return await submit_chat(self.agent, target, message, expects)
 
     async def handoff(self, task_id: str, to_agent: str) -> str:
         """Hand a held task to another agent in one atomic step."""
