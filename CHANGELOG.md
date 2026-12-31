@@ -109,6 +109,14 @@ The stored files keep their format.
   status 3, because the hub names the seat in its receipt. The command accepts the receipt
   under both names now.
 
+### Security
+
+- **Two new faults of OpenSSL are assessed for the container image.** CVE-2026-72896 and
+  CVE-2026-107495 concern ciphers in CCM mode. OpenSSL rates both as low and announces
+  its repair for 26 January 2027; a scanner may call the first one high. Nothing in the
+  image uses that mode outside TLS, which the faults do not reach. The image's OpenVEX
+  document says so, and tests keep the statement true.
+
 ## [0.99.83] - 2026-12-30
 
 Synapse Channel 0.99.83 closes gaps around approvals, credentials and Git. An author can
