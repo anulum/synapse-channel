@@ -51,8 +51,13 @@ UNUSED: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "CVE-2026-19552": (frozenset(), frozenset({"get_server_certificate"})),
     "CVE-2026-119379": (frozenset(), frozenset({"enable_load_extension", "load_extension"})),
     "CVE-2026-120664": (frozenset(), frozenset({"set_verify", "set_info_callback"})),
+    "CVE-2026-72896": (frozenset(), frozenset({"AESCCM"})),
+    "CVE-2026-107495": (frozenset(), frozenset({"AESCCM"})),
     "CVE-2026-146837": (frozenset(), frozenset({"catopen"})),
 }
+
+# A library offers the name in this one file, which is no use of it.
+OFFERED_IN = {"AESCCM": "cryptography/hazmat/primitives/ciphers/aead.py"}
 
 # What the program's own text must not hold: words of SQL that reach a full-text index, and
 # commands that it never starts. ``cryptography`` names its backend ``openssl``, and the program
@@ -81,6 +86,8 @@ UNUSED_COMMANDS = {
     "CVE-2026-95619": _CPP_COMMANDS,
     "CVE-2026-102010": _CPP_COMMANDS,
     "CVE-2026-120664": ("openssl",),
+    "CVE-2026-72896": ("openssl",),
+    "CVE-2026-107495": ("openssl",),
 }
 _NOUN = "mount"
 _STARTED_NOUN = re.compile(rf"(?:^|[;&|({{`]|\b(?:sudo|exec|env)\s)\s*{_NOUN}(?![\w-])")
@@ -314,6 +321,7 @@ def test_the_text_check_passes_over_a_description_and_a_noun(tmp_path: Path) -> 
 def test_nothing_the_image_runs_uses_a_module_marked_not_affected() -> None:
     """synapse_channel and its runtime dependencies import none of the named modules."""
     found: list[str] = []
+    offered: set[str] = set()
     sources = list(_python_sources())
     assert any("websockets" in str(path) for path in sources)
     for source in sources:
@@ -323,8 +331,12 @@ def test_nothing_the_image_runs_uses_a_module_marked_not_affected() -> None:
                 if any(name == module or name.startswith(module + ".") for name in modules):
                     found.append(f"{cve}: {source} imports {module}")
             for name in unused_names & names:
-                found.append(f"{cve}: {source} references {name}")
+                if name in OFFERED_IN and source.as_posix().endswith(f"/{OFFERED_IN[name]}"):
+                    offered.add(name)
+                else:
+                    found.append(f"{cve}: {source} references {name}")
     assert found == []
+    assert offered == set(OFFERED_IN), "a library no longer offers a name where the table says"
 
 
 def test_the_reference_check_sees_an_import_and_an_attribute(tmp_path: Path) -> None:

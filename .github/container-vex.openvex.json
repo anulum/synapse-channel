@@ -3,8 +3,8 @@
   "@id": "https://github.com/anulum/synapse-channel/blob/main/.github/container-vex.openvex.json",
   "author": "ANULUM, maintainers of SYNAPSE CHANNEL",
   "role": "Document Creator",
-  "timestamp": "2026-12-28T00:30:00Z",
-  "version": 4,
+  "timestamp": "2026-12-31T13:20:00Z",
+  "version": 5,
   "tooling": "Assessed by hand; tests/test_container_vex.py and tools/image_contents.py keep the not_affected statements true.",
   "statements": [
     {
@@ -230,6 +230,30 @@
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
       "impact_statement": "The flaw needs an application whose verify callback accepts every error of a certificate. synapse_channel sets no verify callback, and that of CPython accepts none. The OpenSSL compiled into the wheels cryptography and sqlcipher3 verifies no certificate chain for synapse_channel, which never starts the command openssl either."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-72896"},
+      "products": [
+        {"@id": "pkg:deb/debian/libssl3t64"},
+        {"@id": "pkg:deb/debian/openssl"},
+        {"@id": "pkg:deb/debian/openssl-provider-legacy"},
+        {"@id": "pkg:generic/openssl"}
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The flaw is in ciphers in CCM mode whose parameters a program changes after it has set the key. Neither synapse_channel nor its runtime dependencies use that mode outside TLS, where OpenSSL sets them before the key. SQLCipher encrypts in CBC mode, and synapse_channel never starts the command openssl."
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-107495"},
+      "products": [
+        {"@id": "pkg:deb/debian/libssl3t64"},
+        {"@id": "pkg:deb/debian/openssl"},
+        {"@id": "pkg:deb/debian/openssl-provider-legacy"},
+        {"@id": "pkg:generic/openssl"}
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The flaw is in ciphers in CCM mode to which a program gives the associated data in more than one call. Neither synapse_channel nor its runtime dependencies use that mode outside TLS, where OpenSSL gives it in one. SQLCipher encrypts in CBC mode, and synapse_channel never starts the command openssl."
     },
     {
       "vulnerability": {"name": "CVE-2026-146837"},
