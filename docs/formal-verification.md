@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: AGPL-3.0-or-later
 Commercial license available
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 -->
@@ -47,7 +47,7 @@ replays every module of the `SynapseFormal` library through Lean's kernel checke
 |---|---|---|
 | INV-ME-2 | `Synapse.Scoping.pathsOverlap_iff_shared_file`, `Synapse.Scoping.pathsOverlap_symm`, `Synapse.Scoping.pathsOverlap_refl`, `Synapse.Scoping.root_overlaps_everything` | `core/scoping.py:paths_overlap` |
 | INV-ME-3 | `Synapse.Scoping.different_worktrees_never_conflict`, `Synapse.Scoping.scopesConflict_symm` | `core/scoping.py:scopes_conflict` |
-| INV-ME-4 | `Synapse.Scoping.whole_worktree_conflicts`, `Synapse.Scoping.no_conflict_no_shared_file`, `Synapse.Scoping.widening_keeps_conflict` | `core/scoping.py:scopes_conflict`, `normalize_paths` |
+| INV-ME-4 | `Synapse.Scoping.whole_worktree_conflicts`, `Synapse.Scoping.no_conflict_no_shared_file`, `Synapse.Scoping.widening_keeps_conflict` | `core/scoping.py:scopes_conflict`, `normalise_paths` |
 | INV-TS-1 | `Synapse.Lifecycle.unknown_target_refused`, `Synapse.Lifecycle.unknown_current_refused`, `Synapse.Lifecycle.reaffirming_a_known_status_is_allowed`, `Synapse.Lifecycle.terminal_absorbs`, `Synapse.Lifecycle.reaches_terminal`, `Synapse.Lifecycle.parse_name` | `core/lifecycle.py:can_transition` |
 | (supporting) | `Synapse.Join.head_eq_of_prefix`, `Synapse.Join.slash_prefix_iff`, `Synapse.Join.join_inj`, `Synapse.Join.py_overlap_iff`, `Synapse.Scoping.splitSlash_slash_free`, `Synapse.Scoping.normalize_valid`, `Synapse.Scoping.normalize_root` | the string tests inside `paths_overlap` |
 
@@ -57,7 +57,7 @@ replays every module of the `SynapseFormal` library through Lean's kernel checke
   goes through `slash_prefix_iff`, which shows that `nb.startswith(na + "/")`
   holds exactly when one segment list is a proper prefix of the other.
 - **INV-ME-4.** `widening_keeps_conflict` shows that widening a scope to the
-  whole tree (`[""]`, as `normalize_paths` does for an over-long, non-printable,
+  whole tree (`[""]`, as `normalise_paths` does for an over-long, non-printable,
   traversal-like or over-cap declaration) never turns a conflict into none.
 
 ## The `[lean]` tag

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — tests for file-scope overlap detection
@@ -15,6 +15,8 @@ import pytest
 from synapse_channel.core.scoping import (
     MAX_DECLARED_PATHS,
     MAX_PATH_LENGTH,
+    normalise_path,
+    normalise_paths,
     normalize_path,
     normalize_paths,
     paths_overlap,
@@ -43,6 +45,7 @@ from synapse_channel.core.scoping import (
 )
 def test_normalize_path(raw: str, expected: str) -> None:
     assert normalize_path(raw) == expected
+    assert normalise_path(raw) == expected
 
 
 # --- paths_overlap -----------------------------------------------------------
@@ -109,70 +112,71 @@ def test_empty_path_set_still_scoped_to_its_worktree() -> None:
     assert scopes_conflict("", [], "other", ["src"]) is False
 
 
-# --- normalize_paths ---------------------------------------------------------
+# --- normalise_paths ---------------------------------------------------------
 
 
 def test_normalize_paths_dedups_and_preserves_order() -> None:
     assert normalize_paths(["src/", "./tests", "src", "docs"]) == ("src", "tests", "docs")
+    assert normalise_paths(["src/", "./tests", "src", "docs"]) == ("src", "tests", "docs")
 
 
-def test_normalize_paths_root_collapses_to_single_root() -> None:
-    assert normalize_paths(["src", "/", "tests"]) == ("",)
+def test_normalise_paths_root_collapses_to_single_root() -> None:
+    assert normalise_paths(["src", "/", "tests"]) == ("",)
 
 
-def test_normalize_paths_empty_input() -> None:
-    assert normalize_paths([]) == ()
+def test_normalise_paths_empty_input() -> None:
+    assert normalise_paths([]) == ()
 
 
-def test_normalize_paths_widens_to_root_past_the_cap() -> None:
+def test_normalise_paths_widens_to_root_past_the_cap() -> None:
     # More distinct paths than the bound collapse to the whole worktree (conservative).
     many = [f"dir{i}/file" for i in range(MAX_DECLARED_PATHS + 5)]
-    assert normalize_paths(many) == ("",)
+    assert normalise_paths(many) == ("",)
 
 
-def test_normalize_paths_keeps_a_set_at_the_cap() -> None:
+def test_normalise_paths_keeps_a_set_at_the_cap() -> None:
     exactly = [f"dir{i}/file" for i in range(MAX_DECLARED_PATHS)]
-    result = normalize_paths(exactly)
+    result = normalise_paths(exactly)
     assert len(result) == MAX_DECLARED_PATHS
     assert result != ("",)
 
 
-def test_normalize_paths_custom_cap_widens_earlier_than_the_default() -> None:
+def test_normalise_paths_custom_cap_widens_earlier_than_the_default() -> None:
     # A tighter cap collapses to the whole worktree well below MAX_DECLARED_PATHS.
-    assert normalize_paths(["a/f", "b/f", "c/f"], 2) == ("",)
+    assert normalise_paths(["a/f", "b/f", "c/f"], 2) == ("",)
 
 
-def test_normalize_paths_custom_cap_keeps_a_set_within_it() -> None:
-    assert normalize_paths(["a/f", "b/f"], 2) == ("a/f", "b/f")
+def test_normalise_paths_custom_cap_keeps_a_set_within_it() -> None:
+    assert normalise_paths(["a/f", "b/f"], 2) == ("a/f", "b/f")
 
 
-def test_normalize_paths_custom_cap_clamps_up_to_one() -> None:
+def test_normalise_paths_custom_cap_clamps_up_to_one() -> None:
     # A non-positive cap floors at one path: a single path survives, a second widens.
-    assert normalize_paths(["only/f"], 0) == ("only/f",)
-    assert normalize_paths(["a/f", "b/f"], 0) == ("",)
+    assert normalise_paths(["only/f"], 0) == ("only/f",)
+    assert normalise_paths(["a/f", "b/f"], 0) == ("",)
 
 
-def test_normalize_paths_widens_on_an_over_long_path(caplog: pytest.LogCaptureFixture) -> None:
+def test_normalise_paths_widens_on_an_over_long_path(caplog: pytest.LogCaptureFixture) -> None:
     over_long = "a/" * (MAX_PATH_LENGTH // 2 + 1)  # strictly longer than MAX_PATH_LENGTH
     with caplog.at_level("DEBUG", logger="synapse.scoping"):
-        assert normalize_paths(["src", over_long]) == ("",)
+        assert normalise_paths(["src", over_long]) == ("",)
     assert any("exceeds" in message for message in caplog.messages)
 
 
-def test_normalize_paths_widens_on_a_non_printable_path() -> None:
-    assert normalize_paths(["src", "evil\nrm -rf"]) == ("",)
-    assert normalize_paths(["a\x00b"]) == ("",)
+def test_normalise_paths_widens_on_a_non_printable_path() -> None:
+    assert normalise_paths(["src", "evil\nrm -rf"]) == ("",)
+    assert normalise_paths(["a\x00b"]) == ("",)
 
 
-def test_normalize_paths_widens_on_traversal_like_paths() -> None:
-    assert normalize_paths(["src", "src/../tests"]) == ("",)
-    assert normalize_paths(["../outside"]) == ("",)
-    assert normalize_paths(["/absolute/path"]) == ("",)
+def test_normalise_paths_widens_on_traversal_like_paths() -> None:
+    assert normalise_paths(["src", "src/../tests"]) == ("",)
+    assert normalise_paths(["../outside"]) == ("",)
+    assert normalise_paths(["/absolute/path"]) == ("",)
 
 
-def test_normalize_paths_keeps_a_normal_unicode_path() -> None:
+def test_normalise_paths_keeps_a_normal_unicode_path() -> None:
     # A legitimate accented filename is printable and within length, so it survives.
-    assert normalize_paths(["café/notes", "src"]) == ("café/notes", "src")
+    assert normalise_paths(["café/notes", "src"]) == ("café/notes", "src")
 
 
 def test_path_scope_policy_is_documented() -> None:

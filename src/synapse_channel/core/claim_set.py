@@ -29,7 +29,7 @@ from synapse_channel.core.namespace_ownership import NamespaceOwnership
 from synapse_channel.core.path_identity import claim_scopes_conflict
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.refusal_receipt_fields import ClaimSetRefusalCode, claim_set_digests
-from synapse_channel.core.scoping import DEFAULT_WORKTREE, normalize_paths
+from synapse_channel.core.scoping import DEFAULT_WORKTREE, normalise_paths
 from synapse_channel.core.state import SynapseState
 from synapse_channel.core.state_scopes import find_scope_conflict
 
@@ -223,7 +223,7 @@ def _member(
     return (
         ClaimSetMember(
             task_id=task_id,
-            paths=normalize_paths(paths, state.max_paths_per_claim),
+            paths=normalise_paths(paths, state.max_paths_per_claim),
             worktree=str(raw.get("worktree") or DEFAULT_WORKTREE),
             note=str(raw.get("note") or ""),
             namespace=namespace,

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — file-scope overlap detection for work claims
@@ -36,7 +36,7 @@ MAX_DECLARED_PATHS = 512
 """Upper bound on distinct declared paths per claim before the scope is widened.
 
 A claim that declares more distinct paths than this is treated as owning the whole
-worktree (see :func:`normalize_paths`). The bound caps the ``O(n·m)`` cost of
+worktree (see :func:`normalise_paths`). The bound caps the ``O(n·m)`` cost of
 pairwise overlap checks and widening — rather than dropping paths — keeps the
 result conservative: it never *misses* a conflict, it only over-claims.
 """
@@ -46,12 +46,17 @@ MAX_PATH_LENGTH = 4096
 
 A path longer than this — or one carrying non-printable characters — is not a real
 declared scope (a real message is also bounded by the hub's ``--max-msg-kb`` cap), so
-:func:`normalize_paths` widens the claim to the whole worktree rather than trust or
+:func:`normalise_paths` widens the claim to the whole worktree rather than trust or
 scan it. Conservative, like the count bound: it never misses a conflict.
 """
 
 
 def normalize_path(path: str) -> str:
+    """Keep the original spelling of :func:`normalise_path` for callers."""
+    return normalise_path(path)
+
+
+def normalise_path(path: str) -> str:
     """Normalise a declared path to canonical in-worktree segments.
 
     The path is split on ``/`` and rebuilt: surrounding whitespace, empty
@@ -72,11 +77,11 @@ def normalize_path(path: str) -> str:
 
     Examples
     --------
-    >>> normalize_path(" src//core/./scoping.py ")
+    >>> normalise_path(" src//core/./scoping.py ")
     'src/core/scoping.py'
-    >>> normalize_path("../etc/passwd")
+    >>> normalise_path("../etc/passwd")
     ''
-    >>> normalize_path("/abs/path")
+    >>> normalise_path("/abs/path")
     ''
     """
     normalised = path.strip().replace("\\", "/")
@@ -120,7 +125,7 @@ def paths_overlap(a: str, b: str) -> bool:
     >>> paths_overlap("", "docs")
     True
     """
-    na, nb = normalize_path(a), normalize_path(b)
+    na, nb = normalise_path(a), normalise_path(b)
     if na == nb:
         return True
     if na == "" or nb == "":
@@ -174,6 +179,11 @@ def scopes_conflict(
 
 
 def normalize_paths(paths: Iterable[str], max_declared_paths: int | None = None) -> tuple[str, ...]:
+    """Keep the original spelling of :func:`normalise_paths` for callers."""
+    return normalise_paths(paths, max_declared_paths)
+
+
+def normalise_paths(paths: Iterable[str], max_declared_paths: int | None = None) -> tuple[str, ...]:
     """Normalise and de-duplicate a set of declared paths, preserving order.
 
     Empty results (paths that normalise to the tree root) collapse the set to a
@@ -198,11 +208,11 @@ def normalize_paths(paths: Iterable[str], max_declared_paths: int | None = None)
 
     Examples
     --------
-    >>> normalize_paths(["src/a", "./src/a", "docs"])
+    >>> normalise_paths(["src/a", "./src/a", "docs"])
     ('src/a', 'docs')
-    >>> normalize_paths(["src", "../outside"])
+    >>> normalise_paths(["src", "../outside"])
     ('',)
-    >>> normalize_paths([])
+    >>> normalise_paths([])
     ()
     """
     cap = MAX_DECLARED_PATHS if max_declared_paths is None else max(1, int(max_declared_paths))
@@ -220,7 +230,7 @@ def normalize_paths(paths: Iterable[str], max_declared_paths: int | None = None)
         if not raw.isprintable():
             logger.debug("widening claim scope: a declared path has non-printable characters")
             return ("",)
-        norm = normalize_path(raw)
+        norm = normalise_path(raw)
         if norm == "":
             return ("",)
         if norm not in seen:

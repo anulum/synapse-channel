@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — central registry for presence, task claims, and offered resources
@@ -37,7 +37,7 @@ from synapse_channel.core.protected_write_state import ProtectedWriteState
 from synapse_channel.core.scoping import (
     DEFAULT_WORKTREE,
     MAX_DECLARED_PATHS,
-    normalize_paths,
+    normalise_paths,
 )
 from synapse_channel.core.state_leases import (
     LEASE_HEAP_COMPACT_FLOOR as LEASE_HEAP_COMPACT_FLOOR,
@@ -507,7 +507,7 @@ class SynapseState:
                 safe_float(ttl_seconds, default=self.default_ttl_seconds, allow_bool=False)
             )
         )
-        norm_paths = normalize_paths(paths, self.max_paths_per_claim)
+        norm_paths = normalise_paths(paths, self.max_paths_per_claim)
         if path_identity is not None and not path_identity.validates_display_scope(
             worktree, norm_paths
         ):

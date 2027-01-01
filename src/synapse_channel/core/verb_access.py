@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — reusable ACL target builders for handler declarations
@@ -23,7 +23,7 @@ from synapse_channel.core.acl import (
 )
 from synapse_channel.core.hub_address import HUB_ADDRESS_SEPARATOR
 from synapse_channel.core.protocol import GLOB_CHARACTERS, target_parts
-from synapse_channel.core.scoping import MAX_DECLARED_PATHS, normalize_paths
+from synapse_channel.core.scoping import MAX_DECLARED_PATHS, normalise_paths
 from synapse_channel.core.verb_registry import AccessMapper
 
 HUB_AGENT = "hub_agent"
@@ -146,7 +146,7 @@ def _claim_targets(data: dict[str, Any], task_id: str) -> list[tuple[str, Target
     accesses = [(CLAIM, Target("claim", task_id))]
     value = data.get("paths")
     paths = [str(item) for item in value] if isinstance(value, list) else []
-    for path in normalize_paths(paths, MAX_DECLARED_PATHS):
+    for path in normalise_paths(paths, MAX_DECLARED_PATHS):
         accesses.append((CLAIM, Target("path", path)))
     return accesses
 

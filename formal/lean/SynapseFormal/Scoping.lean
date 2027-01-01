@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 -- Commercial license available
--- © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
--- © Code 2020–2026 Miroslav Šotek. All rights reserved.
+-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+-- © Code 2020–2027 Miroslav Šotek. All rights reserved.
 -- ORCID: 0009-0009-3560-0851
 -- Contact: www.anulum.li | protoscience@anulum.li
 -- SYNAPSE CHANNEL — the model of core/scoping.py and its theorems
@@ -29,7 +29,7 @@ def splitAux : List Char → List Char → List (List Char)
 
 def splitSlash (q : List Char) : List (List Char) := splitAux q []
 
-/-- `core.scoping.normalize_path`, as segments; the root is `[]`. -/
+/-- `core.scoping.normalise_path`, as segments; the root is `[]`. -/
 def normalize (p : List Char) : List (List Char) :=
   let q := slashes (strip p)
   if q.head? == some '/' then []
@@ -146,7 +146,7 @@ theorem no_conflict_no_shared_file (w : String) (pa pb : List String)
   rw [this] at h
   exact Bool.noConfusion h
 
-/-- C3: widening a scope to the whole tree (`[""]`, as `normalize_paths` does) never loses a conflict. -/
+/-- C3: widening a scope to the whole tree (`[""]`, as `normalise_paths` does) never loses a conflict. -/
 theorem widening_keeps_conflict (wa wb : String) (pa pb : List String)
     (h : scopesConflict wa pa wb pb = true) : scopesConflict wa [""] wb pb = true := by
   simp only [scopesConflict, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, List.any_eq_true] at h ⊢

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — derive Git and filesystem claim identities locally
@@ -35,7 +35,7 @@ from synapse_channel.core.path_identity import (
     comparison_path,
     comparison_worktree,
 )
-from synapse_channel.core.scoping import normalize_path, normalize_paths
+from synapse_channel.core.scoping import normalise_path, normalise_paths
 from synapse_channel.git.git_runtime import GitError, GitRunner, _default_git_runner
 from synapse_channel.git.semantic_scope import parse_semantic_scope, semantic_scope_path
 
@@ -150,7 +150,7 @@ def _index_paths(root: Path, *, runner: GitRunner) -> tuple[str, ...]:
         raise PathIdentityError("Git index paths could not be read") from exc
     paths = tuple(path for path in raw.split("\0") if path)
     if len(set(paths)) != len(paths) or any(
-        not path or normalize_path(path) != path for path in paths
+        not path or normalise_path(path) != path for path in paths
     ):
         raise PathIdentityError("Git index returned ambiguous or invalid paths")
     return paths
@@ -377,7 +377,7 @@ def resolve_claim_scope_identity(
     """
     canonical_root = _canonical_root(root)
     raw_paths = tuple(paths)
-    display_paths = normalize_paths(raw_paths)
+    display_paths = normalise_paths(raw_paths)
     if paths and (not display_paths or "" in display_paths):
         raise PathIdentityError("claim paths must be bounded repository-relative paths")
     if display_paths != raw_paths:

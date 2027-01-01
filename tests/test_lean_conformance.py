@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — Core's scope and status functions answer as the Lean model does
@@ -26,7 +26,7 @@ import yaml
 from tools.check_lean_axioms import claimed_theorems
 
 from synapse_channel.core.lifecycle import can_transition
-from synapse_channel.core.scoping import normalize_paths, paths_overlap, scopes_conflict
+from synapse_channel.core.scoping import normalise_paths, paths_overlap, scopes_conflict
 
 ROOT = Path(__file__).resolve().parent.parent
 LEAN = ROOT / "formal" / "lean"
@@ -91,7 +91,7 @@ def test_widening_a_scope_never_loses_a_conflict() -> None:
     trees, lists = table["worktrees"], table["scope_lists"]
     for tree_a in trees:
         for list_a in lists:
-            widened = list(normalize_paths(list_a))
+            widened = list(normalise_paths(list_a))
             for tree_b in trees:
                 for list_b in lists:
                     if scopes_conflict(tree_a, list_a, tree_b, list_b):

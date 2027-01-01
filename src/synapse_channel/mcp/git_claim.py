@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — Git-scoped MCP claim resolution
@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from synapse_channel.core.errors import SynapseError
-from synapse_channel.core.scoping import normalize_paths
+from synapse_channel.core.scoping import normalise_paths
 from synapse_channel.core.state import GitContext
 from synapse_channel.core.state_models import AUTO_RELEASE_MODES
 from synapse_channel.git.gitclaim import (
@@ -62,7 +62,7 @@ def _claim_paths(paths: Sequence[str] | None, *, whole_worktree: bool) -> tuple[
         )
     if any(not isinstance(path, str) for path in requested):
         raise McpGitClaimError("MCP Git claim paths must be strings.")
-    normalised = normalize_paths(requested)
+    normalised = normalise_paths(requested)
     if not normalised or "" in normalised:
         raise McpGitClaimError(
             "MCP Git claim paths must be bounded repository-relative paths without traversal."

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — lease-coordination handlers (claim/release/handoff/wait)
@@ -76,7 +76,7 @@ from synapse_channel.core.release_sidecar import (
     claim_release_mode,
     sidecar_trigger_refusal,
 )
-from synapse_channel.core.scoping import normalize_paths
+from synapse_channel.core.scoping import normalise_paths
 from synapse_channel.core.state import GitContext, SynapseState
 from synapse_channel.core.state_transaction import durable_state_transaction
 from synapse_channel.core.verb_access import (
@@ -254,14 +254,14 @@ def _record_denial(
     """Persist one claim refusal when the hub has a durable journal."""
     if hub.journal is None:
         return
-    normalized_paths = list(normalize_paths(paths, hub.state.max_paths_per_claim))
+    normalised_paths = list(normalise_paths(paths, hub.state.max_paths_per_claim))
     record_claim_denial(
         hub.journal,
         claimant=claimant,
         task_id=task_id,
         reason_code=reason_code,
         worktree=worktree,
-        paths=normalized_paths,
+        paths=normalised_paths,
     )
 
 
@@ -298,7 +298,7 @@ def _apply_renewal(
                 claimant,
                 task_id,
                 epoch=epoch,
-                paths=normalize_paths(paths, hub.state.max_paths_per_claim),
+                paths=normalise_paths(paths, hub.state.max_paths_per_claim),
             )
         claim = hub.state.claims.get(task_id) if ok else None
         if claim is not None and hub.journal is not None:
