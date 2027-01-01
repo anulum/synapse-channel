@@ -1,0 +1,36 @@
+{
+  "operation_id": "op:1",
+  "attempt_id": "0123456789abcdef0123456789abcdef",
+  "intent_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "marker_ref": "refs/synapse/attempts/0123456789abcdef0123456789abcdef",
+  "blobs": {
+    "applied": "synapse.attempt-marker.v1\nkind applied\noperation op:1\nattempt 0123456789abcdef0123456789abcdef\nintent eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\n",
+    "sealed": "synapse.attempt-marker.v1\nkind sealed\noperation op:1\nattempt 0123456789abcdef0123456789abcdef\nintent eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\n"
+  },
+  "objects": [
+    {
+      "kind": "applied",
+      "format": "sha1",
+      "expect": "8c603e953750b151ccbde781822842f47341586d",
+      "refuse": "fdb2473c9c08b8e7c38fc1e2de9cf84bf7e066be"
+    },
+    {
+      "kind": "sealed",
+      "format": "sha1",
+      "expect": "fdb2473c9c08b8e7c38fc1e2de9cf84bf7e066be",
+      "refuse": "8c603e953750b151ccbde781822842f47341586d"
+    },
+    {
+      "kind": "applied",
+      "format": "sha256",
+      "expect": "e92dc2355115416c15c3614390eea75f1f3b3a3da5d40f39e9bf00493306d159",
+      "refuse": "17871a8d77a9cace28330e945bc75915abe0d73142bf7573f5ad34ac5808013c"
+    },
+    {
+      "kind": "sealed",
+      "format": "sha256",
+      "expect": "17871a8d77a9cace28330e945bc75915abe0d73142bf7573f5ad34ac5808013c",
+      "refuse": "e92dc2355115416c15c3614390eea75f1f3b3a3da5d40f39e9bf00493306d159"
+    }
+  ]
+}
