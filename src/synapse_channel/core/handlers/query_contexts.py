@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — query contexts
@@ -93,6 +93,15 @@ class PendingContext(HandlerContext, Protocol):
 
 class SnapshotsContext(ForwardOriginContext, InboxContext, FeedContext, Protocol):
     """Capabilities consumed by snapshots handlers and their callees."""
+
+    @property
+    @abstractmethod
+    def lock_check_session(self) -> str | None:
+        """Return the session accepting local lock checks, if enabled."""
+
+    @abstractmethod
+    def permits_lock_check(self, sender: str, data: dict[str, Any]) -> bool:
+        """Check local authority and the renewal permissions for the original paths."""
 
     @property
     @abstractmethod

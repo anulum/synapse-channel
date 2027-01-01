@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — contract tests pinning HubConfig to the SynapseHub signature
@@ -386,6 +386,7 @@ def test_golden_family_field_tables_order_and_defaults() -> None:
                 ("takeover_oscillation_threshold", 5),
                 ("takeover_quarantine", 60.0),
                 ("lease_offline_ttl", 3600.0),
+                ("enable_lock_checks", False),
             ],
         ),
         (

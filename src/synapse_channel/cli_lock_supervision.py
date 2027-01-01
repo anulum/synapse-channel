@@ -19,7 +19,12 @@ from typing import Any, NamedTuple
 from synapse_channel.cli_lock_release import LockRelease, display_hub_uri
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.client.lease_ownership import claim_continues
-from synapse_channel.client.owner_registration import close_owner, register_owner
+from synapse_channel.client.owner_registration import (
+    LockCheck,
+    advertises_lock_checks,
+    close_owner,
+    register_owner,
+)
 from synapse_channel.connect_failures import describe_connect_failure
 from synapse_channel.core.numeric_coercion import safe_float
 from synapse_channel.core.protocol import SENDER_HUB, MessageType
@@ -63,6 +68,7 @@ async def connect_lock_owner(
         return None
     session = welcome.get("lock_renewal_session")
     if isinstance(session, str) and len(session) == 32:
+        profile.lock_check_v1 = advertises_lock_checks(welcome, agent.hub_id, session)
         return listener, session
     await close_owner(agent, listener)
     print("lock: hub does not support fenced renewal; no command started", file=sys.stderr)
@@ -100,25 +106,58 @@ def _renewal_reply(
 
 
 class RenewalVerdict(NamedTuple):
-    """What one attempt to renew a lease has shown.
+    """What one attempt to check or renew a lease has shown.
 
     Attributes
     ----------
     code : int
-        Zero for a renewed lease, one for a lost one, three for an unknown one.
+        Zero for a confirmed lease, one for a lost one, three for an unknown one.
     duration : float | None
         Renewed lease duration in seconds, ``None`` without a renewal.
     reason : str
         Why the lease is lost or unknown, in a few words; empty when renewed.
     connected : bool, default=True
         Whether the hub accepted the connection of this attempt. Without one no
-        renewal was sent, so the last confirmed lease stands and may be tried again.
+        question or renewal was sent, so the last confirmed lease still stands.
     """
 
     code: int
     duration: float | None
     reason: str
     connected: bool = True
+
+
+def _initial_epoch(profile: LockRelease) -> int | None:
+    """Accept only the positive integer used by acquisition, including on public entry."""
+    epoch = profile.initial_epoch
+    return epoch if type(epoch) is int and epoch > 0 else None
+
+
+async def _check_lock(
+    profile: LockRelease, sockets: AsyncExitStack, *, hub_id: str, session: str
+) -> RenewalVerdict:
+    """Use the fresh binding request as this tick's only ownership check."""
+    epoch = _initial_epoch(profile)
+    if epoch is None:
+        return RenewalVerdict(3, None, "missing initial ownership epoch")
+    check = LockCheck(hub_id, session, profile.task_id, epoch, profile.renewal_paths)
+    agent = profile.agent_factory(
+        profile.name, profile.collect, uri=profile.uri, verbose=False, token=profile.token
+    )
+    listener = await register_owner(
+        agent, min(profile.ready_timeout, profile.reply_timeout), check=check
+    )
+    sockets.push_async_callback(close_owner, agent, listener)
+    if listener is None or check.held is None:
+        return RenewalVerdict(
+            3,
+            None,
+            "the hub did not confirm the lock in its original session",
+            connected=check.state != "new",
+        )
+    if not check.held:
+        return RenewalVerdict(1, None, "the hub refused the lock check")
+    return RenewalVerdict(0, None, "")
 
 
 async def renew_lock(profile: LockRelease, *, hub_id: str, session: str) -> RenewalVerdict:
@@ -152,6 +191,9 @@ async def _renew_lock(
     profile: LockRelease, sockets: AsyncExitStack, *, hub_id: str, session: str
 ) -> RenewalVerdict:
     """Register retirement with the caller before awaiting a renewal verdict."""
+    epoch = _initial_epoch(profile)
+    if epoch is None:
+        return RenewalVerdict(3, None, "missing initial ownership epoch")
     welcome: dict[str, Any] = {}
 
     async def collect(data: dict[str, Any]) -> None:
@@ -171,6 +213,8 @@ async def _renew_lock(
     sockets.push_async_callback(close_owner, agent, listener)
     if agent.hub_id != hub_id or welcome.get("lock_renewal_session") != session:
         return RenewalVerdict(3, None, "the hub restarted or is not the hub that granted the lease")
+    if profile.lock_check_v1 and not advertises_lock_checks(welcome, hub_id, session):
+        return RenewalVerdict(3, None, "the hub withdrew lock checks")
     renewal_id = uuid.uuid4().hex
     reply = await profile.exchange(
         lambda data: _renewal_reply(data, profile, hub_id, renewal_id),
@@ -179,7 +223,7 @@ async def _renew_lock(
             target="System",
             payload=profile.task_id,
             task_id=profile.task_id,
-            renew_epoch=profile.initial_epoch,
+            renew_epoch=epoch,
             renewal_id=renewal_id,
             idem_key=renewal_id,
             paths=list(profile.renewal_paths),
@@ -190,7 +234,7 @@ async def _renew_lock(
     if reply.get("type") == MessageType.CLAIM_DENIED:
         return RenewalVerdict(1, None, "the hub refused the renewal")
     duration = lease_duration(reply)
-    if not claim_continues(reply, profile.name, profile.initial_epoch) or duration is None:
+    if not claim_continues(reply, profile.name, epoch) or duration is None:
         return RenewalVerdict(3, None, "the hub's renewal answer did not continue this lease")
     return RenewalVerdict(0, duration, "")
 
@@ -223,7 +267,12 @@ async def _keep_lease(
     duration: float,
     acquired_at: float,
 ) -> tuple[int, str]:
-    """Renew the lease until it is lost or unknown, and return the exit code and reason.
+    """Check the lease until it is lost or unknown, and return the exit code and reason.
+
+    Only a confirmed extension moves the stop deadline. For long leases
+    with negotiated checks, keep the five-second ticks even if an
+    extension falls between them. Older hubs and terms up to sixty
+    seconds keep the previous renewal cadence.
 
     A connection that the hub did not accept is tried again until the deadline of the
     last confirmed lease: nothing was sent, and a hub that keeps its journal gives the
@@ -234,9 +283,12 @@ async def _keep_lease(
     allowance = duration
     deadline = acquired_at + allowance - STOP_ALLOWANCE
     refused = 0
-    started = acquired_at
+    previous = acquired_at
     while True:
-        wake = _next_tick(started, allowance)
+        next_tick = _next_tick(previous, allowance)
+        due = acquired_at + allowance / 3.0
+        checks = profile.lock_check_v1 and allowance > 60.0
+        wake = min(next_tick, due) if checks and not refused else next_tick
         await _wait_until(sockets, min(wake, deadline))
         started = loop.time()
         remaining = deadline - started
@@ -244,9 +296,14 @@ async def _keep_lease(
             return 3, _deadline_reason(
                 "the renewal deadline passed before a renewal could start", refused
             )
+        # For a 66-second lease the renewal at 22 must not push the check
+        # at 25 out to 27. A refused connection also consumes its tick.
+        if started >= next_tick:
+            previous = started
+        action = _check_lock if checks and started < due else _renew_lock
         try:
             verdict = await asyncio.wait_for(
-                _renew_lock(profile, sockets, hub_id=hub_id, session=session), remaining
+                action(profile, sockets, hub_id=hub_id, session=session), remaining
             )
         except TimeoutError:
             return 3, _deadline_reason("no renewal answer before the lease deadline", refused)
@@ -257,10 +314,11 @@ async def _keep_lease(
             continue
         if verdict.code:
             return verdict.code, verdict.reason
-        assert verdict.duration is not None
         refused = 0
-        allowance = verdict.duration
-        deadline = started + allowance - STOP_ALLOWANCE
+        if verdict.duration is not None:
+            acquired_at = started
+            allowance = verdict.duration
+            deadline = acquired_at + allowance - STOP_ALLOWANCE
 
 
 async def supervise_locked_command(
@@ -297,6 +355,9 @@ async def supervise_locked_command(
     int
         Normal child status, one for explicit ownership loss, three for uncertainty.
     """
+    if _initial_epoch(profile) is None:
+        print("lock: missing initial ownership epoch; no command started", file=sys.stderr)
+        return 3
     now = asyncio.get_running_loop().time()
     if acquired_at + duration - STOP_ALLOWANCE <= now:
         print(

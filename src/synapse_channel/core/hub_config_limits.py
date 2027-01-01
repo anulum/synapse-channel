@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — hub limits and name-takeover damping configuration records
@@ -70,7 +70,7 @@ class TakeoverDamping:
     thrashing name to its current owner. The lease offline TTL bounds how
     long a name's ownership lease outlives its holder's disconnect, so a
     re-arming owner re-takes its name and a stranger cannot squat it in the
-    gap.
+    gap. A hub may also permit read-only checks between lock renewals.
     """
 
     takeover_cooldown: float = DEFAULT_TAKEOVER_COOLDOWN
@@ -78,3 +78,4 @@ class TakeoverDamping:
     takeover_oscillation_threshold: int = DEFAULT_TAKEOVER_OSCILLATION_THRESHOLD
     takeover_quarantine: float = DEFAULT_TAKEOVER_QUARANTINE
     lease_offline_ttl: float = DEFAULT_LEASE_OFFLINE_TTL
+    enable_lock_checks: bool = False

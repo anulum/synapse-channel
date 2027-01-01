@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — read-only snapshot handlers (state/who/history/resume/board/manifest)
@@ -22,6 +22,7 @@ from synapse_channel.core.acl import RECALL
 from synapse_channel.core.channels import is_channel_chat
 from synapse_channel.core.claim_holder_presence import liveness_subject
 from synapse_channel.core.guardrail_record import latest_guardrails
+from synapse_channel.core.lock_check import answer_lock_check
 from synapse_channel.core.numeric_coercion import safe_int
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.release_confirmation import read_release_confirmation
@@ -37,7 +38,7 @@ if TYPE_CHECKING:
 async def handle_state_request(
     hub: SnapshotsContext, sender: str, data: dict[str, Any], websocket: Any
 ) -> None:
-    """Send the requesting agent a full state snapshot.
+    """Send a scoped confirmation or a full state snapshot.
 
     Each active claim carries ``holder_online`` and ``holder_offline_seconds`` (``None``
     while connected), so a claim whose holder disconnected is visible as such before the
@@ -49,6 +50,9 @@ async def handle_state_request(
         if isinstance(request_id, str) and 0 < len(request_id) <= 128
         else {}
     )
+    if "lock_check" in data:
+        await answer_lock_check(hub, sender, data, websocket)
+        return
     if "release_confirmation" in data:
         await hub.send_json(
             websocket,

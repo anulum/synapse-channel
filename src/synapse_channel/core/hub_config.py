@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — grouped, typed construction record for SynapseHub
@@ -216,6 +216,9 @@ def config_fingerprint(config: HubConfig) -> str:
         for spec in fields(family):
             value = getattr(family, spec.name)
             key = f"{family_name}.{spec.name}"
+            # Preserve the operator's pre-check fingerprint until opt-in.
+            if key == "takeover.enable_lock_checks" and value is False:
+                continue
             if key == "metrics.metrics_token":
                 posture[key] = "<set:metrics-token>" if value else None
             elif value is None or isinstance(value, (bool, int, float, str)):

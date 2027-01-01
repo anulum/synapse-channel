@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — process CLI parser registration
@@ -234,6 +234,36 @@ def _add_hub_journal_args(hub: argparse.ArgumentParser) -> None:
     )
 
 
+def _add_hub_ownership_args(hub: argparse.ArgumentParser) -> None:
+    """Keep name ownership, takeover and lease supervision controls together."""
+    hub.add_argument(
+        "--takeover-cooldown",
+        type=float,
+        default=DEFAULT_TAKEOVER_COOLDOWN,
+        help="Seconds a name is protected from a second takeover, to blunt an eviction storm.",
+    )
+    hub.add_argument(
+        "--identity-pins",
+        help="JSON file persisting trust-on-first-use name-to-key identity pins; "
+        "defaults beside a custom --db, or to ~/synapse/identity-pins.json for the "
+        "conventional/no-db hub; an empty string keeps pins in memory only.",
+    )
+    hub.add_argument(
+        "--enable-lock-checks",
+        action="store_true",
+        default=argparse.SUPPRESS,
+        help="Let local lock holders check ownership without renewing on every tick "
+        "when the lease exceeds 60 seconds (off by default).",
+    )
+    hub.add_argument(
+        "--lease-offline-ttl",
+        type=float,
+        default=DEFAULT_LEASE_OFFLINE_TTL,
+        help="Seconds a name ownership lease outlives its holder disconnect before the "
+        "name returns to first-come-first-owned; 0 ends the lease at disconnect.",
+    )
+
+
 def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``hub``, ``worker``, ``team``, and ``supervisor`` subparsers."""
     hub = subparsers.add_parser("hub", help="Run the coordination hub.")
@@ -434,25 +464,7 @@ def add_parsers(subparsers: _SubParsers) -> None:
         default=DEFAULT_COMPACT_HINT_THRESHOLD,
         help="Event-log record count past which the hub hints at running `synapse compact`.",
     )
-    hub.add_argument(
-        "--takeover-cooldown",
-        type=float,
-        default=DEFAULT_TAKEOVER_COOLDOWN,
-        help="Seconds a name is protected from a second takeover, to blunt an eviction storm.",
-    )
-    hub.add_argument(
-        "--identity-pins",
-        help="JSON file persisting trust-on-first-use name-to-key identity pins; "
-        "defaults beside a custom --db, or to ~/synapse/identity-pins.json for the "
-        "conventional/no-db hub; an empty string keeps pins in memory only.",
-    )
-    hub.add_argument(
-        "--lease-offline-ttl",
-        type=float,
-        default=DEFAULT_LEASE_OFFLINE_TTL,
-        help="Seconds a name ownership lease outlives its holder disconnect before the "
-        "name returns to first-come-first-owned; 0 ends the lease at disconnect.",
-    )
+    _add_hub_ownership_args(hub)
     hub.add_argument(
         "--row-mac-key-file",
         default=None,

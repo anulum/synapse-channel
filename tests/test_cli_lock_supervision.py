@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — public command lease renewal acceptance
@@ -49,7 +49,12 @@ async def wait_started(started: Path, operation: asyncio.Task[_Result]) -> None:
 
 
 def locked_command(
-    uri: str, root: Path, *, timeout: float = HANG_GUARD_SECONDS, connection_timeout: float = 1
+    uri: str,
+    root: Path,
+    *,
+    timeout: float = HANG_GUARD_SECONDS,
+    connection_timeout: float = 1,
+    reply_timeout: float | None = None,
 ) -> CliResult:
     return run_cli(
         "lock",
@@ -61,7 +66,7 @@ def locked_command(
         "--ready-timeout",
         str(connection_timeout),
         "--release-timeout",
-        str(connection_timeout),
+        str(connection_timeout if reply_timeout is None else reply_timeout),
         "--",
         sys.executable,
         "-c",
@@ -327,12 +332,29 @@ async def renewal_proxy(
                 async for raw in upstream:
                     data = json.loads(raw)
                     renewed = bool(data.get("renewal_id"))
+                    if data.get("type") == MessageType.WELCOME and fault == "no-check-support":
+                        data.pop("lock_check_v1", None)
+                    if "lock_check" in data:
+                        if gate is not None:
+                            gate.touch()
+                        if fault == "drop-check":
+                            continue
+                        if fault == "wrong-check-type":
+                            data["lock_check"]["epoch"] = True
+                        if fault == "stale-check":
+                            data["lock_check"]["session"] = "old-session"
+                        if fault == "misdirect-check":
+                            for key in ("request_id", "hub_id", "sender", "target"):
+                                await socket.send(json.dumps({**data, key: "other"}))
+                            continue
                     if data.get("type") == MessageType.CLAIM_GRANTED and not renewed:
                         post_grant["seen"] = True
                         if saved_grant is None:
                             saved_grant = dict(data)
                     if data.get("type") == MessageType.WELCOME and post_grant["seen"]:
                         post_grant["welcomes"] = int(post_grant["welcomes"]) + 1
+                        if int(post_grant["welcomes"]) == 1 and fault == "withdraw-check":
+                            data.pop("lock_check_v1", None)
                         if int(post_grant["welcomes"]) == 1 and fault == "restarted-session":
                             data["lock_renewal_session"] = "f" * 32
                         if int(post_grant["welcomes"]) == 1 and fault == "stall-renewal":
@@ -671,43 +693,66 @@ async def test_renewal_still_open_at_the_deadline_is_unknown(
         journal.close()
 
 
-async def test_a_renewal_connection_error_stops_the_owned_command(
+async def test_a_missing_connection_profile_stops_the_owned_command(
+    tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """A connection error while renewing stops the command and names the error."""
+    """A real endpoint file can disappear between acquisition and renewal."""
+    from synapse_channel.cli_lock_acquisition import ClaimPacing, LockAcquisition, LockScope
+    from synapse_channel.cli_lock_process import run_locked_subprocess
     from synapse_channel.cli_lock_release import LockRelease
     from synapse_channel.cli_lock_supervision import supervise_locked_command
 
-    started = asyncio.Event()
+    endpoint = tmp_path / "endpoint"
+    moved = tmp_path / "moved"
 
-    async def runner(_command: list[str]) -> int:
-        started.set()
-        await asyncio.Event().wait()
-        return 0
+    def client(
+        name: str, callback: Any, *, uri: str, verbose: bool, token: str | None
+    ) -> SynapseAgent:
+        """Resolve the configured address afresh on every connection."""
+        address = endpoint.read_text(encoding="utf-8")
+        assert address == uri
+        return SynapseAgent(name, callback, uri=address, verbose=verbose, token=token)
 
-    def factory(*_args: object, **_kwargs: object) -> SynapseAgent:
-        raise OSError("connection reset")
-
-    profile = LockRelease(
-        uri="ws://127.0.0.1:9",
-        name="owner",
-        task_id="task-1",
-        initial_epoch=1,
-        token=None,
-        agent_factory=factory,
-        ready_timeout=HANG_GUARD_SECONDS,
-        reply_timeout=HANG_GUARD_SECONDS,
-    )
-    loop = asyncio.get_running_loop()
-    code = await supervise_locked_command(
-        ["true"],
-        runner,
-        profile,
-        hub_id="hub",
-        session="session",
-        duration=9.0,
-        acquired_at=loop.time(),
-    )
-    assert started.is_set()
-    assert code == 3
-    assert "renewal connection failed (OSError)" in capsys.readouterr().err
+    async with running_hub(SynapseHub(default_ttl_seconds=30)) as (hub, uri):
+        endpoint.write_text(uri, encoding="utf-8")
+        profile = LockRelease(
+            uri=uri,
+            name="owner",
+            task_id="task-1",
+            initial_epoch=None,
+            token=None,
+            agent_factory=client,
+            ready_timeout=HANG_GUARD_SECONDS,
+            reply_timeout=HANG_GUARD_SECONDS,
+        )
+        acquisition = LockAcquisition(
+            profile, LockScope("", [], None), ClaimPacing(0, 1, int(HANG_GUARD_SECONDS * 10), 0.1)
+        )
+        lease = await acquisition.acquire()
+        assert not isinstance(lease, int)
+        original = hub.state.claims["task-1"].as_dict()
+        child = (
+            "from pathlib import Path\nimport sys, time\n"
+            "Path(sys.argv[1]).rename(sys.argv[2])\n"
+            "time.sleep(float(sys.argv[3]))"
+        )
+        try:
+            code = await supervise_locked_command(
+                [sys.executable, "-c", child, str(endpoint), str(moved), str(HANG_GUARD_SECONDS)],
+                run_locked_subprocess,
+                profile,
+                hub_id=hub.hub_id,
+                session=lease.session,
+                duration=lease.duration,
+                acquired_at=lease.acquired_at,
+            )
+            assert moved.read_text(encoding="utf-8") == uri
+            assert code == 3
+            assert "renewal connection failed (FileNotFoundError)" in capsys.readouterr().err
+            assert hub.state.claims["task-1"].as_dict() == original
+        finally:
+            if moved.exists():
+                moved.rename(endpoint)
+            assert await profile.run() == 0
+        assert "task-1" not in hub.state.claims

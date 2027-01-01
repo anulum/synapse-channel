@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — authorise a frame through per-message-auth, ACL, and ownership gates
@@ -51,7 +51,11 @@ from synapse_channel.core.message_auth import (
 from synapse_channel.core.message_auth_key_set import MessageAuthKeySet
 from synapse_channel.core.multihub_claim_forwarding import ClaimForwarding
 from synapse_channel.core.multihub_claim_transport import ClaimForwarder, ClaimForwardPeer
-from synapse_channel.core.namespace_ownership import NamespaceOwnership, OwnershipOutcome
+from synapse_channel.core.namespace_ownership import (
+    NamespaceOwnership,
+    OwnershipDecision,
+    OwnershipOutcome,
+)
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.release_confirmation import (
     log_release_refusal,
@@ -230,6 +234,27 @@ class HubFrameGates:
         )
         return False
 
+    def _claim_authority(self, namespace: str) -> OwnershipDecision | None:
+        """Resolve current assertions once, retaining the single-hub default."""
+        if self._namespace_ownership is None:
+            return None
+        return self._namespace_ownership.resolve(
+            namespace, asserting_hubs=self.observed_asserting_hubs(namespace)
+        )
+
+    def permits_lock_check(self, sender: str, data: dict[str, Any]) -> bool:
+        """Check the exact claim scope without forwarding or broadcasting a refusal."""
+        if self._require_acl and (
+            self._acl_policy is None
+            or authorise_frame(
+                sender=sender, msg_type=MessageType.CLAIM, data=data, policy=self._acl_policy
+            )
+            is not None
+        ):
+            return False
+        decision = self._claim_authority(project_of(sender))
+        return decision is None or decision.grants_locally
+
     async def authorise_claim_ownership(
         self, sender: str, msg_type: str, data: dict[str, Any], websocket: Any
     ) -> bool:
@@ -264,13 +289,11 @@ class HubFrameGates:
             handled here — forwarded and its verdict relayed, or refused (a
             :data:`~synapse_channel.core.protocol.MessageType.CLAIM_DENIED` was sent).
         """
-        if self._namespace_ownership is None or msg_type != MessageType.CLAIM:
+        if msg_type != MessageType.CLAIM:
             return True
         namespace = project_of(sender)
-        decision = self._namespace_ownership.resolve(
-            namespace, asserting_hubs=self.observed_asserting_hubs(namespace)
-        )
-        if decision.grants_locally:
+        decision = self._claim_authority(namespace)
+        if decision is None or decision.grants_locally:
             return True
         task_id = str(data.get("task_id") or data.get("payload") or "").strip()
         if data.get("local_renewal") or "renew_epoch" in data:

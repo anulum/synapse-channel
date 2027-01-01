@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — serve one socket from connect through authentication to teardown
@@ -147,6 +147,11 @@ class HubConnection:
         and the others and the cleanup still run.
         """
         self._close_listeners.append(listener)
+
+    @property
+    def lock_renewal_session(self) -> str:
+        """Return this hub process's fence for supervised locks."""
+        return self._lock_renewal_session
 
     def set_welcome_fields(self, fields: Callable[[Any], dict[str, Any]]) -> None:
         """Add the fields ``fields(websocket)`` returns to every welcome frame.

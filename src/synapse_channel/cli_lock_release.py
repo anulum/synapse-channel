@@ -97,6 +97,7 @@ class LockRelease:
         self.expected_session = expected_session
         self.welcome_session: object = None
         self.renewal_paths: tuple[str, ...] = ()
+        self.lock_check_v1 = False
         self.agent_factory = agent_factory
         self.ready_timeout, self.reply_timeout = ready_timeout, reply_timeout
         self.intent: ReleaseIntent | None = None

@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from typing import Any
+from dataclasses import dataclass, field
+from typing import Any, Literal, TypedDict
 
 from websockets.exceptions import ConnectionClosed
 
@@ -21,19 +22,110 @@ from synapse_channel.connect_failures import closed_after_ready
 from synapse_channel.core.protocol import SENDER_HUB, MessageType
 
 
-async def _registered_profile(agent: SynapseAgent, timeout: float) -> bool:
+def advertises_lock_checks(welcome: dict[str, Any], hub_id: str, session: str) -> bool:
+    """Match a positive offer to the direct hub and this process's renewal fence."""
+    return (
+        welcome.get("sender") == SENDER_HUB
+        and welcome.get("target") == "self"
+        and welcome.get("hub_id") == hub_id
+        and welcome.get("lock_renewal_session") == session
+        and welcome.get("lock_check_v1") is True
+    )
+
+
+@dataclass(slots=True)
+class LockCheck:
+    """One binding probe for the original lease, never replayed after sending.
+
+    Attributes
+    ----------
+    hub_id : str
+        Hub that first granted the lock.
+    session : str
+        Process session from that hub's welcome.
+    task_id : str
+        Exact task named by the lock command.
+    epoch : int
+        Ownership generation at the initial grant.
+    paths : tuple[str, ...]
+        Original declared scope repeated for access checks.
+    state : Literal["new", "sent", "closed"], default=field(default="new", init=False)
+        Only an explicit name conflict before binding can return a sent
+        question to the new state.
+    held : bool | None, default=field(default=None, init=False)
+        A single matching answer records ownership or loss. A missing or
+        ambiguous answer leaves ownership unknown.
+    """
+
+    hub_id: str
+    session: str
+    task_id: str
+    epoch: int
+    paths: tuple[str, ...]
+    state: Literal["new", "sent", "closed"] = field(default="new", init=False)
+    held: bool | None = field(default=None, init=False)
+
+    def begin(self, welcome: dict[str, Any]) -> bool:
+        """Consume this question once, rejecting a changed or withdrawn offer."""
+        self.held = None
+        if self.state != "new" or not advertises_lock_checks(welcome, self.hub_id, self.session):
+            self.state = "closed"
+            return False
+        self.state = "sent"
+        return True
+
+    def request(self) -> dict[str, object]:
+        """Limit the question to the coordinates already known from acquisition."""
+        return {
+            "session": self.session,
+            "task_id": self.task_id,
+            "epoch": self.epoch,
+            "paths": list(self.paths),
+        }
+
+    def receive(self, data: dict[str, Any]) -> None:
+        """Read only the matching generation on the correlated binding response."""
+        pending = self.state == "sent"
+        self.state = "closed"
+        self.held = None
+        answer = data.get("lock_check")
+        if (
+            pending
+            and isinstance(answer, dict)
+            and answer.keys() == {"session", "task_id", "epoch", "held"}
+            and "snapshot" not in data
+            and "release_confirmation" not in data
+            and data.get("hub_id") == self.hub_id
+            and answer["session"] == self.session
+            and answer["task_id"] == self.task_id
+            and type(answer["epoch"]) is int
+            and answer["epoch"] == self.epoch
+            and isinstance(answer["held"], bool)
+        ):
+            self.held = answer["held"]
+
+
+class _BindingFields(TypedDict, total=False):
+    """Keep the optional question separate from send_message's transport options."""
+
+    lock_check: dict[str, object]
+
+
+async def _registered_profile(
+    agent: SynapseAgent, timeout: float, check: LockCheck | None = None
+) -> bool:
     """Verify binding after an open hub's pre-registration welcome."""
     callback = agent.callback
     request_id = uuid.uuid4().hex
     bound = asyncio.Event()
-    supports_confirmation = False
+    welcome: dict[str, Any] = {}
     deadline = asyncio.get_running_loop().time() + timeout
 
     async def collect(data: dict[str, Any]) -> None:
         """Consume this binding probe and preserve the caller's other inbound frames."""
-        nonlocal supports_confirmation
         if data.get("type") == MessageType.WELCOME:
-            supports_confirmation = bool(data.get("lock_renewal_session"))
+            welcome.clear()
+            welcome.update(data)
         if (
             data.get("type") == MessageType.STATE_SNAPSHOT
             and data.get("sender") == SENDER_HUB
@@ -41,6 +133,8 @@ async def _registered_profile(agent: SynapseAgent, timeout: float) -> bool:
             and data.get("target") == agent.name
             and data.get("request_id") == request_id
         ):
+            if check is not None:
+                check.receive(data)
             bound.set()
         elif callback is not None:
             await invoke_message_callback(callback, data)
@@ -49,16 +143,20 @@ async def _registered_profile(agent: SynapseAgent, timeout: float) -> bool:
     try:
         if not await agent.wait_until_ready(timeout=timeout):
             return False
-        if not supports_confirmation:
+        if check is not None and not check.begin(welcome):
+            return False
+        if not welcome.get("lock_renewal_session"):
             return not await closed_after_ready(
                 agent,
                 timeout=max(0.0, deadline - asyncio.get_running_loop().time()),
             )
+        fields: _BindingFields = {} if check is None else {"lock_check": check.request()}
         await agent.send_message(
             MessageType.STATE_REQUEST,
             target="System",
             payload="snapshot",
             request_id=request_id,
+            **fields,
         )
         await bound.wait()
         return True
@@ -101,7 +199,25 @@ async def _cancel_registration(
     return unfinished
 
 
-async def register_owner(agent: SynapseAgent, timeout: float) -> asyncio.Task[None] | None:
+def _can_retry_name(agent: SynapseAgent, check: LockCheck | None) -> bool:
+    """Retry only a positive admission refusal, never silence after sending.
+
+    An open hub welcomes the connection before it learns the name. Its
+    exact conflict close proves that the request never passed binding,
+    even if the client had already written its first frame.
+    """
+    if agent.last_close_code != 4009 or agent.last_close_reason != "name conflict":
+        return False
+    if check is not None:
+        if check.state == "closed":
+            return False
+        check.state = "new"
+    return True
+
+
+async def register_owner(
+    agent: SynapseAgent, timeout: float, *, check: LockCheck | None = None
+) -> asyncio.Task[None] | None:
     """Return a ready listener, retrying only exact name conflicts within one budget.
 
     Any other end of the connection ends the registration too, since nothing can
@@ -113,25 +229,30 @@ async def register_owner(agent: SynapseAgent, timeout: float) -> asyncio.Task[No
         Original authenticated identity, with no takeover enabled.
     timeout : float
         Whole registration allowance, including retirement retries.
+    check : LockCheck | None, default=None
+        When supplied, ask about a negotiated lock on the binding probe itself.
 
     Returns
     -------
     asyncio.Task[None] | None
         Caller-owned live listener, or None after refusal or timeout.
     """
+    # A busy name can be refused before welcome. Never expose an old reply.
+    if check is not None:
+        check.held = None
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout
     last_refusal: tuple[int, str] | None = None
     while (remaining := deadline - loop.time()) > 0:
         listener = asyncio.create_task(agent.connect())
-        ready = asyncio.create_task(_registered_profile(agent, remaining))
+        ready = asyncio.create_task(_registered_profile(agent, remaining, check))
         try:
             done, _ = await asyncio.wait(
                 (listener, ready), timeout=remaining, return_when=asyncio.FIRST_COMPLETED
             )
             if ready in done and ready.result() and not listener.done():
                 return listener
-            if ready in done and not ready.result():
+            if ready in done and not ready.result() and not (check and check.state == "closed"):
                 # The hub's close may still be on its way; the listener records it.
                 await asyncio.wait((listener,), timeout=max(0.0, deadline - loop.time()))
         except BaseException:
@@ -142,7 +263,7 @@ async def register_owner(agent: SynapseAgent, timeout: float) -> asyncio.Task[No
         # A Git hook can finish before the hub retires its socket. Retry only
         # that precise admission refusal; credentials and ownership rules
         # remain unchanged, and no release has crossed the send boundary.
-        if agent.last_close_code != 4009 or agent.last_close_reason != "name conflict":
+        if not _can_retry_name(agent, check):
             if pending_listener and last_refusal and agent.last_close_code is None:
                 agent.last_close_code, agent.last_close_reason = last_refusal
             return None

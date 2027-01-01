@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — central WebSocket hub that routes messages and owns state
@@ -33,6 +33,7 @@ class HubRoutingOptions(TypedDict, total=False):
     takeover_oscillation_threshold: int
     takeover_quarantine: float
     lease_offline_ttl: float
+    enable_lock_checks: bool
     enable_metrics: bool
     metrics_token: str | None
     metrics_token_set: TokenAuthenticator | None

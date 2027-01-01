@@ -1214,14 +1214,37 @@ reports uncertainty (exit 3) and does not start it.
 A lock is a named mutex keyed by its id: `quantum:git` and `physics:git` are
 independent, so one repo's push-lock does not contend with another's. The client
 disconnects after acquisition so the command's Git hooks can use the same authenticated
-identity. While the command runs, brief owner connections renew the original live
-lease at most every five seconds. Renewal retains the epoch, scope, lifecycle,
-checkpoint and Git context. It refuses an expired, handed-off, released or replaced
-claim; it never reacquires lost ownership. Git profiles wait boundedly for a
-retiring same-name socket without takeover.
+identity. While the command runs, brief owner connections check the original
+lease at intervals of up to five seconds. Each connection normally renews it.
+Renewal retains the epoch, scope, lifecycle, checkpoint and Git context.
+An expired, handed-off, released or replaced claim stops the command. The
+client never reacquires lost ownership. Git profiles wait for a retiring
+same-name socket within their registration budget, without takeover.
 Acquisition refuses an existing claim even for the same identity. A waiting
 contender disconnects between attempts so the running command can renew and
 release using that name. Ordinary child claim renewals remain supported.
+
+**Optional checks between renewals.** An operator can start the owning hub
+with `synapse hub --enable-lock-checks`. The option is off by default. When
+the hub offers `lock_check_v1` and the lease exceeds 60 seconds, a current
+client checks ownership at least every five seconds under normal scheduling.
+It renews at one third of the term, measured from the start of the last
+confirmed grant request. For example, on a one-hour lease the first renewal
+is due at 20 minutes. A client crash can therefore leave roughly 40 to 60
+minutes on that lease. Offline release and a late renewal can shorten this
+interval. A check never moves the local stop deadline. If renewal falls
+between two checks, the next check keeps its slot. For a 66-second term,
+a renewal at 22 seconds is followed by a check at 25 seconds.
+
+The check travels on the state request that already confirms the connection's
+name. Only that socket receives the answer. The hub checks the current session,
+owner, original epoch or its continuity anchor, unexpired lease, local authority,
+protected custody and the original path permissions. It issues no new grant,
+broadcast or journal entry for the question. Presence updates and independent
+expiry processing continue. Hubs using per-message authentication, a federation
+bundle or incomplete journal recovery withhold the offer. A lease of at most
+60 seconds, an older client or an initial welcome without this offer keeps the
+usual renewal cadence.
 
 A claim whose verdict does not arrive is repeated as the same request, once even
 with `--wait-timeout 0`, so the hub returns its original verdict instead of refusing
@@ -1239,18 +1262,22 @@ namespace: supervised leases are refused before cross-hub forwarding. The hub
 must answer state queries for binding and continuity checks.
 A restarted or replaced hub changes the renewal
 session: the command stops and cleanup remains unknown without mutating restored
-claims. Explicit renewal refusal returns `1`; transport loss, missing or malformed
-replies return `3`.
+claims. An explicit check or renewal refusal returns `1`. Once checks are in
+use, withdrawal of the offer, a missing answer or a malformed answer stops
+the command with `3`. The client never switches to a fresh claim or retries
+an unanswered check as a renewal.
 
-A renewal connection that the hub does not accept, for example on an overloaded host,
+A connection that the hub does not accept, for example on an overloaded host,
 does not stop the command at once. Nothing was sent, and a hub that keeps its journal
 gives the lock to nobody else before the last confirmed lease ends, so the connection is
 tried again until the deadline of that lease. The first connection to a restarted hub
 stops the command, so a hub without a journal should not guard a critical lock. A
-renewal that was sent and stays without a clear answer is never repeated.
+check or renewal that was sent and stays without a clear answer is never
+repeated. An explicit name conflict means the hub refused the connection
+before binding it, even on an open hub that sent a welcome on connect.
 
 The stop line on stderr names the cause in parentheses: the hub
-refused the renewal, restarted or is not the
+refused the check or renewal, restarted or is not the
 hub that granted the lease, sent no answer, sent an answer that did not continue the
 lease, gave no answer before the lease deadline, or the deadline passed before a
 renewal could start (this process was delayed, for example by a paused or overloaded
@@ -1285,7 +1312,7 @@ on stderr together with the original child status.
 If the fresh client profile cannot be loaded after the command finishes, cleanup
 is reported as unknown and the original nonzero child status is still preserved.
 
-After the grant, `lock` closes its acquisition connection. Short-lived renewal
+After the grant, `lock` closes its acquisition connection. Short-lived owner
 connections preserve the live claim while letting Git hooks use the same identity. After the command, `lock` reconnects
 as that owner using a fresh client profile and waits boundedly for release
 confirmation. The fresh profile reads an epoch persisted by a same-identity
@@ -1330,6 +1357,8 @@ An addressed hub error, such as an ACL refusal, reports the hub's reason and
 returns failure. Lock retries apply to claim contention; a hub error terminates
 the attempt without running the command. Cleanup releases only a claim whose
 grant was confirmed.
+
+### Confirming a release
 
 A timeout means the CLI did not confirm the result. Lock never starts the
 wrapped command without a confirmed grant. Manual `release` returns `0` only
@@ -2336,6 +2365,7 @@ synapse hub --tls-certfile ./hub.crt --tls-keyfile ./hub.key  # native wss://
 synapse hub --token-file ./tok                   # loopback example: token from a file, not argv
 synapse hub --expect-multi-seat                    # multi-seat intent for flood auto-enable (default off)
 synapse hub --bridge-exposed                       # declare A2A/MCP bridge for flood auto-enable (default off)
+synapse hub --enable-lock-checks                   # let local holders check long leases between renewals (default off)
 synapse hub --require-fencing-epoch                # refuse lease mutations that name no lease epoch (default off)
 synapse hub --hub-id syn-a --peer-identity-key ./hub.pem --peer-identity-key-id syn-a-key  # sign frames to multi-hub peers; through a TLS-terminating proxy the peer's serving grant must name this key (identity_key_id)
 ```

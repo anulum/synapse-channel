@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — delivery and connection gate composition
@@ -198,6 +198,11 @@ def _set_welcome_fields(
     def welcome_fields(websocket: Any) -> dict[str, Any]:
         return {
             **frame_signature_gate.welcome_fields(websocket),
+            **(
+                {"lock_check_v1": True}
+                if getattr(callbacks.owner, "lock_check_session", None)
+                else {}
+            ),
             "private_directed_messages": bool(
                 getattr(callbacks.owner, "private_directed_messages", False)
             ),

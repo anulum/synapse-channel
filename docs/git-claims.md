@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: AGPL-3.0-or-later
 Commercial license available
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 -->
@@ -421,8 +421,19 @@ a release under a former epoch, after another machine of the seat has claimed th
 
 When wrapping a commit with `synapse lock`, use the same owner identity as the
 installed hooks. The lock disconnects after acquiring its durable task claim so
-the hook can connect under that identity, then reconnects to release the mutex
-after the command. The mutex remains subject to its claim TTL throughout.
+the hook can connect under that identity. Short connections check ownership
+while the command runs. A name conflict lets the hook finish within the
+registration budget, without taking its socket. After the command, the lock
+reconnects to release the mutex. The claim TTL applies throughout.
+
+With [checks between renewals](cli.md#synapse-lock) enabled on the owning
+hub, a lease longer than 60 seconds is normally extended after one third
+of its term. The intervening checks leave its expiry unchanged. A hook
+that renews the same scope may advance the epoch while retaining the
+ownership anchor. A handoff or a change of scope ends that continuity.
+The supervisor stops the child when it detects loss or cannot confirm
+ownership. Commands that require fencing at the instant of a write still
+need to validate their epoch at that boundary.
 
 ## Block commits whose staged paths are not claimed
 

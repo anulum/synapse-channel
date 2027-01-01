@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — central WebSocket hub that routes messages and owns state
@@ -660,6 +660,28 @@ class SynapseHub(HubConfigView):
     def _idempotency(self) -> IdempotencyCache:
         """Read the cache from its ledger owner without retaining another alias."""
         return self._operations.ledger.idempotency
+
+    @property
+    def lock_check_session(self) -> str | None:
+        """Offer local checks only where a question can carry renewal authority.
+
+        A state query does not prove a per-message claim signature or
+        permission to cross a federation boundary. Keep those hubs on
+        signed or federated renewal. Incomplete recovery also rules out
+        a positive answer about continuing ownership.
+        """
+        if (
+            self.configuration.takeover.enable_lock_checks is not True
+            or self.configuration.auth.require_per_message_auth
+            or self.configuration.federation.federation_bundle is not None
+            or self.journal_corrupt_rows
+        ):
+            return None
+        return self._connection.lock_renewal_session
+
+    def permits_lock_check(self, sender: str, data: dict[str, Any]) -> bool:
+        """Consult the same local ownership and ACL gates as the renewal path."""
+        return self._frame_gates.permits_lock_check(sender, data)
 
     @cached_property
     def services(self) -> service.ServiceRouter:
