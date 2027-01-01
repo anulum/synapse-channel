@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — four refusals around one reviewed file, and two limits
@@ -160,9 +160,9 @@ class FourSteps:
     def write_keys(self) -> None:
         """Create the key that signs the record, its trust file and the keeper's permission."""
         key = generate_key(SUITE_ED25519)
-        secret = self.folder / "record.key"
-        create_private_file(secret)
-        secret.write_text(key_document(key), encoding="utf-8")
+        key_file = self.folder / "record.key"
+        create_private_file(key_file)
+        key_file.write_text(key_document(key), encoding="utf-8")
         (self.work / "trust.json").write_text(trust_document(key), encoding="utf-8")
         self.write("keeper.json", json.dumps({"rules": [MAY_DISCLOSE]}))
 
