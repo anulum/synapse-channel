@@ -675,6 +675,11 @@ installed authority, migration exclusion or recovery custody.
 - **Container build recipes.** CI and local preflight run `tools/run_hadolint.sh`
   over the tracked Dockerfiles and Containerfiles, including the fuzz builder.
   Install Hadolint 2.20.0 to run the same check locally.
+- **Bandit.** The hooks run it on the staged Python files. In `src` every
+  finding stops the commit, in `clients`, `examples`, `integrations` and `tools`
+  one of medium or high severity. The CI lint job reads the same trees whole.
+  Run `pre-commit run bandit-package --all-files` and
+  `pre-commit run bandit-programs --all-files` to read them whole here.
 - **Configuration and Markdown.** The same pre-commit hooks run yamllint,
   Markdownlint and Taplo locally and on the tracked tree in CI. Run them on
   demand with `pre-commit run <hook> --all-files` using the IDs `yamllint`,

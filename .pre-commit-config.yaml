@@ -161,6 +161,18 @@ repos:
         stages: [pre-commit]
         pass_filenames: false
         files: ^(?:pyproject\.toml|src/.*\.py|tools/docstring_budget\.toml)$
+      - id: bandit-package
+        name: Bandit finds nothing in the package
+        entry: python -m bandit -q -c pyproject.toml
+        language: system
+        stages: [pre-commit]
+        files: ^src/.*\.py$
+      - id: bandit-programs
+        name: Bandit finds nothing medium or high beside the package
+        entry: python -m bandit -q -c pyproject.toml --severity-level medium
+        language: system
+        stages: [pre-commit]
+        files: ^(?:clients|examples|integrations|tools)/.*\.py$
       - id: test-time-limits
         name: fixed time limits in tests equal their recorded ceilings
         entry: python -m tools.check_test_time_limits

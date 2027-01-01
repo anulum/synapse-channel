@@ -76,6 +76,13 @@ MAY_DISCLOSE = {
 }
 _DIGEST = re.compile(r"\b([0-9a-f]{8})[0-9a-f]{56}\b")
 
+WITHOUT_THE_FIRST = (
+    "DELETE FROM events WHERE seq = (SELECT MIN(seq) FROM events WHERE payload LIKE ?)"
+)
+UNTIL_THE_FIRST = (
+    "DELETE FROM events WHERE seq >= (SELECT MIN(seq) FROM events WHERE payload LIKE ?)"
+)
+
 
 class FourSteps:
     """A temporary folder with one file, one hub and the commands run against it."""
@@ -228,11 +235,11 @@ def _second_name(demo: FourSteps) -> None:
     demo.approve(SECOND_NAME, third, expect=0, answer="recorded")
 
 
-def _leave_out(demo: FourSteps, copy: str, where: str, name: str) -> None:
+def _leave_out(demo: FourSteps, copy: str, statement: str, name: str) -> None:
     """Copy the journal and remove events that name one party, as the keeper could."""
     shutil.copyfile(demo.folder / "hub.db", demo.folder / copy)
     with closing(sqlite3.connect(demo.folder / copy)) as journal, journal:
-        journal.execute(f"DELETE FROM events WHERE {where}", (f"%{name}%",))
+        journal.execute(statement, (f"%{name}%",))
 
 
 def _shortened(demo: FourSteps) -> None:
@@ -268,9 +275,8 @@ def main() -> int:
         finally:
             hub.terminate()
             hub.wait()
-        named = "FROM events WHERE payload LIKE ?)"
-        _leave_out(demo, "gap.db", f"seq = (SELECT MIN(seq) {named}", REVIEWER)
-        _leave_out(demo, "shorter.db", f"seq >= (SELECT MIN(seq) {named}", SECOND_NAME)
+        _leave_out(demo, "gap.db", WITHOUT_THE_FIRST, REVIEWER)
+        _leave_out(demo, "shorter.db", UNTIL_THE_FIRST, SECOND_NAME)
         _record(demo)
         _shortened(demo)
         for line in demo.different:
