@@ -231,12 +231,15 @@ async def test_direct_renewal_retires_the_owner_after_session_refusal_and_succes
         assert claim.lease_expires_at > before["lease_expires_at"]
 
 
-@pytest.mark.parametrize("overdue", [False, True])
+@pytest.mark.parametrize(("overdue", "checks"), [(False, False), (True, False), (True, True)])
 async def test_supervision_covers_startup_and_stops_before_the_refusing_connection_closes(
-    tmp_path: Path, overdue: bool
+    tmp_path: Path, overdue: bool, checks: bool
 ) -> None:
-    """An overdue first tick prevents launch. Later refusals precede socket retirement."""
-    async with running_hub(SynapseHub(default_ttl_seconds=30)) as (hub, uri):
+    """An overdue start checks first. Later refusals precede socket retirement."""
+    async with running_hub(SynapseHub(default_ttl_seconds=30, enable_lock_checks=checks)) as (
+        hub,
+        uri,
+    ):
         owner = await connect_agent("owner", uri)
         successor = await connect_agent("successor", uri)
         try:
@@ -272,6 +275,7 @@ async def test_supervision_covers_startup_and_stops_before_the_refusing_connecti
             "import sys, time\nfrom pathlib import Path\n"
             "Path(sys.argv[1]).touch()\ntime.sleep(float(sys.argv[2]))"
         )
+        profile.lock_check_v1 = checks
         invoked = bound_at_stop = False
 
         async def run_and_record(command: list[str]) -> int:
@@ -302,7 +306,7 @@ async def test_supervision_covers_startup_and_stops_before_the_refusing_connecti
         )
         if overdue:
             assert not invoked and not marker.exists()
-            assert result == 3
+            assert result == 1
         else:
             assert invoked and marker.exists()
             assert result == 1 and bound_at_stop

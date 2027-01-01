@@ -1208,8 +1208,11 @@ missing answer. The supervisor starts stopping the command as soon as it
 learns of a loss or an uncertain result, before waiting for the socket
 to close. Each interval starts with the attempt, so time spent waiting for
 an answer or closing the connection counts toward the next tick. If the
-first interval has already passed when the command would start, the client
-reports uncertainty (exit 3) and does not start it.
+first interval has passed but the lease still leaves time to stop, the client
+asks once before starting the command. It checks ownership if the hub offers
+that option. Otherwise it asks the hub to renew the original lease. Only a
+positive answer with time left permits launch. A refusal returns 1. An
+uncertain answer or too little time returns 3. Neither starts the command.
 
 A lock is a named mutex keyed by its id: `quantum:git` and `physics:git` are
 independent, so one repo's push-lock does not contend with another's. The client

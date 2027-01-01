@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from cli_e2e_helpers import CliResult
-from hang_guard import HANG_GUARD_SECONDS
+from hang_guard import HANG_GUARD_SECONDS, HUB_ANSWER_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub, until
 from synapse_channel.cli_lock_process import run_locked_subprocess
 from synapse_channel.cli_lock_release import LockRelease
@@ -297,3 +297,71 @@ async def test_capability_must_still_be_present_on_the_extension_connection() ->
             outcome = await renew_lock(profile, hub_id=hub.hub_id, session=session)
             assert outcome.code == 3 and "withdrew" in outcome.reason
             assert hub.state.claims["unit"].as_dict() == before
+
+
+@pytest.mark.parametrize(
+    ("checks", "fault"),
+    [(True, "observe-check"), (False, "observe-check"), (True, "drop-check"), (False, "drop")],
+)
+async def test_delayed_start_needs_an_answer_before_launch(
+    tmp_path: Path, checks: bool, fault: str
+) -> None:
+    """Spend the first tick after a real grant, then observe the handoff to a real process."""
+    async with running_hub(SynapseHub(default_ttl_seconds=30, enable_lock_checks=checks)) as (
+        hub,
+        uri,
+    ):
+        owner = await connect_agent("owner", uri)
+        try:
+            welcome = await owner.recorder.wait_for(
+                lambda row: row.get("type") == MessageType.WELCOME
+            )
+            started = asyncio.get_running_loop().time()
+            await owner.agent.claim("unit", local_renewal=True)
+            grant = await owner.recorder.wait_for(
+                lambda row: row.get("type") == MessageType.CLAIM_GRANTED
+            )
+        finally:
+            await owner.close()
+        await until(lambda: "owner" not in hub.clients.agent_sockets)
+        original = hub.state.claims["unit"].as_dict()
+        marker = tmp_path / "started"
+        checked = tmp_path / "checked"
+        command = [
+            sys.executable,
+            "-c",
+            "import sys;from pathlib import Path;Path(sys.argv[1]).touch()",
+            str(marker),
+        ]
+        async with renewal_proxy(uri, fault, gate=checked) as proxy:
+            profile = LockRelease(
+                uri=proxy,
+                name="owner",
+                task_id="unit",
+                initial_epoch=grant["epoch"],
+                token=None,
+                agent_factory=SynapseAgent,
+                ready_timeout=HANG_GUARD_SECONDS,
+                reply_timeout=HUB_ANSWER_SECONDS,
+            )
+            profile.lock_check_v1 = checks
+            await asyncio.sleep(5)
+            code = await supervise_locked_command(
+                command,
+                run_locked_subprocess,
+                profile,
+                hub_id=hub.hub_id,
+                session=welcome["lock_renewal_session"],
+                duration=grant["lease_duration_seconds"],
+                acquired_at=started,
+            )
+        assert checked.exists() is checks
+        assert marker.exists() is (fault == "observe-check")
+        assert code == (0 if marker.exists() else 3)
+        await until(lambda: "owner" not in hub.clients.agent_sockets)
+        held = hub.state.claims["unit"]
+        if checks:
+            assert held.as_dict() == original
+        else:
+            assert held.epoch == grant["epoch"]
+            assert held.lease_expires_at > original["lease_expires_at"]

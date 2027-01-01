@@ -258,6 +258,29 @@ async def _wait_until(sockets: AsyncExitStack, wake: float) -> None:
     await asyncio.sleep(max(0.0, wake - loop.time()))
 
 
+async def _observe_lease(
+    profile: LockRelease,
+    sockets: AsyncExitStack,
+    *,
+    hub_id: str,
+    session: str,
+    check: bool,
+    remaining: float,
+    refused: int = 0,
+) -> RenewalVerdict:
+    """Bound one question or fenced renewal by the last confirmed lease."""
+    action = _check_lock if check else _renew_lock
+    try:
+        return await asyncio.wait_for(
+            action(profile, sockets, hub_id=hub_id, session=session), remaining
+        )
+    except TimeoutError:
+        reason = _deadline_reason("no renewal answer before the lease deadline", refused)
+        return RenewalVerdict(3, None, reason)
+    except OSError as exc:
+        return RenewalVerdict(3, None, f"the renewal connection failed ({type(exc).__name__})")
+
+
 async def _keep_lease(
     profile: LockRelease,
     sockets: AsyncExitStack,
@@ -266,6 +289,7 @@ async def _keep_lease(
     session: str,
     duration: float,
     acquired_at: float,
+    previous: float,
 ) -> tuple[int, str]:
     """Check the lease until it is lost or unknown, and return the exit code and reason.
 
@@ -283,7 +307,6 @@ async def _keep_lease(
     allowance = duration
     deadline = acquired_at + allowance - STOP_ALLOWANCE
     refused = 0
-    previous = acquired_at
     while True:
         next_tick = _next_tick(previous, allowance)
         due = acquired_at + allowance / 3.0
@@ -300,15 +323,15 @@ async def _keep_lease(
         # at 25 out to 27. A refused connection also consumes its tick.
         if started >= next_tick:
             previous = started
-        action = _check_lock if checks and started < due else _renew_lock
-        try:
-            verdict = await asyncio.wait_for(
-                action(profile, sockets, hub_id=hub_id, session=session), remaining
-            )
-        except TimeoutError:
-            return 3, _deadline_reason("no renewal answer before the lease deadline", refused)
-        except OSError as exc:
-            return 3, f"the renewal connection failed ({type(exc).__name__})"
+        verdict = await _observe_lease(
+            profile,
+            sockets,
+            hub_id=hub_id,
+            session=session,
+            check=checks and started < due,
+            remaining=remaining,
+            refused=refused,
+        )
         if not verdict.connected:
             refused += 1
             continue
@@ -358,16 +381,33 @@ async def supervise_locked_command(
     if _initial_epoch(profile) is None:
         print("lock: missing initial ownership epoch; no command started", file=sys.stderr)
         return 3
-    now = asyncio.get_running_loop().time()
-    if acquired_at + duration - STOP_ALLOWANCE <= now:
+    loop = asyncio.get_running_loop()
+    previous = acquired_at
+    now = loop.time()
+    deadline = acquired_at + duration - STOP_ALLOWANCE
+    if _next_tick(acquired_at, duration) <= now < deadline:
+        # A slow grant may still be valid. Ask once and retire this binding
+        # before a child (including a Git hook) can use the same identity.
+        async with AsyncExitStack() as pending:
+            verdict = await _observe_lease(
+                profile,
+                pending,
+                hub_id=hub_id,
+                session=session,
+                check=profile.lock_check_v1,
+                remaining=deadline - now,
+            )
+        if verdict.code:
+            print(f"lock: {verdict.reason}; no command started", file=sys.stderr)
+            return verdict.code
+        previous = now
+        if verdict.duration is not None:
+            acquired_at, duration = now, verdict.duration
+            deadline = acquired_at + duration - STOP_ALLOWANCE
+    if loop.time() >= deadline:
         print(
             "lock: acquired lease has insufficient remaining lifetime; no command started",
             file=sys.stderr,
-        )
-        return 3
-    if _next_tick(acquired_at, duration) <= now:
-        print(
-            "lock: first supervision interval already elapsed; no command started", file=sys.stderr
         )
         return 3
     sockets = AsyncExitStack()
@@ -380,8 +420,20 @@ async def supervise_locked_command(
             session=session,
             duration=duration,
             acquired_at=acquired_at,
+            previous=previous,
         )
     )
+
+    return await _join_owned(profile.task_id, child, watcher, sockets)
+
+
+async def _join_owned(
+    task_id: str,
+    child: asyncio.Future[int],
+    watcher: asyncio.Task[tuple[int, str]],
+    sockets: AsyncExitStack,
+) -> int:
+    """Stop the child on a lease verdict and drain the last connection after it."""
 
     async def retire() -> None:
         """Let the watcher finish registering cleanup before draining the last socket."""
@@ -393,7 +445,7 @@ async def supervise_locked_command(
         if watcher in done:
             code, reason = watcher.result()
             print(
-                f"lock: lease {'lost' if code == 1 else 'unknown'} for {profile.task_id!r} "
+                f"lock: lease {'lost' if code == 1 else 'unknown'} for {task_id!r} "
                 f"({reason}); stopping the owned command",
                 file=sys.stderr,
             )

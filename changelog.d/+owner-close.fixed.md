@@ -13,9 +13,8 @@ The client used to cancel its reader first. On the wire this reported an
 internal error (1011) even when the operation had succeeded. The client
 now allows a peer up to 250 milliseconds to finish the close handshake
 within the existing deadline. A silent peer cannot extend that deadline.
-The client counts each interval from the start of the attempt. It
-refuses to launch a command if the first interval has already elapsed.
-A listener that still holds its name without a socket also stops on
-close. If a message handler misses a cancellation, the client tries
-again after 250 milliseconds and gives the reader time to finish its
-own cleanup.
+The client counts each interval from the start of the attempt. After a
+slow grant it confirms ownership before launching the command. A listener
+that still holds its name without a socket also stops on close. If a
+message handler misses a cancellation, the client tries again after
+250 milliseconds and gives the reader time to finish its own cleanup.
