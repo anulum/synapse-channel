@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — bounded lock-release confirmation
@@ -21,7 +21,7 @@ from websockets.exceptions import ConnectionClosed
 
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.client.lease_ownership import claim_continues
-from synapse_channel.client.owner_registration import register_owner
+from synapse_channel.client.owner_registration import close_owner, register_owner
 from synapse_channel.core.protocol import SENDER_HUB, MessageType
 from synapse_channel.core.release_confirmation import ReleaseIntent
 
@@ -280,9 +280,7 @@ class LockRelease:
                     return 0 if reply.get("type") == MessageType.RELEASE_GRANTED else 1
             return 0 if await self.confirm(agent, intent) else 3
         finally:
-            agent.running = False
-            listener.cancel()
-            await asyncio.gather(listener, return_exceptions=True)
+            await close_owner(agent, listener)
 
     def diagnostic(self, code: int, child_code: int | None) -> str:
         """Describe cleanup separately from the child's outcome without credentials."""

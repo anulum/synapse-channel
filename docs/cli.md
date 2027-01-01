@@ -1,3 +1,13 @@
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Commercial license available
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+SYNAPSE CHANNEL — command line reference
+-->
+
 # CLI reference
 
 The `synapse` command exposes the following subcommands.
@@ -1178,6 +1188,8 @@ genuinely matters reaches a quiet waiter promptly while peer chatter is left for
 next `synapse relay`/inbox read. Use `--priority` sparingly, for announcements that
 must reach everyone immediately.
 
+### `synapse lock`
+
 `synapse lock` acquires a finite hub lease before starting its command. The hub
 grants one live lease per id, so participating contenders wait while that lease
 remains live. The command uses the host's executable search and inherits the
@@ -1188,6 +1200,16 @@ synapse lock quantum:git -- git push          # acquire quantum:git before pushi
 synapse lock quantum:git --wait-timeout 0 -- git push   # fail fast if someone holds it
 synapse lock quantum:git --release-timeout 10 -- git push  # allow 10s per confirmation exchange (slow links)
 ```
+
+After an exchange the lock client closes that connection normally. It waits
+up to 250 milliseconds for the peer to reply, then aborts that socket. An
+earlier lease deadline still applies. A normal close cannot confirm a
+missing answer. The supervisor starts stopping the command as soon as it
+learns of a loss or an uncertain result, before waiting for the socket
+to close. Each interval starts with the attempt, so time spent waiting for
+an answer or closing the connection counts toward the next tick. If the
+first interval has already passed when the command would start, the client
+reports uncertainty (exit 3) and does not start it.
 
 A lock is a named mutex keyed by its id: `quantum:git` and `physics:git` are
 independent, so one repo's push-lock does not contend with another's. The client

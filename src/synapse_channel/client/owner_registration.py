@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — bounded authenticated owner registration
@@ -151,9 +151,57 @@ async def register_owner(agent: SynapseAgent, timeout: float) -> asyncio.Task[No
     return None
 
 
+OWNER_CLOSE_SECONDS = 0.25
+"""Bound the close handshake well inside one tick, including on a silent peer."""
+
+
 async def close_owner(agent: SynapseAgent, listener: asyncio.Task[None] | None) -> None:
-    """Stop the caller's profile and join its listener when registration succeeded."""
+    """Retire a bound socket normally and always join its listener.
+
+    Cancelling the reader inside the WebSocket context first would
+    signal internal error 1011 even after a successful exchange. Close
+    only this connection. If its reply stalls or the surrounding lease
+    deadline cancels us, abort the transport before joining the reader.
+    """
     agent.running = False
-    if listener is not None:
-        listener.cancel()
-        await asyncio.gather(listener, return_exceptions=True)
+    if listener is None:
+        return
+    connection = agent.connection
+    try:
+        if connection is not None:
+            try:
+                async with asyncio.timeout(OWNER_CLOSE_SECONDS):
+                    await connection.close()
+            except TimeoutError:
+                connection.transport.abort()
+            except asyncio.CancelledError:
+                connection.transport.abort()
+                raise
+    finally:
+        await _join_owner_listener(agent, listener)
+
+
+async def _join_owner_listener(agent: SynapseAgent, listener: asyncio.Task[None]) -> None:
+    """Retire a reader without passing the caller's cancellation into its cleanup."""
+    loop = asyncio.get_running_loop()
+    retry_at = loop.time()
+    joined = asyncio.gather(listener, return_exceptions=True)
+    allow_join = True
+    interrupted = False
+    while not joined.done():
+        now = loop.time()
+        if now >= retry_at:
+            # A slow callback can finish after a retry falls due. Give
+            # the reader one interval when it detaches to join its
+            # heartbeat. Cancelling that join would prevent reuse.
+            if allow_join and agent.transport.joining_heartbeat:
+                allow_join = False
+            else:
+                listener.cancel()
+            retry_at = now + OWNER_CLOSE_SECONDS
+        try:
+            await asyncio.wait((joined,), timeout=retry_at - now)
+        except asyncio.CancelledError:
+            interrupted = True
+    if interrupted:
+        raise asyncio.CancelledError

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — a transport owns the socket and the listener
@@ -60,16 +60,19 @@ async def test_an_attempt_attaches_a_socket_and_then_detaches_it() -> None:
         task = asyncio.create_task(asyncio.sleep(0))
         await task
         transport.bind_heartbeat(task)
+        assert not transport.joining_heartbeat
         assert transport.connection is socket
         assert transport._heartbeat_task is task
         assert transport.token == "secret"
         transport.record_close(4008, "policy")
         transport.close_listener()
+        assert transport.joining_heartbeat
         assert transport.running is False
         assert transport.connection is None
         assert not transport.ready_event.is_set()
         assert transport._connect_active is True
         transport.release_attempt()
+        assert not transport.joining_heartbeat
         assert transport._connect_active is False
         assert (transport.last_close_code, transport.last_close_reason) == (4008, "policy")
         assert transport.welcome_pending

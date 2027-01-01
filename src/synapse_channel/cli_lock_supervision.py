@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — long-running command lease supervision
@@ -13,6 +13,7 @@ import asyncio
 import sys
 import uuid
 from collections.abc import Awaitable, Callable
+from contextlib import AsyncExitStack, suppress
 from typing import Any, NamedTuple
 
 from synapse_channel.cli_lock_release import LockRelease, display_hub_uri
@@ -143,6 +144,14 @@ async def renew_lock(profile: LockRelease, *, hub_id: str, session: str) -> Rene
         The exit code with the renewed duration or the reason, and whether the
         hub accepted the connection at all.
     """
+    async with AsyncExitStack() as sockets:
+        return await _renew_lock(profile, sockets, hub_id=hub_id, session=session)
+
+
+async def _renew_lock(
+    profile: LockRelease, sockets: AsyncExitStack, *, hub_id: str, session: str
+) -> RenewalVerdict:
+    """Register retirement with the caller before awaiting a renewal verdict."""
     welcome: dict[str, Any] = {}
 
     async def collect(data: dict[str, Any]) -> None:
@@ -159,37 +168,31 @@ async def renew_lock(profile: LockRelease, *, hub_id: str, session: str) -> Rene
         return RenewalVerdict(
             3, None, "the hub did not accept the renewal connection", connected=False
         )
-    try:
-        if agent.hub_id != hub_id or welcome.get("lock_renewal_session") != session:
-            return RenewalVerdict(
-                3, None, "the hub restarted or is not the hub that granted the lease"
-            )
-        renewal_id = uuid.uuid4().hex
-        reply = await profile.exchange(
-            lambda data: _renewal_reply(data, profile, hub_id, renewal_id),
-            lambda: agent.send_message(
-                MessageType.CLAIM,
-                target="System",
-                payload=profile.task_id,
-                task_id=profile.task_id,
-                renew_epoch=profile.initial_epoch,
-                renewal_id=renewal_id,
-                idem_key=renewal_id,
-                paths=list(profile.renewal_paths),
-            ),
-        )
-        if reply is None:
-            return RenewalVerdict(3, None, "the hub sent no renewal answer")
-        if reply.get("type") == MessageType.CLAIM_DENIED:
-            return RenewalVerdict(1, None, "the hub refused the renewal")
-        duration = lease_duration(reply)
-        if not claim_continues(reply, profile.name, profile.initial_epoch) or duration is None:
-            return RenewalVerdict(3, None, "the hub's renewal answer did not continue this lease")
-        return RenewalVerdict(0, duration, "")
-    finally:
-        agent.running = False
-        listener.cancel()
-        await asyncio.gather(listener, return_exceptions=True)
+    sockets.push_async_callback(close_owner, agent, listener)
+    if agent.hub_id != hub_id or welcome.get("lock_renewal_session") != session:
+        return RenewalVerdict(3, None, "the hub restarted or is not the hub that granted the lease")
+    renewal_id = uuid.uuid4().hex
+    reply = await profile.exchange(
+        lambda data: _renewal_reply(data, profile, hub_id, renewal_id),
+        lambda: agent.send_message(
+            MessageType.CLAIM,
+            target="System",
+            payload=profile.task_id,
+            task_id=profile.task_id,
+            renew_epoch=profile.initial_epoch,
+            renewal_id=renewal_id,
+            idem_key=renewal_id,
+            paths=list(profile.renewal_paths),
+        ),
+    )
+    if reply is None:
+        return RenewalVerdict(3, None, "the hub sent no renewal answer")
+    if reply.get("type") == MessageType.CLAIM_DENIED:
+        return RenewalVerdict(1, None, "the hub refused the renewal")
+    duration = lease_duration(reply)
+    if not claim_continues(reply, profile.name, profile.initial_epoch) or duration is None:
+        return RenewalVerdict(3, None, "the hub's renewal answer did not continue this lease")
+    return RenewalVerdict(0, duration, "")
 
 
 def _deadline_reason(reason: str, refused: int) -> str:
@@ -197,8 +200,23 @@ def _deadline_reason(reason: str, refused: int) -> str:
     return f"{reason}; connections the hub did not accept: {refused}" if refused else reason
 
 
+def _next_tick(previous: float, duration: float) -> float:
+    """Count registration, exchange and retirement inside the supervision interval."""
+    return previous + min(5.0, duration / 3.0)
+
+
+async def _wait_until(sockets: AsyncExitStack, wake: float) -> None:
+    """Spend idle time closing the previous socket without shifting the next tick."""
+    loop = asyncio.get_running_loop()
+    with suppress(TimeoutError):
+        async with asyncio.timeout(wake - loop.time()):
+            await sockets.aclose()
+    await asyncio.sleep(max(0.0, wake - loop.time()))
+
+
 async def _keep_lease(
     profile: LockRelease,
+    sockets: AsyncExitStack,
     *,
     hub_id: str,
     session: str,
@@ -216,8 +234,10 @@ async def _keep_lease(
     allowance = duration
     deadline = acquired_at + allowance - STOP_ALLOWANCE
     refused = 0
+    started = acquired_at
     while True:
-        await asyncio.sleep(min(5.0, allowance / 3.0, max(0.0, deadline - loop.time())))
+        wake = _next_tick(started, allowance)
+        await _wait_until(sockets, min(wake, deadline))
         started = loop.time()
         remaining = deadline - started
         if remaining <= 0:
@@ -226,7 +246,7 @@ async def _keep_lease(
             )
         try:
             verdict = await asyncio.wait_for(
-                renew_lock(profile, hub_id=hub_id, session=session), remaining
+                _renew_lock(profile, sockets, hub_id=hub_id, session=session), remaining
             )
         except TimeoutError:
             return 3, _deadline_reason("no renewal answer before the lease deadline", refused)
@@ -277,22 +297,36 @@ async def supervise_locked_command(
     int
         Normal child status, one for explicit ownership loss, three for uncertainty.
     """
-    if acquired_at + duration - STOP_ALLOWANCE <= asyncio.get_running_loop().time():
+    now = asyncio.get_running_loop().time()
+    if acquired_at + duration - STOP_ALLOWANCE <= now:
         print(
             "lock: acquired lease has insufficient remaining lifetime; no command started",
             file=sys.stderr,
         )
         return 3
+    if _next_tick(acquired_at, duration) <= now:
+        print(
+            "lock: first supervision interval already elapsed; no command started", file=sys.stderr
+        )
+        return 3
+    sockets = AsyncExitStack()
     child = asyncio.ensure_future(runner(command))
     watcher = asyncio.create_task(
         _keep_lease(
             profile,
+            sockets,
             hub_id=hub_id,
             session=session,
             duration=duration,
             acquired_at=acquired_at,
         )
     )
+
+    async def retire() -> None:
+        """Let the watcher finish registering cleanup before draining the last socket."""
+        await asyncio.gather(watcher, return_exceptions=True)
+        await sockets.aclose()
+
     try:
         done, _ = await asyncio.wait((child, watcher), return_when=asyncio.FIRST_COMPLETED)
         if watcher in done:
@@ -307,7 +341,9 @@ async def supervise_locked_command(
     finally:
         child.cancel()
         watcher.cancel()
-        cleanup = asyncio.gather(child, watcher, return_exceptions=True)
+        # A verdict stops the process first. Never hold it open while the
+        # peer acknowledges CLOSE. Join both lifetimes before release.
+        cleanup = asyncio.gather(child, retire(), return_exceptions=True)
         while not cleanup.done():
             try:
                 await asyncio.shield(cleanup)

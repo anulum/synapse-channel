@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — the socket, the listener and the close diagnostics
@@ -93,6 +93,11 @@ class AgentTransport:
         """Remember the keepalive task so a later attempt can tell it apart."""
         self._heartbeat_task = task
 
+    @property
+    def joining_heartbeat(self) -> bool:
+        """Return whether the reader has detached and still owns its keepalive."""
+        return self.connection is None and self._heartbeat_task is not None
+
     def record_close(self, code: int | None, reason: str) -> None:
         """Store the close code and reason from the socket that just ended."""
         self.last_close_code = code
@@ -115,4 +120,5 @@ class AgentTransport:
 
     def release_attempt(self) -> None:
         """Allow a later connect once this attempt has finished its keepalive."""
+        self._heartbeat_task = None
         self._connect_active = False
