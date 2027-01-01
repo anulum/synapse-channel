@@ -146,7 +146,7 @@
     "@vscode/test-electron": "3.1.0",
     "@vscode/vsce": "4.1.1",
     "fflate": "0.8.4",
-    "ovsx": "1.5.0",
+    "ovsx": "1.5.1",
     "pngjs": "7.0.0",
     "postcss": "^8.5.28",
     "typescript": "^7.1.2",
@@ -157,7 +157,7 @@
     "ovsx": {
       "@vscode/vsce": "$@vscode/vsce"
     },
-    "@azure/msal-node": "7.2.5",
+    "@azure/msal-node": "7.2.6",
     "minimatch": "11.0.33",
     "vite": "^8.4.6"
   }

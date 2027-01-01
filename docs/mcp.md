@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: AGPL-3.0-or-later
 Commercial license available
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 -->
@@ -589,13 +589,13 @@ action: preparation and validation do not authorise it.
    ```
 
 2. Download the audited official Linux publisher release and verify it before
-   execution. The digest below is the upstream `v1.8.63` release digest:
+   execution. The digest below is the upstream `v1.8.65` release digest:
 
    ```bash
    curl -fL -o mcp-publisher_linux_amd64.tar.gz \
-     https://github.com/modelcontextprotocol/registry/releases/download/v1.8.63/mcp-publisher_linux_amd64.tar.gz
+     https://github.com/modelcontextprotocol/registry/releases/download/v1.8.65/mcp-publisher_linux_amd64.tar.gz
    printf '%s  %s\n' \
-     f941fe70294f400d98705b584c889d68172409eca22b392cc1e0a59eaf2ae043 \
+     6c243e09dbc35d5d217dd93fd11e39f3ec9aacbcbe2f32a1a436017720e4e12f \
      mcp-publisher_linux_amd64.tar.gz | sha256sum --check -
    tar -xzf mcp-publisher_linux_amd64.tar.gz mcp-publisher
    ./mcp-publisher --version

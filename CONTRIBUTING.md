@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: AGPL-3.0-or-later
 Commercial license available
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 SYNAPSE CHANNEL — contribution guide
@@ -175,7 +175,8 @@ names it. A version may stay behind only with a reason in this list:
   lock. Every change of the cockpit is released with a complete run of its browser
   journeys. So 1.5.4, published on 29 December 2026 for the build tools alone, and
   6.0.2 of 30 December, which changes the style sheets of the fonts, move with the
-  next cockpit change.
+  next cockpit change. So does `lru-cache` 11.6.9 of 1 January 2027, which only the
+  tests of the cockpit load.
 - **`rpds-py` 2026.9.1** stands in the development lock beside the newest release. It
   serves Python 3.11, for which its makers publish nothing newer.
 - **Old on purpose:** the lowest supported dependencies, two earlier releases of this
