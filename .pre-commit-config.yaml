@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — pre-commit configuration
@@ -47,7 +47,7 @@ repos:
         # (owner notice of 2026-12-04), so they cannot be shrunk below the limit.
         exclude: ^(src/synapse_channel/dashboard_assets/cockpit/|docs/assets/anulum_logo\.png$|docs/assets/brand/anulum_aaa_transparent\.png$)
   - repo: https://github.com/crate-ci/typos
-    rev: v1.53.0
+    rev: v1.54.0
     hooks:
       - id: typos
         args: [--config, _typos.toml]

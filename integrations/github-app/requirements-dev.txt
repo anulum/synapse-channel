@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE GITHUB APP — hash-locked development and verification dependencies
@@ -1189,9 +1189,9 @@ stevedore==5.10.0 \
     --hash=sha256:47c48dc09e75933106c1bba0a7690eef3b5acecdb807df6d47cc40b2532fa927 \
     --hash=sha256:6005f32c09dc3159802a61c04862770e439e32db22f6da78ba56e8a735466882
     # via bandit
-synapse-channel==0.99.83 \
-    --hash=sha256:9aeb5d0a9f7447be11d8544b44e57fcd7b3c011a6cf793cb6239989de95f3cb9 \
-    --hash=sha256:d6e7a0bf3ddd4cc6859d33815a75c74fee349f2e4ed9e9b936b420563b6fe3b8
+synapse-channel==0.99.84 \
+    --hash=sha256:18b734ea7de7edd58a38c57fc7339f89d820f5178c6a329fcab57b10279409ac \
+    --hash=sha256:2b7f113ce0ae3641adaacd7ea4decc2134b32b45053e67263aa88e380e04037a
     # via synapse-github-app (pyproject.toml)
 tomli==2.5.0 \
     --hash=sha256:069435bd5480429b98c5e5afb02ab21c219b6f0064680671c6dc0d46817346ea \
