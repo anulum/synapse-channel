@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — read-only provider allowance observations
@@ -24,15 +24,13 @@ from synapse_channel.core.allowance_snapshot import Reader as Reader
 from synapse_channel.core.allowance_snapshot import cli_version as cli_version
 from synapse_channel.core.allowance_snapshot import minutes as minutes
 from synapse_channel.core.allowance_snapshot import utc_instant as utc_instant
+from synapse_channel.core.finite_numbers import finite_number
 
 
 def amount(value: object, *, maximum: float) -> float | None:
     """Return a finite usage number in the specified range, excluding booleans."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    if 0 <= value <= maximum:
-        return float(value) + 0.0
-    return None
+    number = finite_number(value)
+    return float(number) + 0.0 if number is not None and 0 <= number <= maximum else None
 
 
 def epoch_reset(value: object) -> datetime | None:

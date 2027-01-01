@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — read-only view of mailboxes whose owner has gone quiet
@@ -31,11 +31,11 @@ that name's watermark when it is higher, as the hub's projection does.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from synapse_channel.core.dead_letters import is_directed_target
+from synapse_channel.core.finite_numbers import finite_number
 from synapse_channel.core.hub_address import is_hub_qualified_name
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.numeric_coercion import safe_int
@@ -314,11 +314,7 @@ def orphaned_mailboxes(
     ValueError
         If ``dormant_after_days`` is negative or not finite.
     """
-    if (
-        isinstance(dormant_after_days, bool)
-        or not math.isfinite(dormant_after_days)
-        or dormant_after_days < 0
-    ):
+    if finite_number(dormant_after_days) is None or dormant_after_days < 0:
         raise ValueError("dormant_after_days must be non-negative and finite")
     live = {seat_owner(name) for name in active}
     threshold = 0.0 if dormant_after_days == 0 else dormant_after_days * _DAY

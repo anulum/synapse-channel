@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — structure budget ledger
@@ -108,7 +108,7 @@ names = ["argparse._SubParsersAction"]
 "src/synapse_channel/core/entitlements.py::validate_event" = 70
 "src/synapse_channel/core/event_query.py::_parse_datalog_like_query" = 64
 "src/synapse_channel/core/event_query.py::execute_query" = 67
-"src/synapse_channel/core/event_row_recovery.py::decode_event_row" = 69
+"src/synapse_channel/core/event_row_recovery.py::decode_event_row" = 65
 "src/synapse_channel/core/handlers/guard_evidence.py::handle_guard_denial" = 95
 "src/synapse_channel/core/handlers/identity_enrollments.py::handle_identity_enroll" = 65
 "src/synapse_channel/core/handlers/identity_pins.py::handle_identity_pin_reclaim" = 149
@@ -225,7 +225,7 @@ names = ["argparse._SubParsersAction"]
 "src/synapse_channel/core/aef_emission.py::AefReceiptLog._build_receipt" = 20
 "src/synapse_channel/core/app_tasks.py::attach" = 17
 "src/synapse_channel/core/attachment_serving.py::AttachmentServingPolicy.load" = 19
-"src/synapse_channel/core/attachment_transport.py::_validate_result" = 24
+"src/synapse_channel/core/attachment_transport.py::_validate_result" = 22
 "src/synapse_channel/core/attachment_transport.py::request_attachment" = 18
 "src/synapse_channel/core/capability_card_verification.py::verify_capability_card" = 26
 "src/synapse_channel/core/compute_credit.py::suggest_compute_work" = 32
@@ -244,7 +244,7 @@ names = ["argparse._SubParsersAction"]
 "src/synapse_channel/core/handlers/delivery_modes.py::handle_delivery_stage" = 19
 "src/synapse_channel/core/handlers/inbox.py::handle_inbox_query" = 23
 "src/synapse_channel/core/handlers/memory.py::handle_finding" = 17
-"src/synapse_channel/core/identity_enrollments.py::_request_denial" = 19
+"src/synapse_channel/core/identity_enrollments.py::_request_denial" = 17
 "src/synapse_channel/core/identity_pin_governance.py::pin_reclaim_denial" = 17
 "src/synapse_channel/core/mcp_config.py::_parse_server" = 17
 "src/synapse_channel/core/mcp_config_launch.py::bind_mcp_server_launch" = 20
@@ -295,7 +295,6 @@ names = ["argparse._SubParsersAction"]
 "src/synapse_channel/hub_inbox.py::validate_inbox_page" = 17
 "src/synapse_channel/mcp/http_arguments.py::HttpArgumentPolicy.authorize" = 22
 "src/synapse_channel/mcp/http_auth.py::HttpTokenVerifier.authenticate" = 23
-"src/synapse_channel/participants/delivery_bridge.py::DeliveryParticipantBridge._valid_offer" = 16
 "src/synapse_channel/participants/delivery_bridge.py::DeliveryParticipantBridge.on_message" = 23
 "src/synapse_channel/participants/gemini_stream.py::parse_gemini_stream" = 16
 "src/synapse_channel/participants/grok_stream.py::parse_grok_stream" = 16

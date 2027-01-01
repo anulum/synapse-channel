@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — trust-on-first-use pins binding an agent name to its identity key
@@ -43,6 +43,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.protocol import loads_document
 
 logger = logging.getLogger("synapse.hub")
@@ -201,8 +202,7 @@ def _load_pins(path: Path) -> dict[str, IdentityPin]:
             raise ValueError(f"identity pin for {name!r} must be an object")
         public_key = str(entry.get("public_key", ""))
         _validate_public_key(public_key)
-        raw_stamp = entry.get("pinned_at", 0.0)
-        stamp = float(raw_stamp) if isinstance(raw_stamp, (int, float)) else 0.0
+        stamp = finite_float(entry.get("pinned_at")) or 0.0
         pins[str(name)] = IdentityPin(
             key_id=str(entry.get("key_id", "")),
             public_key=public_key,

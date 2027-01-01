@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — the attempts of each declared operation, rebuilt from the journal
@@ -73,6 +73,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.operation_attempts import APPROVED_FRESH, OperationFact
 from synapse_channel.core.operation_level_criteria import (
@@ -286,8 +287,7 @@ def _deadline_of(intent: object) -> int | None:
 
 def _time_of(payload: Mapping[str, Any]) -> float:
     """Return a row's ``hub_time``, or 0 when it states none."""
-    value = payload.get("hub_time")
-    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.0
+    return finite_float(payload.get("hub_time")) or 0.0
 
 
 def _mark_ended(attempt: _Attempt) -> None:
@@ -550,8 +550,8 @@ class AttemptLedger:
     def _restore_declaration(
         self, operation_id: str, sender: str, payload: Mapping[str, Any]
     ) -> None:
-        task_id, declared_at = payload.get("task_id"), payload.get("recorded_at")
-        if not isinstance(task_id, str) or not isinstance(declared_at, (int, float)):
+        task_id, declared_at = payload.get("task_id"), finite_float(payload.get("recorded_at"))
+        if not isinstance(task_id, str) or declared_at is None:
             return
         digest, effect, intent = (
             payload.get("intent_sha256"),
@@ -566,7 +566,7 @@ class AttemptLedger:
                 declarer=sender,
                 intent_sha256=digest if isinstance(digest, str) else None,
                 deadline=_deadline_of(intent),
-                declared_at=float(declared_at),
+                declared_at=declared_at,
                 effect=effect if isinstance(effect, str) else None,
                 assurance=assurance if isinstance(assurance, str) else None,
             ),

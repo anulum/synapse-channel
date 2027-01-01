@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — tests of the one audited process-launch module
@@ -153,7 +153,7 @@ def test_a_relative_child_directory_still_yields_an_absolute_executable(
     ]
 
 
-@pytest.mark.parametrize("timeout", [0.0, -1.0, math.inf, math.nan, True])
+@pytest.mark.parametrize("timeout", [0.0, -1.0, math.inf, math.nan, 10**400, True])
 def test_a_run_needs_a_positive_finite_timeout(timeout: float) -> None:
     """A non-interactive run cannot wait for ever."""
     with pytest.raises(ValueError, match="positive, finite"):

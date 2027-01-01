@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — signed capability-card verification tests
@@ -172,6 +172,8 @@ def test_verification_refuses_non_finite_now_and_binding_mismatches() -> None:
         ("expires_at", None, CapabilityCardVerificationResult.BAD_SIGNATURE),
         ("card_digest", "", CapabilityCardVerificationResult.BAD_SIGNATURE),
         ("signed_at", float("inf"), CapabilityCardVerificationResult.BAD_SIGNATURE),
+        ("signed_at", 10**400, CapabilityCardVerificationResult.BAD_SIGNATURE),
+        ("expires_at", 10**400, CapabilityCardVerificationResult.BAD_SIGNATURE),
     ],
 )
 def test_malformed_signature_metadata_fails_closed(

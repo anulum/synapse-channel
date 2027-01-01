@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — wake-target registry for the tmux transport
@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from synapse_channel.agent_tmux_types import AgentTmuxConfig
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.terminal_text import terminal_text
 
@@ -395,10 +396,8 @@ def _resolve_pending_since(existing: Mapping[str, object], resolved_pending: boo
     if not resolved_pending:
         return None
     existing_pending = existing.get("pending_wake") is True
-    previous = existing.get("pending_since")
-    if existing_pending and isinstance(previous, int | float) and not isinstance(previous, bool):
-        return float(previous)
-    return time.time()
+    previous = finite_float(existing.get("pending_since"))
+    return previous if existing_pending and previous is not None else time.time()
 
 
 def _write_registry(
@@ -495,10 +494,7 @@ def _pending_wake(config: AgentTmuxConfig) -> bool:
 
 def _pending_since(config: AgentTmuxConfig) -> float | None:
     """Return when the current queued wake first became pending."""
-    value = _read_entry(config).get("pending_since")
-    if isinstance(value, int | float) and not isinstance(value, bool):
-        return float(value)
-    return None
+    return finite_float(_read_entry(config).get("pending_since"))
 
 
 def _wake_prompt_staged(config: AgentTmuxConfig) -> bool:

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — receipt-outbox lifecycle and open-time reconciliation helpers
@@ -14,6 +14,7 @@ import time
 from collections.abc import Iterable
 from typing import Any
 
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.persistence_connection import StoreConnection
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.waiter_identity import (
@@ -46,9 +47,10 @@ def _reference_time(now: float | None) -> float:
     """Return ``now`` as a finite epoch float, defaulting to ``time.time()``."""
     if now is None:
         return time.time()
-    if isinstance(now, bool) or not isinstance(now, (int, float)) or not math.isfinite(now):
+    stamp = finite_float(now)
+    if stamp is None:
         raise ValueError("retirement timestamp must be a finite number")
-    return float(now)
+    return stamp
 
 
 def retire_superseded_immediate(connection: Any, *, message_seq: int, stamp: float) -> None:

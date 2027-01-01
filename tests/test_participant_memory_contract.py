@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — tests for the Participant memory contract
@@ -73,6 +73,7 @@ def test_unknown_presentations_floor_to_boundary(mode: object) -> None:
 def test_hit_is_frozen_and_discards_non_finite_scores() -> None:
     assert _hit(score=float("nan")).score is None
     assert _hit(score=float("inf")).score is None
+    assert _hit(score=10**400).score is None
     assert _hit(score=2).score == 2.0
     hit = _hit()
     for field in fields(hit):
@@ -169,6 +170,7 @@ def test_recall_result_rejects_malformed_fields(changes: dict[str, object], mess
         {"timeout_seconds": 0},
         {"timeout_seconds": 31},
         {"timeout_seconds": float("nan")},
+        {"timeout_seconds": 10**400},
         {"top_k": True},
         {"top_k": 1.5},
         {"top_k": 0},

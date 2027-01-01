@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — what the hub knows about each seat, and nothing more
@@ -137,6 +137,7 @@ def test_a_time_that_is_not_a_finite_number_is_no_evidence() -> None:
             "progress": [
                 {"author": "S/flag", "posted_at": True},
                 {"author": "S/future", "posted_at": float("inf")},
+                {"author": "S/long", "posted_at": 10**400},
             ]
         },
         now=1.0,

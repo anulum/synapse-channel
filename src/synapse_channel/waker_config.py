@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — owner-only active-waker configuration
@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 import os
 import tempfile
 from dataclasses import asdict, dataclass, fields
@@ -21,6 +20,7 @@ from typing import cast
 from synapse_channel.agent_tmux_types import AgentTmuxConfig
 from synapse_channel.client.agent import DEFAULT_HUB_URI
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.private_dir import ensure_private_dir
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
@@ -150,8 +150,8 @@ def _finite(value: object, *, field: str, allow_zero: bool) -> float:
     """Return a valid timing value without accepting booleans or infinities."""
     if not isinstance(value, int | float) or isinstance(value, bool):
         raise WakerConfigError(f"{field} must be a number")
-    number = float(value)
-    if not math.isfinite(number) or number < 0.0 or (number == 0.0 and not allow_zero):
+    number = finite_float(value)
+    if number is None or number < 0.0 or (number == 0.0 and not allow_zero):
         relation = "non-negative" if allow_zero else "positive"
         raise WakerConfigError(f"{field} must be finite and {relation}")
     return number

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — deterministic ready-task dispatch selection (pure)
@@ -40,6 +40,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.pending_index import task_scope_agrees
 from synapse_channel.core.waiter_identity import pane_waiter_name, waiter_name
 from synapse_channel.core.wake_capability import WAKE_DIRECT, WAKE_PANE_BRIDGE
@@ -187,7 +188,7 @@ def _normalize_tasks(tasks: list[Mapping[str, Any]]) -> list[DispatchTask]:
                 task_id=task_id,
                 project=str(raw.get("project") or "").strip(),
                 suggested_owner=str(raw.get("suggested_owner") or "").strip(),
-                updated_at=float(updated) if isinstance(updated, (int, float)) else 0.0,
+                updated_at=finite_float(updated) or 0.0,
                 version=int(version) if isinstance(version, int) and version > 0 else 1,
             )
         )
@@ -232,7 +233,7 @@ def _normalize_cards(
                 else (),
                 skills=tuple(str(s) for s in raw_skills) if isinstance(raw_skills, list) else (),
                 active_claims=claims_per_agent.get(agent, 0),
-                advertised_at=float(advertised) if isinstance(advertised, (int, float)) else 0.0,
+                advertised_at=finite_float(advertised) or 0.0,
             )
         )
     return candidates

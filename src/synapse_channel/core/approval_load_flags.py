@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — read-side audit flags for fast approval decisions and oversized batches
@@ -39,6 +39,7 @@ from synapse_channel.core.approvals import (
     approval_text_sha256,
     parse_approval_note,
 )
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import StoredEvent
 
@@ -259,13 +260,13 @@ class ApprovalLoadFlags:
             or request.text_sha256 != payload.get("text_sha256")
         ):
             return
-        min_review = payload.get("min_review_seconds")
+        min_review = finite_float(payload.get("min_review_seconds"))
         max_batch = payload.get("max_batch")
-        if not isinstance(min_review, int | float) or isinstance(min_review, bool):
+        if min_review is None:
             return
         if not isinstance(max_batch, int) or isinstance(max_batch, bool):
             return
-        request.min_review_seconds = float(min_review)
+        request.min_review_seconds = min_review
         batch = payload.get("batch")
         if isinstance(batch, str) and batch:
             self._batches.setdefault(batch, []).append(

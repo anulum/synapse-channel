@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — map authoritative mutations to the durable event log
@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 from collections.abc import Mapping
 from typing import Any
 
@@ -41,6 +40,7 @@ from synapse_channel.core.delivery_persistence import (
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.event_row_mac import ROW_MAC_ROTATED_KIND
 from synapse_channel.core.event_row_recovery import CORRUPT_EVENT_KIND
+from synapse_channel.core.finite_numbers import finite_float, finite_number
 from synapse_channel.core.ledger import LedgerTask, ProgressNote
 from synapse_channel.core.message_auth_key_watch import (
     MESSAGE_KEY_AUDIT_OVERFLOW_KIND,
@@ -550,11 +550,8 @@ def record_multihub_equivocation_recovery(
     ):
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"multi-hub recovery requires a non-empty {label}")
-    if (
-        isinstance(recovered_at, bool)
-        or not isinstance(recovered_at, (int, float))
-        or not math.isfinite(recovered_at)
-    ):
+    stamp = finite_float(recovered_at)
+    if stamp is None:
         raise ValueError("multi-hub recovery time must be finite")
     reason_text = str(reason)
     try:
@@ -567,14 +564,14 @@ def record_multihub_equivocation_recovery(
         **_bounded_identity("recovered_by", recovered_by),
         **_bounded_identity("new_log_generation", generation),
         "reason_sha256": hashlib.sha256(reason_bytes).hexdigest(),
-        "recovered_at": float(recovered_at),
+        "recovered_at": stamp,
         "explicit_recovery": True,
         "status": "recovered",
     }
     return store.append(
         EventKind.MULTIHUB_EQUIVOCATION_RECOVERY,
         payload,
-        ts=float(recovered_at),
+        ts=stamp,
         durable=True,
     )
 
@@ -595,11 +592,7 @@ def _bounded_multihub_quarantine_payload(
         or quarantine.seq < 1
     ):
         raise ValueError("multi-hub quarantine sequence must be a positive integer")
-    if (
-        isinstance(quarantine.detected_at, bool)
-        or not isinstance(quarantine.detected_at, (int, float))
-        or not math.isfinite(quarantine.detected_at)
-    ):
+    if finite_number(quarantine.detected_at) is None:
         raise ValueError("multi-hub quarantine detection time must be finite")
     if quarantine.cause not in QUARANTINE_CAUSES:
         raise ValueError("multi-hub quarantine cause is not a recorded cause")

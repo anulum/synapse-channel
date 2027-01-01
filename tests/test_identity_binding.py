@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — tests for connection-identity binding (trust bundle + registration verify)
@@ -175,14 +175,16 @@ class TestLoad:
         with pytest.raises(IdentityBindingError, match="expires_at must be finite"):
             load_identity_trust_bundle(path)
 
-    def test_nan_expiry_raises(self, tmp_path: Path) -> None:
+    @pytest.mark.parametrize("expiry", ["NaN", "1" + "0" * 400], ids=["nan", "beyond-a-float"])
+    def test_an_expiry_that_is_no_finite_float_raises(self, tmp_path: Path, expiry: str) -> None:
         path = tmp_path / "trust.json"
         # Python's json.loads accepts the NaN token; a NaN expiry would never compare
         # as elapsed, silently making the key non-expiring, so it must be rejected.
+        # It also reads an integer of any length, which no float can hold.
         path.write_text(
             '{"keys": [{"key_id": "k", "public_key": "'
             + base64.b64encode(b"x" * 32).decode("ascii")
-            + '", "senders": ["a/b"], "expires_at": NaN}]}',
+            + f'", "senders": ["a/b"], "expires_at": {expiry}}}]}}',
             encoding="utf-8",
         )
 

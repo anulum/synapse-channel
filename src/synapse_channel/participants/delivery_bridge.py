@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — durable recipient bridge for provider participants
@@ -13,7 +13,6 @@ import asyncio
 import hashlib
 import json
 import logging
-import math
 import sqlite3
 import time
 from pathlib import Path
@@ -23,6 +22,7 @@ from websockets.exceptions import ConnectionClosed
 
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.delivery_modes import TERMINAL_STAGES, DeliveryRefusal
+from synapse_channel.core.finite_numbers import finite_number
 from synapse_channel.core.private_database import private_database_uri
 from synapse_channel.core.private_file import close_private_file
 from synapse_channel.core.protocol import MessageType
@@ -99,9 +99,7 @@ class DeliveryParticipantBridge:
             and isinstance(frame.get("task_id"), str)
             and isinstance(body, str)
             and 0 < len(body.encode()) <= 8192
-            and isinstance(deadline, (int, float))
-            and not isinstance(deadline, bool)
-            and math.isfinite(deadline)
+            and finite_number(deadline) is not None
             and isinstance(frame.get("selected_mode"), str)
             and frame["selected_mode"] in (agent.delivery_capabilities or {})
         )

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — parser for Claude Code headless stream-json output
@@ -34,6 +34,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.protocol import loads_document
 
 NO_RESULT_SUBTYPE = "no_result"
@@ -198,10 +199,7 @@ def _rate_limit_utilisation(event: dict[str, Any]) -> float | None:
     info = event.get("rate_limit_info")
     if not isinstance(info, dict):
         return None
-    utilisation = info.get("utilization")
-    if isinstance(utilisation, bool) or not isinstance(utilisation, (int, float)):
-        return None
-    return float(utilisation)
+    return finite_float(info.get("utilization"))
 
 
 def _usage_tokens(usage: Any) -> tuple[int, int]:
@@ -222,10 +220,9 @@ def _str_or(value: Any, fallback: str) -> str:
 
 
 def _float_or(value: Any, fallback: float) -> float:
-    """Return ``value`` coerced to float, or ``fallback`` when it is not numeric."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return fallback
-    return float(value)
+    """Return ``value`` as a finite float, or ``fallback`` when it is not one."""
+    number = finite_float(value)
+    return fallback if number is None else number
 
 
 def _int_or(value: Any, fallback: int) -> int:

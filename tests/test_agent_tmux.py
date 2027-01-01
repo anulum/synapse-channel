@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — tests for the generic tmux-backed agent wake transport
@@ -841,7 +841,12 @@ def test_status_detects_codex_start_command(tmp_path: Path) -> None:
     assert "not centrally managed" in result.compatibility_detail
 
 
-def test_status_reports_an_update_blocked_pending_wake(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("written", "since"), [(123.5, 123.5), (10**400, None)], ids=["ordinary", "beyond-a-float"]
+)
+def test_status_reports_an_update_blocked_pending_wake(
+    tmp_path: Path, written: float, since: float | None
+) -> None:
     config = _config(tmp_path, agent_command=("codex",))
     registry_path(config).write_text(
         json.dumps(
@@ -850,7 +855,7 @@ def test_status_reports_an_update_blocked_pending_wake(tmp_path: Path) -> None:
                 "session": config.session,
                 "cwd": str(config.cwd),
                 "pending_wake": True,
-                "pending_since": 123.5,
+                "pending_since": written,
             }
         ),
         encoding="utf-8",
@@ -875,7 +880,7 @@ def test_status_reports_an_update_blocked_pending_wake(tmp_path: Path) -> None:
     assert result.agent_active is True
     assert result.pane_state == "update-required"
     assert result.pending_wake is True
-    assert result.pending_since == 123.5
+    assert result.pending_since == since
     assert result.compatibility_aligned is False
     assert "blocks automatic wake" in result.compatibility_detail
 

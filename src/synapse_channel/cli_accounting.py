@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — model cost and token accounting CLI commands
@@ -33,6 +33,7 @@ from synapse_channel.core.accounting import (
     render_human,
     run_accounting_report,
 )
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.protocol import loads_document
 
 
@@ -110,10 +111,11 @@ def _read_json_object(path: str) -> dict[str, Any]:
 
 def _as_float(value: object, *, context: str) -> float:
     """Return ``value`` as a non-negative float or raise with ``context``."""
-    if not isinstance(value, (int, float)) or isinstance(value, bool) or value < 0:
+    number = finite_float(value)
+    if number is None or number < 0:
         msg = f"{context} must be a non-negative number"
         raise ValueError(msg)
-    return float(value)
+    return number
 
 
 def _cmd_report(args: argparse.Namespace) -> int:

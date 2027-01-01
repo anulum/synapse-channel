@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — the contract between the wake relay and one way of waking a seat
@@ -29,11 +29,12 @@ anything.
 
 from __future__ import annotations
 
-import math
 import re
 from abc import abstractmethod
 from dataclasses import dataclass
 from typing import Final, Protocol
+
+from synapse_channel.core.finite_numbers import finite_float
 
 __all__ = [
     "ACCEPTED",
@@ -145,8 +146,7 @@ def validate_deadline(seconds: float) -> float:
     ValueError
         The timeout is boolean, non-numeric, negative or non-finite.
     """
-    if isinstance(seconds, bool) or not isinstance(seconds, int | float):
+    number = finite_float(seconds)
+    if number is None or number < 0:
         raise ValueError("wake deadline must be a finite non-negative number")
-    if not math.isfinite(seconds) or seconds < 0:
-        raise ValueError("wake deadline must be a finite non-negative number")
-    return float(seconds)
+    return number

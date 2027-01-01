@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — bounded owned webhook attempt lifecycle
@@ -10,11 +10,11 @@
 from __future__ import annotations
 
 import asyncio
-import math
 import sys
 from dataclasses import dataclass
 from typing import Literal, cast
 
+from synapse_channel.core.finite_numbers import finite_number
 from synapse_channel.core.process_launch import DEVNULL, PIPE, spawn_async
 from synapse_channel.mcp.wake_http import MAX_WAKE_INPUT_BYTES, WakeEndpoint, WakeHttpRequest
 from synapse_channel.mcp.wake_pointer import WakeAttempt, WakeLedgerError
@@ -111,7 +111,7 @@ async def deliver_pointer(
     WakeLedgerError
         For invalid limits or malformed local pointer bytes, before spawning.
     """
-    if isinstance(timeout, bool) or not math.isfinite(timeout) or not 0 < timeout <= 8:
+    if finite_number(timeout) is None or not 0 < timeout <= 8:
         raise WakeLedgerError("invalid wake attempt deadline")
     try:
         request = WakeHttpRequest(

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — typed contract for optional Participant memory recall
@@ -16,10 +16,11 @@ other memory services out of bus core and provider drivers.
 
 from __future__ import annotations
 
-import math
 from abc import abstractmethod
 from dataclasses import dataclass
 from typing import Literal, Protocol, cast
+
+from synapse_channel.core.finite_numbers import finite_float
 
 MemoryPresentation = Literal["validated", "boundary", "refuted"]
 PRESENTATION_MODES = frozenset({"validated", "boundary", "refuted"})
@@ -58,7 +59,7 @@ class MemoryHit:
         if score is not None:
             if isinstance(score, bool) or not isinstance(score, int | float):
                 raise ValueError("score must be a number or None")
-            score = float(score) if math.isfinite(float(score)) else None
+            score = finite_float(score)
         object.__setattr__(self, "score", score)
         object.__setattr__(self, "presentation", normalise_presentation(self.presentation))
 
@@ -108,13 +109,8 @@ class MemoryPolicy:
 
     def __post_init__(self) -> None:
         """Reject unbounded, non-finite, and boolean numeric configuration."""
-        timeout = self.timeout_seconds
-        if (
-            isinstance(timeout, bool)
-            or not isinstance(timeout, int | float)
-            or not math.isfinite(float(timeout))
-            or not 0.0 < float(timeout) <= 30.0
-        ):
+        timeout = finite_float(self.timeout_seconds)
+        if timeout is None or not 0.0 < timeout <= 30.0:
             raise ValueError("timeout_seconds must be finite and in (0, 30]")
         if (
             isinstance(self.top_k, bool)
@@ -128,4 +124,4 @@ class MemoryPolicy:
             or not 512 <= self.max_chars <= 16384
         ):
             raise ValueError("max_chars must be an integer in [512, 16384]")
-        object.__setattr__(self, "timeout_seconds", float(timeout))
+        object.__setattr__(self, "timeout_seconds", timeout)

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — the restore's hub grace: its own connection proves the hub stayed up
@@ -42,6 +42,7 @@ from synapse_channel.client.agent_dispatch import MessageCallback
 from synapse_channel.client.connection_protocols import ObservableConnection
 from synapse_channel.connect_failures import closed_after_ready, is_name_conflict_close
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.http_response import fetch_http_bounded
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.url_parts import split_url
@@ -128,10 +129,8 @@ def health_reading(uri: str, timeout: float = HEALTH_TIMEOUT_SECONDS) -> tuple[s
     except (OSError, ValueError):
         return None
     hub_id = document.get("hub_id") if isinstance(document, dict) else None
-    uptime = document.get("uptime_seconds") if isinstance(document, dict) else None
-    if not isinstance(hub_id, str) or isinstance(uptime, bool):
-        return None
-    return (hub_id, float(uptime)) if isinstance(uptime, int | float) else None
+    uptime = finite_float(document.get("uptime_seconds")) if isinstance(document, dict) else None
+    return (hub_id, uptime) if isinstance(hub_id, str) and uptime is not None else None
 
 
 class HubGrace:

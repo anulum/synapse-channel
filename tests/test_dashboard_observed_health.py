@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — Studio observed-fleet health projection tests
@@ -140,3 +140,11 @@ def test_malformed_entries_are_ignored() -> None:
 def test_missing_hub_id_defaults_to_unknown() -> None:
     health = build_observed_fleet_health({"observed_peers": [{"reachable": True, "lag": None}]})
     assert health["peers"][0]["hub_id"] == "unknown"
+
+
+def test_a_clock_skew_beyond_a_float_counts_as_unknown() -> None:
+    """One peer with such a number leaves the summary of the others readable."""
+    peers = [{"hub_id": name, "reachable": True, "lag": 0} for name in ("a", "b")]
+    peers[0]["clock_skew_seconds"] = 10**400
+    health = build_observed_fleet_health({"observed_peers": peers})
+    assert health["peers_total"] == 2

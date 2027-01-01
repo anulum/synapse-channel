@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — one signed decision over a homogeneous batch of open approvals
@@ -21,6 +21,7 @@ import hashlib
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from fractions import Fraction
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -31,6 +32,7 @@ from synapse_channel.core.approvals import (
     STATE_APPROVED,
     format_approval_note,
 )
+from synapse_channel.core.finite_numbers import finite_number
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.ledger import ProgressNote
 from synapse_channel.core.persistence import EventStore
@@ -109,11 +111,6 @@ def _refused(reason: str) -> BatchDecision:
     return BatchDecision(False, reason, "", (), None, False)
 
 
-def _number(value: object) -> bool:
-    """Return whether ``value`` is a real number and not a boolean."""
-    return isinstance(value, int | float) and not isinstance(value, bool)
-
-
 def _request_problem(
     approver: str,
     ordered: Sequence[str],
@@ -128,11 +125,10 @@ def _request_problem(
         return "max_batch_size must be an integer of at least 1"
     if max_batch_size < 1:
         return "max_batch_size must be an integer of at least 1"
-    if not isinstance(min_review_seconds, int | float) or isinstance(min_review_seconds, bool):
+    review_seconds = finite_number(min_review_seconds)
+    if review_seconds is None or review_seconds < 0:
         return "min_review_seconds must be a non-negative number"
-    if float(min_review_seconds) < 0:
-        return "min_review_seconds must be a non-negative number"
-    if not _number(now):
+    if finite_number(now) is None:
         return "the decision time must be a number"
     count = len(ordered)
     if count < 1 or count > max_batch_size:
@@ -155,6 +151,8 @@ def _bound_items(
         item = lookup.get(digest)
         if item is None or not item.open:
             return "a batch item is not open"
+        if finite_number(item.requested_at) is None:
+            return "the time of a request must be a finite number"
         items.append(item)
     return tuple(items)
 
@@ -192,13 +190,18 @@ def _signature_verifies(ordered: Sequence[str], signature: bytes, public_key: by
 
 def _dwell(
     items: Sequence[OpenApproval], now: float, min_review_seconds: float
-) -> tuple[float, bool]:
+) -> tuple[float, bool] | None:
     """Return the batch's one elapsed review and whether it is inside the minimum.
 
     The clock starts at the latest request, when the batch first existed whole.
+    The times are subtracted and compared as they were written. ``None`` means
+    that no float can hold their distance.
     """
-    elapsed = now - max(item.requested_at for item in items)
-    return elapsed, elapsed < min_review_seconds
+    elapsed = Fraction(now) - max(Fraction(item.requested_at) for item in items)
+    try:
+        return float(elapsed), elapsed < Fraction(min_review_seconds)
+    except OverflowError:
+        return None
 
 
 def _notes(
@@ -267,7 +270,10 @@ def decide_homogeneous_batch(
         return _refused(problem)
     if not _signature_verifies(ordered, signature, public_key):
         return _refused(_REFUSAL)
-    elapsed, fast = _dwell(bound, float(now), float(min_review_seconds))
+    dwell = _dwell(bound, now, min_review_seconds)
+    if dwell is None:
+        return _refused("the time of the review must be a finite number")
+    elapsed, fast = dwell
     batch_id = hashlib.sha256(canonical_json(list(ordered))).hexdigest()
     store.append_batch(_notes(approver, bound, batch_id, float(now)), ts=float(now), durable=True)
     return BatchDecision(True, "", batch_id, tuple(ordered), elapsed, fast)

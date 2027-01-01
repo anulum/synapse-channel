@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — append-only SQLite event store for durable hub state
@@ -11,11 +11,11 @@ from __future__ import annotations
 
 import json
 import logging
-import math
 import time
 from collections.abc import Iterable
 from typing import Any
 
+from synapse_channel.core.finite_numbers import finite_number
 from synapse_channel.core.mailbox_pending_layout import record_deleted_sequences
 from synapse_channel.core.persistence_connection import StoreConnection
 from synapse_channel.core.persistence_receipt_outbox import (
@@ -291,12 +291,8 @@ class EventMaintenance:
 
 def _non_negative_seconds_error(value: float, label: str) -> str | None:
     """Return an error string when ``value`` is not a finite non-negative number."""
-    if (
-        isinstance(value, bool)
-        or not isinstance(value, (int, float))
-        or not math.isfinite(value)
-        or value < 0
-    ):
+    number = finite_number(value)
+    if number is None or number < 0:
         return f"{label} must be a non-negative finite number"
     return None
 
@@ -305,7 +301,7 @@ def _reference_time_error(now: float | None, label: str) -> str | None:
     """Return an error string when ``now`` is neither ``None`` nor a finite number."""
     if now is None:
         return None
-    if isinstance(now, bool) or not isinstance(now, (int, float)) or not math.isfinite(now):
+    if finite_number(now) is None:
         return f"{label} reference timestamp must be a finite number"
     return None
 

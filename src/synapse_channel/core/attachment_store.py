@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — private, bounded content-addressed attachment storage
@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.finite_numbers import finite_number
 
 MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
 MAX_SCOPE_BYTES = 256 * 1024 * 1024
@@ -176,12 +177,7 @@ class AttachmentStore:
         if not isinstance(provenance, str) or not _PROVENANCE.fullmatch(provenance):
             raise AttachmentError("invalid provenance")
         now = float(self._clock())
-        if (
-            not isinstance(expires_at, (int, float))
-            or isinstance(expires_at, bool)
-            or not math.isfinite(expires_at)
-            or not now < expires_at <= now + 365 * 86400
-        ):
+        if finite_number(expires_at) is None or not now < expires_at <= now + 365 * 86400:
             raise AttachmentError("invalid expiry")
         if self.db.execute(
             "SELECT 1 FROM objects WHERE scope=? AND digest=?", (scope, digest)

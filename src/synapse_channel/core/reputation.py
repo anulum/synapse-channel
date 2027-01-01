@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — opt-in advisory evidence ranking
@@ -10,12 +10,12 @@
 from __future__ import annotations
 
 import json
-import math
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
 from synapse_channel.core.event_row_mac import load_or_create_row_mac_key
+from synapse_channel.core.finite_numbers import finite_number
 from synapse_channel.core.record_keeping_source import (
     DEFAULT_MAX_EVENTS,
     DEFAULT_MAX_PAYLOAD_BYTES,
@@ -163,11 +163,7 @@ def run_reputation(
         Invalid clocks, storage, keys, persisted records or exhausted budgets.
     """
     for clock in (as_of, since):
-        if clock is not None and (
-            isinstance(clock, bool)
-            or not isinstance(clock, int | float)
-            or not math.isfinite(clock)
-        ):
+        if clock is not None and finite_number(clock) is None:
             raise ValueError("ranking clocks must be finite numbers")
     row_key = (
         None

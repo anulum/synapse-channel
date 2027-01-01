@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — signed capability-card verification and diagnostics
@@ -27,6 +27,7 @@ from synapse_channel.core.capability_card_trust import (
     CapabilityCardHistoryResult,
     CapabilityCardTrustBundle,
 )
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.member_text import MemberText
 
 
@@ -236,10 +237,10 @@ def _parse_signature_metadata(
             "card signature timestamps are missing or malformed",
             **context,
         )
-    signed_at = float(raw_signed_at)
-    expires_at = float(raw_expires_at)
+    signed_at = finite_float(raw_signed_at)
+    expires_at = finite_float(raw_expires_at)
     claimed_digest = str(signature.get("card_digest") or "").strip()
-    if not claimed_digest or not _finite(signed_at) or not _finite(expires_at):
+    if not claimed_digest or signed_at is None or expires_at is None:
         return _result(
             CapabilityCardVerificationResult.BAD_SIGNATURE,
             "card signature digest or timestamps are malformed",

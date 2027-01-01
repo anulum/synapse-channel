@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — the restore's pacing: headroom on the host before each seat starts
@@ -34,6 +34,7 @@ from dataclasses import dataclass, fields, replace
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.protocol import loads_document
 
 GIB = 1024**3
@@ -116,10 +117,11 @@ def _applied(given: Mapping[str, Any]) -> tuple[Limits, list[str]]:
     limits, notes = DEFAULT_LIMITS, []
     for name, value in given.items():
         default = getattr(DEFAULT_LIMITS, name, None)
-        if name not in known or isinstance(value, bool) or not isinstance(value, int | float):
+        number = finite_float(value)
+        if name not in known or number is None:
             notes.append(f"{name}: not a known number, ignored")
-        elif _stricter(name, float(value), float(default or 0.0)):
-            limits = replace(limits, **{name: float(value)})
+        elif _stricter(name, number, float(default or 0.0)):
+            limits = replace(limits, **{name: number})
         else:
             notes.append(f"{name}: {value} is looser than the default {default}, ignored")
     return limits, notes

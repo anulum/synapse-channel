@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — age-mark replayed directed messages at the wake surface
@@ -30,10 +30,11 @@ guarantee.
 
 from __future__ import annotations
 
-import math
 import time
 from collections.abc import Mapping
 from typing import Any
+
+from synapse_channel.core.finite_numbers import finite_float
 
 STALE_AFTER_SECONDS = 900.0
 """Age beyond which a surfaced message is marked as a replay.
@@ -63,11 +64,8 @@ def message_age_seconds(frame: Mapping[str, Any], *, now: float | None = None) -
         skew never yields a negative age), or ``None`` for a missing, boolean,
         non-numeric, non-finite, or non-positive timestamp.
     """
-    raw = frame.get("timestamp")
-    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
-        return None
-    value = float(raw)
-    if not math.isfinite(value) or value <= 0:
+    value = finite_float(frame.get("timestamp"))
+    if value is None or value <= 0:
         return None
     current = time.time() if now is None else now
     return max(0.0, current - value)

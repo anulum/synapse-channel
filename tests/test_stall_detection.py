@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — predictive stall detection policy tests
@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
+
+import pytest
 
 from synapse_channel.core.stall import StallPolicy, detect_stalls
 
@@ -180,9 +182,10 @@ def test_blocked_dependency_rule_remains_independent_of_prediction() -> None:
     assert out[0].reason == "dependencies satisfied"
 
 
-def test_malformed_activity_timestamps_do_not_crash_detection() -> None:
+@pytest.mark.parametrize("updated_at", ["not-a-time", 10**400], ids=["text", "beyond-a-float"])
+def test_malformed_activity_timestamps_do_not_crash_detection(updated_at: object) -> None:
     board = _board(
-        [{"task_id": "T1", "status": "in_progress", "updated_at": "not-a-time"}],
+        [{"task_id": "T1", "status": "in_progress", "updated_at": updated_at}],
         progress=[{"task_id": "T1", "posted_at": object()}],
     )
 

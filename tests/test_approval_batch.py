@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — a homogeneous approval batch is granted whole or not at all
@@ -228,6 +228,9 @@ def test_malformed_fields_are_refused_before_a_write(
             review = _decide(store, [_ONE], lookup, min_review_seconds=cast(float, "no"))
         boolean_review = _decide(store, [_ONE], lookup, min_review_seconds=cast(float, True))
         negative = _decide(store, [_ONE], lookup, min_review_seconds=-1.0)
+        beyond = _decide(store, [_ONE], lookup, min_review_seconds=10**400)
+        endless = _decide(store, [_ONE], lookup, min_review_seconds=float("inf"))
+        late = _decide(store, [_ONE], lookup, now=10**400)
         with invalid_arguments(pytestconfig, "core.approval_batch", "now"):
             clock = _decide(store, [_ONE], lookup, now=cast(float, None))
         digest = _decide(store, ["ZZ"], {})
@@ -244,11 +247,69 @@ def test_malformed_fields_are_refused_before_a_write(
     finally:
         store.close()
     assert flagged.reason == tiny.reason == "max_batch_size must be an integer of at least 1"
-    assert review.reason == boolean_review.reason == negative.reason
+    assert review.reason == boolean_review.reason == negative.reason == beyond.reason
+    assert endless.reason == beyond.reason
     assert review.reason == "min_review_seconds must be a non-negative number"
-    assert clock.reason == "the decision time must be a number"
+    assert clock.reason == late.reason == "the decision time must be a number"
     assert digest.reason == alien.reason == "each item digest must be 64 lower-case hex characters"
     assert generation.reason == flagged_generation.reason
     assert generation.reason == "a policy generation must be an integer of at least 1"
     assert control.reason == "the batch needs a person"
     assert notes == []
+
+
+@pytest.mark.parametrize("position", [0, 1])
+@pytest.mark.parametrize("requested_at", [float("nan"), float("inf"), float("-inf"), 10**400])
+def test_a_request_without_a_finite_time_ends_the_batch(
+    tmp_path: Path, position: int, requested_at: float
+) -> None:
+    lookup = {_ONE: _item(_ONE), _TWO: _item(_TWO)}
+    digest = [_ONE, _TWO][position]
+    lookup[digest] = _item(digest, requested_at=requested_at)
+    store = EventStore(tmp_path / "hub.db")
+    try:
+        decision = _decide(store, [_ONE, _TWO], lookup)
+        notes = _notes(store)
+    finally:
+        store.close()
+    assert (decision.granted, notes) == (False, [])
+    assert decision.reason == "the time of a request must be a finite number"
+
+
+def test_a_review_longer_than_a_float_can_hold_ends_the_batch(tmp_path: Path) -> None:
+    lookup = {_ONE: _item(_ONE, requested_at=-1.7e308)}
+    store = EventStore(tmp_path / "hub.db")
+    try:
+        decision = _decide(store, [_ONE], lookup, now=1.7e308)
+        notes = _notes(store)
+    finally:
+        store.close()
+    assert (decision.granted, notes) == (False, [])
+    assert decision.reason == "the time of the review must be a finite number"
+
+
+@pytest.mark.parametrize(
+    ("requested_at", "now", "minimum", "elapsed", "fast"),
+    [
+        (0, 2**53, 2**53 + 1, 2.0**53, True),
+        (0, 2**53, 2**53, 2.0**53, False),
+        (2**53, 2**53 + 1, 1, 1.0, False),
+        (2**53, 2**53 + 1, 2, 1.0, True),
+    ],
+    ids=["one-below", "equal", "one-second", "one-second-of-two"],
+)
+def test_the_review_is_measured_with_the_times_as_written(
+    tmp_path: Path, requested_at: int, now: int, minimum: int, elapsed: float, fast: bool
+) -> None:
+    """Neighbouring whole numbers above 2**53 would fall together as floats."""
+    lookup = {_ONE: _item(_ONE, requested_at=requested_at)}
+    store = EventStore(tmp_path / "hub.db")
+    try:
+        decision = _decide(store, [_ONE], lookup, now=now, min_review_seconds=minimum)
+    finally:
+        store.close()
+    assert (decision.granted, decision.review_elapsed, decision.review_fast) == (
+        True,
+        elapsed,
+        fast,
+    )

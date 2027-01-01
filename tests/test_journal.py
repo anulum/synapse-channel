@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — tests for durable event recording and replay
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, TypedDict, Unpack
 
@@ -166,6 +167,8 @@ def test_multihub_equivocation_quarantine_and_recovery_are_durable(tmp_path: Pat
         detected_at=123.0,
         observer_id="hub-local",
     )
+    with pytest.raises(ValueError, match="detection time must be finite"):
+        record_multihub_equivocation(store, replace(quarantine, detected_at=10**400))
     record_multihub_equivocation(store, quarantine)
 
     assert restore_active_multihub_quarantines(store) == {"peer-east": quarantine}
@@ -199,6 +202,7 @@ def test_multihub_equivocation_quarantine_and_recovery_are_durable(tmp_path: Pat
         ({"reason": ""}, "reason"),
         ({"new_log_generation": ""}, "new_log_generation"),
         ({"recovered_at": float("nan")}, "time must be finite"),
+        ({"recovered_at": 10**400}, "time must be finite"),
         ({"recovered_at": "soon"}, "time must be finite"),
         ({"reason": "\ud800"}, "reason must be valid UTF-8"),
     ],

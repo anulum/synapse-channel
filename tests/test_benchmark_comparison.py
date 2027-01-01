@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — scorecard baseline comparison regressions
@@ -167,7 +167,8 @@ def test_malformed_baseline_probe_metrics_are_ignored() -> None:
     assert isinstance(results, list)
     results.append({"name": "odd", "metrics": "not-a-table"})
     results[0]["metrics"]["stray"] = "text"
-    current = _scorecard(_result("append", {"events_per_second": 1000.0}))
+    results[0]["metrics"]["p99_ms"] = 10**400
+    current = _scorecard(_result("append", {"events_per_second": 1000.0, "p99_ms": 1.0}))
     comparison = compare_scorecards(baseline, current)
     assert [delta.metric for delta in comparison.deltas] == ["events_per_second"]
 

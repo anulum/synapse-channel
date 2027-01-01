@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — the one audited module that starts child processes
@@ -191,9 +191,12 @@ def _stream(value: Stream) -> int | IO[Any] | None:
 
 def _finite_timeout(timeout: float) -> float:
     """Return ``timeout`` when it is a positive finite number of seconds."""
-    if isinstance(timeout, bool) or not (math.isfinite(timeout) and timeout > 0):
-        raise ValueError("timeout must be a positive, finite number of seconds")
-    return float(timeout)
+    try:
+        if not isinstance(timeout, bool) and math.isfinite(timeout) and timeout > 0:
+            return float(timeout)
+    except OverflowError:  # An integer beyond a float; this module imports no other of the package.
+        pass
+    raise ValueError("timeout must be a positive, finite number of seconds")
 
 
 def _common(

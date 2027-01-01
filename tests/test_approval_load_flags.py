@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — read-side audit flags replayed from journalled approval rows
@@ -116,6 +116,7 @@ def test_an_admission_row_binds_only_its_own_request(tmp_path: Path) -> None:
         journal.admitted(100.1, "S-other", first)
         journal.admitted(100.1, "S-1", "a different text")
         journal.admitted(100.1, "S-1", first, min_review_seconds="30")
+        journal.admitted(100.1, "S-1", first, min_review_seconds=10**400)
         journal.admitted(100.1, "S-1", first, max_batch=True)
         journal.decide(101.0, "S-1")
         assert _flags(journal.events()) == []

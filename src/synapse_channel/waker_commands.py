@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — bounded service command processes
@@ -10,12 +10,12 @@
 from __future__ import annotations
 
 import contextlib
-import math
 import os
 import signal
 from collections.abc import Sequence
 
 from synapse_channel.core import process_launch
+from synapse_channel.core.finite_numbers import finite_float
 
 DEFAULT_COMMAND_TIMEOUT = 30.0
 """Maximum seconds spent waiting for one service command, excluding process creation."""
@@ -39,9 +39,10 @@ def command_timeout(value: float) -> float:
     ValueError
         The bound is boolean, non-finite or non-positive.
     """
-    if isinstance(value, bool) or not math.isfinite(value) or value <= 0:
+    seconds = finite_float(value)
+    if seconds is None or seconds <= 0:
         raise ValueError("command timeout must be positive and finite")
-    return float(value)
+    return seconds
 
 
 def run_waker_command(

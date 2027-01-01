@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — the views a dashboard snapshot derives from its whole board
@@ -19,6 +19,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.dashboard_fleet import build_fleet_visibility
 from synapse_channel.dashboard_headline import build_headline
 from synapse_channel.dashboard_observed_health import build_observed_fleet_health
@@ -55,13 +56,13 @@ def derived_views(
     """
     fleet = build_fleet_visibility(snapshot, a2a_state_file=a2a_state_file)
     fleet_section = fleet.to_dict()
-    hub_time = snapshot.state.get("generated_at")
+    hub_time = finite_float(snapshot.state.get("generated_at"))
     fleet_section["seats"] = build_seats(
         snapshot.online_agents,
         snapshot.state,
         snapshot.board,
         # The snapshot's own clock, so a seat's state is exact at the window's edge.
-        now=float(hub_time) if isinstance(hub_time, int | float) else time.time(),
+        now=time.time() if hub_time is None else hub_time,
         liveness=snapshot.agent_liveness,
         wake_capabilities=snapshot.wake_capabilities,
         observed=snapshot.observed_from != "",

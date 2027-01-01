@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — advisory ranking over real journal evidence
@@ -86,7 +86,7 @@ def test_ties_and_self_conflict_count_one_edge_once() -> None:
 
 
 @pytest.mark.parametrize("field", ["as_of", "since"])
-@pytest.mark.parametrize("value", [float("nan"), float("inf"), -float("inf"), True])
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), -float("inf"), 10**400, True])
 def test_api_refuses_invalid_clocks_before_opening(
     tmp_path: Path, field: str, value: float
 ) -> None:

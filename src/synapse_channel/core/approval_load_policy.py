@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — the declared approval-load policy: per-approver and per-role thresholds
@@ -48,7 +48,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 import os
 import stat
 from collections.abc import Mapping
@@ -57,6 +56,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secure_path import SecurePathError, assert_owner_only_file_path
 
@@ -188,8 +188,8 @@ def _seconds(value: object, label: str, *, positive: bool) -> float:
     """Return a finite number of seconds, positive or non-negative, or raise."""
     if isinstance(value, bool) or not isinstance(value, int | float):
         raise ApprovalLoadPolicyError(f"{label} must be a number of seconds")
-    number = float(value)
-    if not math.isfinite(number) or number < 0 or (positive and number == 0):
+    number = finite_float(value)
+    if number is None or number < 0 or (positive and number == 0):
         bound = "positive" if positive else "non-negative"
         raise ApprovalLoadPolicyError(f"{label} must be a finite, {bound} number of seconds")
     return number

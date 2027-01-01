@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — packaged terminal monitor CLI tests
@@ -63,6 +63,7 @@ def test_render_reports_runtime_only_from_consistent_numbers() -> None:
         {"observed_at": 3700.5, "rows": [{**row, "started_at": 3701.0}]},
         {"observed_at": 3700.5, "rows": [{**row, "started_at": True}]},
         {"observed_at": float("inf"), "rows": [row]},
+        {"observed_at": 10**400, "rows": [row]},
         {"rows": [row]},
     ]
     for broken in broken_documents:

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — tests: the restore's own connection proves the hub stayed up
@@ -288,6 +288,7 @@ def _http(status: int, body: bytes) -> Iterator[int]:
         (403, {"hub_id": "hub-a", "uptime_seconds": 61}, None),  # metrics off
         (200, {"hub_id": 7, "uptime_seconds": 61}, None),
         (200, {"hub_id": "hub-a", "uptime_seconds": True}, None),
+        (200, {"hub_id": "hub-a", "uptime_seconds": 10**400}, None),
         (200, {"hub_id": "hub-a", "uptime_seconds": "61"}, None),
         (200, ["hub-a", 61], None),
         (200, "not json", None),

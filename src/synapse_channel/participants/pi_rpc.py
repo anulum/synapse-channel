@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — pinned pi RPC record framing and turn settlement
@@ -16,11 +16,11 @@ This module never executes a tool or authorises a workspace mutation.
 from __future__ import annotations
 
 import json
-import math
 from collections.abc import Mapping
 from typing import Any, Final, cast
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.protocol import loads_document
 
 PI_RPC_VERSION: Final = "0.87.1"
@@ -125,17 +125,12 @@ def assistant_metrics(record: Mapping[str, Any]) -> tuple[int, int, float, str] 
     input_tokens = usage.get("input")
     output_tokens = usage.get("output")
     cost = usage.get("cost")
-    total = cost.get("total") if isinstance(cost, dict) else None
+    total = finite_float(cost.get("total")) if isinstance(cost, dict) else None
     if any(type(value) is not int or value < 0 for value in (input_tokens, output_tokens)):
         raise PiRpcError("pi assistant usage has invalid token counts")
-    if (
-        not isinstance(total, (int, float))
-        or isinstance(total, bool)
-        or not math.isfinite(total)
-        or total < 0
-    ):
+    if total is None or total < 0:
         raise PiRpcError("pi assistant usage has invalid cost")
     stop_reason = message.get("stopReason")
     if not isinstance(stop_reason, str):
         raise PiRpcError("pi assistant message lacks a stop reason")
-    return cast(int, input_tokens), cast(int, output_tokens), float(total), stop_reason
+    return cast(int, input_tokens), cast(int, output_tokens), total, stop_reason

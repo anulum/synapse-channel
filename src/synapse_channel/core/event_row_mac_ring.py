@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — kid-indexed, window-bounded event-row MAC key ring
@@ -345,6 +345,10 @@ class RowMacRing:
             or not isinstance(payload, str)
         ):
             return "row_mac_invalid"
+        try:
+            stamp = float(ts)
+        except OverflowError:
+            return "row_mac_invalid"
         if mac.startswith("v2:"):
             parsed = parse_v2_row_mac(mac)
             if parsed is None:
@@ -355,12 +359,12 @@ class RowMacRing:
                 return "row_mac_unknown_kid"
             if entry.format != "v2":
                 return "row_mac_invalid"
-            return self._check_entry(entry, seq, float(ts), kind, payload, mac)
+            return self._check_entry(entry, seq, stamp, kind, payload, mac)
         if _HEX64_PATTERN.fullmatch(mac):
             entry = self._v1_entry()
             if entry is None:
                 return "row_mac_unknown_kid"
-            return self._check_entry(entry, seq, float(ts), kind, payload, mac)
+            return self._check_entry(entry, seq, stamp, kind, payload, mac)
         return "row_mac_invalid"
 
     def verify(self, seq: int, ts: object, kind: object, payload: object, mac: object) -> bool:

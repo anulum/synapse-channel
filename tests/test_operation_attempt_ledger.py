@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — the ledger of attempts: who ends, who observes, and the restore
@@ -1080,3 +1080,30 @@ def test_note_seal_and_contradictions_require_positive_seq() -> None:
         )
     # Keep unused helper variables checked cleanly.
     assert applied_oid != sealed_oid
+
+
+def test_rows_with_a_time_beyond_a_float_do_not_stop_the_ledger(tmp_path: Path) -> None:
+    """The ledger reads the whole journal although two rows name such a time."""
+    store = EventStore(tmp_path / "hub.db")
+    try:
+        _append(
+            store,
+            EventKind.OPERATION_DECLARED,
+            {"operation_id": "op-0", "task_id": "T1", "sender": WORKER, "recorded_at": 10**400},
+        )
+        _seed_git_operation(store, operation_id="op-1", attempts=((_ATTEMPT_1, 7),))
+        stop_seq = store.append(
+            EventKind.OPERATION_STOPPED,
+            {
+                "scope": "project:P",
+                "epoch": 1,
+                "listed": [{"operation_id": "op-1", "attempt_id": _ATTEMPT_1}],
+                "hub_time": 10**400,
+            },
+            durable=True,
+        )
+        ledger = AttemptLedger(store)
+        assert [item.attempt_id for item in ledger.standing_listed(stop_seq)] == [_ATTEMPT_1]
+        assert ledger.actors("project:P") == frozenset({WORKER})
+    finally:
+        store.close()

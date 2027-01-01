@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — an atomic claim set, granted whole or refused whole
@@ -22,6 +22,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.identity_namespace import project_of
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.namespace_ownership import NamespaceOwnership
@@ -219,10 +220,6 @@ def _member(
     raw_paths = raw.get("paths")
     paths = [str(path) for path in raw_paths] if isinstance(raw_paths, list) else []
     namespace = str(raw.get("namespace") or project_of(task_id) or project_of(claimant))
-    ttl = raw.get("ttl_seconds")
-    ttl_seconds: float | None = None
-    if isinstance(ttl, int | float) and not isinstance(ttl, bool):
-        ttl_seconds = float(ttl)
     return (
         ClaimSetMember(
             task_id=task_id,
@@ -230,7 +227,7 @@ def _member(
             worktree=str(raw.get("worktree") or DEFAULT_WORKTREE),
             note=str(raw.get("note") or ""),
             namespace=namespace,
-            ttl_seconds=ttl_seconds,
+            ttl_seconds=finite_float(raw.get("ttl_seconds")),
         ),
         None,
     )

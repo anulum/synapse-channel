@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — allowance snapshot wire validation
@@ -21,7 +21,12 @@ from synapse_channel.core.allowance_snapshot import (
     AllowanceSnapshotError,
     parse_reported_allowance,
 )
-from synapse_channel.participants.allowance import AllowanceIdentity, AllowanceWindow, snapshot
+from synapse_channel.participants.allowance import (
+    AllowanceIdentity,
+    AllowanceWindow,
+    amount,
+    snapshot,
+)
 
 _NOW = datetime(2026, 1, 1, tzinfo=UTC)
 _IDENTITY = AllowanceIdentity("primary", "P/worker", "test", _NOW)
@@ -124,3 +129,13 @@ def test_duplicates_and_dark_grok_plan_data_do_not_enter_accounting() -> None:
     payload.update(vendor="xai", source_command="grok usage --json")
     with pytest.raises(AllowanceSnapshotError, match="known allowance"):
         parse_reported_allowance(json.dumps(payload).encode())
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(2**53, 2.0**53), (2**53 + 1, None), (10**400, None), (float("nan"), None), (-0.0, 0.0)],
+    ids=["at-the-limit", "one-above", "beyond-a-float", "nan", "negative-zero"],
+)
+def test_an_amount_is_compared_as_it_was_written(value: float, expected: float | None) -> None:
+    """A number above the limit stays above it, although its float would equal the limit."""
+    assert str(amount(value, maximum=2.0**53)) == str(expected)

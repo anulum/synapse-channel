@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — a forged event row is quarantined, not replayed
@@ -99,6 +99,7 @@ def test_the_mac_binds_every_stored_field() -> None:
     assert key.verify(5, 1.5, "claim", "{}", base)
     for ts, kind, payload, mac in (
         (True, "claim", "{}", base),
+        (10**400, "claim", "{}", base),
         ("1.5", "claim", "{}", base),
         (1.5, None, "{}", base),
         (1.5, "claim", b"{}", base),

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — read-only delivery receipt projection
@@ -18,7 +18,6 @@ WAL database in a writable directory. No database content or mode is changed.
 from __future__ import annotations
 
 import contextlib
-import math
 import sqlite3
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -28,6 +27,7 @@ from typing import Any
 from synapse_channel.core.at_rest_keys import load_key_file
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.event_row_mac import RowMacAuthenticator, row_mac_key_path
+from synapse_channel.core.finite_numbers import finite_number
 from synapse_channel.core.persistence_sqlcipher import (
     SqlCipherKeyError,
     SqlCipherUnavailableError,
@@ -122,7 +122,7 @@ def _decode_projection(
 ) -> DeliveryReceiptView | None:
     """Validate the exact joined event and its binding before returning a view."""
     state, sender, target, message_id, event_seq, ts, kind, encoded, mac, has_macs = row
-    if not isinstance(encoded, str) or not isinstance(ts, int | float) or not math.isfinite(ts):
+    if not isinstance(encoded, str) or finite_number(ts) is None:
         return None
     if row_mac is None:
         if has_macs:

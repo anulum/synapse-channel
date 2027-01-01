@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — existing-journal snapshot for record-keeping exports
@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, cast
 
 from synapse_channel.core.at_rest_keys import load_key_file
 from synapse_channel.core.event_row_mac import RowMacAuthenticator, row_mac_key_path
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.persistence import StoredEvent
 from synapse_channel.core.persistence_sqlcipher import (
     apply_sqlcipher_key,
@@ -118,17 +119,14 @@ def _event_metadata(row: tuple[object, ...]) -> tuple[int, float, str, str]:
     seq, timestamp, kind, encoded, _, _ = row
     if isinstance(seq, bool) or not isinstance(seq, int) or not 1 <= seq <= SQLITE_MAX_SEQUENCE:
         raise ValueError("invalid event sequence")
-    if (
-        isinstance(timestamp, bool)
-        or not isinstance(timestamp, int | float)
-        or not math.isfinite(timestamp)
-    ):
+    stamp = finite_float(timestamp)
+    if stamp is None:
         raise ValueError("invalid event timestamp")
     if not isinstance(kind, str) or not kind or not kind.isprintable() or kind == "corrupt_event":
         raise ValueError("invalid event kind")
     if not isinstance(encoded, str):
         raise ValueError("event payload is unavailable or exceeds the byte budget")
-    return seq, float(timestamp), kind, encoded
+    return seq, stamp, kind, encoded
 
 
 def _decode(row: tuple[object, ...], key: RowMacAuthenticator | None) -> RecordSourceEvent:

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — trust-on-first-use identity pin store
@@ -308,3 +308,15 @@ def test_stale_override_cannot_bypass_an_offline_live_lease() -> None:
     )
 
     assert "ownership lease is still live" in denial
+
+
+def test_a_pin_time_beyond_a_float_keeps_the_pin(tmp_path: Path) -> None:
+    """The time is a note for people; the key it stands beside still protects the name."""
+    path = tmp_path / "pins.json"
+    IdentityPinStore(path=path).pin(NAME, key_id="machine-abc", public_key=VALID_KEY, now=123.0)
+    path.write_text(
+        path.read_text(encoding="utf-8").replace("123.0", "1" + "0" * 400), encoding="utf-8"
+    )
+    pin = IdentityPinStore(path=path).pinned(NAME)
+    assert pin is not None
+    assert (pin.public_key, pin.pinned_at) == (VALID_KEY, 0.0)

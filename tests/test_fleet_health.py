@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — content-minimized local fleet health regressions
@@ -97,6 +97,7 @@ def test_local_fleet_health_folds_release_completion_and_malformed_expiry() -> N
         _event(7, EventKind.CLAIM, {"owner": "a", "lease_expires_at": 1.0}),
         _event(8, EventKind.CHAT, {"task_id": "ignored", "owner": "a"}),
         _event(9, EventKind.CLAIM, {**_claim("ownerless", "a", expiry=1.0), "owner": ""}),
+        _event(10, EventKind.CLAIM, _claim("huge", "a", expiry=10**400)),
     ]
 
     report = build_local_fleet_health(events, generated_at=10.0)
@@ -105,7 +106,7 @@ def test_local_fleet_health_folds_release_completion_and_malformed_expiry() -> N
     assert report.expired_claims == 0
     assert report.contention_pairs == 0
     assert report.first_retained_seq == 1
-    assert report.generated_from_seq == 9
+    assert report.generated_from_seq == 10
 
 
 def test_local_fleet_health_marks_contention_and_dead_letters_amber() -> None:

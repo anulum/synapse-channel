@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — request bounded attachment content from its source hub
@@ -28,6 +28,7 @@ from synapse_channel.core.attachment_store import (
     AttachmentError,
     AttachmentStore,
 )
+from synapse_channel.core.finite_numbers import finite_number
 from synapse_channel.core.peer_identity import PeerRegistrationSigner, signed
 from synapse_channel.core.protocol import (
     MIN_ATTACHMENT_PEER_PROTOCOL_VERSION,
@@ -76,9 +77,7 @@ def _validate_result(
             or metadata["digest"] != digest
             or type(length) is not int
             or not 0 <= length <= MAX_ATTACHMENT_BYTES
-            or isinstance(expiry, bool)
-            or not isinstance(expiry, (int, float))
-            or not math.isfinite(expiry)
+            or finite_number(expiry) is None
             or not isinstance(metadata["media_type"], str)
             or not isinstance(metadata["provenance"], str)
         ):

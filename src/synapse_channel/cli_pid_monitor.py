@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — terminal host-session observation
@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import read_secret_file
 from synapse_channel.host_sessions import HostSessionMonitor
@@ -50,15 +51,9 @@ def format_runtime(seconds: float) -> str:
     return f"{days}d {clock}" if days else clock
 
 
-def _finite_number(value: object) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-        return None
-    return float(value)
-
-
 def _runtime(document: dict[str, object], row: dict[str, object]) -> str:
-    started = _finite_number(row.get("started_at"))
-    observed = _finite_number(document.get("observed_at"))
+    started = finite_float(row.get("started_at"))
+    observed = finite_float(document.get("observed_at"))
     if started is None or observed is None or started > observed:
         return "unknown"
     return format_runtime(observed - started)

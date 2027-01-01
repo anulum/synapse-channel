@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — real-loopback tests for the REMANENTIA memory adapter
@@ -153,11 +153,11 @@ async def test_response_hit_count_is_capped_and_nonfinite_scores_disappear(
     live_server.plan.body = (
         b'{"query":"q","results":['
         b'{"name":"one","type":"trace","score":1e400,"snippet":"a"},'
+        b'{"name":"long","type":"trace","score":1' + b"0" * 400 + b',"snippet":"c"},'
         b'{"name":"two","type":"trace","score":0.2,"snippet":"b"}]}'
     )
-    result = await _advisory(live_server.url).recall("q", top_k=1)
-    assert len(result.hits) == 1
-    assert result.hits[0].score is None
+    result = await _advisory(live_server.url).recall("q", top_k=2)
+    assert [hit.score for hit in result.hits] == [None, None]
 
 
 @pytest.mark.parametrize(
@@ -201,6 +201,7 @@ def test_transport_allows_literal_loopback_http_or_any_https_origin(url: str) ->
         {"timeout_seconds": 0},
         {"timeout_seconds": 31},
         {"timeout_seconds": float("nan")},
+        {"timeout_seconds": 10**400},
         {"max_request_bytes": True},
         {"max_request_bytes": 127},
         {"max_request_bytes": 1024 * 1024 + 1},

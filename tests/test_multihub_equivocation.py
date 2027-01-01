@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — content-bound multi-hub event identity regressions
@@ -116,6 +116,7 @@ def test_first_event_is_validated_before_it_enters_the_union() -> None:
         ({"seq": 0}, "sequence"),
         ({"ts": "now"}, "timestamp"),
         ({"ts": float("nan")}, "finite"),
+        ({"ts": 10**400}, "finite"),
         ({"kind": ""}, "kind"),
         ({"payload": []}, "payload must be a mapping"),
         ({"payload": {1: "bad"}}, "keys must be strings"),

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — order of wake adapters by the time they were measured to take
@@ -28,13 +28,13 @@ lock by a rename. A file that cannot be read counts as no samples.
 from __future__ import annotations
 
 import json
-import math
 import os
 import secrets
 import statistics
 from collections.abc import Sequence
 from pathlib import Path
 
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.wake_adapters import KIND_PATTERN
 from synapse_channel.wake_marks import WakeMarkError, seat_key, seat_lock
@@ -65,12 +65,9 @@ def samples(directory: Path, seat: str) -> dict[str, tuple[float, ...]]:
         if KIND_PATTERN.fullmatch(str(adapter)) is None or not isinstance(values, list):
             continue
         kept = tuple(
-            float(value)
+            number
             for value in values
-            if isinstance(value, int | float)
-            and not isinstance(value, bool)
-            and math.isfinite(value)
-            and value >= 0
+            if (number := finite_float(value)) is not None and number >= 0
         )
         if kept:
             found[str(adapter)] = kept
@@ -100,11 +97,12 @@ def record(directory: Path, seat: str, adapter: str, seconds: float) -> None:
         raise WakeMarkError("an adapter kind is lower-case letters, digits and underscores")
     if isinstance(seconds, bool) or not isinstance(seconds, int | float):
         raise WakeMarkError("a measured time is a number of seconds")
-    if not math.isfinite(seconds) or seconds < 0:
+    measured = finite_float(seconds)
+    if measured is None or measured < 0:
         raise WakeMarkError("a measured time is finite and not negative")
     with seat_lock(directory, seat):
         current = {name: list(values) for name, values in samples(directory, seat).items()}
-        current.setdefault(adapter, []).append(float(seconds))
+        current.setdefault(adapter, []).append(measured)
         current[adapter] = current[adapter][-KEEP:]
         path = _path(directory, seat)
         temporary = path.parent / f".tmp-{os.getpid()}-{secrets.token_hex(6)}"

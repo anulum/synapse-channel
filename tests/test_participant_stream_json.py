@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — tests for the Claude headless stream-json parser
@@ -283,7 +283,10 @@ def test_malformed_rate_limit_event_is_ignored() -> None:
     bad_info = json.dumps({"type": "rate_limit_event", "rate_limit_info": "nope"})
     bad_value = json.dumps({"type": "rate_limit_event", "rate_limit_info": {"utilization": "high"}})
     bool_value = json.dumps({"type": "rate_limit_event", "rate_limit_info": {"utilization": True}})
-    for event in (no_info, bad_info, bad_value, bool_value):
+    huge_value = json.dumps(
+        {"type": "rate_limit_event", "rate_limit_info": {"utilization": 10**400}}
+    )
+    for event in (no_info, bad_info, bad_value, bool_value, huge_value):
         outcome = parse_claude_stream([_init(), event, _result()])
         assert outcome.rate_limit_utilisation is None
 

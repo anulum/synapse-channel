@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — signed pointer transport and process recovery tests
@@ -440,7 +440,7 @@ def test_endpoint_rejects_ambiguous_or_unsecured_profile(changes: dict[str, obje
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("timeout", [0, -1, 9, True, float("nan"), float("inf")])
+@pytest.mark.parametrize("timeout", [0, -1, 9, True, float("nan"), float("inf"), 10**400])
 async def test_invalid_deadline_refuses_before_process_spawn(
     tmp_path: Path, timeout: float
 ) -> None:

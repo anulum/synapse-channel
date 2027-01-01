@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — durable signed capability-card lifecycle history
@@ -24,6 +24,7 @@ from synapse_channel.core.capability_card_trust import (
     CapabilityCardHistoryResult,
     CapabilityCardTrustError,
 )
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.protocol import loads_document
 
 CAPABILITY_CARD_HISTORY_SCHEMA_VERSION = 1
@@ -255,9 +256,8 @@ def _validated_input(
         raise CapabilityCardTrustError(
             "capability-card history route capabilities must be non-empty strings"
         )
-    expiry = float(expires_at)
-    observed = float(now)
-    if not _finite(expiry) or not _finite(observed):
+    expiry, observed = finite_float(expires_at), finite_float(now)
+    if expiry is None or observed is None:
         raise CapabilityCardTrustError("capability-card history timestamps must be finite")
     _encode_capabilities(route_capabilities)
     return _HistoryTransition(
@@ -323,14 +323,12 @@ def _entry_from_row(
     normalized_digest = _bounded_text(digest, "card digest") if isinstance(digest, str) else ""
     if not normalized_digest:
         raise CapabilityCardTrustError(f"history row {binding!r} has invalid card digest")
-    if isinstance(expires_at, bool) or not isinstance(expires_at, int | float):
+    expiry = finite_float(expires_at)
+    if expiry is None:
         raise CapabilityCardTrustError(f"history row {binding!r} has invalid expiry")
-    if isinstance(observed_at, bool) or not isinstance(observed_at, int | float):
+    observed = finite_float(observed_at)
+    if observed is None:
         raise CapabilityCardTrustError(f"history row {binding!r} has invalid observation time")
-    expiry = float(expires_at)
-    observed = float(observed_at)
-    if not _finite(expiry) or not _finite(observed):
-        raise CapabilityCardTrustError(f"history row {binding!r} has non-finite timestamps")
     return CapabilityCardHistoryEntry(
         sequence=sequence,
         route_capabilities=_decode_capabilities(capabilities, binding=binding),
@@ -493,8 +491,3 @@ def _remove_new_database(path: Path) -> None:
             candidate.unlink(missing_ok=True)
         except OSError:
             _LOGGER.warning("cannot remove failed capability-card history file %s", candidate)
-
-
-def _finite(value: float) -> bool:
-    """Return whether ``value`` is neither NaN nor infinity."""
-    return value == value and value not in (float("inf"), float("-inf"))

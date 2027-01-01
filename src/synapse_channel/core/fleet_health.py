@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — content-minimized local fleet health projection
@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from synapse_channel.core.causality import DONE_STATUSES, GRAPH_KINDS, build_causal_graph
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import StoredEvent
 from synapse_channel.core.persistence_reader import EventLogReader
@@ -188,9 +189,7 @@ def _expired_claim_count(events: Sequence[StoredEvent], generated_at: float) -> 
             live[task_id] = event
     count = 0
     for event in live.values():
-        raw_expiry = event.payload.get("lease_expires_at")
-        if isinstance(raw_expiry, bool) or not isinstance(raw_expiry, (int, float)):
-            continue
-        if math.isfinite(float(raw_expiry)) and float(raw_expiry) <= generated_at:
+        expiry = finite_float(event.payload.get("lease_expires_at"))
+        if expiry is not None and expiry <= generated_at:
             count += 1
     return count

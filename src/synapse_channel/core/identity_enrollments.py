@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — governed online enrolment of identity keys
@@ -26,7 +26,6 @@ from __future__ import annotations
 import base64
 import binascii
 import json
-import math
 import os
 import re
 import tempfile
@@ -37,6 +36,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.finite_numbers import finite_number
 from synapse_channel.core.identity_binding import parse_identity_trust_document
 from synapse_channel.core.message_auth import EventSignatureKey, EventSignatureTrustBundle
 from synapse_channel.core.protocol import loads_document
@@ -351,12 +351,7 @@ def _request_denial(
     if len(reason) > MAX_ENROLLMENT_REASON_LENGTH:
         return f"reason exceeds {MAX_ENROLLMENT_REASON_LENGTH} characters"
     expires = request.expires_at
-    if expires is not None and (
-        isinstance(expires, bool)
-        or not isinstance(expires, (int, float))
-        or not math.isfinite(expires)
-        or expires <= now
-    ):
+    if expires is not None and ((end := finite_number(expires)) is None or end <= now):
         return "expires_at must be a future time"
     if request.key_id in static or request.key_id in enrolled:
         return "key id is already in use"

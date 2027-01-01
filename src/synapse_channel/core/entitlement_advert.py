@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — the redacted, opt-in pool advertisement a fleet may see (journal-only)
@@ -30,7 +30,6 @@ hub nor a fleet ever stores anything wider.
 from __future__ import annotations
 
 import hashlib
-import math
 import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime
@@ -39,6 +38,7 @@ from typing import Any
 
 from synapse_channel.core.entitlement_view import entitlement_view
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.finite_numbers import finite_number
 
 ADVERT_SCHEMA = 1
 """Version of the advertisement document."""
@@ -248,12 +248,7 @@ def _window(window: object) -> None:
         if window[name] not in allowed:
             raise EntitlementAdvertError(f"{name} must be one of {', '.join(allowed)}")
     age = window["observation_age_seconds"]
-    if age is not None and (
-        isinstance(age, bool)
-        or not isinstance(age, (int, float))
-        or not math.isfinite(age)
-        or age < 0
-    ):
+    if age is not None and (finite_number(age) is None or age < 0):
         raise EntitlementAdvertError("observation_age_seconds must be a non-negative number")
 
 

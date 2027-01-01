@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — model cost/token accounting CLI regressions
@@ -87,17 +87,6 @@ def testload_pricing_table_non_object_document(tmp_path: Path) -> None:
         load_pricing_table(str(path))
 
 
-def test_load_budgets_rejects_bool_and_negative(tmp_path: Path) -> None:
-    boolean = tmp_path / "b1.json"
-    boolean.write_text(json.dumps({"alpha": True}))
-    with pytest.raises(ValueError, match="non-negative number"):
-        _load_budgets(str(boolean))
-    negative = tmp_path / "b2.json"
-    negative.write_text(json.dumps({"alpha": -1.0}))
-    with pytest.raises(ValueError, match="non-negative number"):
-        _load_budgets(str(negative))
-
-
 def testload_pricing_table_missing_file(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="could not read JSON file"):
         load_pricing_table(str(tmp_path / "missing.json"))
@@ -160,6 +149,25 @@ def test_report_bad_pricing_returns_2(tmp_path: Path, capsys: pytest.CaptureFixt
     parser = _parser()
     args = parser.parse_args(["accounting", "report", str(db), "--pricing", str(pricing)])
     assert args.func(args) == 2
+
+
+@pytest.mark.parametrize(
+    "limit",
+    [True, -1.0, 10**400, float("inf"), float("nan")],
+    ids=["boolean", "negative", "beyond-a-float", "infinity", "nan"],
+)
+def test_report_refuses_a_budget_that_is_no_amount(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], limit: float
+) -> None:
+    db = tmp_path / "hub.db"
+    _seed_store(db)
+    budget = tmp_path / "budget.json"
+    budget.write_text(json.dumps({"alpha": limit}))
+    args = _parser().parse_args(["accounting", "report", str(db), "--budget", str(budget)])
+    assert args.func(args) == 2
+    shown = capsys.readouterr()
+    assert shown.out == ""
+    assert "must be a non-negative number" in shown.err
 
 
 # ---------- record command ----------

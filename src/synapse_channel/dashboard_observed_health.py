@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — Studio observed / multi-hub fleet health projection
@@ -26,6 +26,8 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from synapse_channel.core.finite_numbers import finite_float
+
 GREEN = "green"
 AMBER = "amber"
 RED = "red"
@@ -48,19 +50,12 @@ def _optional_int(value: object) -> int | None:
     return value
 
 
-def _optional_float(value: object) -> float | None:
-    """Return a non-bool float or int as float, or ``None``."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    return float(value)
-
-
 def _peer_row(peer: Mapping[str, Any]) -> dict[str, Any]:
     """Normalise one observed-peer dict into a Studio row."""
     hub_id = str(peer.get("hub_id") or peer.get("id") or "").strip() or "unknown"
     reachable = bool(peer.get("reachable"))
     lag = _optional_int(peer.get("lag"))
-    skew = _optional_float(peer.get("clock_skew_seconds"))
+    skew = finite_float(peer.get("clock_skew_seconds"))
     error = str(peer.get("error") or "").strip()
     agents = peer.get("observed_agents")
     if isinstance(agents, Sequence) and not isinstance(agents, (str, bytes)):

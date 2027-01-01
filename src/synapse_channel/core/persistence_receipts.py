@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — append-only SQLite event store for durable hub state
@@ -10,11 +10,11 @@
 from __future__ import annotations
 
 import logging
-import math
 import time
 from collections.abc import Callable, Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.persistence_connection import StoreConnection
 from synapse_channel.core.protocol import loads_document
 
@@ -342,11 +342,8 @@ class ReceiptTable:
 
         if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1 or (limit > 10000):
             raise ValueError("delivery notification limit must be an integer from 1 through 10000")
-        if min_created_at is not None and (
-            isinstance(min_created_at, bool)
-            or not isinstance(min_created_at, (int, float))
-            or not math.isfinite(min_created_at)
-        ):
+        created_after = finite_float(min_created_at)
+        if min_created_at is not None and created_after is None:
             raise ValueError("min_created_at must be a finite number")
         query = (
             "SELECT notification_id, message_seq, phase, sender, frame_json, "
@@ -357,9 +354,9 @@ class ReceiptTable:
         if sender is not None:
             query += " AND sender = ?"
             parameters.append(sender)
-        if min_created_at is not None:
+        if created_after is not None:
             query += " AND created_at > ?"
-            parameters.append(float(min_created_at))
+            parameters.append(created_after)
         query += " ORDER BY rowid LIMIT ?"
         parameters.append(limit)
         with self.storage.lock:

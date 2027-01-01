@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — recorded Ruff C901 ceilings
@@ -65,7 +65,7 @@ max_complexity = 10
 "src/synapse_channel/core/entitlements.py::active_events" = 24
 "src/synapse_channel/core/entitlements.py::validate_event" = 23
 "src/synapse_channel/core/event_row_mac_ring.py::_validate_ring_entries" = 12
-"src/synapse_channel/core/event_row_recovery.py::decode_event_row" = 15
+"src/synapse_channel/core/event_row_recovery.py::decode_event_row" = 14
 "src/synapse_channel/core/frame_canonical.py::_render" = 12
 "src/synapse_channel/core/handlers/approval_load_admission.py::approval_load_admission" = 11
 "src/synapse_channel/core/handlers/delivery_modes.py::deliver_pending_delivery_notifications" = 15

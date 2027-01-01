@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — service command timeout and process cleanup tests
@@ -21,7 +21,7 @@ from hang_guard import HANG_GUARD_SECONDS, HUB_ANSWER_SECONDS
 from synapse_channel.waker_commands import command_timeout, run_waker_command
 
 
-@pytest.mark.parametrize("value", [True, False, 0, -1, float("nan"), float("inf")])
+@pytest.mark.parametrize("value", [True, False, 0, -1, float("nan"), float("inf"), 10**400])
 def test_invalid_wait_is_rejected_before_launch(value: float) -> None:
     with pytest.raises(ValueError, match="positive and finite"):
         run_waker_command(["not-executed"], capture_output=True, text=True, timeout=value)

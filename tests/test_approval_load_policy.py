@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — the approval-load policy file: validation, owner-only loading, hub start
@@ -111,10 +111,11 @@ def test_a_malformed_policy_is_refused(data: object, message: str) -> None:
         parse_approval_load_policy(data)
 
 
-def test_non_finite_seconds_are_refused() -> None:
+@pytest.mark.parametrize("seconds", [float("inf"), 10**400], ids=["infinite", "beyond-a-float"])
+def test_non_finite_seconds_are_refused(seconds: float) -> None:
     with pytest.raises(ApprovalLoadPolicyError, match="finite"):
         parse_approval_load_policy(
-            _document(roles={"P/person": {**RULE, "min_review_seconds": float("inf")}})
+            _document(roles={"P/person": {**RULE, "min_review_seconds": seconds}})
         )
 
 

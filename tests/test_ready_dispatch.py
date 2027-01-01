@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — tests for deterministic ready-task dispatch selection
@@ -232,3 +232,16 @@ def test_malformed_rows_are_ignored_not_fatal() -> None:
         claims=[{"task_id": "", "owner": ""}],
     )
     assert [a.task_id for a in plan.assignments] == ["T-1"]
+
+
+def test_times_beyond_a_float_count_as_unknown() -> None:
+    """A board or a card with such a time is planned like one without a time."""
+    huge, none = ({"updated_at": value} for value in (10**400, 0.0))
+    plans = [
+        _plan(
+            tasks=[{**_task("T-1"), **times}],
+            cards=[{**_card(f"{PROJECT}/kimi-3dcd"), "advertised_at": times["updated_at"]}],
+        )
+        for times in (huge, none)
+    ]
+    assert plans[0] == plans[1]

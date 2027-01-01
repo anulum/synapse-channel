@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — bounded read-only client for REMANENTIA's recall API
@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import math
 from dataclasses import dataclass, field
 from email.message import Message
 from ipaddress import ip_address
@@ -27,6 +26,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 from synapse_channel.participants.memory_contract import (
@@ -166,13 +166,8 @@ class RemanentiaHttpRecall:
 
     def __post_init__(self) -> None:
         """Validate fixed-origin transport, finite ceilings, dialect, mode and sources."""
-        timeout = self.timeout_seconds
-        if (
-            isinstance(timeout, bool)
-            or not isinstance(timeout, int | float)
-            or not math.isfinite(float(timeout))
-            or not 0.0 < float(timeout) <= 30.0
-        ):
+        timeout = finite_float(self.timeout_seconds)
+        if timeout is None or not 0.0 < timeout <= 30.0:
             raise ValueError("memory HTTP timeout must be finite and in (0, 30]")
         for name, value, minimum, maximum in (
             ("max_request_bytes", self.max_request_bytes, 128, 1024 * 1024),
@@ -187,7 +182,7 @@ class RemanentiaHttpRecall:
         self._check_recall_policy()
         token_file = None if self.token_file is None else Path(self.token_file).expanduser()
         object.__setattr__(self, "token_file", token_file)
-        object.__setattr__(self, "timeout_seconds", float(timeout))
+        object.__setattr__(self, "timeout_seconds", timeout)
         origin = _endpoint(self.base_url)
         object.__setattr__(self, "origin", origin)
         object.__setattr__(self, "endpoint", origin + "/recall")

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — bounded retention for the durable event log
@@ -39,13 +39,13 @@ The policy is declarative (:class:`RetentionPolicy`) and the sweep
 
 from __future__ import annotations
 
-import math
 import time
 from collections import defaultdict
 from collections.abc import Collection
 from dataclasses import dataclass
 
 from synapse_channel.core.feed_retention import FeedAckFloor, feed_ack_floor
+from synapse_channel.core.finite_numbers import finite_float, finite_number
 from synapse_channel.core.journal import EventKind, record_compaction_floor
 from synapse_channel.core.persistence import EventStore
 
@@ -104,16 +104,14 @@ class RetentionPolicy:
         if self.finding_grace_seconds is not None and self.finding_grace_seconds < 0:
             raise ValueError("finding_grace_seconds must not be negative")
         if self.settled_outbox_retention_seconds is not None and (
-            isinstance(self.settled_outbox_retention_seconds, bool)
-            or not math.isfinite(self.settled_outbox_retention_seconds)
+            finite_number(self.settled_outbox_retention_seconds) is None
             or self.settled_outbox_retention_seconds < 0
         ):
             raise ValueError(
                 "settled_outbox_retention_seconds must be a non-negative finite number"
             )
         if self.undelivered_receipt_ttl_seconds is not None and (
-            isinstance(self.undelivered_receipt_ttl_seconds, bool)
-            or not math.isfinite(self.undelivered_receipt_ttl_seconds)
+            finite_number(self.undelivered_receipt_ttl_seconds) is None
             or self.undelivered_receipt_ttl_seconds < 0
         ):
             raise ValueError("undelivered_receipt_ttl_seconds must be a non-negative finite number")
@@ -216,10 +214,7 @@ def _valid_to(payload: dict[str, object]) -> float | None:
     validity = payload.get("validity")
     if not isinstance(validity, dict):
         return None
-    raw = validity.get("valid_to")
-    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
-        return None
-    return float(raw)
+    return finite_float(validity.get("valid_to"))
 
 
 def _expired_findings(store: EventStore, *, floor: int, cutoff: float) -> list[int]:

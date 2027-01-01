@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — tests: headroom and spacing before each restored seat
@@ -65,6 +65,7 @@ def test_a_host_may_only_tighten_its_limits(tmp_path: Path) -> None:
                     "timeout_seconds": 600,
                     "max_load_typo": 0.1,
                     "max_memory_pressure_": True,
+                    "min_available_gib_": 10**400,
                 }
             }
         },
@@ -76,6 +77,7 @@ def test_a_host_may_only_tighten_its_limits(tmp_path: Path) -> None:
         "max_memory_pressure: 20 is looser than the default 10.0, ignored",
         "max_load_typo: not a known number, ignored",
         "max_memory_pressure_: not a known number, ignored",
+        "min_available_gib_: not a known number, ignored",
     ]
 
 

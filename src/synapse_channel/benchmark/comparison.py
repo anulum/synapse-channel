@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — scorecard baseline comparison for regression gating
@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.benchmark.scorecard import Scorecard
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.protocol import loads_document
 
 DEFAULT_TOLERANCE_PCT = 25.0
@@ -168,9 +169,9 @@ def _baseline_metrics(baseline: dict[str, Any]) -> dict[str, dict[str, float]]:
         if not isinstance(metrics, dict):
             continue
         indexed[str(entry["name"])] = {
-            str(name): float(value)
+            str(name): number
             for name, value in metrics.items()
-            if isinstance(value, (int, float))
+            if (number := finite_float(value)) is not None
         }
     return indexed
 

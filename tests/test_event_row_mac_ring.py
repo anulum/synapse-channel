@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — row-MAC key ring, bounded anti-downgrade, live/offline rotation
@@ -311,6 +311,7 @@ def test_a5_bounded_until_seq_anti_downgrade_and_strict_kid_dispatch() -> None:
     # Unknown kid, missing MAC, malformed fields, bare v1 hex with no v1 key, bad digest.
     assert ring.diagnose(101, 2.5, "claim", "{}", None) == "row_mac_missing"
     assert ring.diagnose(101, True, "claim", "{}", mac_101_good) == "row_mac_invalid"
+    assert ring.diagnose(101, 10**400, "claim", "{}", mac_101_good) == "row_mac_invalid"
     assert ring.diagnose(101, 2.5, "claim", "{}", "v2:bad") == "row_mac_invalid"
     assert ring.diagnose(101, 2.5, "claim", "{}", "not-hex") == "row_mac_invalid"
     assert (

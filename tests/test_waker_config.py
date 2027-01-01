@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — active-waker configuration tests
@@ -88,6 +88,7 @@ def test_owner_only_configuration_round_trip_builds_transport(tmp_path: Path) ->
         ({"registry_dir": "relative"}, "registry_dir must be an absolute path"),
         ({"submit_delay": True}, "submit_delay must be a number"),
         ({"submit_delay": float("inf")}, "submit_delay must be finite and non-negative"),
+        ({"submit_delay": 10**400}, "submit_delay must be finite and non-negative"),
         ({"pane_probe_interval": 0.0}, "pane_probe_interval must be finite and positive"),
         ({"pane_probe_interval": 61.0}, "pane_probe_interval must not exceed 60 seconds"),
         ({"desired_state": "stopped"}, "desired_state must be armed or inhibited"),

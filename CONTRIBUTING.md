@@ -591,6 +591,12 @@ installed authority, migration exclusion or recovery custody.
 - **Style.** Code is formatted with `ruff format` and linted with `ruff`
   (`E, F, I, B, UP, D` with the NumPy docstring convention). Public symbols carry
   NumPy-style docstrings.
+- **Numbers from outside.** JSON admits an integer that no float can hold, and
+  `float(value)` and `math.isfinite(value)` raise `OverflowError` for it. Read
+  such a value with `finite_number` or `finite_float` of
+  `synapse_channel.core.finite_numbers`; both answer `None`. A hook and the CI
+  lint job run `python -m tools.check_number_reads`, which lists every call of
+  the package whose argument was only checked to be a number.
 - **Import contracts.** CI and local preflight use Import Linter to verify
   the Python runtime import graph. Run
   `PYTHONPATH=src lint-imports --no-cache --no-logo .importlinter` to check it

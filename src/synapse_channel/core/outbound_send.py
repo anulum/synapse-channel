@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — bound outbound socket writes and isolate stalled consumers
@@ -10,11 +10,12 @@
 from __future__ import annotations
 
 import asyncio
-import math
 import weakref
 from collections import deque
 from contextlib import suppress
 from typing import Any
+
+from synapse_channel.core.finite_numbers import finite_number
 
 DEFAULT_SEND_TIMEOUT = 5.0
 """Maximum seconds to wait for one outbound write to drain."""
@@ -101,14 +102,14 @@ class OutboundSender:
         replay_budget: float | None = None,
     ) -> None:
         for value in (send_timeout, close_timeout):
-            if isinstance(value, bool) or not math.isfinite(value) or value <= 0:
+            if finite_number(value) is None or value <= 0:
                 raise ValueError("outbound deadlines must be positive and finite")
         if isinstance(held_frame_cap, bool) or held_frame_cap < 1:
             raise ValueError("replay queue cap must be a positive integer")
         budget = (
             send_timeout * DEFAULT_REPLAY_BUDGET_FACTOR if replay_budget is None else replay_budget
         )
-        if isinstance(budget, bool) or not math.isfinite(budget) or budget <= 0:
+        if finite_number(budget) is None or budget <= 0:
             raise ValueError("replay budget must be positive and finite")
         self.send_timeout = send_timeout
         self.close_timeout = close_timeout

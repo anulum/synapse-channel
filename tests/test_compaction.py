@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — tests for bounded retention of the durable event log
@@ -363,7 +363,7 @@ def test_result_reports_the_honoured_floor(tmp_path: Path) -> None:
 # -- settled outbox compaction ------------------------------------------------
 
 
-@pytest.mark.parametrize("bad_retention", [True, -1.0, float("nan"), float("inf")])
+@pytest.mark.parametrize("bad_retention", [True, -1.0, float("nan"), float("inf"), 10**400])
 def test_settled_outbox_retention_rejects_invalid_values(
     tmp_path: Path, bad_retention: float | bool
 ) -> None:
@@ -375,6 +375,8 @@ def test_settled_outbox_retention_rejects_invalid_values(
             store.compact_settled_outboxes(retention_seconds=bad_retention)
         with pytest.raises(ValueError, match="reference timestamp"):
             store.compact_settled_outboxes(retention_seconds=86_400.0, now=float("nan"))
+        with pytest.raises(ValueError, match="reference timestamp"):
+            store.compact_settled_outboxes(retention_seconds=86_400.0, now=10**400)
         with pytest.raises(ValueError, match="reference timestamp"):
             store.compact_settled_outboxes(retention_seconds=86_400.0, now=True)
     finally:
@@ -482,6 +484,8 @@ def test_compact_prunes_only_old_settled_outboxes_and_keeps_events_and_replay_in
         assert store.read_all() == events_before
         assert store.pending_operation_outbox_count() == 1
         assert len(store.pending_delivery_notifications()) == 1
+        with pytest.raises(ValueError, match="min_created_at must be a finite number"):
+            store.pending_delivery_notifications(min_created_at=10**400)
 
         remaining_ops = {
             row[0]
@@ -615,7 +619,7 @@ def test_compact_settled_outboxes_commits_empty_sweep_and_rolls_back_on_error(
         store.close()
 
 
-@pytest.mark.parametrize("bad_ttl", [True, -1.0, float("nan"), float("inf")])
+@pytest.mark.parametrize("bad_ttl", [True, -1.0, float("nan"), float("inf"), 10**400])
 def test_undelivered_receipt_ttl_rejects_invalid_values(
     tmp_path: Path, bad_ttl: float | bool
 ) -> None:
@@ -675,6 +679,8 @@ def test_retire_stale_receipt_outbox_two_step_tombstone_and_pruning(
             "UPDATE delivery_receipt_outbox SET created_at = ? WHERE notification_id = ?",
             (recent_waiting_ts, ids["recent-waiting"]),
         )
+        with pytest.raises(ValueError, match="retirement timestamp must be a finite number"):
+            store.retire_delivery_notification(ids["old-retired"], reason="late", now=10**400)
         store.retire_delivery_notification(
             ids["old-retired"], reason="superseded", now=old_settled_ts
         )
@@ -802,3 +808,16 @@ def test_outbox_only_compaction_runs_without_floor_seq(tmp_path: Path) -> None:
         assert store.read_all() == events_before
     finally:
         store.close()
+
+
+def test_keeps_a_finding_whose_window_ends_beyond_a_float(tmp_path: Path) -> None:
+    """A last day that no float can hold is not over, and the other findings still go."""
+    store = _store(tmp_path)
+    _finding(store, "endless", valid_to=10**400, ts=1.0)
+    _finding(store, "expired", valid_to=10.0, ts=1.0)
+    result = compact(
+        store, RetentionPolicy(finding_grace_seconds=0.0), floor_seq=store.max_seq(), now=1e9
+    )
+    kept = [event.payload["statement"] for event in _retained(store)]
+    store.close()
+    assert (result.findings_removed, kept) == (1, ["endless"])

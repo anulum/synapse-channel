@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — what the hub knows about each seat
@@ -30,11 +30,11 @@ proves a socket, not work.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 from synapse_channel.core.agent_liveness import deaf_mark
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.waiter_identity import (
     is_waiter,
     pane_waiter_name,
@@ -59,14 +59,6 @@ def _records(value: object) -> list[Mapping[str, Any]]:
     return [item for item in value if isinstance(item, Mapping)] if isinstance(value, list) else []
 
 
-def _time(value: object) -> float | None:
-    """Return a finite number as a float, anything else as ``None``."""
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        return None
-    number = float(value)
-    return number if math.isfinite(number) else None
-
-
 def _evidence(
     state: Mapping[str, Any], board: Mapping[str, Any], now: float
 ) -> dict[str, tuple[str, float | None]]:
@@ -82,15 +74,15 @@ def _evidence(
             found[identity] = (kind, at)
 
     for claim in _records(state.get("active_claims")):
-        owner, stamped = str(claim.get("owner") or ""), _time(claim.get("claimed_at"))
-        expires = _time(claim.get("lease_expires_at"))
+        owner, stamped = str(claim.get("owner") or ""), finite_float(claim.get("claimed_at"))
+        expires = finite_float(claim.get("lease_expires_at"))
         if expires is not None and expires > now:
             # A held claim makes its seat active at any age; its stamp, if any, is the time.
             keep(owner, "claim", stamped)
         elif stamped is not None and now - stamped <= SEAT_ACTIVE_WINDOW_SECONDS:
             keep(owner, "claim", stamped)
     for note in _records(board.get("progress")):
-        posted = _time(note.get("posted_at"))
+        posted = finite_float(note.get("posted_at"))
         if posted is not None and now - posted <= SEAT_ACTIVE_WINDOW_SECONDS:
             keep(str(note.get("author") or ""), "note", posted)
     return found
@@ -109,7 +101,7 @@ def _reaction(info: object) -> dict[str, Any]:
     """
     record: Mapping[str, Any] = info if isinstance(info, Mapping) else {}
     proven = _flag(record.get("proven_live"))
-    age = _time(record.get("last_reaction_age"))
+    age = finite_float(record.get("last_reaction_age"))
     return {
         "proven": proven,
         "live_waiter": _flag(record.get("has_live_waiter")),

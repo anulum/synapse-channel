@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — content-bound multi-hub event identities and quarantine records
@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol, TypeGuard, TypeVar
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.finite_numbers import finite_float
 
 _FINGERPRINT_DOMAIN = b"synapse-channel:multihub-event-fingerprint:v1\x00"
 _INSTANCE_DOMAIN = b"synapse-channel:multihub-journal-instance:v1\x00"
@@ -218,8 +219,8 @@ def event_fingerprint(event: FingerprintableHubEvent) -> str:
         raise ValueError("multi-hub event sequence must be a positive integer")
     if not isinstance(event.ts, (int, float)) or isinstance(event.ts, bool):
         raise ValueError("multi-hub event timestamp must be numeric")
-    timestamp = float(event.ts)
-    if not math.isfinite(timestamp):
+    timestamp = finite_float(event.ts)
+    if timestamp is None:
         raise ValueError("multi-hub event timestamp must be finite")
     if not isinstance(event.kind, str) or not event.kind:
         raise ValueError("multi-hub event kind must be a non-empty string")

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — the fleet advertisement carries buckets and an alias, never private facts
@@ -164,6 +164,7 @@ def _mutations() -> list[tuple[str, Any]]:
         ("negative age", lambda a: a["windows"][0].update(observation_age_seconds=-1)),
         ("bool age", lambda a: a["windows"][0].update(observation_age_seconds=True)),
         ("inf age", lambda a: a["windows"][0].update(observation_age_seconds=float("inf"))),
+        ("huge age", lambda a: a["windows"][0].update(observation_age_seconds=10**400)),
         ("window not mapping", lambda a: a.update(windows=["w"])),
     ]
 

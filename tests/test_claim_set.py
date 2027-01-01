@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — a claim set is granted whole or refused whole
@@ -335,3 +335,14 @@ def test_claim_set_denial_receipt_exposes_only_order_independent_digests(tmp_pat
             ATTEMPT,
         )
     )
+
+
+def test_a_lease_beyond_a_float_falls_back_to_the_usual_one() -> None:
+    """The set is granted with the time that a member without a number gets."""
+    ends = []
+    for extra in ({}, {"ttl_seconds": 10**400}):
+        state = SynapseState()
+        member = {**_member("T1", "src/a.py"), **extra}
+        assert grant_claim_set(state, "H/operator", [member], attempt_id=ATTEMPT, now=10.0).granted
+        ends.append(state.claims["T1"].lease_expires_at)
+    assert ends[0] == ends[1]

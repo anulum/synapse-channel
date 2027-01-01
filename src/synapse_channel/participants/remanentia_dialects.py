@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — REMANENTIA recall response dialects
@@ -17,9 +17,10 @@ refused instead of read in another dialect.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from typing import Literal, cast
+
+from synapse_channel.core.finite_numbers import finite_float
 
 RecallDialect = Literal["stdlib", "fastapi"]
 DIALECTS: frozenset[str] = frozenset({"stdlib", "fastapi"})
@@ -62,8 +63,7 @@ def _score(value: object) -> float | None:
         return None
     if isinstance(value, bool) or not isinstance(value, int | float):
         raise ValueError("memory service returned a malformed score")
-    score = float(value)
-    return score if math.isfinite(score) else None
+    return finite_float(value)
 
 
 def _stdlib_entries(payload: dict[str, object]) -> list[RecalledEntry]:

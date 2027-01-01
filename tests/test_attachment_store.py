@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — private attachment filesystem, retention and crash tests
@@ -97,6 +97,7 @@ def test_corruption_interruption_quota_and_path_rejection(
         ("length", -1),
         ("length", True),
         ("expires_at", float("nan")),
+        ("expires_at", 10**400),
     ],
 )
 def test_hostile_metadata_is_rejected(tmp_path: Path, field: str, value: Any) -> None:

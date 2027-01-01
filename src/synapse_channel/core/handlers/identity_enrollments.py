@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — handle the governed identity-key enrolment verbs
@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 from synapse_channel.core.acl import IDENTITY_ENROLL, WOULD_ALLOW, Target, evaluate_access
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.handlers.requester_proof import requester_key_id
 from synapse_channel.core.identity_enrollments import (
     ENROLLER_ROLE,
@@ -176,7 +177,7 @@ async def handle_identity_enroll(
         key_id=request.key_id,
         public_key=cast(bytes, request.public_key),  # validated by the policy
         senders=frozenset({request.name}),
-        expires_at=float(expires_at) if isinstance(expires_at, (int, float)) else None,
+        expires_at=finite_float(expires_at),
     )
     detail = (
         f"identity key for {request.name!r} rotated to {request.key_id!r}"

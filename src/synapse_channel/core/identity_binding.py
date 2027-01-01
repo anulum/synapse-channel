@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — connection-identity binding: prove a socket is the identity it claims
@@ -40,6 +40,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.message_auth import (
     DEFAULT_MESSAGE_AUTH_FUTURE_SKEW_SECONDS,
     DEFAULT_MESSAGE_AUTH_WINDOW_SECONDS,
@@ -82,8 +83,8 @@ def _optional_expiry(value: object, key_id: str) -> float | None:
         return None
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise IdentityBindingError(f"identity key {key_id!r} expires_at must be a number")
-    expiry = float(value)
-    if expiry != expiry or expiry in (float("inf"), float("-inf")):
+    expiry = finite_float(value)
+    if expiry is None:
         raise IdentityBindingError(f"identity key {key_id!r} expires_at must be finite")
     return expiry
 

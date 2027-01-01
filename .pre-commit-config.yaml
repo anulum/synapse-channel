@@ -173,6 +173,13 @@ repos:
         language: system
         stages: [pre-commit]
         files: ^(?:clients|examples|integrations|tools)/.*\.py$
+      - id: number-reads
+        name: every checked number has an answer for a large integer
+        entry: python -m tools.check_number_reads
+        language: system
+        stages: [pre-commit]
+        pass_filenames: false
+        files: ^(?:src/.*|tools/check_number_reads)\.py$
       - id: test-time-limits
         name: fixed time limits in tests equal their recorded ceilings
         entry: python -m tools.check_test_time_limits

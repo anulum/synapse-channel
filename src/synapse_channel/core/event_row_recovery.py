@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — bounded, non-secret recovery markers for corrupt event rows
@@ -19,12 +19,12 @@ archives and explicitly removes the affected settled row.
 from __future__ import annotations
 
 import hashlib
-import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, cast
 
+from synapse_channel.core.finite_numbers import finite_float
 from synapse_channel.core.member_text import MemberText
 from synapse_channel.core.protocol import loads_document
 
@@ -292,14 +292,10 @@ def decode_event_row(row: Sequence[object]) -> DecodedEventRow:
     seq = raw_seq
     reasons: list[CorruptEventReason] = []
 
-    if isinstance(raw_ts, bool) or not isinstance(raw_ts, int | float):
+    ts = finite_float(raw_ts)
+    if ts is None:
         ts = 0.0
         reasons.append(CorruptEventReason.INVALID_TIMESTAMP)
-    else:
-        ts = float(raw_ts)
-        if not math.isfinite(ts):
-            ts = 0.0
-            reasons.append(CorruptEventReason.INVALID_TIMESTAMP)
 
     original_kind = _safe_original_kind(raw_kind)
     if original_kind is None:

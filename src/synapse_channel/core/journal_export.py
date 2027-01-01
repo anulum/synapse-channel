@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — portable export of a hub store's journal and AEF receipts
@@ -31,7 +31,6 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
-import math
 import os
 import sqlite3
 from collections.abc import Callable
@@ -43,6 +42,7 @@ from synapse_channel import __version__
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.event_row_mac import RowMacAuthenticator
 from synapse_channel.core.event_row_recovery import decode_event_row
+from synapse_channel.core.finite_numbers import finite_number
 from synapse_channel.core.owner_only_output import write_new_owner_only_text
 from synapse_channel.core.persistence_sqlcipher import connect_event_store
 from synapse_channel.core.protocol import loads_document
@@ -105,7 +105,7 @@ def _event_record(row: tuple[object, ...], row_key: RowMacAuthenticator | None) 
     seq, ts, kind, payload, mac = row
     assert isinstance(seq, int)  # events.seq is the INTEGER PRIMARY KEY
     record: dict[str, Any] = {"seq": seq}
-    if isinstance(ts, int | float) and not isinstance(ts, bool) and math.isfinite(ts):
+    if finite_number(ts) is not None:
         record["ts"] = ts
     else:
         record["ts"] = None
