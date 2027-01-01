@@ -8,7 +8,7 @@
     "markdownlint-cli2": "0.25.0"
   },
   "overrides": {
-    "katex": "0.19.6",
+    "katex": "0.19.7",
     "markdown-it": "15.3.0",
     "re2js": "2.13.1",
     "smol-toml": "1.9.1"
