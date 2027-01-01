@@ -32,19 +32,34 @@ RELATIVE = "node_modules/@earendil-works/pi-coding-agent/node_modules/"
 VERSIONS = {
     "brace-expansion": "5.1.6",
     "cross-spawn": "7.1.2",
+    "https-proxy-agent": "7.0.7",
     "minimatch": "11.0.33",
+    "proxy-agent-negotiate": "1.1.1",
     "semver": "7.8.6",
     "undici": "8.14.1",
     "ws": "8.23.4",
+    "pi-ai/agent-base": "9.0.1",
+    "pi-ai/https-proxy-agent": "9.1.2",
 }
 SHRINKWRAPPED = {
     "brace-expansion": "5.0.9",
     "cross-spawn": "7.0.6",
+    "https-proxy-agent": "7.0.6",
     "minimatch": "10.2.6",
+    "proxy-agent-negotiate": "1.1.0",
     "semver": "7.8.5",
     "undici": "8.10.2",
     "ws": "8.21.0",
+    "pi-ai/agent-base": "9.0.0",
+    "pi-ai/https-proxy-agent": "9.1.0",
 }
+
+
+def _place(dependency: str) -> tuple[str, str]:
+    """Return the package name of a pin and the folder in which the host keeps it."""
+    holder, _, name = dependency.rpartition("/")
+    inside = f"@earendil-works/{holder}/node_modules/" if holder else ""
+    return name, RELATIVE + inside + name
 
 
 def _fixture(
@@ -56,11 +71,12 @@ def _fixture(
     content: bytes = b"export default 'reviewed';\n",
 ) -> tuple[Path, Path]:
     """Create a real registry-shaped archive and an existing installed package."""
+    package, relative = _place(dependency)
     archive = root / "registry.tgz"
     with tarfile.open(archive, "w:gz") as bundle:
         for name, data in {
             "package/package.json": json.dumps(
-                {"name": dependency, "version": version or VERSIONS[dependency]}
+                {"name": package, "version": version or VERSIONS[dependency]}
             ).encode(),
             "package/index.js": content,
         }.items():
@@ -76,6 +92,7 @@ def _fixture(
                 "absolute": "/package/escape",
                 "prefix": "foreign/escape",
                 "duplicate": "package/index.js",
+                "dotted-duplicate": "package/./index.js",
                 "root-file": "package",
                 "directory": "package/lib",
             }
@@ -87,11 +104,10 @@ def _fixture(
                 member.type = tarfile.DIRTYPE
             bundle.addfile(member)
     directory = root / "integrations/pi"
-    relative = RELATIVE + dependency
     target = directory / relative
     target.mkdir(parents=True)
     previous = SHRINKWRAPPED[dependency]
-    (target / "package.json").write_text(json.dumps({"name": dependency, "version": previous}))
+    (target / "package.json").write_text(json.dumps({"name": package, "version": previous}))
     (target / "index.js").write_bytes(b"original package bytes\n")
     (target.parent / "unrelated-package.txt").write_bytes(b"preserve\n")
     lock = {
@@ -99,8 +115,7 @@ def _fixture(
             relative: {
                 "version": VERSIONS[dependency],
                 "resolved": (
-                    f"https://registry.npmjs.org/{dependency}/-/"
-                    f"{dependency}-{VERSIONS[dependency]}.tgz"
+                    f"https://registry.npmjs.org/{package}/-/{package}-{VERSIONS[dependency]}.tgz"
                 ),
                 "integrity": "sha512-"
                 + base64.b64encode(hashlib.sha512(archive.read_bytes()).digest()).decode(),
@@ -140,12 +155,37 @@ def test_cli_replaces_only_the_locked_package_and_is_idempotent(
     for _ in range(2):
         result = _run(tmp_path, archive, dependency=dependency)
         assert result.returncode == 0, result.stderr
-        assert f"{dependency} {VERSIONS[dependency]}" in result.stdout
+        assert f"{_place(dependency)[0]} {VERSIONS[dependency]}" in result.stdout
         assert json.loads((target / "package.json").read_text())["version"] == VERSIONS[dependency]
         assert (target / "index.js").read_bytes() == b"export default 'reviewed';\n"
         assert (target.parent / "unrelated-package.txt").read_bytes() == b"preserve\n"
         assert (tmp_path / "integrations/pi/package-lock.json").read_bytes() == before_lock
         assert not list(target.parent.glob(".synapse-pin-*"))
+
+
+def test_a_pin_of_one_holder_leaves_the_shared_copy_alone(tmp_path: Path) -> None:
+    """Two copies of one package have pins of their own, and each changes only its own."""
+    shared_archive, shared = _fixture(tmp_path, dependency="https-proxy-agent")
+    (tmp_path / "other").mkdir()
+    own_archive, own = _fixture(tmp_path / "other", dependency="pi-ai/https-proxy-agent")
+    moved = tmp_path / own.relative_to(tmp_path / "other")
+    moved.parent.mkdir(parents=True)
+    own.rename(moved)
+    lock = json.loads((tmp_path / "integrations/pi/package-lock.json").read_text())
+    other = json.loads((tmp_path / "other/integrations/pi/package-lock.json").read_text())
+    lock["packages"].update(other["packages"])
+    (tmp_path / "integrations/pi/package-lock.json").write_text(json.dumps(lock))
+    seen = []
+    for dependency, archive in (
+        ("pi-ai/https-proxy-agent", own_archive),
+        ("https-proxy-agent", shared_archive),
+    ):
+        result = _run(tmp_path, archive, dependency=dependency)
+        assert result.returncode == 0, result.stderr
+        seen.append(
+            [json.loads((copy / "package.json").read_text())["version"] for copy in (shared, moved)]
+        )
+    assert seen == [["7.0.6", "9.1.2"], ["7.0.7", "9.1.2"]]
 
 
 def test_cli_installs_the_locked_bytes_of_the_registry_alone(tmp_path: Path) -> None:
@@ -181,7 +221,8 @@ def test_a_package_the_shrinkwrap_holds_back_is_refused(tmp_path: Path) -> None:
     for dependency in VERSIONS:
         archive, _ = _fixture(tmp_path, dependency=dependency)
         lock["packages"].update(json.loads(lock_file.read_text())["packages"])
-        answers[lock["packages"][RELATIVE + dependency]["resolved"]] = Answer(archive.read_bytes())
+        entry = lock["packages"][_place(dependency)[1]]
+        answers[entry["resolved"]] = Answer(archive.read_bytes())
     lock["packages"][RELATIVE + "absent"] = {"version": "3.0.0"}
     lock["packages"][RELATIVE + "@scope/held"] = {"version": "2.0.1"}
     lock_file.write_text(json.dumps(lock))
@@ -235,8 +276,9 @@ def test_cli_refuses_another_package_version(tmp_path: Path) -> None:
     [
         ("absolute", "unexpected package path"),
         ("prefix", "unexpected package path"),
-        ("duplicate", "duplicate or oversized"),
-        ("root-file", "duplicate or oversized"),
+        ("duplicate", "two different copies"),
+        ("dotted-duplicate", "two different copies"),
+        ("root-file", "oversized or unnamed file"),
     ],
 )
 def test_cli_refuses_ambiguous_archive_paths_without_changing_a_package(
@@ -263,7 +305,7 @@ def test_cli_uses_a_separate_unpacked_budget_for_each_reviewed_dependency(
         assert result.returncode == 0, result.stderr
         assert (target / "index.js").read_bytes() == content
     else:
-        assert result.returncode == 1 and "oversized file" in result.stderr
+        assert result.returncode == 1 and "oversized or unnamed file" in result.stderr
         assert (target / "index.js").read_bytes() == b"original package bytes\n"
     assert not list(target.parent.glob(".synapse-pin-*"))
 
@@ -318,6 +360,17 @@ def test_cli_replaces_an_unexpected_installed_symlink_without_following_it(tmp_p
     assert not (target / "unexpected-link").exists()
     assert (outside / "sentinel").read_bytes() == b"foreign bytes preserved"
     assert (target / "index.js").read_bytes() == b"export default 'reviewed';\n"
+
+
+def test_cli_accepts_one_file_named_twice_with_the_same_bytes(tmp_path: Path) -> None:
+    """An entry point that the archive repeats as ``./index.js`` is no second file."""
+    archive, target = _fixture(
+        tmp_path, dependency="https-proxy-agent", unsafe="dotted-duplicate", content=b""
+    )
+    result = _run(tmp_path, archive, dependency="https-proxy-agent")
+    assert result.returncode == 0, result.stderr
+    assert sorted(path.name for path in target.iterdir()) == ["index.js", "package.json"]
+    assert (target / "index.js").read_bytes() == b""
 
 
 def test_cli_accepts_directory_records_and_empty_regular_files(tmp_path: Path) -> None:

@@ -45,11 +45,15 @@ class DependencyPin:
         Exact reviewed package version.
     unpacked_limit : int
         Maximum aggregate regular-file bytes, separate from tar metadata.
+    inside : str, optional
+        Package of the host that holds its own copy; empty for the copy that
+        the whole host shares.
     """
 
     name: str
     version: str
     unpacked_limit: int
+    inside: str = ""
 
     @property
     def tarball(self) -> str:
@@ -59,16 +63,23 @@ class DependencyPin:
     @property
     def relative(self) -> str:
         """Return the admitted vendor's nested dependency location."""
-        return f"node_modules/@earendil-works/pi-coding-agent/node_modules/{self.name}"
+        holders = ("@earendil-works/pi-coding-agent", self.inside, self.name)
+        return "/".join(f"node_modules/{holder}" for holder in holders if holder)
 
 
 PINS = {
     "brace-expansion": DependencyPin("brace-expansion", "5.1.6", LIMIT),
     "cross-spawn": DependencyPin("cross-spawn", "7.1.2", LIMIT),
+    "https-proxy-agent": DependencyPin("https-proxy-agent", "7.0.7", LIMIT),
     "minimatch": DependencyPin("minimatch", "11.0.33", LIMIT),
+    "proxy-agent-negotiate": DependencyPin("proxy-agent-negotiate", "1.1.1", LIMIT),
     "semver": DependencyPin("semver", "7.8.6", LIMIT),
     "undici": DependencyPin("undici", "8.14.1", 4 * 1024 * 1024),
     "ws": DependencyPin("ws", "8.23.4", LIMIT),
+    "pi-ai/agent-base": DependencyPin("agent-base", "9.0.1", LIMIT, "@earendil-works/pi-ai"),
+    "pi-ai/https-proxy-agent": DependencyPin(
+        "https-proxy-agent", "9.1.2", LIMIT, "@earendil-works/pi-ai"
+    ),
 }
 
 
@@ -90,7 +101,12 @@ def _member_path(member: tarfile.TarInfo) -> Path | None:
 
 
 def _archive_files(payload: bytes, pin: DependencyPin) -> dict[Path, bytes]:
-    """Read an authenticated package within member-count and total unpacked bounds."""
+    """Read an authenticated package within member-count and total unpacked bounds.
+
+    An archive may name one file twice, as npm does for a package whose entry point is
+    written ``./dist/index.js``. Two copies with the same bytes leave nothing to choose;
+    two different ones are refused.
+    """
     expanded_limit = pin.unpacked_limit + MAX_MEMBERS * 1024
     with gzip.GzipFile(fileobj=io.BytesIO(payload)) as compressed:
         expanded = compressed.read(expanded_limit + 1)
@@ -105,14 +121,16 @@ def _archive_files(payload: bytes, pin: DependencyPin) -> dict[Path, bytes]:
             relative = _member_path(member)
             if relative is None:
                 continue
-            if relative == Path(".") or relative in files or member.size > pin.unpacked_limit:
-                raise ValueError("Pi dependency archive has a duplicate or oversized file")
+            if relative == Path(".") or member.size > pin.unpacked_limit:
+                raise ValueError("Pi dependency archive has an oversized or unnamed file")
             member_file = bundle.extractfile(member)
             if member_file is None:
                 raise ValueError("Pi dependency archive file cannot be read")
             with member_file:
-                files[relative] = member_file.read(pin.unpacked_limit + 1)
-            total += len(files[relative])
+                data = member_file.read(pin.unpacked_limit + 1)
+            if files.setdefault(relative, data) != data:
+                raise ValueError("Pi dependency archive has two different copies of a file")
+            total += len(data)
             if total > pin.unpacked_limit:
                 raise ValueError("Pi dependency archive exceeds the unpacked byte limit")
     manifest = json.loads(files[Path("package.json")])
