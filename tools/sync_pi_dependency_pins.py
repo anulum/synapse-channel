@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — verify installed Pi dependency bytes after shrinkwrap replay
@@ -65,7 +65,7 @@ class DependencyPin:
 PINS = {
     "brace-expansion": DependencyPin("brace-expansion", "5.1.6", LIMIT),
     "cross-spawn": DependencyPin("cross-spawn", "7.1.2", LIMIT),
-    "minimatch": DependencyPin("minimatch", "11.0.31", LIMIT),
+    "minimatch": DependencyPin("minimatch", "11.0.33", LIMIT),
     "semver": DependencyPin("semver", "7.8.6", LIMIT),
     "undici": DependencyPin("undici", "8.14.1", 4 * 1024 * 1024),
     "ws": DependencyPin("ws", "8.23.4", LIMIT),
