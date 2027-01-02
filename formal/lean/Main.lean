@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 -- Commercial license available
--- © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
--- © Code 2020–2026 Miroslav Šotek. All rights reserved.
+-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+-- © Code 2020–2027 Miroslav Šotek. All rights reserved.
 -- ORCID: 0009-0009-3560-0851
 -- Contact: www.anulum.li | protoscience@anulum.li
 -- SYNAPSE CHANNEL — lake exe conformance: the model's answers over an exhaustive small domain
@@ -38,7 +38,7 @@ def segments : List String := ["a", "ab", "b", ".", "..", ""]
 def paths : List String :=
   let relative := [""] ++ segments ++ (segments.flatMap fun s => segments.map fun t => s ++ "/" ++ t)
   dedup (relative ++ relative.map ("/" ++ ·) ++
-    ["a\\b", "\\a", " a/b ", " /a ", " \\a ", "\t a", "a/b/c", "ab/c", "a/./b", "a/../b",
+    ["a\\b", "\\a", " a/b ", " /a ", " \\a ", "\t a", "a\n", "\ra", "a\x0b", "\x0ca", "a/b/c", "ab/c", "a/./b", "a/../b",
      "./a", "a//b", "src/", "src2/x"])
 
 def worktrees : List String := ["main", "wt"]

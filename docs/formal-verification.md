@@ -23,7 +23,7 @@ statement, and the two are tied together by a test rather than by a proof.
   small domain and writes `formal/lean/conformance.json`:
   - every path of up to two segments over `a`, `ab`, `b`, `.`, `..` and the
     empty segment, with and without a leading `/`, plus edge cases for `\`,
-    surrounding whitespace, `//`, `./` and `..` (8,281 path pairs);
+    surrounding whitespace, `//`, `./` and `..` (9,025 path pairs);
   - nine scope lists in two worktrees (324 cases);
   - every pair of the five statuses and three unknown values (64 cases).
 - **The two checks.** `tests/test_lean_conformance.py` requires the Python
@@ -32,7 +32,8 @@ statement, and the two are tied together by a test rather than by a proof.
   committed one. A change on either side therefore fails CI.
 - **One difference.** Python's `str.strip()` removes all Unicode whitespace. The
   model strips the ASCII whitespace characters (space, tab, newline, carriage
-  return, vertical tab and form feed). The domain uses only those.
+  return, vertical tab and form feed). The domain uses each of them
+  and no other.
 
 ## Theorems
 
@@ -60,6 +61,19 @@ replays every module of the `SynapseFormal` library through Lean's kernel checke
   whole tree (`[""]`, as `normalise_paths` does for an over-long, non-printable,
   traversal-like or over-cap declaration) never turns a conflict into none.
 
+## Do the theorems notice a change?
+
+A theorem can hold and say less about a definition than a reader thinks.
+`tools/lean_mutation_gate.py` changes the definitions of the model in one place at
+a time: a relation, an operator, a constructor, a number, a condition. It builds
+the proofs again and, when they still hold, compares what the changed model
+computes with the table. A change that neither notices fails the `formal` workflow,
+and so does a table command that gives no answer. A definition that only joins or
+passes on others has no such place, and the output names it: seven of the 21 today.
+An error in a file outside the package is no result and ends the run with status 2.
+`tests/lean_verdicts.py` changes small models and compares each verdict with what Lean
+says.
+
 ## The `[lean]` tag
 
 A `[lean]` tag on an invariant's *Pinned by* line in `docs/coordination-spec.md`
@@ -77,6 +91,11 @@ lake build --wfail
 lake env lean Axioms.lean > /tmp/axioms.txt
 python ../../tools/check_lean_axioms.py --report /tmp/axioms.txt --root .
 lake exe conformance | diff -u conformance.json -
+cd ../..
+python -m tools.lean_mutation_gate --package formal/lean \
+  --proofs "lake build SynapseFormal" \
+  --table "lake exe conformance" --expected conformance.json \
+  SynapseFormal/Join.lean SynapseFormal/Lifecycle.lean SynapseFormal/Scoping.lean
 ```
 
 Lean only warns about an unproved theorem (`sorry`). `--wfail` ends the build

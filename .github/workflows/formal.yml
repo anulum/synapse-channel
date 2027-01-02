@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — Lean proofs of the coordination invariants (docs/formal-verification.md)
@@ -61,3 +61,11 @@ jobs:
         run: |
           lake exe conformance > "$RUNNER_TEMP/conformance.json"
           diff -u conformance.json "$RUNNER_TEMP/conformance.json"
+      - name: Change the definitions and see that a proof or the table fails
+        run: |
+          python3 -m tools.lean_mutation_gate --package formal/lean \
+            --proofs "lake build SynapseFormal" \
+            --table "lake exe conformance" --expected conformance.json \
+            SynapseFormal/Join.lean SynapseFormal/Lifecycle.lean SynapseFormal/Scoping.lean
+      - name: Ask Lean for every verdict of that gate
+        run: python3 -m unittest tests/lean_verdicts.py

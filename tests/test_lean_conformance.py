@@ -81,6 +81,8 @@ def test_the_domain_reaches_the_separator_and_normalisation_edges() -> None:
     paths = _table()["paths"]
     for edge in ("ab", "a/b", "a\\b", " \\a ", "a/../b", "src2/x"):
         assert edge in paths
+    for space in " \t\n\r\x0b\x0c":
+        assert any(path != path.strip(space) for path in paths)
     assert paths_overlap("a", "ab") is False
     assert paths_overlap("src", "src2/x") is False
     assert paths_overlap(" \\a ", "z") is True
