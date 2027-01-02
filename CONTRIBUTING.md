@@ -43,7 +43,7 @@ remain unchanged.
    4013. Keep one data home for every command that must present that key.
    `synapse doctor` names this holder in the `machine-key-home` check.
 
-3. Install Taplo 0.10.0 and Vale 3.33.2 and put them on `PATH`. The Markdown
+3. Install Taplo 0.10.0 and Vale 3.34.0 and put them on `PATH`. The Markdown
    formatting hook uses Node.js 22 or newer. Then install the git hooks:
 
    ```bash
@@ -175,8 +175,8 @@ names it. A version may stay behind only with a reason in this list:
   lock. Every change of the cockpit is released with a complete run of its browser
   journeys. So 1.5.4, published on 29 December 2026 for the build tools alone, and
   6.0.2 of 30 December, which changes the style sheets of the fonts, move with the
-  next cockpit change. So does `lru-cache` 11.6.9 of 1 January 2027, which only the
-  tests of the cockpit load.
+  next cockpit change. So do `lru-cache` 11.6.9 and `entities` 9.0.1 of 1 January
+  2027, which only the tests of the cockpit load.
 - **`rpds-py` 2026.9.1** stands in the development lock beside the newest release. It
   serves Python 3.11, for which its makers publish nothing newer.
 - **Old on purpose:** the lowest supported dependencies, two earlier releases of this

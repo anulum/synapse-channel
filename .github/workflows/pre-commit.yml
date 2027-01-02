@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — pre-commit hook gate
@@ -57,12 +57,12 @@ jobs:
           gzip -dc "$archive" > "$RUNNER_TEMP/taplo"
           chmod 0755 "$RUNNER_TEMP/taplo"
           "$RUNNER_TEMP/taplo" --version
-      - name: Install Vale 3.33.2
+      - name: Install Vale 3.34.0
         shell: bash
         env:
-          VALE_ARCHIVE_SHA256: ef04b950da574cc8eda6bc51293e49efae84026a6a8df7928a7f8ca0333af706
+          VALE_ARCHIVE_SHA256: 1d87129c8880debaef220c3df3262a9f587830669a65d5adca6b9d790d6be708
         run: |
-          url="https://github.com/vale-cli/vale/releases/download/v3.33.2/vale_3.33.2_Linux_64-bit.tar.gz"
+          url="https://github.com/vale-cli/vale/releases/download/v3.34.0/vale_3.34.0_Linux_64-bit.tar.gz"
           archive="$RUNNER_TEMP/vale.tar.gz"
           curl --fail --location --proto '=https' --proto-redir '=https' \
             --tlsv1.2 --retry 3 --connect-timeout 15 --max-time 120 --output "$archive" "$url"
