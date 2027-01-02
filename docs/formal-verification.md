@@ -65,11 +65,13 @@ replays every module of the `SynapseFormal` library through Lean's kernel checke
 
 A theorem can hold and say less about a definition than a reader thinks.
 `tools/lean_mutation_gate.py` changes the definitions of the model in one place at
-a time: a relation, an operator, a constructor, a number, a condition. It builds
-the proofs again and, when they still hold, compares what the changed model
-computes with the table. A change that neither notices fails the `formal` workflow,
-and so does a table command that gives no answer. A definition that only joins or
-passes on others has no such place, and the output names it: seven of the 21 today.
+a time: a relation, an operator, a constructor, a number, a condition. It takes
+away a premise, one side of a joined list or all that a list holds, and lets two
+alternatives exchange their answers. It builds the proofs again and, when they
+still hold, compares what the changed model computes with the table. A change that
+neither notices fails the `formal` workflow, and so does a table command that gives
+no answer. A definition without such a place, for example a type of data, is named
+in the output: six of the 21 today.
 An error in a file outside the package is no result and ends the run with status 2.
 `tests/lean_verdicts.py` changes small models and compares each verdict with what Lean
 says.

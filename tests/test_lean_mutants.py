@@ -56,6 +56,30 @@ def _changes(source: str) -> list[str]:
         ("a.all p", ["a.any p"]),
         ("a |>.any p", ["a |>.all p"]),
         ("if p x then a else b", ["if ¬ (p x) then a else b"]),
+        ("a ++ b", [" b", "a "]),
+        ("g a ++ b ++ c", [" b ++ c", "g a  ++ c", "g a ++  c", "g a ++ b "]),
+        ("g (a ++ b) c", ["g ( b) c", "g (a ) c"]),
+        ("a ++ b |>.length", [" b |>.length", "a  |>.length"]),
+        ("g a :: b", [" b"]),
+        ("g fun x => a :: b", ["g fun x =>  b"]),
+        ("p → q → r", [" q → r", "p →  r"]),
+        ("n ∉ d → p x", [" p x", "n ∈ d → p x"]),
+        ("p ↔ q ∧ r → s", ["p ↔  s", "p ↔ q ∨ r → s"]),
+        ("g (p → q) → r", [" r", "g ( q) → r"]),
+        ("'/' :: a", [" a"]),
+        ("a ++ '/' :: b", [" '/' :: b", "a ", "a ++  b"]),
+        ("g ['/']", ["g []"]),
+        ("[] ++ a", ["[] "]),
+        ('a ++ ""', [' ""']),
+        ('a ++ " "', [' " "', "a "]),
+        ("[ ] ++ a", ["[ ] "]),
+        ("([]) ++ a", ["([]) "]),
+        ("a ++ [ ]", [" [ ]"]),
+        ("#[] ++ a", ["#[] "]),
+        ("a ++ ([] : List T)", [" ([] : List T)"]),
+        ("[a, g b]", ["[]"]),
+        ("g [[a], b]", ["g []", "g [[], b]"]),
+        ("#[a]", ["#[]"]),
     ],
 )
 def test_each_kind_of_place_has_its_change(body: str, changed: list[str]) -> None:
@@ -78,8 +102,9 @@ def test_each_kind_of_place_has_its_change(body: str, changed: list[str]) -> Non
     [
         "a <+: b",
         "f <| a",
-        "a ++ b",
-        "a :: b",
+        "a[i] b[i]! (g c)[i]",
+        "[]",
+        "g [ ] #[]",
         "h.head!",
         "x1 y_2 z'3",
         "trueish falsey minimal",
@@ -169,6 +194,109 @@ def test_a_constructor_without_fields_gives_way_to_the_next_one() -> None:
         "no -> unknown",
         "unknown -> absent",
         "unknown -> yes",
+    ]
+
+
+def test_what_goes_away_keeps_its_line_ends() -> None:
+    """So the line of an error still names the line of the source."""
+    source = "def f :=\n  a\n    ++ [b,\n      c]\n\n"
+    assert [(mutant.line, mutant.source) for mutant in lean_mutants(source)] == [
+        (2, "def f :=\n  \n [b,\n      c]\n\n"),
+        (3, "def f :=\n  a\n    \n\n\n"),
+        (3, "def f :=\n  a\n    ++ [\n]\n\n"),
+    ]
+
+
+def test_the_head_of_a_definition_keeps_its_types() -> None:
+    """Only terms change there: a list of names in brackets and a type of functions stay."""
+    source = "def f [Inhabited A] (g : A → B) : List A → B\n  | a :: as => g a\n  | _ => h\n"
+    assert _changes(source) == []
+
+
+def test_a_rule_of_a_relation_loses_each_premise() -> None:
+    """A constructor of data has fields and no premises, so it stays."""
+    source = (
+        "inductive Each : List A → List A → Prop where\n  | nil : Each [] []\n"
+        "  | cons : p a b → Each as bs → Each (a :: as) bs\n"
+    )
+    assert _changes(source) == [
+        "p a b → -> removed",
+        "Each as bs → -> removed",
+        "a :: -> removed",
+    ]
+    assert _changes("inductive Box (A : Type) where\n  | one : A → (A → A) → Box A\n") == []
+
+
+def test_two_alternatives_of_the_same_names_exchange_their_answers() -> None:
+    """Other names, equal answers and constructors without fields give no such change."""
+    head = "def f : Expr → Truth\n"
+    source = f"{head}  | .all c =>\n    allOf c\n  | .any c => anyOf c\n  | .not d => neg d\n"
+    (mutant,) = lean_mutants(source)
+    assert mutant.line == 2
+    assert mutant.source == (
+        f"{head}  | .all c => anyOf c\n  | .any c =>\n    allOf c\n  | .not d => neg d\n"
+    )
+    assert _changes(f"{head}  | .all c => g c\n  | Expr.any c => g  c\n") == []
+    assert _changes(f"{head}  | .all => a\n  | .any => b\n") == []
+
+
+@pytest.mark.parametrize(
+    ("one", "other", "differ"),
+    [
+        ("x", "(x)", False),
+        ("(f x)", "((f  x))", False),
+        ("x", "x -- the same", False),
+        ("(a) :: (b)", "a) :: (b", True),
+        ("'('", "('(')", False),
+        ("'a'", "'b'", True),
+        ('"a b"', '"c d"', True),
+        ('"a b"', '"a  b"', True),
+        ("g [ ]", "g []", False),
+        ("g a+b", "g  a + b", False),
+        ("g [a]", "g[a]", True),
+        ("g .a", "g.a", True),
+    ],
+)
+def test_answers_that_say_the_same_are_not_exchanged(one: str, other: str, differ: bool) -> None:
+    """Brackets around a whole answer, comments and most gaps say nothing; a literal does.
+
+    Parameters
+    ----------
+    one : str
+        The answer of the first alternative.
+    other : str
+        The answer of the second one.
+    differ : bool
+        Whether the exchange changes what the function says.
+    """
+    source = f"def f : T → T\n  | .all x => {one}\n  | .any x => {other}\n"
+    exchanged = [mutant for mutant in lean_mutants(source) if mutant.source.count("\n") == 3]
+    answers = f"| .all x => {other}\n  | .any x => {one}\n"
+    assert any(mutant.source.endswith(answers) for mutant in exchanged) is differ
+
+
+def test_a_condition_with_its_then_on_the_next_line_keeps_the_line_end() -> None:
+    """The comment behind the condition stays outside the brackets as well."""
+    source = "def f :=\n  if p -- why\n  then x else y\n"
+    (mutant,) = lean_mutants(source)
+    assert mutant.source == "def f :=\n  if ¬ (p) -- why\n  then x else y\n"
+
+
+def test_a_literal_in_the_first_column_begins_no_command() -> None:
+    """A text over two lines can end there, and the definition goes on behind it."""
+    source = 'def f := g "a\n" 7\n\ndef h := 8\n'
+    assert [(mutant.line, mutant.change) for mutant in lean_mutants(source)] == [
+        (2, "7 -> 8"),
+        (4, "8 -> 9"),
+    ]
+
+
+def test_a_name_with_strokes_holds_no_literal() -> None:
+    """``h'a'`` is one name, and the list beside it still counts."""
+    assert _changes("def f := h'a' ++ [b]\n") == [
+        "h'a' ++ -> removed",
+        "++ [b] -> removed",
+        "b -> removed",
     ]
 
 
