@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — undelivered receipt outbox retirement, routing, and no-wake regressions
@@ -23,6 +23,10 @@ import pytest
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel import cli, cli_arm, cli_messaging
+from synapse_channel.core.handlers.delivery_feedback import (
+    deliver_pending_receipt_notifications,
+    deliver_registration_receipt_notifications,
+)
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import DeliveryReceiptState, EventStore
@@ -941,7 +945,7 @@ async def test_real_wait_and_arm_commands_never_wake_on_evicted_or_tx_receipt_no
                         "P/seat",
                         "--directed-only",
                         "--timeout",
-                        "0.35",
+                        str(HANG_GUARD_SECONDS),
                     ]
                 )
                 wait_task = asyncio.create_task(
@@ -976,9 +980,13 @@ async def test_real_wait_and_arm_commands_never_wake_on_evicted_or_tx_receipt_no
                         f"delivery-receipt:{evict_seat_seq}:expired",
                     ],
                 )
-                wait_code = await asyncio.wait_for(wait_task, timeout=HANG_GUARD_SECONDS)
-                assert wait_code == 2
+                # It still waits. A chat would stay in the seat's mailbox and wake `arm` below.
+                await asyncio.sleep(0.15)
+                assert not wait_task.done()
                 assert capsys.readouterr().out == ""
+                wait_task.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await wait_task
 
                 # 2) Real `arm` parser + runner on P/seat (and a paired P/seat-rx waiter).
                 _s_arm_tx, arm_tx_id = _seed_pending_receipt(
@@ -1029,10 +1037,6 @@ async def test_real_wait_and_arm_commands_never_wake_on_evicted_or_tx_receipt_no
                     _s_live, live_tx_id = _seed_pending_receipt(
                         store, sender="P/seat-tx", target="P/other", msg_id=14, phase="deferred"
                     )
-                    from synapse_channel.core.handlers.delivery_feedback import (
-                        deliver_pending_receipt_notifications,
-                    )
-
                     await deliver_pending_receipt_notifications(hub, sender="P/seat-tx")
                     await _wait_outbox_delivered(store, [live_tx_id])
                     await asyncio.sleep(0.15)
@@ -1057,3 +1061,84 @@ async def test_real_wait_and_arm_commands_never_wake_on_evicted_or_tx_receipt_no
                 await close_agents(sender_other)
     finally:
         store.close()
+
+
+async def test_a_seat_leaves_the_notices_of_its_live_send_connection(tmp_path: Path) -> None:
+    """While ``<seat>-tx`` is connected, its notices are its own; the seat gets them afterwards."""
+    with closing(EventStore(tmp_path / "live-tx.db")) as store:
+        async with running_hub(SynapseHub(journal=store)) as (hub, uri):
+            sidecar = await connect_agent("P/seat-tx", uri)
+            _seq, notice = _seed_pending_receipt(
+                store, sender="P/seat-tx", target="P/b", msg_id=7, phase="expired"
+            )
+            seat = await connect_agent("P/seat", uri)
+            await _wait_connected(hub, "P/seat")
+            await seat.agent.send_message(MessageType.WHO_REQUEST)
+            await seat.recorder.wait_for(
+                lambda frame: frame.get("type") == MessageType.WHO_SNAPSHOT
+            )
+            assert [
+                row.notification_id
+                for row in store.pending_delivery_notifications(sender="P/seat-tx")
+            ] == [notice]
+            await close_agents(seat, sidecar)
+            seat = await connect_agent("P/seat", uri)
+            try:
+                await _wait_outbox_delivered(store, [notice])
+            finally:
+                await close_agents(seat)
+
+
+async def test_an_age_named_by_the_caller_counts_before_the_usual_one(tmp_path: Path) -> None:
+    """A caller that asks for the last hour gets no older notice of a send-only name."""
+    with closing(EventStore(tmp_path / "age.db")) as store:
+        now = time.time()
+        _old_seq, old = _seed_pending_receipt(
+            store, sender="P/seat-tx", target="P/b", msg_id=1, created_at=now - 7200
+        )
+        _new_seq, new = _seed_pending_receipt(
+            store, sender="P/seat-tx", target="P/b", msg_id=2, created_at=now - 60
+        )
+        async with running_hub(SynapseHub(journal=store)) as (hub, uri):
+            sidecar = await connect_agent("P/seat-tx", uri)
+            try:
+                await _wait_connected(hub, "P/seat-tx")
+                await _wait_outbox_delivered(store, [old, new])
+                _late_seq, late = _seed_pending_receipt(
+                    store, sender="P/seat-tx", target="P/b", msg_id=3, created_at=now - 7200
+                )
+                _next_seq, fresh = _seed_pending_receipt(
+                    store, sender="P/seat-tx", target="P/b", msg_id=4, created_at=now - 60
+                )
+                await deliver_pending_receipt_notifications(
+                    hub, sender="P/seat-tx", min_created_at=now - 3600
+                )
+                await _wait_outbox_delivered(store, [fresh])
+                assert [
+                    row.notification_id
+                    for row in store.pending_delivery_notifications(sender="P/seat-tx")
+                ] == [late]
+            finally:
+                await close_agents(sidecar)
+
+
+async def test_a_one_shot_sender_connects_to_a_hub_without_a_journal() -> None:
+    """Without a journal there is nothing to end, and the connection works as usual."""
+    async with running_hub(SynapseHub()) as (hub, uri):
+        sender = await connect_agent("send-4242", uri)
+        try:
+            await _wait_connected(hub, "send-4242")
+            await sender.agent.send_message(MessageType.WHO_REQUEST)
+            snapshot = await sender.recorder.wait_for(
+                lambda frame: frame.get("type") == MessageType.WHO_SNAPSHOT
+            )
+            assert "send-4242" in str(snapshot)
+            before = len(sender.recorder.messages)
+            await deliver_registration_receipt_notifications(
+                hub, sender="send-4242", websocket=hub.clients.agent_sockets["send-4242"]
+            )
+            await sender.agent.send_message(MessageType.WHO_REQUEST)
+            await sender.recorder.wait_for(lambda _frame: len(sender.recorder.messages) > before)
+            assert sender.recorder.messages[before].get("type") == MessageType.WHO_SNAPSHOT
+        finally:
+            await close_agents(sender)
