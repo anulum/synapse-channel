@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — lease-serialising CLI commands (lock, release)
@@ -23,9 +23,13 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import os
+import signal
 import sys
+import threading
 from collections.abc import Awaitable, Callable
 from pathlib import Path
+from types import FrameType
 
 from synapse_channel.cli_lock_acquisition import ClaimPacing, LockAcquisition, LockScope
 from synapse_channel.cli_lock_process import run_locked_subprocess
@@ -210,19 +214,47 @@ def _cmd_lock(args: argparse.Namespace) -> int:
                 file=sys.stderr,
             )
             return 2
-    return asyncio.run(
-        _lock(
-            uri=args.uri,
-            name=args.name,
-            task_id=args.task_id,
-            command=args.command,
-            paths=args.paths or [],
-            wait_timeout=args.wait_timeout,
-            token=args.token,
-            ready_timeout=args.ready_timeout,
-            release_timeout=args.release_timeout,
-        )
+    return asyncio.run(_run_lock_cli(args))
+
+
+async def _run_lock_cli(args: argparse.Namespace) -> int:
+    """Defer ordinary POSIX termination until the command and lease finish."""
+    operation = _lock(
+        uri=args.uri,
+        name=args.name,
+        task_id=args.task_id,
+        command=args.command,
+        paths=args.paths or [],
+        wait_timeout=args.wait_timeout,
+        token=args.token,
+        ready_timeout=args.ready_timeout,
+        release_timeout=args.release_timeout,
     )
+    if (
+        os.name != "posix"
+        or threading.current_thread() is not threading.main_thread()
+        or signal.getsignal(signal.SIGTERM) != signal.SIG_DFL
+    ):
+        return await operation
+
+    loop = asyncio.get_running_loop()
+    task = asyncio.create_task(operation)
+    requested = False
+
+    def terminate(_signum: int, _frame: FrameType | None) -> None:
+        nonlocal requested
+        if not requested:
+            requested = True
+            loop.call_soon_threadsafe(task.cancel)
+
+    signal.signal(signal.SIGTERM, terminate)
+    try:
+        return await task
+    finally:
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        if requested:
+            # The parent must still observe death by signal after bounded cleanup.
+            os.kill(os.getpid(), signal.SIGTERM)
 
 
 def _cmd_release(args: argparse.Namespace) -> int:

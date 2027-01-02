@@ -369,10 +369,12 @@ async def renewal_proxy(
                     if (
                         data.get("type") == MessageType.CLAIM_GRANTED
                         and not renewed
-                        and fault == "admission-delay"
+                        and fault in {"admission-delay", "admission-loss"}
                     ):
                         assert gate is not None
                         gate.touch()
+                        if fault == "admission-loss":
+                            continue
                         await asyncio.sleep(1)
                     if renewed and fault == "delay":
                         assert gate is not None

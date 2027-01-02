@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — locked subprocess lifetime
@@ -100,18 +100,31 @@ async def run_locked_subprocess(command: list[str]) -> int:
     asyncio.CancelledError
         After interrupted process termination and reaping have completed.
     """
-    try:
-        proc = await process_launch.spawn_async(
+    # Dispatch can already have created a new process group before the
+    # transport hands us its handle. Keep the handle even on cancellation.
+    launch = asyncio.create_task(
+        process_launch.spawn_async(
             command,
             stdin=process_launch.INHERIT,
             start_new_session=os.name != "nt",
             native_executable_search=True,
         )
+    )
+    interrupted = False
+    try:
+        while not launch.done():
+            try:
+                await asyncio.shield(launch)
+            except asyncio.CancelledError:
+                interrupted = True
+        proc = launch.result()
     except OSError as exc:
         print(f"lock: cannot execute {command[0]!r}: {exc.strerror}", file=sys.stderr)
         return 127 if isinstance(exc, FileNotFoundError) else 126
 
     try:
+        if interrupted:
+            raise asyncio.CancelledError
         return await proc.wait()
     except asyncio.CancelledError:
         cleanup = asyncio.create_task(_terminate_locked_command(proc), name="locked-command-reap")

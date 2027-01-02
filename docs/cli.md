@@ -1293,6 +1293,17 @@ that epoch only when the same owner and scope retain the original ownership
 anchor. Release, expiry, handoff or scope change breaks that continuity. Each renewal has a deadline reserving five seconds
 for subprocess termination before the last confirmed lease expires.
 
+With the default POSIX signal disposition, sending `SIGTERM` to `synapse lock`
+stops the supervised command. The client waits for the direct child and
+attempts a bounded release of any confirmed lease before terminating by the
+same signal. Repeated requests do not interrupt this cleanup. Allow time
+for the five-second grace period and release confirmation before escalating.
+An ignored `SIGTERM` or an embedding application's handler stays in effect.
+When interrupted during acquisition, the client uses the remaining reply
+polls to learn of a grant and release it without starting the command.
+If no reply arrives, the client reports the uncertain outcome. The lease
+may remain until expiry. Abrupt death such as `SIGKILL` cannot run cleanup.
+
 On POSIX, termination covers the command's new process group, including descendants
 remaining in that group. Windows termination covers the direct child. Descendants
 that escape the POSIX group, Windows descendants, scheduler stalls, irreversible

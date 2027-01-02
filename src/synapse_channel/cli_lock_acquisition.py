@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — acquisition of the lease that a supervised command needs
@@ -187,6 +187,12 @@ class LockAcquisition:
         -------
         bool
             ``False`` when the hub did not accept the connection, which is reported.
+
+        Raises
+        ------
+        asyncio.CancelledError
+            If cancelled during the claim. The remaining polls may still
+            identify a grant for release.
         """
         self.repeated = bool(self.request_id) and not self.outcome
         if not self.repeated:
@@ -200,18 +206,33 @@ class LockAcquisition:
             self.deadline = loop.time() + self.pacing.wait_timeout
         self.outcome.clear()
         self.claimed_at = loop.time()
-        await self.agent.claim(
-            self.profile.task_id,
-            worktree=self.scope.worktree,
-            paths=self.scope.paths,
-            path_identity=self.scope.path_identity,
-            local_renewal=True,
-            idem_key=self.request_id,
-        )
-        for _ in range(self.pacing.attempts):
-            if self.outcome or self.listener.done():
-                break
-            await asyncio.sleep(self.pacing.poll_interval)
+        listener = self.listener
+        remaining = iter(range(self.pacing.attempts))
+
+        async def receive() -> None:
+            for _ in remaining:
+                if self.outcome or listener.done():
+                    break
+                await asyncio.sleep(self.pacing.poll_interval)
+
+        try:
+            await self.agent.claim(
+                self.profile.task_id,
+                worktree=self.scope.worktree,
+                paths=self.scope.paths,
+                path_identity=self.scope.path_identity,
+                local_renewal=True,
+                idem_key=self.request_id,
+            )
+            await receive()
+        except asyncio.CancelledError:
+            # The hub may already have granted this request. Spend only the
+            # remaining polls on its reply so finish_lock can release that
+            # exact epoch. Never send a second claim or start the command.
+            await receive()
+            if not self.outcome:
+                self.uncertain()
+            raise
         return True
 
     def failure(self) -> int | None:
