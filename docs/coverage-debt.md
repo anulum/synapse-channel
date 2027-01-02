@@ -1,24 +1,24 @@
 <!--
 SPDX-License-Identifier: AGPL-3.0-or-later
 Commercial license available
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 SYNAPSE CHANNEL — files below 100 % real coverage
 -->
 
-# SYNAPSE CHANNEL main at 66b2cbda: files below 100 % real coverage
+# SYNAPSE CHANNEL main at caa98c98: files below 100 % real coverage
 
 This page lists every file of SYNAPSE CHANNEL main below 100 % real coverage, as measured by the hosted coverage report.
 
-- **Source:** `66b2cbdaad47a6ff32a0a9c41d72bf9c77692bec`.
-- **Measured by:** the hosted combined Linux and Windows coverage report. [CI run 52941077957](https://github.com/anulum/synapse-channel/actions/runs/52941077957)
-- **Report SHA-256:** `360462bf0b295b1c8bcc145b493cde9988a5196a3a0617ebb7ec9aebaeadec27` for `coverage.json`.
-- **Totals:** 99.95282 % covered.
-  - Statements: 124767, of which 56 are missing.
-  - Branches: 34226, of which 19 are missing and 5 are partial.
-- **Files below 100 %:** 7.
+- **Source:** `caa98c98d1f7ae459a71e5fcb1467d655a2d6264`.
+- **Measured by:** the hosted combined Linux and Windows coverage report. [CI run 53230203474](https://github.com/anulum/synapse-channel/actions/runs/53230203474)
+- **Report SHA-256:** `9ea6d5a2eb03d668ee093c059566737f78a7f19e845df709aaa9148795bf31d0` for `coverage.json`.
+- **Totals:** 99.94369 % covered.
+  - Statements: 125424, of which 63 are missing.
+  - Branches: 34416, of which 27 are missing and 13 are partial.
+- **Files below 100 %:** 9.
 
 Each publication updates this list from the complete hosted report. The
 coverage floor rises through tests that exercise real behavior.
@@ -29,6 +29,8 @@ coverage floor rises through tests that exercise real behavior.
 | 17 | 84.68 | `src/synapse_channel/core/protected_write_operator_socket.py` | 13 | 4 | 0 |
 | 16 | 73.77 | `src/synapse_channel/core/protected_write_authority.py` | 15 | 1 | 1 |
 | 13 | 80.00 | `src/synapse_channel/core/protected_write_listener.py` | 6 | 7 | 3 |
+| 11 | 92.41 | `src/synapse_channel/core/persistence_receipt_outbox.py` | 6 | 5 | 5 |
+| 4 | 98.19 | `src/synapse_channel/core/handlers/delivery_feedback.py` | 1 | 3 | 3 |
 | 2 | 97.97 | `src/synapse_channel/mcp/http_views.py` | 2 | 0 | 0 |
 | 1 | 99.55 | `src/synapse_channel/cli_a2a_serve.py` | 0 | 1 | 1 |
 | 1 | 98.64 | `src/synapse_channel/core/private_database.py` | 1 | 0 | 0 |

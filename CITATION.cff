@@ -1,6 +1,6 @@
 # ─────────────────────────────────────────────────────────────────────
 # SYNAPSE CHANNEL — Citation Metadata
-# © 1998-2026 Miroslav Sotek. All rights reserved.
+# © 1998-2027 Miroslav Sotek. All rights reserved.
 # Contact: www.anulum.li | protoscience@anulum.li
 # ORCID: https://orcid.org/0009-0009-3560-0851
 # License: AGPL-3.0-or-later | Commercial licensing available
@@ -14,8 +14,8 @@ authors:
     given-names: "Miroslav"
     orcid: "https://orcid.org/0009-0009-3560-0851"
     affiliation: "ANULUM CH & LI"
-version: 0.99.84
-date-released: "2026-12-31"
+version: 0.99.85
+date-released: "2027-01-02"
 doi: "10.5281/zenodo.20801559"
 license: "AGPL-3.0-or-later"
 repository-code: "https://github.com/anulum/synapse-channel"

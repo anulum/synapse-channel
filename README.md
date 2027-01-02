@@ -2051,7 +2051,7 @@ an installed protected runtime or revocation fencing.
 
 | Surface | Current inventory |
 |---|---:|
-| Package version | 0.99.84 |
+| Package version | 0.99.85 |
 | Public API exports | 70 |
 | Package modules | 1317 |
 | Classes | 1913 |
@@ -2338,8 +2338,8 @@ If you use SYNAPSE CHANNEL in your work, please cite it. Metadata is in
   title   = {SYNAPSE CHANNEL: Local-first multi-agent coordination bus},
   url      = {https://github.com/anulum/synapse-channel},
   doi      = {10.5281/zenodo.20801559},
-  version = {0.99.84},
-  year     = {2026}
+  version = {0.99.85},
+  year     = {2027}
 }
 ```
 
@@ -2373,7 +2373,7 @@ AGPL text, [`COMMERCIAL-LICENSE.md`](COMMERCIAL-LICENSE.md) the commercial terms
 </p>
 
 <p align="center">
-  &copy; 1998–2026 Miroslav Šotek &middot; <a href="https://www.anulum.li">anulum.li</a> &middot; <code>protoscience@anulum.li</code>
+  &copy; 1998–2027 Miroslav Šotek &middot; <a href="https://www.anulum.li">anulum.li</a> &middot; <code>protoscience@anulum.li</code>
 </p>
 
 <!-- logo-block:end -->

@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: AGPL-3.0-or-later
 Commercial license available
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 SYNAPSE CHANNEL — group and project map
@@ -133,7 +133,7 @@ Check the dependency selected by the consumer before combining releases.
 
 | Project | Visibility | Latest release | Maturity | How far it is proven |
 | --- | --- | --- | --- | --- |
-| SYNAPSE-CHANNEL | Public | 0.99.84 | Beta, before 1.0 | Per capability in the [guarantee register](guarantee-register.md): seventeen capabilities are wired and three are implemented but not yet wired; none is yet qualified, because no qualification receipt has been committed. CI runs on Linux, macOS and Windows. |
+| SYNAPSE-CHANNEL | Public | 0.99.85 | Beta, before 1.0 | Per capability in the [guarantee register](guarantee-register.md): seventeen capabilities are wired and three are implemented but not yet wired; none is yet qualified, because no qualification receipt has been committed. CI runs on Linux, macOS and Windows. |
 | SYNAPSE-CHANNEL-FLEET | Public source, proprietary licence; private delivery | 0.15.2 | Alpha | Fleet 0.15.2 requires Core 0.99.78. A newer Core release needs its own compatibility checks. |
 | ORDINANTIA | Public | none (0.2.0 in development) | Pre-alpha | Offline work selection, reviewed handoffs and release checks, exercised locally and by hosted tests. |
 | IURISPRUDENTIA | Public | none | Architecture documented | Schemas and validation tools for a proposed research and referral workflow. No product or operational service. |
@@ -392,7 +392,7 @@ only through its delivery agreement.
   and the standing multi-hub watch. The public multi-hub view is now
   `public-v3`, and every released view stays available by version.
 
-#### Released through 0.99.84
+#### Released through 0.99.85
 
 - The session ledger can restore seats across supported agent clients.
   Version 0.99.76 uses a shared process launcher with deadlines and bounds
@@ -417,7 +417,10 @@ only through its delivery agreement.
   out of Git publication records, and tells a sender which of several names
   a message did not reach. Version 0.99.84 writes a lease that runs out
   into the journal, brings mail for the send-only name of a seat to that
-  seat, and lets a sender mark a message that expects nothing. See the
+  seat, and lets a sender mark a message that expects nothing. Version
+  0.99.85 ends the command of a terminated `synapse lock` before it tries
+  to give the lease back, and lets an operator name the program that
+  answers for a service prefix. See the
   [release history](https://github.com/anulum/synapse-channel/blob/main/CHANGELOG.md)
   for the changes between the earlier milestones and this release.
 

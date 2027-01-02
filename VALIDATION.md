@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: AGPL-3.0-or-later
 Commercial license available
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 SYNAPSE CHANNEL — validation
@@ -19,8 +19,8 @@ clear. The figures below are reproducible from the repository.
   module and surface counts in the README inventory describe the source tree;
   they do not prove that every module, platform or deployment was exercised.
 - CI enforces an aggregate line-and-branch coverage floor of **99.94%**.
-  The combined Linux and Windows report for `66b2cbda` measured
-  99.95282% in [CI run 52941077957](https://github.com/anulum/synapse-channel/actions/runs/52941077957).
+  The combined Linux and Windows report for `caa98c98` measured
+  99.94369% in [CI run 53230203474](https://github.com/anulum/synapse-channel/actions/runs/53230203474).
   The floor rises toward 100%. It follows the complete reports, rounded down,
   because a few timing-dependent lines differ between runs. The files below 100% in
   the published report are listed in [the coverage debt list](docs/coverage-debt.md).

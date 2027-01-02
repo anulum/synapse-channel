@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: AGPL-3.0-or-later
 Commercial license available
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 SYNAPSE CHANNEL — release history
@@ -23,6 +23,117 @@ Changes not yet released are news fragments in
 writes them here as the new version's section.
 
 <!-- towncrier release notes start -->
+
+## [0.99.85] - 2027-01-02
+
+Synapse Channel 0.99.85 repairs `synapse lock`. An ordinary termination of the client
+left its command running with nobody to renew the lease; on POSIX systems the client now
+stops the command first and then tries to give the lease back. Update every host where a
+service manager or a script ends `synapse lock`. An author who writes a planned file
+learns that the claim is still theirs. The hub closes the delivery notices of one-shot
+senders that have ended; they used to wait for ever. An operator can name, in a file that
+the hub reads again after each change, the program that answers for a service prefix, and
+can let clients check a long lease without a journal row for every check; both are off by
+default. The store format is unchanged. Opening an older journal adds three columns and
+two indexes to its table of delivery notices and closes old notices there. Release 0.99.84
+still opens that journal, but does not know that they are closed.
+
+### Added
+
+- `examples/four_steps.py` shows on an empty private hub that an author's own
+  verdict carries no approval, that a named author cannot approve, that an
+  unreviewed version cannot be approved, and that one changed word in a signed
+  record is found. It also runs two limits: a second name of the same party passes,
+  and the keeper of a journal can leave out its newest events before signing.
+- **Change the definitions of the Lean model and see that a proof fails.**
+  The `formal` workflow changes them in one place at a time and requires
+  that a proof or the conformance table fails. It also takes away a
+  premise, one side of a joined list or all that a list holds. The table
+  now has paths that begin or end with a newline, a carriage return, a
+  vertical tab and a form feed, which nothing held to Python's
+  `str.strip()` before.
+- **Check long-held locks without writing a grant on every tick.**
+  Operators can opt in with `synapse hub --enable-lock-checks`. A current
+  `synapse lock` client still checks ownership within five seconds under
+  normal scheduling. For leases longer than 60 seconds it renews at one third
+  of the term. A check leaves the expiry and stop deadline unchanged. A lost
+  lease or an uncertain reply stops the child. Older clients keep renewing
+  as before.
+- **Let a program answer for a prefix by the operator's file.**
+  The hub has routed signed `service.call` requests to a program that the
+  operator grants a prefix, but only Python code could give that grant. Now
+  `synapse hub --service-grants FILE` names each program with its public key
+  and prefixes. The owner-only file is read again after every change, so a
+  grant can be given or withdrawn without a restart. A file that cannot be
+  used grants nothing. Without the option no prefix is granted, as before.
+  The lines about service frames now reach the hub's log at the level `INFO`;
+  they were written to a logger that no command had set up.
+- **Use British spellings for the path helpers.**
+  The `synapse_channel.core.scoping` module now offers `normalise_path`
+  and `normalise_paths`. The original spellings keep their signatures
+  and give the same results.
+
+### Fixed
+
+- **Delivery-receipt outbox retirement and TTL compaction.** Waiting rows in
+  `delivery_receipt_outbox` no longer accumulate without bound: terminal verdicts
+  retire superseded waiting `immediate` notices, notices for `-tx` send sidecars
+  fall back to their owning seat when connected, one-shot `send-<pid>` notices
+  are attempted while the sender is connected and retired once delivery finds the
+  socket gone, and mailbox handover retires waiting notices created up to the
+  handover for the closed seat and its `-tx` sidecar while keeping `events`,
+  `delivery_receipts`, and later notices intact. On reconnect, a seat receives
+  waiting notices for its own name of any age (up to 100 oldest first per
+  connection, as before) plus waiting notices for its `-tx` send-only name
+  younger than seven days (capped at 100 oldest first), without waking `arm` or
+  `wait`. Offline compaction adds
+  `synapse compact --undelivered-receipt-ttl-seconds S`,
+  `RetentionPolicy.undelivered_receipt_ttl_seconds`, and
+  `EventStore.retire_stale_receipt_outbox` to retire stale waiting notices as
+  `sender_inactive_ttl`, allows `synapse compact` and `compact()` to run without
+  `--floor-seq` or `--all` when only outbox options are given, and prunes both
+  delivered and retired receipt outbox rows past the settled-outbox retention
+  window in `compact_settled_outboxes`.
+- `SECURITY.md` called four reviews of July 2026 "external security audits", and the
+  entry of 0.99.2 below names an "external audit finding". They were reviews made by AI
+  models. No outside firm has audited this project yet, and the page says so now.
+- `synapse git-claim --confirm-only` told the author of a planned file that the claim
+  had an unknown outcome as soon as the file was written, because another object lay
+  under the same path. The command, and `synapse_git_claim` over MCP, now say that the
+  claim is still theirs, name the path, and ask to repeat the claim without
+  `--confirm-only`, which renews it. The exit status stays `3`.
+- **Close a lock connection normally after a completed exchange.**
+  The client used to cancel its reader first. On the wire this reported an
+  internal error (1011) even when the operation had succeeded. The client
+  now allows a peer up to 250 milliseconds to finish the close handshake
+  within the existing deadline. A silent peer cannot extend that deadline.
+  The client counts each interval from the start of the attempt. After a
+  slow grant it confirms ownership before launching the command. A listener
+  that still holds its name without a socket also stops on close. If a
+  message handler misses a cancellation, the client tries again after
+  250 milliseconds and gives the reader time to finish its own cleanup.
+- **Stop the supervised command when the lock client receives SIGTERM.**
+  With default POSIX signal handling, `synapse lock` stops its command's
+  process group, waits for the direct child and attempts to release the
+  confirmed lease. The parent still observes termination by the same signal.
+- A whole number with hundreds of digits, which no float can hold, is refused like any
+  other number that is not finite. Before, such a time in a card, an upload, a journal
+  or a trust file raised an `OverflowError`. A budget of `synapse accounting` and the
+  review time of a batch of approvals now refuse NaN and infinity as well, and a batch
+  with a request that has no finite time is refused.
+
+### Security
+
+- The packager of the editor client and the reviewed pins of the Pi host take
+  `minimatch` 11.0.33 for GHSA-58cg-cf7x-xrp8 (medium): a pattern with a magic sign
+  and many unclosed brackets took quadratic time. The package is a development tool
+  here and is not part of the Python wheel.
+- The reviewed pins of the Pi host take `https-proxy-agent` 7.0.7 and 9.1.2 for
+  GHSA-vm7h-wv5r-wjv6 (high): an HTTPS proxy that answered the tunnel request with
+  something other than an error could reply in place of the server behind it, without
+  a certificate check. If you use the Pi extension from the source checkout, run
+  `npm ci --ignore-scripts` and `tools/sync_pi_dependency_pins.py` again. The Python
+  wheel does not contain the package.
 
 ## [0.99.84] - 2026-12-31
 
