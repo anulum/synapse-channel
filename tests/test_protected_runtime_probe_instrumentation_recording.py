@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — actual memory recording and exclusive dataset saving
@@ -71,7 +71,7 @@ from protected_runtime_probe.capsule import capture_capsule, require_posix_descr
 parent = work / "private"
 parent.mkdir()
 leaf = parent / "leaf"
-leaf.mkdir()
+leaf.mkdir(mode=0o700)
 fd = os.open(leaf, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
 result = {"case": case, "role": role}
 
@@ -206,7 +206,7 @@ try:
             elif case == "renamed-directory":
                 retained = parent / "retained"
                 leaf.rename(retained)
-                leaf.mkdir()
+                leaf.mkdir(mode=0o700)
                 (leaf / "canary").write_bytes(b"untouched replacement")
                 leaf = retained
             elif case == "short-write":
