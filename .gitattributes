@@ -1,1 +1,2 @@
 downloads/*.csv binary
+tests/fixtures/attempt_markers.json text eol=lf
