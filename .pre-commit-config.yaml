@@ -47,7 +47,7 @@ repos:
         # (owner notice of 2026-12-04), so they cannot be shrunk below the limit.
         exclude: ^(src/synapse_channel/dashboard_assets/cockpit/|docs/assets/anulum_logo\.png$|docs/assets/brand/anulum_aaa_transparent\.png$)
   - repo: https://github.com/crate-ci/typos
-    rev: v1.54.0
+    rev: v1.54.1
     hooks:
       - id: typos
         args: [--config, _typos.toml]
