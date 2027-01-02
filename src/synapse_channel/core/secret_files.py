@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — owner-only secret file loading for CLI flags
@@ -379,6 +379,42 @@ def read_regular_file_bytes(
     finally:
         os.close(descriptor)
     return b"".join(chunks)
+
+
+def file_status(path: Path) -> tuple[int, ...] | None:
+    """Return the identity and access state of ``path`` without following a link.
+
+    Mode, owner, link count and change time are included with the content
+    fields, so a ``chmod``, ``chown`` or hard link alone also counts as a change.
+    A path that cannot be inspected gets a status of its own error, so the
+    reading that follows reports why instead of the check raising.
+
+    Parameters
+    ----------
+    path : Path
+        The file to look at; only its directory entry is read.
+
+    Returns
+    -------
+    tuple[int, ...] | None
+        The status to compare with a later one, or ``None`` for a missing file.
+    """
+    try:
+        status = os.stat(path, follow_symlinks=False)
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        return (-1, exc.errno or 0)
+    return (
+        status.st_dev,
+        status.st_ino,
+        status.st_size,
+        status.st_mtime_ns,
+        status.st_mode,
+        status.st_uid,
+        status.st_nlink,
+        status.st_ctime_ns,
+    )
 
 
 def read_secret_file(

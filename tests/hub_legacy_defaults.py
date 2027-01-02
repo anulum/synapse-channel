@@ -62,6 +62,7 @@ LEGACY_DEFAULTS: dict[str, object] = {
     "journal": None,
     "attachment_store": None,
     "attachment_serving_policy": None,
+    "service_grants": None,
     "rate_limiter": None,
     "host_rate_limiter": None,
     "durable_ingress_quota": None,

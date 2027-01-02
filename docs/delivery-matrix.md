@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: AGPL-3.0-or-later
 Commercial license available
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 SYNAPSE CHANNEL — delivery, retry, clock and durability of every request type
@@ -84,7 +84,8 @@ provider hooks and the staged Git gate stop an edit itself.
 Service frames require a prebound session and a valid session signature in both
 signing profiles. With ACL enforcement, each verb requires `message` on the
 `endpoint` matching the verb, for example `service.call`. Registering a prefix
-also requires an operator grant and matching public key. Only the active owner
+also requires [an operator grant and matching public key](identity-and-acl.md#letting-a-program-answer-for-a-prefix).
+Only the active owner
 may reply or publish. Reader grants bind the topic, namespace, name and key.
 The hub forwards the verified key source. It does not attest summary content.
 Each forward carries a prefix-scoped connection tag for detecting reconnects.

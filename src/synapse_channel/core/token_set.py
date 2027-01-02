@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — connect tokens with identifiers, validity and live reload
@@ -37,7 +37,6 @@ import hashlib
 import hmac
 import json
 import logging
-import os
 import re
 import time
 from collections.abc import Callable
@@ -49,7 +48,7 @@ from synapse_channel.core.auth import _QUOTA_PRINCIPAL_DOMAIN, TokenAuthenticato
 from synapse_channel.core.deferred_writes import DeferredSetObserver, DeferredWrites
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.protocol import loads_document
-from synapse_channel.core.secret_files import SecretFileError, read_secret_file
+from synapse_channel.core.secret_files import SecretFileError, file_status, read_secret_file
 from synapse_channel.core.utc_instants import parse_utc_instant
 from synapse_channel.core.utf8_text import text_bytes
 
@@ -293,32 +292,6 @@ def state_directory(path: Path) -> Path:
     return path.parent / f".{path.name}.lockdir"
 
 
-def _signature(path: Path) -> tuple[int, ...] | None:
-    """Return the identity and access state of ``path`` without following a link.
-
-    Mode, owner, link count and change time are included with the content
-    fields, so a ``chmod``, ``chown`` or hard link alone also triggers a reload.
-    A path that cannot be inspected gets a signature of its own error, so the
-    reload that follows reports why instead of the check raising.
-    """
-    try:
-        status = os.stat(path, follow_symlinks=False)
-    except FileNotFoundError:
-        return None
-    except OSError as exc:
-        return (-1, exc.errno or 0)
-    return (
-        status.st_dev,
-        status.st_ino,
-        status.st_size,
-        status.st_mtime_ns,
-        status.st_mode,
-        status.st_uid,
-        status.st_nlink,
-        status.st_ctime_ns,
-    )
-
-
 def _status_digest(signature: tuple[int, ...] | None) -> str:
     """Return the SHA-256 hex of a file status, without any file content."""
     return hashlib.sha256(repr(signature).encode("ascii")).hexdigest()
@@ -340,7 +313,7 @@ def status_digest(path: Path) -> str:
     str
         SHA-256 hex over the file status; never over its content.
     """
-    return _status_digest(_signature(path))
+    return _status_digest(file_status(path))
 
 
 class TokenSetAuthenticator(TokenAuthenticator):
@@ -399,7 +372,7 @@ class TokenSetAuthenticator(TokenAuthenticator):
         self._expiry_closes_sessions = expiry_closes_sessions
         self._require_expiry = require_expiry
         self._max_token_days = max_token_days
-        self._signature = _signature(self._path)
+        self._signature = file_status(self._path)
         self._entries = load_token_set(self._path)
         self._stale_reason: str | None = None
         self._stale_code: str | None = None
@@ -535,7 +508,7 @@ class TokenSetAuthenticator(TokenAuthenticator):
             ``None`` when the file did not change; otherwise the new set, or why
             the file on disk cannot be put in force.
         """
-        current = _signature(self._path)
+        current = file_status(self._path)
         if current == self._signature:
             return None
         if current is None:

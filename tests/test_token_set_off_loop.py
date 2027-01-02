@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — a token set's check and the writes it causes stay off the hub's serving loop
@@ -23,7 +23,6 @@ import pytest
 from websockets.asyncio.client import connect
 
 import synapse_channel.core.deferred_writes as deferred_writes_module
-import synapse_channel.core.token_set as token_set_module
 from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_until_type, running_hub, send_json
 from synapse_channel.core.hub import SynapseHub
@@ -45,6 +44,7 @@ from synapse_channel.core.token_audit import (
 from synapse_channel.core.token_sessions import check_token_set
 from synapse_channel.core.token_set import TokenSetAuthenticator, connect_token_digest
 from synapse_channel.token_set_hub_status import publish_hub_state
+from thread_file_calls import file_calls
 
 _BASE = 1_800_000_000.0
 """A fixed instant on the validity clock."""
@@ -100,20 +100,20 @@ class _SlowOnce:
         return self.inner(*args, **kwargs)
 
 
-def test_an_authentication_reads_the_set_in_force_and_no_file(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_an_authentication_reads_the_set_in_force_and_no_file(tmp_path: Path) -> None:
     """A replaced file changes nothing until a check puts it in force."""
     path = _write(tmp_path / "tokens.json", ("a", "secret-a"))
     authenticator = TokenSetAuthenticator(path)
     _write(path, ("b", "secret-b"))
-    file_status = mock.Mock(wraps=token_set_module._signature)
-    monkeypatch.setattr(token_set_module, "_signature", file_status)
-    assert authenticator.authenticate_outcome("secret-a", "A").ok
-    assert authenticator.authenticate_outcome("secret-b", "A").code == "unknown"
-    file_status.assert_not_called()
-    monkeypatch.undo()
-    authenticator.refresh()
+    with file_calls() as during_authentication:
+        former = authenticator.authenticate_outcome("secret-a", "A")
+        newer = authenticator.authenticate_outcome("secret-b", "A")
+    assert former.ok
+    assert newer.code == "unknown"
+    assert during_authentication == []
+    with file_calls() as during_check:
+        authenticator.refresh()
+    assert {"stat", "open"} <= set(during_check)
     assert authenticator.authenticate_outcome("secret-b", "A").ok
     assert authenticator.authenticate_outcome("secret-a", "A").code == "unknown"
 

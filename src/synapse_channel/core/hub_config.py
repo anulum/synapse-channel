@@ -58,6 +58,7 @@ from synapse_channel.core.merkle_checkpoint import DEFAULT_CHECKPOINT_INTERVAL
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protected_write_admission_journal import ProtectedAdmissionReplayPolicy
 from synapse_channel.core.ratelimit import RateLimiter
+from synapse_channel.core.service_grants import ServiceGrantFile
 
 __all__ = [
     "FederationConfig",
@@ -103,6 +104,7 @@ class HubConfig:
     journal: EventStore | None = None
     attachment_store: AttachmentStore | None = None
     attachment_serving_policy: AttachmentServingPolicy | None = None
+    service_grants: ServiceGrantFile | None = None
     anti_rollback_checkpoint: bool = True
     checkpoint_store_path: str | Path | None = None
     checkpoint_interval: float = DEFAULT_CHECKPOINT_INTERVAL
@@ -211,6 +213,9 @@ def config_fingerprint(config: HubConfig) -> str:
     posture: dict[str, object] = {}
     posture["attachment_store"] = config.attachment_store is not None
     posture["attachment_serving_policy"] = config.attachment_serving_policy is not None
+    # A hub without the file keeps the fingerprint it had before the option existed.
+    if config.service_grants is not None:
+        posture["service_grants"] = True
     for family_name in _FAMILY_FIELDS:
         family = getattr(config, family_name)
         for spec in fields(family):

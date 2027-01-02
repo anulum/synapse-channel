@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — hub security CLI arguments
@@ -68,6 +68,7 @@ def add_hub_admission_arguments(hub: argparse.ArgumentParser) -> None:
     add_hub_message_auth_coverage_argument(hub)
     add_hub_approval_load_argument(hub)
     add_hub_mailbox_custodians_argument(hub)
+    add_hub_service_grants_argument(hub)
     add_hub_token_set_argument(hub)
     add_hub_metrics_token_set_argument(hub)
     add_hub_message_auth_key_set_argument(hub)
@@ -155,6 +156,19 @@ def add_hub_message_auth_key_set_argument(hub: argparse.ArgumentParser) -> None:
         "so keys rotate without a restart; a key past its not_after is refused "
         "'expired'. Cannot be combined with --message-auth-key or "
         "--message-auth-key-file.",
+    )
+
+
+def add_hub_service_grants_argument(hub: argparse.ArgumentParser) -> None:
+    """Add the operator's file of the programs that may answer for a prefix."""
+    hub.add_argument(
+        "--service-grants",
+        default=None,
+        metavar="FILE",
+        help=(
+            "Owner-only file of the programs that may answer service.call for a prefix, each "
+            "with its public key; read again after every change. Without it no prefix is granted."
+        ),
     )
 
 

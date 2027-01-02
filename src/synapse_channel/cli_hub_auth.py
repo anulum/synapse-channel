@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — process CLI hub command
@@ -36,6 +36,8 @@ from synapse_channel.core.mailbox_custodians import (
 from synapse_channel.core.message_auth import MessageAuthKey
 from synapse_channel.core.message_auth_key_set import MessageAuthKeySet
 from synapse_channel.core.role_grants import RoleGrantError, load_role_grants
+from synapse_channel.core.secret_files import SecretFileError
+from synapse_channel.core.service_grants import ServiceGrantFile, ServiceGrantsError
 
 
 def _parse_message_auth_keys(values: list[str]) -> list[MessageAuthKey]:
@@ -290,6 +292,22 @@ def load_capability_trust_for_hub(ctx: HubStartup) -> None:
         raise HubStartupRefused() from None
 
 
+def load_service_grants_for_hub(ctx: HubStartup) -> None:
+    """Refuse to start with a file of service grants that cannot be used."""
+    path = getattr(ctx.args, "service_grants", None)
+    grants = ServiceGrantFile(path) if path else None
+    try:
+        if grants is not None:
+            grants.load()
+    except SecretFileError as exc:
+        print(f"synapse hub: {exc}", file=sys.stderr)
+        raise HubStartupRefused() from None
+    except ServiceGrantsError as exc:
+        print(f"synapse hub: --service-grants: {exc}", file=sys.stderr)
+        raise HubStartupRefused() from None
+    ctx.config = replace(ctx.config, service_grants=grants)
+
+
 def prepare_hub_trust(ctx: HubStartup) -> None:
     """Load each trust family in the existing refusal and diagnostic order."""
     load_message_auth_keys(ctx)
@@ -299,3 +317,4 @@ def prepare_hub_trust(ctx: HubStartup) -> None:
     load_mailbox_custodians_for_hub(ctx)
     load_identity_trust_for_hub(ctx)
     load_capability_trust_for_hub(ctx)
+    load_service_grants_for_hub(ctx)

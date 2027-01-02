@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — isolated opt-in service RPC transport
@@ -32,14 +32,15 @@ from websockets.exceptions import ConnectionClosed
 from synapse_channel.core.frame_signature_gate import bundle_key, pin_key
 from synapse_channel.core.message_auth import EventSignatureTrustBundle
 from synapse_channel.core.protocol import MessageType as M
+from synapse_channel.core.service_grants import PREFIX, ServiceGrantFile
 
 if TYPE_CHECKING:
     from synapse_channel.core.hub import SynapseHub
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("synapse.hub.services")
 LIMIT = 65536
 RPC = frozenset({M.SERVICE_SUMMARY, M.SERVICE_REGISTER, M.SERVICE_CALL, M.SERVICE_REPLY})
-LABEL = re.compile(r"[a-z][a-z0-9_]{0,47}")
+LABEL = PREFIX
 TOKEN = re.compile(r"[a-zA-Z0-9_-]{1,64}")
 
 
@@ -77,11 +78,14 @@ class ServiceRouter:
         grants: Iterable[tuple[str, str, str]] = (),
         summary_readers: Iterable[tuple[str, str, str, str]] = (),
         reader_bundle: EventSignatureTrustBundle | None = None,
+        source: ServiceGrantFile | None = None,
     ) -> None:
         self.hub = hub
         self.routes: dict[str, Peer] = {}
         self.summary_readers = frozenset(summary_readers)
         self.reader_bundle = reader_bundle
+        self.source = source
+        self.refreshing = asyncio.Lock()
         self.next_summary: dict[tuple[str, str], float] = {}
         self.pending: dict[str, Pending] = {}
         self.audit: Counter[str] = Counter()
@@ -96,6 +100,25 @@ class ServiceRouter:
         self.grants = frozenset(grants)
         for prefix in tuple(self.routes):
             self.retire(prefix)
+
+    async def refresh(self) -> None:
+        """Take over a changed file of grants; a service it still grants keeps its route.
+
+        The file is looked at in a worker thread, so that a slow disk delays service frames
+        alone. Its state and its grants count together, on the loop and one look after the
+        other: a look that is cancelled leaves nothing behind and is made again.
+        """
+        if self.source is None:
+            return
+        async with self.refreshing:
+            look = await asyncio.to_thread(self.source.look)
+            if look is None:
+                return
+            self.source.accept(look)
+            self.service_bundle, self.grants = look.grants.bundle, look.grants.grants
+            for prefix, owner in tuple(self.routes.items()):
+                if not self.enrolled(prefix, owner):
+                    self.retire(prefix)
 
     def peer(self, ws: object) -> Peer | None:
         """Resolve the active signer and its current public key."""
@@ -210,6 +233,9 @@ class ServiceRouter:
         if not p or p.name != sender:
             return await self.error(websocket, "UNVERIFIED")
         self._log(sender, msg_type, data)
+        await self.refresh()
+        if self.peer(websocket) != p:
+            return await self.error(websocket, "UNVERIFIED")
         if msg_type == M.SERVICE_SUMMARY:
             return await self.summary(p, data)
         if msg_type == M.SERVICE_REPLY:

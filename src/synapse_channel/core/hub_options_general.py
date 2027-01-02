@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — central WebSocket hub that routes messages and owns state
@@ -19,6 +19,7 @@ from synapse_channel.core.durable_ingress import DurableIngressQuota
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protected_write_admission_journal import ProtectedAdmissionReplayPolicy
 from synapse_channel.core.ratelimit import RateLimiter
+from synapse_channel.core.service_grants import ServiceGrantFile
 
 
 class HubGeneralOptions(TypedDict, total=False):
@@ -29,6 +30,7 @@ class HubGeneralOptions(TypedDict, total=False):
     journal: EventStore | None
     attachment_store: AttachmentStore | None
     attachment_serving_policy: AttachmentServingPolicy | None
+    service_grants: ServiceGrantFile | None
     rate_limiter: RateLimiter | None
     host_rate_limiter: RateLimiter | None
     durable_ingress_quota: DurableIngressQuota | None

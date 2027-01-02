@@ -362,6 +362,10 @@ class SynapseHub(HubConfigView):
     attachment_serving_policy : AttachmentServingPolicy or None, optional
         Source-owned exact recipient hub, scope, digest and expiry grants. Reloaded
         before every peer read. Requires attachments and a peer serving policy.
+    service_grants : ServiceGrantFile or None, optional
+        The operator's owner-only file of the programs that may answer
+        ``service.call`` for a prefix, looked at with every service frame.
+        ``None`` (the default) grants no prefix.
     spend_ledger : SpendLedger or None, optional
         The owner-only ledger that makes this hub the owner of shared pools.
         ``None`` (the default) refuses every ``spend_request`` uniformly. A peer is
@@ -685,8 +689,8 @@ class SynapseHub(HubConfigView):
 
     @cached_property
     def services(self) -> service.ServiceRouter:
-        """Create an empty transport registry on the first service request."""
-        return service.ServiceRouter(self)
+        """Create the transport registry with the operator's grants on first use."""
+        return service.ServiceRouter(self, source=self.configuration.service_grants)
 
     @property
     def identity_pin_path(self) -> Path | None:

@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: AGPL-3.0-or-later
 Commercial license available
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 SYNAPSE CHANNEL — identity and ACL design
@@ -363,6 +363,52 @@ A genuinely different public key stays operator-gated at every step: nothing her
 performs a silent key rotation or lets a name self-reclaim. This recovers a
 lost or rotated key, not a compromised one — a real credential leak is out of
 scope and must be handled by revocation, not reclaim.
+
+### Letting a program answer for a prefix
+
+Another program can take requests through the hub: it registers a prefix with
+`service.register`, and a seat reaches it with `service.call`. No prefix is
+granted until the operator names the program in an owner-only file and starts
+the hub with `--service-grants FILE`:
+
+```json
+{
+  "version": 1,
+  "services": [
+    {
+      "name": "PLANNER/service",
+      "key_id": "planner-service",
+      "public_key": "<base64 of the 32 raw Ed25519 bytes>",
+      "prefixes": ["work"],
+      "expires_at": 1830000000
+    }
+  ]
+}
+```
+
+- **Name, key and prefix stand together.** The hub routes a prefix only to a
+  connection with exactly this name that signs its frames with exactly this key.
+  `synapse identity keygen` makes a key for the program alone and prints its
+  `key_id` and `public_key`. Each name, `key_id` and prefix may appear once;
+  `expires_at` (POSIX seconds) may be left out.
+- **A change needs no restart.** The hub looks at the file with every service
+  frame that it admits, so a change counts from the next such frame on. A service
+  whose grant is unchanged keeps its route. One that the file no longer grants
+  loses it, and its open requests end with `SERVICE_UNAVAILABLE`. Put the new
+  file in place in one step (write it beside
+  the old one, then rename it).
+- **A file that cannot be used grants nothing.** The hub does not start with it.
+  When a running hub finds the file gone, readable by others, a link or not
+  valid, every service loses its routes until the file is repaired, and the log
+  names the reason once for each state of the file that the hub sees. A service
+  registers again afterwards. At the level `INFO` the log also names the grants
+  in force after each change. Each admitted service frame gets a line with its
+  sender, type, prefix, request id and the size of its body as JSON, never the
+  content; a `-` stands for a prefix or a request id that the frame lacks.
+- **A grant does not say who may call.** Every seat with signed frames, and with
+  `--require-acl` every seat that may `message` the endpoint `service.call`,
+  reaches the service. Which callers and methods it serves is the program's own
+  decision; each forwarded request names the caller and the key it proved.
 
 ## Hybrid key rehearsal
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — loopback service integration with disposable journal
@@ -42,8 +42,8 @@ class Seat:
         self.pub = base64.b64encode(self.key.public_key().public_bytes_raw()).decode()
         self.seq = 0
 
-    async def join(self, ws: ClientConnection) -> None:
-        """Bind the socket to a fresh identity."""
+    async def join(self, ws: ClientConnection, **fields: Any) -> None:
+        """Bind the socket to a fresh identity; further fields go into the signed heartbeat."""
         self.ws = ws
         welcome = await read_until_type(ws, "welcome")
         self.meta = dict(
@@ -61,6 +61,7 @@ class Seat:
                         target="System",
                         payload="online",
                         identity_public_key=self.pub,
+                        **fields,
                     ),
                     key_id=self.kid,
                     private_key=self.key,

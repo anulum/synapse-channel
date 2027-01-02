@@ -198,6 +198,11 @@ it requires that local posture and `--multihub-serving-policy`. The owner-only
 file is reloaded on every peer metadata and chunk request. See
 [recipient-granted reads](attachments.md#recipient-granted-cross-hub-reads-wire-version-6).
 
+`--service-grants FILE` names the programs that may answer `service.call` for a
+prefix, each with its public key. The owner-only file is read again after every
+change, and a file that cannot be used grants nothing. See
+[letting a program answer for a prefix](identity-and-acl.md#letting-a-program-answer-for-a-prefix).
+
 The installed CLI has a source-checkout-free validation path:
 
 ```bash

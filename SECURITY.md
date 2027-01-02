@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: AGPL-3.0-or-later
 Commercial license available
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 SYNAPSE CHANNEL — security policy
@@ -337,6 +337,19 @@ a `from`, `author` or `owner` the frame supplied. This
 covers what SYNAPSE records. It does not cover what a person or an agent does
 after reading a message: content from outside the group stays untrusted input for
 whoever acts on it.
+
+### Programs that answer for a prefix
+
+`synapse hub` forwards `service.call` to a program only for a prefix that the
+operator grants in the owner-only file of `--service-grants`; Python code that
+builds its own hub can grant one as well. The grant binds the prefix
+to one name and one public key, so a seat that takes the name without the key
+cannot answer, and a second program cannot take a prefix that is in use. A grant
+can be withdrawn while the hub runs, from the next service frame on, and a file
+that cannot be read or is not valid withdraws all of them. The hub does not judge
+the requests: who may ask for
+what is the decision of the program, which gets the caller's proven name and key
+with each request.
 
 ### Authors do not approve their own work
 
