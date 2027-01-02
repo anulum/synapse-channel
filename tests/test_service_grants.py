@@ -234,29 +234,43 @@ async def test_a_service_keeps_its_route_until_its_own_grant_changes(tmp_path: P
         assert sorted(hub.services.routes) == ["sample"]
 
 
+async def _hub_with_a_cancelled_look(path: Path, caplog: pytest.LogCaptureFixture) -> SynapseHub:
+    """Return a hub whose first look at the file was cancelled while a thread made it.
+
+    From Python 3.13 on, a look that the thread ends at once is over in one step of the
+    loop, before anybody can cancel it. Another hub tries then.
+    """
+    async with asyncio.timeout(HANG_GUARD_SECONDS):
+        while True:
+            caplog.clear()
+            hub = SynapseHub(HubConfig(hub_id="offline", service_grants=ServiceGrantFile(path)))
+            look = asyncio.create_task(hub.services.refresh())
+            await asyncio.sleep(0)
+            if look.cancel():
+                with pytest.raises(asyncio.CancelledError):
+                    await look
+                return hub
+            await look
+
+
 async def test_a_look_that_is_cancelled_is_made_again(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     """Neither the state of the file nor its grants count, and no line says that they do."""
     path = tmp_path / "grants.json"
-    _write(path, _text(_entry(PLANNER, "work")))
-    hub = SynapseHub(HubConfig(hub_id="offline", service_grants=ServiceGrantFile(path)))
     caplog.set_level(logging.INFO)
     for _ in range(20):
-        look = asyncio.create_task(hub.services.refresh())
-        await asyncio.sleep(0)
-        look.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await look
-    assert hub.services.grants == frozenset()
-    assert "in force" not in caplog.text
-    await hub.services.refresh()
-    assert hub.services.grants == {("work", PLANNER.name, PLANNER.kid)}
-    assert caplog.text.count("in force") == 1
-    _write(path, "{")
-    await asyncio.gather(*(hub.services.refresh() for _ in range(8)))
-    assert hub.services.grants == frozenset()
-    assert caplog.text.count("no service is granted until") == 1
+        _write(path, _text(_entry(PLANNER, "work")))
+        hub = await _hub_with_a_cancelled_look(path, caplog)
+        assert hub.services.grants == frozenset()
+        assert "in force" not in caplog.text
+        await hub.services.refresh()
+        assert hub.services.grants == {("work", PLANNER.name, PLANNER.kid)}
+        assert caplog.text.count("in force") == 1
+        _write(path, "{")
+        await asyncio.gather(*(hub.services.refresh() for _ in range(8)))
+        assert hub.services.grants == frozenset()
+        assert caplog.text.count("no service is granted until") == 1
 
 
 async def test_a_frame_that_waited_for_the_file_counts_only_for_the_current_connection(
